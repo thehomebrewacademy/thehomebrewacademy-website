@@ -25,6 +25,7 @@
       { sel: ['[data-tut=join]', '[data-testid=session-code]'], title: 'Join a game', text: 'Players: type the session code your DM sent you and press Join, or just open the invite link. DMs: press Create Session as DM, then Copy Invite Link and send it to the players.' },
       { sel: '[data-tut=add-me]', title: 'Bring in your character', text: 'Add My Character Sheet brings in the character you built. At a shared table the DM approves each player before they join.' },
       { sel: '[data-tut=roster]', title: 'Monsters (DM)', text: 'The DM adds creatures from the Monster Roster: every stat block in the SRD, plus any from Content Packs.' },
+      { sel: '[data-tut=map]', title: 'The battle map', text: 'Switch between the sheet and the map here. The DM puts up a map and lines up the grid; everyone\u2019s tokens go on it, and in combat moving a token uses that creature\u2019s movement for the turn.' },
       { sel: '[data-tut=start]', optional: true, title: 'Start the fight', text: 'With everyone in, the DM presses Start Combat. Everyone rolls Initiative, and the tracker shows whose turn it is.' },
       { sel: '[data-testid=dice-roll]', title: 'Roll anything', text: 'Type any dice and roll. The buttons under it change your next roll, like rolling twice and keeping the highest.' },
       { sel: '[data-testid=fold-effects]', title: 'Active Effects', text: 'Spells and conditions on your creatures show here with the time they have left, and end on their own.' },
@@ -50,6 +51,7 @@
       { id: 'r-end', sel: '[data-testid=end-panel]', text: 'The encounter is over: award Experience Points and clean up. Players keep their characters and their active effects.' },
       { id: 'r-explain', sel: '[data-testid=explain-box]', text: 'This is where that number comes from. Turn Explain off at the top to use things again.' },
       { id: 'r-shared', sel: '[data-testid=shared-panel]', text: 'Your DM shared homebrew. Install it to use it in your Character Builder. A pack marked Table version is used at this table either way.' },
+      { id: 'r-map', sel: '[data-testid=map-board]', text: 'Drag a token to move it. In combat the feet it costs come off that creature\u2019s movement, and Difficult Terrain costs double. Double-click a token to open its sheet.' },
       { id: 'r-phone', sel: '[data-testid=phone-modal]', text: 'Anyone with this QR code can play your characters, so do not post it anywhere public.' }
     ]
   };
