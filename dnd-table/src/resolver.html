@@ -24,6 +24,7 @@
       --warning: #FF9800;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    .roster-detail p, .pal-act-row > span, .pal-sec > div, .pp-etext > div { white-space: pre-line; }
     body { background: var(--ink); font-family: 'Crimson Text', serif; color: var(--text-light); min-height: 100vh; }
 
     h1, h2, h3, .label { font-family: 'Cinzel', serif; }
@@ -1011,9 +1012,12 @@
 <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script src="qrcode.js"></script>
 <script src="monsters.js"></script>
+<script src="packs.js"></script>
+<script src="tutorial.js" defer></script>
 <script src="glossary.js"></script>
 <script src="spells.js"></script>
 <script src="items.js"></script>
@@ -1031,10 +1035,32 @@ if (window.firebase && FB_CFG.apiKey && FB_CFG.databaseURL) {
   catch (e) { console.error('Firebase setup failed', e); }
 }
 const SYNC_AVAILABLE = !!db;
+// Every screen signs in anonymously before it touches a session: no account, no login, nothing about the person.
+// The database rules only let signed-in screens in, and only the screen that made a session can delete it before
+// the 90-day cleanup. If anonymous sign-in is not switched on in Firebase yet, the app carries on without it.
+const FB_UID = () => { try { const u = window.firebase && firebase.auth && firebase.auth().currentUser; return u ? u.uid : ''; } catch (e) { return ''; } };
+const FB_READY = !db || !(window.firebase && firebase.auth) ? Promise.resolve() : new Promise(res => {
+  let done = false; const finish = () => { if (!done) { done = true; res(); } };
+  setTimeout(finish, 5000); // never hold the page up for long
+  try { const off = firebase.auth().onAuthStateChanged(u => { if (u) { off(); finish(); } });
+    firebase.auth().signInAnonymously().catch(e => { console.warn('Anonymous sign-in is not available, continuing without it', e && e.code); finish(); }); }
+  catch (e) { finish(); }
+});
 const SHEET_ONLY = /(^|[#&])sheet(&|$)/.test(String(window.location.hash || '')); // the Character Builder's preview of the sheet: no session, only the sheet
 // The roster: the SRD monsters, then every monster from the Content Packs installed on this computer (their batches switched on), each marked with its pack
-const MONSTERS = (() => { const out = (window.HBA_MONSTERS || []).slice(); try { const packs = JSON.parse(window.localStorage.getItem('hba-content-packs') || '[]'), off = JSON.parse(window.localStorage.getItem('hba-content-batches') || '{}') || {};
-  (Array.isArray(packs) ? packs : []).forEach(p => { if (!p || off[String(p.batch || 'Homebrew')] === false) return; (Array.isArray(p.monsters) ? p.monsters : []).forEach(m => { if (m && m.n && Array.isArray(m.s) && m.s.length === 6) { const src = String(p.group || p.name || 'Content Pack').slice(0, 60), k = out.findIndex(x => x.n === m.n && (x.src || '') === src); const mm = {...m, src}; if (k >= 0) out[k] = mm; else out.push(mm); } }); }); } catch (e) {} return out; })();
+// The stat blocks this computer knows: the SRD's and those of its Content Packs (patched, and only the packs switched on)
+const packSrc = p => String((p && (p.group || p.name)) || 'Content Pack').slice(0, 60);
+const BASE_MONSTERS = (() => { const out = (window.HBA_MONSTERS || []).slice(); try { (window.HBA_PACKS ? window.HBA_PACKS.active() : []).forEach(p => { (Array.isArray(p.monsters) ? p.monsters : []).forEach(m => { if (m && m.n && Array.isArray(m.s) && m.s.length === 6) { const src = packSrc(p), k = out.findIndex(x => x.n === m.n && (x.src || '') === src); const mm = {...m, src}; if (k >= 0) out[k] = mm; else out.push(mm); } }); }); } catch (e) {} return out; })();
+// The table version: packs the DM shares as the table's version replace this computer's own copies at this table.
+// A stat block of the same name (from any pack) gives way to the DM's. Characters already made are not touched:
+// their features were worked out in the Character Builder and travel on their own sheets.
+function tableMonsters(base, shared) {
+  const over = Object.values(shared || {}).filter(p => p && p.tableVersion);
+  if (!over.length) return base;
+  const out = base.filter(m => !(m.src && over.some(p => packSrc(p) === m.src))); // this computer's copy of a table pack goes
+  over.forEach(p => (Array.isArray(p.monsters) ? p.monsters : []).forEach(m => { if (!(m && m.n && Array.isArray(m.s) && m.s.length === 6)) return; const mm = {...m, src: packSrc(p), table: true}, k = out.findIndex(x => x.n === m.n && x.src); if (k >= 0) out[k] = mm; else out.push(mm); }));
+  return out;
+}
 
 let idSeq = 0; // keeps entries made in the same millisecond in the order they were made
 function newId() { idSeq = (idSeq + 1) % 1296; return Date.now().toString(36) + idSeq.toString(36).padStart(2, '0') + Math.random().toString(36).slice(2, 6); }
@@ -2330,6 +2356,7 @@ function buildActions(combatant) {
 
 // ── MONSTER ROSTER HELPERS ───────────────────────────────────────────────────
 function dmgText(list) { return (list || []).map(d => `${d[0]} ${String(d[1] || '').toLowerCase()}`.trim()).join(' + '); }
+const monInit = m => Number.isFinite(+m.in) && m.in !== '' && m.in != null ? +m.in : mod(m.s[1]); // a 2024 stat block's Initiative, or Dexterity when a pack gives none
 function monsterActions(m) {
   return (m.a || []).map((a, i) => {
     const base = {id: 'm' + i, name: a.n, desc: a.d};
@@ -2353,12 +2380,13 @@ function monsterInfo(m) {
   if (m.imm) items.push(['Immunities', m.imm]);
   if (m.vul) items.push(['Vulnerabilities', m.vul]);
   if (m.ci) items.push(['Condition Immunities', m.ci]);
+  if (m.lg) items.push(['Languages', m.lg]);
   const out = [];
   if (items.length) out.push({h:'Defenses and Movement', items});
   if (m.tr) out.push({h:'Traits', items:m.tr});
   if (m.ba) out.push({h:'Bonus Actions', items:m.ba});
   if (m.re) out.push({h:'Reactions', items:m.re});
-  if (m.la) out.push({h:'Legendary Actions', items:m.la});
+  if (m.la) out.push({h: m.lu ? `Legendary Actions (Uses: ${m.lu})` : 'Legendary Actions', items:m.la});
   return out;
 }
 
@@ -2418,11 +2446,13 @@ function glossLogHtml(t) { return glossHtml(t).replace(/<a [^>]*>|<\/a>/g, '').r
 function rulesIndex(sharedPacks) {
   const out = (window.HBA_GLOSSARY || []).map(e => ({n: e.n, k: 'Rule', t: e.t}));
   // Rules from Content Packs: installed on this computer (their batches switched on) or shared by the DM. A new rule is Homebrew; one with an SRD rule's name changes it.
-  let packs = []; try { const off = JSON.parse(window.localStorage.getItem('hba-content-batches') || '{}') || {}; packs = (JSON.parse(window.localStorage.getItem('hba-content-packs') || '[]') || []).filter(p => p && off[String(p.batch || 'Homebrew')] !== false); } catch (e) {}
-  [...packs, ...(sharedPacks || [])].forEach(p => { const src = String((p && (p.group || p.name)) || 'Content Pack').slice(0, 48);
+  const shared = (sharedPacks || []).filter(Boolean), table = shared.filter(p => p.tableVersion);
+  let packs = []; try { packs = window.HBA_PACKS ? window.HBA_PACKS.active() : []; } catch (e) {}
+  packs = packs.filter(p => !table.some(t => packSrc(t) === packSrc(p))); // the DM's table version replaces this computer's copy
+  [...packs, ...shared.filter(p => !p.tableVersion), ...table].forEach(p => { const src = String((p && (p.group || p.name)) || 'Content Pack').slice(0, 48);
     (Array.isArray(p && p.rules) ? p.rules : []).forEach(r => { const n = String((r && (r.n || r.name)) || '').trim().slice(0, 80), t = String((r && (r.t || r.text)) || '').slice(0, 8000); if (!n || !t) return;
-      const was = out.find(e => e.n.toLowerCase() === n.toLowerCase() || e.n.toLowerCase().replace(/ \[.*\]$/, '') === n.toLowerCase());
-      if (was) { if (!was.changed) was.orig = was.t; was.t = t; was.changed = src; } else if (!out.some(e => e.homebrew && e.n === n)) out.push({n, k: 'Rule', t, homebrew: src}); }); });
+      const was = out.find(e => !e.homebrew && (e.n.toLowerCase() === n.toLowerCase() || e.n.toLowerCase().replace(/ \[.*\]$/, '') === n.toLowerCase()));
+      if (was) { if (!was.changed) was.orig = was.t; was.t = t; was.changed = src; } else { const k = out.findIndex(e => e.homebrew && e.n === n); if (k < 0) out.push({n, k: 'Rule', t, homebrew: src}); else if (p.tableVersion) out[k] = {n, k: 'Rule', t, homebrew: src}; } }); });
   return out; }
 function GlossaryPanel({onClose, players, onSend, sharedPacks}) {
   const [q, setQ] = useState(''); const [open, setOpen] = useState(''); const [to, setTo] = useState([]);
@@ -2825,6 +2855,7 @@ function App() {
   const [busy, setBusy] = useState({what: '', n: '', unit: 'minutes'}); // a player doing something that takes time
   const [timeMute, setTimeMute] = useState([]);
   const [shared, setShared] = useState({}); // homebrew Content Packs the DM shares with this session: {key: pack}
+  const MONSTERS = useMemo(() => tableMonsters(BASE_MONSTERS, shared), [shared]);
   const [packTick, setPackTick] = useState(0); // kinds of "move time forward?" reminders the DM has stopped
   const [world, setWorld] = useState(null);        // the DM's world tracker (time of day, weather, trackers, timers), shared with the session     // the name the DM gave this session
   const [sessions, setSessions] = useState(() => mySessions());
@@ -3119,7 +3150,7 @@ function App() {
     ABILITY_KEYS.forEach(([k, full], i) => { scores[full] = m.s[i]; saves[full] = (m.sv && m.sv[full] != null) ? m.sv[full] : mod(m.s[i]); });
     const c = {
       id: newId(), name: m.n, base: m.n, type:'monster', sub:`${m.t}, CR ${m.cr}`, size: SIZES.find(z => new RegExp('^' + z + '\\b', 'i').test(m.t || '')) || 'Medium',
-      level: 1, maxHP: m.hp, currentHP: m.hp, ac: m.ac, initiative: 0, initBonus: mod(m.s[1]), scores, saves,
+      level: 1, maxHP: m.hp, currentHP: m.hp, ac: m.ac, initiative: 0, initBonus: monInit(m), scores, saves,
       speed: parseInt(m.sp, 10) || 0, speedExtra: String(m.sp || '').split(', ').slice(1).join(', '), senses: m.se || [],
       conditions: [], effects: [], pb: m.pb, actions: monsterActions(m), info: monsterInfo(m),
     };
@@ -3129,7 +3160,7 @@ function App() {
   };
   const addMonster = (m, opt) => { const o = opt || {};
     const n = combatants.filter(c => c.base === m.n).length;
-    const init = rosterInit.mode === 'avg' ? 10 + mod(m.s[1]) : rosterInit.mode === 'type' && String(rosterInit.val).trim() !== '' && Number.isFinite(+rosterInit.val) ? Math.round(+rosterInit.val) : rollD(20) + mod(m.s[1]); // rolled, its average, or what the DM typed
+    const init = rosterInit.mode === 'avg' ? 10 + monInit(m) : rosterInit.mode === 'type' && String(rosterInit.val).trim() !== '' && Number.isFinite(+rosterInit.val) ? Math.round(+rosterInit.val) : rollD(20) + monInit(m); // rolled, its average, or what the DM typed
     const nm = String(o.name || '').trim().slice(0, 40), c = {...monsterToCombatant(m), name: nm || (n ? `${m.n} ${n + 1}` : m.n), initiative: init, ...(Array.isArray(o.see) ? {see: o.see} : {})};
     setCombatants(prev => placeByInitiative(prev, c));
   };
@@ -4781,10 +4812,17 @@ function App() {
   };
   // Homebrew sharing: the DM picks which of their Content Packs the players get; players install them into their own Character Builder.
   const PACKS = 'hba-content-packs', packKey = n => String(n || 'pack').replace(/[.#$\/\[\]]/g, '_').slice(0, 60);
-  const myPacks = () => { try { const a = JSON.parse(window.localStorage.getItem(PACKS) || '[]'); return Array.isArray(a) ? a.filter(p => p && p.name) : []; } catch (e) { return []; } };
-  const sharePack = (pack, on) => { if (!isDM || !room || !db) return; const ref = db.ref('rooms/' + room + '/shared/' + packKey(pack.name)); (on ? ref.set(plain(pack)) : ref.remove()).catch(() => {});
-    setShared(prev => { const n = {...prev}; if (on) n[packKey(pack.name)] = pack; else delete n[packKey(pack.name)]; return n; }); };
-  const installPack = (pack) => { const list = myPacks().filter(p => p.name !== pack.name); try { window.localStorage.setItem(PACKS, JSON.stringify([...list, pack])); } catch (e) { window.alert('There is no room left on this computer for that pack.'); return; } setPackTick(n => n + 1); };
+  const myPacks = () => { try { return (window.HBA_PACKS ? window.HBA_PACKS.effective() : JSON.parse(window.localStorage.getItem(PACKS) || '[]')).filter(p => p && p.name); } catch (e) { return []; } }; // with their patches applied
+  const packSame = (a, b) => !!a && !!b && stable(window.HBA_PACKS ? window.HBA_PACKS.stripLocal(a) : a) === stable(window.HBA_PACKS ? window.HBA_PACKS.stripLocal(b) : b);
+  // What the DM shares is the pack as it is used on the DM's computer: its patches applied. Ticked as the table version, it is what this table uses.
+  const sharePack = (pack, on, table) => { if (!isDM || !room || !db) return; const val = on ? {...(window.HBA_PACKS ? window.HBA_PACKS.stripLocal(pack) : pack), ...(table ? {tableVersion: true} : {})} : null;
+    const ref = db.ref('rooms/' + room + '/shared/' + packKey(pack.name)); (on ? ref.set(plain(val)) : ref.remove()).catch(() => {});
+    setShared(prev => { const n = {...prev}; if (on) n[packKey(pack.name)] = val; else delete n[packKey(pack.name)]; return n; }); };
+  const installPack = (pack) => { let all = []; try { all = JSON.parse(window.localStorage.getItem(PACKS) || '[]') || []; } catch (e) {} const old = all.find(p => p && p.name === pack.name);
+    const keep = window.HBA_PACKS ? window.HBA_PACKS.stripLocal(pack) : pack; // installed as the DM has it; this computer's batch and switch are kept, its own patches are not (the DM's are already in)
+    const list = all.filter(p => p && p.name !== pack.name), add = {...keep, ...(old && old.batch ? {batch: old.batch} : {}), ...(old && old.off ? {off: true} : {})};
+    if (old && window.HBA_PACKS && window.HBA_PACKS.patchesOf(old).length && !window.confirm(`Your copy of ${pack.name} has patches of your own. Installing the DM's version replaces your copy and its patches. Characters you already made are not changed until you open them in the Character Builder again. Install it?`)) return;
+    try { window.localStorage.setItem(PACKS, JSON.stringify([...list, add])); } catch (e) { window.alert('There is no room left on this computer for that pack.'); return; } setPackTick(n => n + 1); };
   const deleteSession = () => {
     if (!isDM || !room || !db) return;
     if (!window.confirm(`Delete session ${room}? The shared room is erased for everyone and the code stops working. Character sheets saved on each player's own computer are not touched.`)) return;
@@ -4893,7 +4931,7 @@ function App() {
     const code = makeCode(10); // session codes are 10 characters, so they cannot be guessed
     setSyncStatus('connecting');
     try {
-      const updates = {meta: {...metaOf(), name: '', ended: null, round: 1, combatStarted: false, activeId: '', dm: myId, approval: lsGet('hba-approve') !== 'off'}, touched: firebase.database.ServerValue.TIMESTAMP};
+      const updates = {meta: {...metaOf(), name: '', ended: null, round: 1, combatStarted: false, activeId: '', dm: myId, approval: lsGet('hba-approve') !== 'off'}, touched: firebase.database.ServerValue.TIMESTAMP, ...(FB_UID() ? {owner: FB_UID()} : {})}; // owner: the screen that may delete it
       let party = [];
       if (from && from.code) {
         const old = (await db.ref('rooms/' + from.code + '/combatants').get()).val() || {};
@@ -6442,14 +6480,14 @@ function App() {
   const crNum = cr => { const t = String(cr || '0'); return t.includes('/') ? (+t.split('/')[0]) / (+t.split('/')[1] || 1) : +t || 0; };
   const typeOfM = m => { const w = String(m.t || '').replace(/^(Tiny|Small|Medium|Large|Huge|Gargantuan)( or \w+)?\s+/i, '').replace(/^Swarm of \w+ /i, ''); return (w.split(/[\s(]/)[0] || 'Other').replace(/s$/, '').replace(/^\w/, ch => ch.toUpperCase()); };
   const srcOfM = m => m.src || 'SRD 5.2.1';
-  const rosterTypes = useMemo(() => Array.from(new Set(MONSTERS.map(typeOfM))).sort(), []);
-  const rosterSources = useMemo(() => Array.from(new Set(MONSTERS.map(srcOfM))).sort((a, b) => (b === 'SRD 5.2.1') - (a === 'SRD 5.2.1') || a.localeCompare(b)), []);
+  const rosterTypes = useMemo(() => Array.from(new Set(MONSTERS.map(typeOfM))).sort(), [MONSTERS]);
+  const rosterSources = useMemo(() => Array.from(new Set(MONSTERS.map(srcOfM))).sort((a, b) => (b === 'SRD 5.2.1') - (a === 'SRD 5.2.1') || a.localeCompare(b)), [MONSTERS]);
   const CR_STEPS = ['0', '1/8', '1/4', '1/2', ...Array.from({length: 30}, (_, i) => String(i + 1))];
   const rosterMatches = useMemo(() => {
     const q = rosterSearch.trim().toLowerCase(), f = rosterF, lo = f.crMin ? crNum(f.crMin) : -1, hi = f.crMax ? crNum(f.crMax) : 99, srcs = f.src.length ? f.src : ['SRD 5.2.1'];
     const list = MONSTERS.filter(m => (!q || m.n.toLowerCase().includes(q) || m.t.toLowerCase().includes(q)) && (!f.type || typeOfM(m) === f.type) && crNum(m.cr) >= lo && crNum(m.cr) <= hi && srcs.includes(srcOfM(m)));
     return f.sort === 'cr' ? list.slice().sort((a, b) => crNum(a.cr) - crNum(b.cr) || a.n.localeCompare(b.n)) : list.slice().sort((a, b) => a.n.localeCompare(b.n));
-  }, [rosterSearch, rosterF]);
+  }, [rosterSearch, rosterF, MONSTERS]);
   const buffPreset = BUFFS.find(b => b.name === buffName);
   const tabs = isDM ? [] : mine;
   const showSheet = viewed && (combatStarted || (viewed.owner === myId) || viewId === viewed.id); // out of combat, the DM opens a sheet by clicking its card
@@ -6492,11 +6530,11 @@ function App() {
               {syncStatus === 'error' && <span style={{color:'#ff8a80'}}>{syncMsg || 'Could not connect'}</span>}
               {syncStatus === 'connecting' && <span>Connecting...</span>}
               <input data-testid="player-name" aria-label="Your name" value={playerName} placeholder={nameHint} title="Your name at the table" maxLength={40} onChange={e => { setPlayerName(e.target.value); lsSet('hba-player-name', e.target.value); }} style={{width: 150}}/>
-              <input value={roomInput} placeholder="Session code" maxLength={12}
+              <input data-tut="join" value={roomInput} placeholder="Session code" maxLength={12}
                 onChange={e=>setRoomInput(cleanCode(e.target.value))}
                 onKeyDown={e=>{ if (e.key==='Enter') joinSession(roomInput); }} />
               <button className="btn btn-primary btn-sm" disabled={!roomInput} onClick={()=>joinSession(roomInput)}>Join</button>
-              <button className="btn btn-ghost btn-sm" onClick={() => createSession()}>Create Session as DM</button>
+              <button className="btn btn-ghost btn-sm" data-tut="create" onClick={() => createSession()}>Create Session as DM</button>
             </>
           )}
         </div>
@@ -6878,7 +6916,7 @@ function App() {
             {!combatStarted && isDM && inPlay.length > 0 && (
               <div className="initiative-controls">
                 {initCall ? <div className="buff-note" data-testid="init-waiting">Initiative is being rolled. Waiting for: {needInit.map(c => c.name).join(', ') || 'nobody'}.</div>
-                  : <button className="btn btn-primary btn-full" onClick={startCombat}>⚔ Start Combat</button>}
+                  : <button className="btn btn-primary btn-full" data-tut="start" onClick={startCombat}>⚔ Start Combat</button>}
               </div>
             )}
             {isDM && (combatStarted || combatants.some(c => c.type === 'monster')) && (
@@ -6983,9 +7021,9 @@ function App() {
                 )}
               </div>
             );})}
-            <button className="btn btn-ghost btn-full" style={{marginTop:8}} onClick={addMyCharacter}>Add My Character Sheet</button>
+            <button className="btn btn-ghost btn-full" data-tut="add-me" style={{marginTop:8}} onClick={addMyCharacter}>Add My Character Sheet</button>
             {isDM && <button className="btn btn-ghost btn-full" style={{marginTop:6}} onClick={openAdd}>+ Add Combatant</button>}
-            {isDM && <button className="btn btn-ghost btn-full" style={{marginTop:6}} onClick={()=>setShowRoster(true)}>Monster Roster</button>}
+            {isDM && <button className="btn btn-ghost btn-full" data-tut="roster" style={{marginTop:6}} onClick={()=>setShowRoster(true)}>Monster Roster</button>}
             </>}
             {/* Conditions: the DM gives one to as many creatures as they like, from DM Controls */}
             {isDM && (leftTab === 'dm' || condPick) && (() => { const tgs = (condTargets.length ? condTargets : targetIds).map(id => inPlay.find(c => c.id === id)).filter(Boolean), first = tgs[0] || null; return (
@@ -7099,15 +7137,19 @@ function App() {
             {!isDM && Object.keys(shared).length > 0 && (() => { const mine = myPacks(), list = Object.values(shared).filter(p => p && p.name); return (
               <div className="manual-roll" data-testid="shared-panel" key={packTick}>
                 <span className="label">Homebrew from the DM</span>
-                {list.map(p => { const have = mine.some(m => m.name === p.name && stable(m) === stable(p)); return <div key={p.name} className="world-row"><strong>{p.name}</strong>{have ? <span className="pp-muted" data-testid="shared-installed">installed</span> : <button className="btn btn-primary btn-sm" data-testid="shared-install" onClick={() => installPack(p)}>{mine.some(m => m.name === p.name) ? 'Update' : 'Install'}</button>}</div>; })}
-                <div className="buff-note" style={{margin: '4px 0 0'}}>Installed packs show up in your Character Builder the next time you open it.</div>
+                {list.map(p => { const own = mine.find(m => m.name === p.name), have = own && packSame(own, p); return <div key={p.name} className="world-row"><strong>{p.name}</strong>{p.tableVersion && <span data-testid="shared-table" style={{marginLeft: 8, fontSize: 11, color: 'var(--gold)', border: '1px solid var(--brass)', borderRadius: 8, padding: '0 6px'}} title="The DM's version of this pack is the one used at this table">Table version</span>}{have ? <span className="pp-muted" data-testid="shared-installed">installed</span> : <button className="btn btn-primary btn-sm" data-testid="shared-install" onClick={() => installPack(p)}>{own ? 'Update' : 'Install'}</button>}{p.tableVersion && own && !have && <div className="buff-note" data-testid="shared-differs" style={{margin: '2px 0 0'}}>Your copy is different. At this table the DM's version is used. Your characters keep what they already have.</div>}</div>; })}
+                <div className="buff-note" style={{margin: '4px 0 0'}}>Installed packs show up in your Character Builder the next time you open it. A table version is used at this table whether or not you install it.</div>
               </div>); })()}
             {isDM && leftTab === 'dm' && room && (() => { const mine = myPacks(); return (
               <div className="manual-roll" data-testid="share-panel">
                 <span className="label">Share Homebrew</span>
                 {mine.length === 0 ? <div className="buff-note" style={{margin: 0}}>No Content Packs are installed in your Character Builder on this computer.</div>
-                  : mine.map(p => <label key={p.name} className="rule-label" style={{display: 'block', margin: '2px 0'}}><input type="checkbox" data-testid="share-pack" checked={!!shared[packKey(p.name)]} onChange={e => sharePack(p, e.target.checked)}/> {p.name}{p.author ? ` (${p.author})` : ''}</label>)}
-                <div className="buff-note" style={{margin: '4px 0 0'}}>Players in this session can install what you tick into their own Character Builder.</div>
+                  : mine.map(p => { const sh = shared[packKey(p.name)], stale = sh && !packSame(sh, p); return <div key={p.name} style={{margin: '2px 0'}}>
+                      <label className="rule-label" style={{display: 'inline', margin: 0}}><input type="checkbox" data-testid="share-pack" checked={!!sh} onChange={e => sharePack(p, e.target.checked, sh ? !!sh.tableVersion : false)}/> {p.name}{p.author ? ` (${p.author})` : ''}</label>
+                      {sh && <label className="rule-label" style={{display: 'inline', margin: '0 0 0 10px'}} title="Override: your version of this pack is the one used at this table, in place of the players' own copies"><input type="checkbox" data-testid="share-table" checked={!!sh.tableVersion} onChange={e => sharePack(p, true, e.target.checked)}/> Table version</label>}
+                      {stale && <button className="pp-chip on" data-testid="share-refresh" style={{marginLeft: 8}} title="Your copy changed (a patch, or a new upload) since you shared it" onClick={() => sharePack(p, true, !!sh.tableVersion)}>Share the update</button>}
+                    </div>; })}
+                <div className="buff-note" style={{margin: '4px 0 0'}}>Players in this session can install what you tick into their own Character Builder. Tick Table version to override: your version is used at this table in place of the players' own copies (its stat blocks and rules). Characters already made keep what they have.</div>
               </div>); })()}
             {isDM && leftTab === 'dm' && <div className="manual-roll"><span className="label">Trackers</span><button className="btn btn-primary btn-sm btn-full" data-testid="trackers-open" onClick={() => setTrackPage('open')}>Open the Trackers page</button><div className="buff-note" style={{margin: '4px 0 0'}}>Time, calendar, weather, world trackers and timers, and every creature's trackers.</div></div>}
             {isDM && leftTab === 'dm' && (
@@ -7893,7 +7935,7 @@ function App() {
                 style={{width:'100%',background:'#0F1923',border:'1px solid #3d5166',color:'var(--parchment)',padding:'7px 10px',borderRadius:4,fontFamily:"'Crimson Text', serif",fontSize:'0.95rem'}}/>
               <div className="roster-filters" data-testid="roster-init">
                 <span>Initiative for each one added:</span>
-                {[['roll', 'Roll it'], ['avg', 'Use the average (10 + Dex)'], ['type', 'Type it']].map(([k, t]) => <label key={k} className="rule-label" style={{margin: 0}}><input type="radio" name="roster-init" data-testid={`roster-init-${k}`} checked={rosterInit.mode === k} onChange={() => setRosterInit({...rosterInit, mode: k})}/> {t}</label>)}
+                {[['roll', 'Roll it'], ['avg', 'Use the average (10 + its Initiative)'], ['type', 'Type it']].map(([k, t]) => <label key={k} className="rule-label" style={{margin: 0}}><input type="radio" name="roster-init" data-testid={`roster-init-${k}`} checked={rosterInit.mode === k} onChange={() => setRosterInit({...rosterInit, mode: k})}/> {t}</label>)}
                 {rosterInit.mode === 'type' && <input type="number" aria-label="Initiative to give" data-testid="roster-init-val" style={{width: 70}} value={rosterInit.val} onChange={e => setRosterInitRaw({...rosterInit, val: e.target.value})}/>}
               </div>
               <div className="roster-filters" data-testid="roster-filters">
@@ -7925,12 +7967,16 @@ function App() {
                   </div>}
                   {rosterOpen===m.n && (
                     <div className="roster-detail">
+                      <div>{m.t}{m.al ? `, ${m.al}` : ''} · Initiative {signed(monInit(m))}{m.xp ? ` · XP ${m.xp}` : ''}</div>
                       <div>{ABILITY_KEYS.map(([k],i)=>`${k.toUpperCase()} ${m.s[i]} (${modStr(m.s[i])})`).join(' · ')}</div>
                       {m.sp && <p><strong>Speed.</strong> {m.sp}</p>}
+                      {m.gr && <p><strong>Gear.</strong> {m.gr}</p>}
+                      {m.lg && <p><strong>Languages.</strong> {m.lg}</p>}
                       {(m.tr||[]).map((t,i)=><p key={'t'+i}><strong>{t[0]}.</strong> {t[1]}</p>)}
                       {(m.a||[]).map((a,i)=><p key={'a'+i}><strong>{a.n}.</strong> {a.d}</p>)}
                       {(m.ba||[]).map((t,i)=><p key={'b'+i}><strong>{t[0]} (Bonus Action).</strong> {t[1]}</p>)}
                       {(m.re||[]).map((t,i)=><p key={'r'+i}><strong>{t[0]} (Reaction).</strong> {t[1]}</p>)}
+                      {m.lu && (m.la||[]).length > 0 && <p><strong>Legendary Action Uses.</strong> {m.lu}. Immediately after another creature's turn, it can expend a use to take one of these actions, and it regains all uses at the start of its turn.</p>}
                       {(m.la||[]).map((t,i)=><p key={'l'+i}><strong>{t[0]} (Legendary Action).</strong> {t[1]}</p>)}
                     </div>
                   )}
@@ -7939,7 +7985,7 @@ function App() {
               {rosterMatches.length > 80 && <div className="empty-state">Showing 80 of {rosterMatches.length}. Type to narrow it down.</div>}
             </div>
             <div className="srd-note">
-              Stat blocks from the System Reference Document 5.2.1 by Wizards of the Coast LLC, licensed under <a href="https://creativecommons.org/licenses/by/4.0/legalcode" target="_blank" rel="noopener">CC BY 4.0</a>. Adding a monster rolls its Initiative with its Dexterity modifier.
+              Stat blocks from the System Reference Document 5.2.1 by Wizards of the Coast LLC, licensed under <a href="https://creativecommons.org/licenses/by/4.0/legalcode" target="_blank" rel="noopener">CC BY 4.0</a>. Adding a monster rolls its Initiative with the Initiative modifier on its stat block.
             </div>
             <div className="modal-footer">
               <button className="btn btn-ghost" onClick={()=>setShowRoster(false)}>Done</button>
@@ -8078,7 +8124,7 @@ function App() {
   );
 }
 
-ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+FB_READY.then(() => ReactDOM.createRoot(document.getElementById('root')).render(<App/>)); // signed in first, so the session rules let this screen in
 </script>
 </body>
 </html>

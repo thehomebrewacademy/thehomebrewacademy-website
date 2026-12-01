@@ -13,6 +13,8 @@
   <script src="items.js"></script>
   <script src="equipment.js"></script>
   <script src="monsters.js"></script>
+  <script src="packs.js"></script>
+  <script src="tutorial.js" defer></script>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -25,6 +27,56 @@
 </head>
 <body>
   <div id="root"></div>
+  <script type="text/plain" id="patch-prompt">
+THE HOMEBREW ACADEMY: CONTENT PACK PATCH GUIDE (format version 1)
+
+Give this whole file to an AI assistant. It tells the assistant how to write a patch: a small file that fixes or changes some entries of a Content Pack that is already installed, without rebuilding the whole pack. The Content Pack prompt is at the end of this file, so the assistant knows the format every entry must follow.
+
+=====================================================================
+INSTRUCTIONS FOR THE AI ASSISTANT
+=====================================================================
+
+You are writing a patch for a Content Pack used by The Homebrew Academy Character Builder and Combat Resolver. Do not rebuild the pack. Change only what the user asks to change.
+
+STEP 1. Ask the user for all of these before you write anything:
+  a. The exact name of the pack to patch, as it shows under Installed Packs in the Character Builder.
+  b. The pack file itself (the .json they uploaded), or at least the entries that are wrong, copied from it.
+  c. For each problem: which entry it is (its section and name), what it does now in the app, and what it should do.
+  d. The original rules text for each of those entries (from the homebrew document or the book), so the fix matches the source.
+  Ask one short question at a time if something is missing. Do not guess at rules text you were not given.
+
+STEP 2. For each entry that needs fixing, write the WHOLE corrected entry in the Content Pack format described at the end of this file. A patch replaces an entry completely, so copy every field that was right and fix only what was wrong. Follow every rule of the Content Pack prompt (the feature tests, the field names, the consistency rules), exactly as if you were writing that entry for a new pack.
+
+STEP 3. Give back ONE file in this shape and nothing else:
+
+{
+  "format": "homebrew-academy-patch",
+  "version": 1,
+  "patches": "<the pack name from step 1a, exactly>",
+  "name": "<a short name for this patch, e.g. Fix Shield Bash damage>",
+  "notes": "<one or two sentences: what was wrong and what this patch changes>",
+  "replace": {
+    "<section>": <entries, in the same shape that section has in a Content Pack>
+  },
+  "remove": {
+    "<section>": ["<exact name of an entry to delete>"]
+  }
+}
+
+Rules for the patch:
+  - Sections are the same as in a Content Pack: "classes", "subclasses", "species", "backgrounds" and "feats" are objects keyed by name; "spells", "items", "abilities", "monsters", "rules" and "slotTypes" are lists of entries that each have a "name".
+  - An entry in "replace" whose name matches an entry in the pack replaces it completely. An entry whose name matches nothing is added as new.
+  - Names are matched without regard to capital letters, but otherwise must be exact. To rename an entry, put the old name in "remove" and the renamed entry in "replace".
+  - Leave out every entry that does not change. Leave out "replace" or "remove" if it would be empty.
+  - Remember that an option and the abilities that make it work are separate entries: a feat or a subclass feature that does something has its working parts in "abilities". If the fix is to how something works, the "abilities" entry is usually the one to replace.
+  - Output valid JSON only, in one code block, so the user can save it as a .json file and upload it with Upload Patch on the Content Packs tab.
+
+STEP 4. After the file, tell the user in plain words what the patch changes, entry by entry.
+
+=====================================================================
+THE CONTENT PACK PROMPT (the format every entry must follow)
+=====================================================================
+  </script>
   <script type="text/plain" id="pack-prompt">
 THE HOMEBREW ACADEMY: CONTENT PACK PROMPT (format version 1)
 
@@ -2058,12 +2110,15 @@ const INSTALLED_PACKS = [];
 function ContentSwitch({ colors, fontDisplay }) {
   const [open, setOpen] = useState(false);
   const [sw, setSw] = useState(() => batchSwitches());
-  const boxRef = useRef(null), start = useRef(JSON.stringify(batchSwitches()));
+  const groupsOff = () => Array.from(new Set(storedPacks().filter(p => p.off).map(p => window.HBA_PACKS.groupOf(p)))).sort();
+  const [offs, setOffs] = useState(groupsOff); // packs switched off one by one (a pack split into parts counts as one)
+  const boxRef = useRef(null), start = useRef(JSON.stringify(batchSwitches()) + JSON.stringify(groupsOff()));
   const names = batchNames();
   const isOn = (n) => sw[n] !== false;
   const close = () => { // the list closes when you click anywhere else; changes take effect then
     setOpen(false);
-    if (JSON.stringify(sw) !== start.current) { try { window.localStorage.setItem(BATCHES_KEY, JSON.stringify(sw)); } catch (e) {} window.location.reload(); }
+    if (JSON.stringify(sw) + JSON.stringify(offs.slice().sort()) !== start.current) { try { window.localStorage.setItem(BATCHES_KEY, JSON.stringify(sw)); } catch (e) {}
+      storePacks(storedPacks().map(p => { const q = { ...p }; if (offs.includes(window.HBA_PACKS.groupOf(p))) q.off = true; else delete q.off; return q; })); window.location.reload(); }
   };
   useEffect(() => {
     if (!open) return;
@@ -2071,7 +2126,8 @@ function ContentSwitch({ colors, fontDisplay }) {
     document.addEventListener("mousedown", away);
     return () => document.removeEventListener("mousedown", away);
   });
-  const all = (v) => { const o = {}; names.forEach(n => { if (!v) o[n] = false; }); setSw(o); };
+  const all = (v) => { const o = {}; names.forEach(n => { if (!v) o[n] = false; }); setSw(o); if (v) setOffs([]); };
+  const groupsIn = (n) => Array.from(new Set(storedPacks().filter(p => batchOf(p) === n).map(p => window.HBA_PACKS.groupOf(p))));
   const count = (n) => storedPacks().filter(p => batchOf(p) === n).length;
   return (
     <span ref={boxRef} style={{ position: "relative" }}>
@@ -2088,11 +2144,72 @@ function ContentSwitch({ colors, fontDisplay }) {
               <span style={{ flex: 1 }}>{n}</span>
               <span style={{ fontSize: 12, opacity: 0.7 }}>{count(n)} {count(n) === 1 ? "pack" : "packs"}</span>
             </label>
-          ))}
-          <div style={{ fontSize: 11, opacity: 0.7, marginTop: 8 }}>Click anywhere else to close. Changes take effect when it closes. Add content on the Content Packs tab.</div>
+          )).map((row, i) => [row, ...groupsIn(names[i]).map(g => (
+            <label key={names[i] + "/" + g} style={{ display: "flex", alignItems: "center", gap: 8, padding: "2px 0 2px 24px", cursor: "pointer", fontSize: 13, opacity: isOn(names[i]) ? 1 : 0.5 }}>
+              <input type="checkbox" data-testid={`content-pack-${g}`} checked={!offs.includes(g)} onChange={e => setOffs(e.target.checked ? offs.filter(x => x !== g) : [...offs, g])} />
+              <span style={{ flex: 1 }}>{g}</span>
+            </label>))])}
+          <div style={{ fontSize: 11, opacity: 0.7, marginTop: 8 }}>Switch a whole batch or one pack. Click anywhere else to close. Changes take effect when it closes. Add content on the Content Packs tab.</div>
         </div>
       )}
     </span>
+  );
+}
+
+// Write a patch by hand: pick an entry of the pack, change it, and save the change as a patch
+function PatchWriter({ group, parts, colors, fontDisplay, onSave }) {
+  const P = window.HBA_PACKS, isObj = (k) => P.OBJ_KEYS.includes(k);
+  const entries = (k) => { const out = []; parts.forEach((p) => { if (isObj(k)) Object.keys(pObj(p[k])).forEach((n) => out.push([n, p[k][n]])); else pArr(p[k]).forEach((x) => out.push([P.entryName(x), x])); }); return out.filter((e) => e[0]); };
+  const secs = P.SECTIONS.filter((k) => entries(k).length);
+  const [sec, setSec] = useState(secs[0] || "spells");
+  const [pick, setPick] = useState("");
+  const [mode, setMode] = useState("change"); // change, remove or add
+  const [text, setText] = useState("");
+  const [newName, setNewName] = useState("");
+  const [pname, setPname] = useState("");
+  const [err, setErr] = useState("");
+  const list = entries(sec);
+  const choose = (n) => { setPick(n); const e = list.find((x) => x[0] === n); setText(e ? JSON.stringify(e[1], null, 2) : ""); setErr(""); };
+  const startNew = () => { setPick(""); setText(isObj(sec) ? "{\n  \n}" : (sec === "monsters" || sec === "rules") ? '{\n  "n": ""\n}' : '{\n  "name": ""\n}'); setErr(""); };
+  const save = () => {
+    setErr("");
+    const nm = pname.trim() || (mode === "remove" ? `Remove ${pick}` : mode === "add" ? `Add ${newName.trim() || "entry"}` : `Fix ${pick}`);
+    const patch = { format: "homebrew-academy-patch", version: 1, patches: group, name: nm.slice(0, 60) };
+    if (mode === "remove") { if (!pick) { setErr("Pick the entry to remove."); return; } patch.remove = { [sec]: [pick] }; }
+    else {
+      let v; try { v = JSON.parse(text); } catch (e) { setErr("That is not valid JSON. Check for a missing comma, quote or bracket."); return; }
+      if (!v || typeof v !== "object" || Array.isArray(v)) { setErr("The entry must be one { ... } object."); return; }
+      const key = mode === "add" ? (isObj(sec) ? newName.trim() : P.entryName(v)) : pick;
+      if (!key) { setErr(mode === "add" && isObj(sec) ? "Name the new entry." : mode === "add" ? 'Give the entry a "name" (or "n").' : "Pick the entry to change."); return; }
+      if (!isObj(sec) && mode === "change" && P.entryName(v) && P.entryName(v).toLowerCase() !== pick.toLowerCase()) { patch.remove = { [sec]: [pick] }; } // renamed
+      patch.replace = { [sec]: isObj(sec) ? { [key]: v } : [v] };
+    }
+    onSave(patch);
+  };
+  const box = { border: `1px solid ${colors.brass}55`, borderRadius: 8, padding: 10, margin: "8px 0 4px 28px", background: "rgba(0,0,0,0.15)" };
+  const small = { background: "transparent", color: colors.brassLight, border: `1px solid ${colors.brass}`, borderRadius: 6, padding: "4px 10px", fontSize: 12, cursor: "pointer" };
+  return (
+    <div style={box} data-testid="patch-writer">
+      <div style={{ fontSize: 13, marginBottom: 8 }}>Write a patch for <strong>{group}</strong>. It is saved beside the pack, so the pack itself is not changed and you can undo it.</div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 8 }}>
+        <select aria-label="Patch section" value={sec} onChange={(e) => { setSec(e.target.value); setPick(""); setText(""); }} style={{ ...fieldStyle(colors), width: 150 }}>
+          {P.SECTIONS.map((k) => <option key={k} value={k}>{k}</option>)}
+        </select>
+        {["change", "remove", "add"].map((m) => <label key={m} style={{ fontSize: 13, cursor: "pointer" }}><input type="radio" name={"pm-" + group} checked={mode === m} onChange={() => { setMode(m); if (m === "add") startNew(); else setText(""); }} /> {m === "change" ? "Change an entry" : m === "remove" ? "Remove an entry" : "Add a new entry"}</label>)}
+      </div>
+      {mode !== "add" && <select aria-label="Entry" data-testid="patch-entry" value={pick} onChange={(e) => choose(e.target.value)} style={{ ...fieldStyle(colors), width: "100%", marginBottom: 8 }}>
+        <option value="">{list.length ? "Pick the entry..." : "This pack has nothing in this section"}</option>
+        {list.map((e) => <option key={e[0]} value={e[0]}>{e[0]}</option>)}
+      </select>}
+      {mode === "add" && isObj(sec) && <input aria-label="New entry name" placeholder="Name of the new entry" value={newName} onChange={(e) => setNewName(e.target.value)} style={{ ...fieldStyle(colors), width: "100%", marginBottom: 8 }} />}
+      {mode !== "remove" && (mode === "add" || pick) && <textarea aria-label="Entry JSON" data-testid="patch-text" value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} style={{ ...fieldStyle(colors), width: "100%", minHeight: 220, fontFamily: "monospace", fontSize: 12 }} />}
+      {mode !== "remove" && <div style={{ fontSize: 11, opacity: 0.7, margin: "4px 0 8px" }}>The entry is in the same format as in the pack (see the Content Pack prompt). Saving replaces the whole entry with what is in the box.</div>}
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <input aria-label="Patch name" data-testid="patch-name" placeholder="Name this patch (optional)" value={pname} onChange={(e) => setPname(e.target.value)} style={{ ...fieldStyle(colors), width: 260 }} />
+        <button style={{ ...small, background: colors.brass, color: colors.ink, fontWeight: 700 }} data-testid="patch-save" onClick={save}>Save Patch</button>
+        {err && <span style={{ color: "#ff8a80", fontSize: 13 }}>{err}</span>}
+      </div>
+    </div>
   );
 }
 
@@ -2100,16 +2217,20 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
   const inputRef = useRef(null);
   const [batchPick, setBatchPick] = useState("Homebrew");
   const [batchNew, setBatchNew] = useState("");
+  const [addOn, setAddOn] = useState(true); // a new upload is switched on, unless this is unticked
+  const [writing, setWriting] = useState(""); // the pack a patch is being written for
+  const patchRef = useRef(null);
   const batch = batchPick === "__new__" ? batchNew.trim().slice(0, 40) : batchPick;
   const [report] = useState(() => { try { const r = JSON.parse(window.sessionStorage.getItem("hba-pack-report") || "null"); window.sessionStorage.removeItem("hba-pack-report"); return r; } catch (e) { return null; } });
   const btn = { background: colors.brass, color: colors.ink, border: "none", borderRadius: 6, padding: "9px 16px", fontFamily: fontDisplay, fontWeight: 700, fontSize: 13, cursor: "pointer" };
   const ghost = { ...btn, background: "transparent", color: colors.brassLight, border: `1px solid ${colors.brass}` };
   const reloadHere = () => { try { window.sessionStorage.setItem("hba-tab", "packs"); } catch (e) {} window.location.reload(); };
-  const downloadPrompt = () => {
-    const el = document.getElementById("pack-prompt");
-    const blob = new Blob([(el ? el.textContent : "").trim() + "\n"], { type: "text/plain" });
+  const downloadPrompt = (patch) => {
+    const el = document.getElementById("pack-prompt"), pe = document.getElementById("patch-prompt");
+    const text = (patch ? (pe ? pe.textContent : "").trim() + "\n\n" : "") + (el ? el.textContent : "").trim() + "\n";
+    const blob = new Blob([text], { type: "text/plain" });
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob); a.download = "homebrew-academy-content-pack-prompt.txt";
+    a.href = URL.createObjectURL(blob); a.download = patch ? "homebrew-academy-patch-guide.txt" : "homebrew-academy-content-pack-prompt.txt";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   };
@@ -2122,16 +2243,49 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
       try { raw = JSON.parse(t.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "")); }
       catch (err) { alert("That file is not valid JSON, so it could not be read. Ask your AI to check it for a missing comma or bracket."); return; }
       const results = splitPack(raw).map(checkPack).filter((r) => r.pack && Object.values(r.counts).some(Boolean));
+      if (raw && raw.format === "homebrew-academy-patch") { savePatch(raw); return; }
       if (!results.length) { alert(checkPack(raw).errors.join("\n")); return; }
       const names = results.map((r) => r.pack.name), group = results[0].pack.group;
       const list = storedPacks().filter((p) => !names.some((n) => sameName(p && p.name, n)) && !(group && p && p.group === group));
-      results.forEach((r) => { r.pack.batch = batch || "Homebrew"; });
+      const kept = storedPacks().find((p) => names.some((n) => sameName(p && p.name, n)) || (group && p && p.group === group)); // a pack uploaded again keeps its patches
+      results.forEach((r) => { r.pack.batch = batch || "Homebrew"; if (!addOn) r.pack.off = true; if (kept && window.HBA_PACKS.patchesOf(kept).length) r.pack.patches = window.HBA_PACKS.patchesOf(kept); });
       if (!storePacks([...list, ...results.map((r) => r.pack)])) { alert("There is no room left on this computer for this pack. Remove packs you no longer use, then try again."); return; }
       const counts = {}; results.forEach((r) => Object.keys(r.counts).forEach((k) => { counts[k] = (counts[k] || 0) + (r.counts[k] || 0); }));
-      try { window.sessionStorage.setItem("hba-pack-report", JSON.stringify({ name: group || results[0].pack.name, parts: results.length, batch: results[0].pack.batch, counts, errors: results.flatMap((r) => r.errors), warnings: results.flatMap((r) => r.warnings) })); } catch (err) {}
+      try { window.sessionStorage.setItem("hba-pack-report", JSON.stringify({ name: group || results[0].pack.name, parts: results.length, batch: results[0].pack.batch, off: !addOn, kept: kept ? window.HBA_PACKS.patchesOf(kept).length : 0, counts, errors: results.flatMap((r) => r.errors), warnings: results.flatMap((r) => r.warnings) })); } catch (err) {}
       reloadHere();
     }).catch(() => alert("Could not read that file."));
   };
+  // A patch changes entries of a pack already installed. It is kept beside the pack, so it can be switched off or removed later.
+  const savePatch = (raw0) => {
+    const P = window.HBA_PACKS, parts = storedPacks().filter((p) => P.patchFits(raw0, p));
+    // Installed packs keep stat blocks and rules in the form the Combat Resolver reads, so a patch written in the pack format is turned into it
+    const raw = JSON.parse(JSON.stringify(raw0)), rp = pObj(raw.replace), conv = [];
+    if (Array.isArray(rp.monsters)) rp.monsters = rp.monsters.map((m) => { if (m && m.n && Array.isArray(m.s)) return m; const r = checkPack({ format: "homebrew-academy-content", name: "patch", monsters: [m] }); conv.push(...r.errors.filter((x) => !/^Nothing usable/.test(x))); return ((r.pack && r.pack.monsters) || [])[0]; }).filter(Boolean);
+    if (Array.isArray(rp.rules)) rp.rules = rp.rules.map((x) => { if (x && x.n && x.t) return x; const r = checkPack({ format: "homebrew-academy-content", name: "patch", rules: [x] }); conv.push(...r.errors.filter((y) => !/^Nothing usable/.test(y))); return ((r.pack && r.pack.rules) || [])[0]; }).filter(Boolean);
+    if (raw.replace) raw.replace = rp;
+    if (!parts.length) { const have = Array.from(new Set(storedPacks().map(P.groupOf))); alert(`This patch is for "${pStr(raw.patches, 60) || "(no pack named)"}", which is not installed here.${have.length ? `\n\nInstalled packs: ${have.join(", ")}.\nThe "patches" line of the file must match one of these names.` : ""}`); return false; }
+    const g = P.groupOf(parts[0]), name = pStr(raw.name, 60).trim() || "Unnamed patch";
+    const trial = P.effective(storedPacks().filter((p) => sameName(P.groupOf(p), g))), before = new Set(trial.flatMap((p) => checkPack(p).errors)), log = P.applyPatch(trial, raw);
+    if (!log.replaced.length && !log.added.length && !log.removed.length) { alert(`The patch "${name}" changes nothing in ${g}.${log.missing.length ? ` These were not found: ${log.missing.join(", ")}.` : ""}`); return false; }
+    const errors = [...conv, ...trial.flatMap((p) => checkPack(p).errors).filter((x) => !before.has(x))]; // only what the patch itself breaks
+    const old = P.patchesOf(parts[0]), entry = { id: Date.now().toString(36), name, notes: pStr(raw.notes, 400), added: (d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)(new Date()), data: raw };
+    const list = [...old.filter((x) => !sameName(x.name, name)), entry];
+    if (!storePacks(storedPacks().map((p) => sameName(P.groupOf(p), g) ? { ...p, patches: list } : p))) { alert("There is no room left on this computer for this patch."); return false; }
+    try { window.sessionStorage.setItem("hba-pack-report", JSON.stringify({ patch: true, name, pack: g, replacedOld: old.some((x) => sameName(x.name, name)), log, errors })); } catch (err) {}
+    reloadHere(); return true;
+  };
+  const onPatchPick = (e) => {
+    const file = e.target.files && e.target.files[0]; e.target.value = ""; if (!file) return;
+    file.text().then((t) => {
+      let raw; try { raw = JSON.parse(t.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "")); } catch (err) { alert("That file is not valid JSON, so it could not be read. Ask your AI to check it for a missing comma or bracket."); return; }
+      if (!raw || raw.format !== "homebrew-academy-patch") { alert('This is not a patch file. A patch starts with "format": "homebrew-academy-patch". To add a whole pack, use Upload Content Pack.'); return; }
+      savePatch(raw);
+    }).catch(() => alert("Could not read that file."));
+  };
+  const groupWith = (g, fn) => { if (storePacks(storedPacks().map((p) => sameName(window.HBA_PACKS.groupOf(p), g) ? fn({ ...p }) : p))) reloadHere(); };
+  const switchPack = (g, on) => groupWith(g, (p) => { if (on) delete p.off; else p.off = true; return p; });
+  const switchPatch = (g, id, on) => groupWith(g, (p) => ({ ...p, patches: window.HBA_PACKS.patchesOf(p).map((x) => x.id !== id ? x : (() => { const y = { ...x }; if (on) delete y.off; else y.off = true; return y; })()) }));
+  const dropPatch = (g, x) => { if (window.confirm(`Remove the patch "${x.name}"? ${g} goes back to how it was without it.`)) groupWith(g, (p) => ({ ...p, patches: window.HBA_PACKS.patchesOf(p).filter((y) => y.id !== x.id) })); };
   const removePack = (name) => {
     const group = (storedPacks().find((p) => p && sameName(p.name, name)) || {}).group, parts = group ? storedPacks().filter((p) => p && p.group === group).length : 1;
     if (!window.confirm(`Remove the pack "${parts > 1 ? group : name}"${parts > 1 ? ` (all ${parts} parts)` : ""}? Its options disappear from the builder. A character that uses them goes back to a built-in option.`)) return;
@@ -2164,33 +2318,75 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
           <span style={{ fontSize: 12, opacity: 0.7 }}>A batch is a named group you can switch on and off with Enable / Disable Content.</span>
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <button style={btn} onClick={downloadPrompt}>Download AI Prompt</button>
+          <button style={btn} onClick={() => downloadPrompt(false)}>Download AI Prompt</button>
           <button style={{ ...ghost, opacity: batch ? 1 : 0.45 }} disabled={!batch} title={batch ? "" : "Name the new batch first"} onClick={() => inputRef.current && inputRef.current.click()}>Upload Content Pack</button>
           <input ref={inputRef} type="file" accept=".json,.txt,application/json,text/plain" style={{ display: "none" }} onChange={onPick} data-testid="pack-input" />
+          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, cursor: "pointer" }}><input type="checkbox" data-testid="pack-add-on" checked={addOn} onChange={e => setAddOn(e.target.checked)} /> Switch it on when it is added</label>
         </div>
       </Section>
-      {report && (
+      <Section title="Fix a Pack with a Patch" colors={colors} fontDisplay={fontDisplay}>
+        <div style={{ fontSize: 14, lineHeight: 1.5, marginBottom: 12 }}>
+          If the AI got something wrong in a pack, you do not have to rebuild the whole pack. A patch replaces, adds or removes only the entries it names, and you can switch it off or remove it later to undo it.
+          <ol style={{ margin: "8px 0 0 20px" }}>
+            <li>Download the patch guide and give it to your AI, with the pack file and what is wrong: what the entry does now and what it should do.</li>
+            <li>The AI gives you back a patch file. Save it as a .json file and upload it here.</li>
+            <li>Or write the patch yourself: open Write a Patch on the pack below.</li>
+          </ol>
+        </div>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <button style={btn} data-testid="patch-guide" onClick={() => downloadPrompt(true)}>Download AI Patch Guide</button>
+          <button style={ghost} data-testid="patch-upload" onClick={() => patchRef.current && patchRef.current.click()}>Upload Patch</button>
+          <input ref={patchRef} type="file" accept=".json,.txt,application/json,text/plain" style={{ display: "none" }} onChange={onPatchPick} data-testid="patch-input" />
+        </div>
+      </Section>
+      {report && report.patch && (
+        <Section title={`Patch ${report.replacedOld ? "updated" : "added"}: ${report.name} (on ${report.pack})`} colors={colors} fontDisplay={fontDisplay}>
+          <div style={{ fontSize: 14, marginBottom: 6 }} data-testid="patch-report">
+            {report.log.replaced.length > 0 && <div><strong>Changed:</strong> {report.log.replaced.join(", ")}</div>}
+            {report.log.added.length > 0 && <div><strong>Added:</strong> {report.log.added.join(", ")}</div>}
+            {report.log.removed.length > 0 && <div><strong>Removed:</strong> {report.log.removed.join(", ")}</div>}
+            {report.log.missing.length > 0 && <div style={{ color: "#ff8a80" }}><strong>Not found, so not removed:</strong> {report.log.missing.join(", ")}</div>}
+          </div>
+          {report.errors.length > 0 && <div style={{ fontSize: 13, color: "#ff8a80" }}><strong>With the patch, these entries are skipped:</strong><ul style={{ marginLeft: 20 }}>{report.errors.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
+        </Section>
+      )}
+      {report && !report.patch && (
         <Section title={`Added: ${report.name}${report.parts > 1 ? `, split into ${report.parts} parts` : ""}${report.batch ? ` (in ${report.batch})` : ""}`} colors={colors} fontDisplay={fontDisplay}>
-          <div style={{ fontSize: 14, marginBottom: 6 }} data-testid="pack-report">Loaded {countText(report.counts)}.</div>
+          <div style={{ fontSize: 14, marginBottom: 6 }} data-testid="pack-report">Loaded {countText(report.counts)}.{report.off ? " It is switched off: switch it on below or with Enable / Disable Content." : ""}{report.kept ? ` Its ${report.kept} ${report.kept === 1 ? "patch was" : "patches were"} kept and applied.` : ""}</div>
           {report.errors.length > 0 && <div style={{ fontSize: 13, color: "#ff8a80", marginBottom: 6 }}><strong>Skipped:</strong><ul style={{ marginLeft: 20 }}>{report.errors.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
           {report.warnings.length > 0 && <div style={{ fontSize: 13, opacity: 0.85 }}><strong>Worth checking:</strong><ul style={{ marginLeft: 20 }}>{report.warnings.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
         </Section>
       )}
       <Section title="Installed Packs" colors={colors} fontDisplay={fontDisplay}>
-        <div style={{ fontSize: 12, opacity: 0.7, marginBottom: 8 }}>Packs are kept on this computer only. Switch batches on and off with Enable / Disable Content at the top of the page.</div>
+        <div style={{ fontSize: 12, opacity: 0.7, marginBottom: 8 }}>Packs are kept on this computer only. Tick a pack to switch it on or off, or switch a whole batch with Enable / Disable Content at the top of the page.</div>
         {batchNames().map(bn => {
           const packs = storedPacks().filter(p => batchOf(p) === bn), on = batchOn(bn);
           return (
             <div key={bn} data-testid={`batch-${bn}`} style={{ border: `1px solid ${colors.brass}33`, borderRadius: 8, padding: "8px 12px", marginBottom: 8, opacity: on ? 1 : 0.6 }}>
               <div style={{ fontFamily: fontDisplay, fontWeight: 700, color: colors.brassLight }}>{bn} <span style={{ fontSize: 12, fontWeight: 400, opacity: 0.8 }}>{on ? "on" : "off"} · {packs.length} {packs.length === 1 ? "pack" : "packs"}</span></div>
               {packs.length === 0 && <div style={{ fontSize: 13, opacity: 0.7 }}>Empty. Upload a pack into it above.</div>}
-              {packs.map((p) => { const inst = INSTALLED_PACKS.find(x => sameName(x.name, p.name)); return (
-                <div key={p.name} style={{ display: "flex", alignItems: "center", gap: 12, padding: "6px 0", borderTop: `1px solid ${colors.brass}22` }}>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 14 }}>{p.name}{p.author ? ` by ${p.author}` : ""}</div>
-                    <div style={{ fontSize: 12, opacity: 0.75 }}>{inst ? countText(inst.counts) : "switched off"} · <span data-testid="pack-code" title="Two people whose packs show the same check code have the same content">check code {packCode(p)}</span></div>
+              {Array.from(new Set(packs.map(p => window.HBA_PACKS.groupOf(p)))).map((g) => { const parts = packs.filter(p => window.HBA_PACKS.groupOf(p) === g), p = parts[0], pOn = !p.off;
+                const insts = INSTALLED_PACKS.filter(x => parts.some(q => sameName(q.name, x.name))), counts = {}; insts.forEach(x => Object.keys(x.counts).forEach(k => { counts[k] = (counts[k] || 0) + (x.counts[k] || 0); }));
+                const eff = window.HBA_PACKS.effective(parts), pats = window.HBA_PACKS.patchesOf(p); return (
+                <div key={g} data-testid="pack-row" style={{ padding: "6px 0", borderTop: `1px solid ${colors.brass}22` }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                    <label title={pOn ? "Switch this pack off" : "Switch this pack on"} style={{ cursor: "pointer" }}><input type="checkbox" data-testid="pack-on" checked={pOn} onChange={e => switchPack(g, e.target.checked)} /></label>
+                    <div style={{ flex: 1, opacity: pOn ? 1 : 0.6 }}>
+                      <div style={{ fontSize: 14 }}>{g}{p.author ? ` by ${p.author}` : ""}{parts.length > 1 ? <span style={{ fontSize: 12, opacity: 0.7 }}> ({parts.length} parts)</span> : null}</div>
+                      <div style={{ fontSize: 12, opacity: 0.75 }}>{!pOn ? "switched off" : insts.length ? countText(counts) : "switched off with its batch"} · <span data-testid="pack-code" title="Two people whose packs show the same check code have the same content, patches included">check code {eff.map(packCode).join(" ")}</span></div>
+                    </div>
+                    <button style={{ ...ghost, padding: "5px 12px", fontSize: 12 }} data-testid="patch-write" onClick={() => setWriting(writing === g ? "" : g)}>{writing === g ? "Close" : "Write a Patch"}</button>
+                    <button style={{ ...ghost, padding: "5px 12px", fontSize: 12 }} onClick={() => removePack(p.name)}>Remove</button>
                   </div>
-                  <button style={{ ...ghost, padding: "5px 12px", fontSize: 12 }} onClick={() => removePack(p.name)}>Remove</button>
+                  {pats.length > 0 && <div style={{ margin: "6px 0 0 28px" }} data-testid="patch-list">
+                    {pats.map(x => (
+                      <div key={x.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, padding: "2px 0", opacity: x.off ? 0.55 : 1 }} data-testid="patch-row">
+                        <input type="checkbox" data-testid="patch-on" checked={!x.off} title={x.off ? "Switch this patch on" : "Switch this patch off"} onChange={e => switchPatch(g, x.id, e.target.checked)} />
+                        <span style={{ flex: 1 }}><strong>Patch: {x.name}</strong>{x.added ? <span style={{ opacity: 0.7 }}> · {x.added}</span> : null}{x.notes ? <span style={{ opacity: 0.8 }}> · {x.notes}</span> : null}</span>
+                        <button style={{ ...ghost, padding: "2px 10px", fontSize: 11 }} onClick={() => dropPatch(g, x)}>Remove</button>
+                      </div>))}
+                  </div>}
+                  {writing === g && <PatchWriter group={g} parts={eff} colors={colors} fontDisplay={fontDisplay} onSave={savePatch} />}
                 </div>); })}
             </div>);
         })}
@@ -3726,6 +3922,7 @@ function CharacterSheet() {
           <button
             key={key}
             className="tab-btn"
+            data-tut={"tab-" + key}
             onClick={() => setTab(key)}
             style={{
               background: tab === key ? colors.brass : "transparent",
@@ -6085,7 +6282,7 @@ function MundaneItemsTab({ mundaneSearch, setMundaneSearch, mundaneTypeFilter, s
 
 
 // Merge installed Content Packs into the lists before the first render.
-storedPacks().filter((raw) => batchOn(batchOf(raw))).forEach((raw) => { const r = checkPack(raw); if (r.pack) { mergePack(r.pack); INSTALLED_PACKS.push({ name: r.pack.name, author: r.pack.author, counts: r.counts }); } });
+window.HBA_PACKS.active().forEach((raw) => { const r = checkPack(raw); if (r.pack) { mergePack(r.pack); INSTALLED_PACKS.push({ name: r.pack.name, author: r.pack.author, counts: r.counts }); } });
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(<CharacterSheet />);
