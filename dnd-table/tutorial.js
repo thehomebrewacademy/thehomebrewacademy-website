@@ -1,3 +1,4 @@
+// Copyright (c) 2025-2026 The Homebrew Academy. All rights reserved. See COPYRIGHT.md. SRD 5.2.1 content is CC BY 4.0.
 // The Proving Grounds tutorial: a short tour of the Character Builder and the Combat Resolver, then tips the first
 // time things happen at the table. Once the tour is done and every tip has been shown (or the player says stop),
 // it stops for good. It can be started again with Tutorial at the top of the Proving Grounds.

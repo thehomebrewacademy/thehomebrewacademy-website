@@ -1,3 +1,4 @@
+// Copyright (c) 2025-2026 The Homebrew Academy. All rights reserved. See COPYRIGHT.md. SRD 5.2.1 content is CC BY 4.0.
 // How each built-in class feature, subclass feature and species trait works, in the same format a Content Pack uses
 // for its "abilities". The rules text itself lives in rules.js. Load this file after rules.js.
 //

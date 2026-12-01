@@ -1,3 +1,4 @@
+// Copyright (c) 2025-2026 The Homebrew Academy. All rights reserved. See COPYRIGHT.md. SRD 5.2.1 content is CC BY 4.0.
 // The Homebrew Academy: "Support the Academy" menus (Patreon and Buy Me a Coffee).
 // Click to open, click outside or press Escape to close.
 (function () {

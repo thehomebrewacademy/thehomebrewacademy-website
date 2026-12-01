@@ -1,3 +1,4 @@
+// Copyright (c) 2025-2026 The Homebrew Academy. All rights reserved. See COPYRIGHT.md. SRD 5.2.1 content is CC BY 4.0.
 // Content Packs shared by the Character Builder and the Combat Resolver: which packs are switched on, and patches.
 // A pack is kept on this computer exactly as it was uploaded. Its patches are kept with it and applied every time
 // the page loads, so a patch can be switched off or removed and the pack goes back to how it was.

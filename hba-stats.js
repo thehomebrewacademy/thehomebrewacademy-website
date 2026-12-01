@@ -1,3 +1,4 @@
+// Copyright (c) 2025-2026 The Homebrew Academy. All rights reserved. See COPYRIGHT.md. SRD 5.2.1 content is CC BY 4.0.
 // The Homebrew Academy: anonymous usage counts with GoatCounter (no cookies, no names, no codes).
 //
 // TO TURN IT ON: put your GoatCounter site code between the quotes below and upload this file.
