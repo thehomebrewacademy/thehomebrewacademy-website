@@ -247,6 +247,8 @@
     .map-long { fill: rgba(0,0,0,0.45); }
     .map-range.long { stroke-opacity: 0.55; stroke-dasharray: 3 6; }
     .map-range { fill: none; stroke: #D4A017; stroke-width: 2; stroke-dasharray: 8 6; }
+    .map-tpl { fill: rgba(212,160,23,0.22); stroke: rgba(212,160,23,0.75); stroke-width: 1; }
+    .map-board.tool-template { cursor: crosshair; }
     .map-area { fill: rgba(229,57,53,0.28); stroke: rgba(229,57,53,0.7); stroke-width: 1; }
     .map-board.aiming { cursor: crosshair; }
     .map-token.picked { box-shadow: 0 0 0 3px #ff5252, 0 0 16px #ff5252; }
@@ -2652,6 +2654,9 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
   const [skipped, setSkipped] = useState(() => { try { return JSON.parse(window.sessionStorage.getItem('hba-map-skip') || '[]'); } catch (e) { return []; } });
   const [libName, setLibName] = useState('');
   const picRef = useRef(null), libRef = useRef(null), panRef = useRef(null);
+  const [tpl, setTpl] = useState({shape: 'sphere', size: 20, width: 5}); // the measuring template being placed
+  const [tplFrom, setTplFrom] = useState(null); // where a cone or line starts
+  const [tplPut, setTplPut] = useState([]); // templates placed on this screen
   const boxRef = useRef(null), fileRef = useRef(null);
   useEffect(() => { try { window.localStorage.setItem('hba-map-zoom', String(zoom)); } catch (e) {} }, [zoom]);
   useEffect(() => { setChosen([]); setAsk(null); setHover(null); }, [pick && pick.key]);
@@ -2714,14 +2719,21 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
   const freeSpot = (c, ev) => { const [u, v] = G.toPlane(...pxOf(ev)), n = G.hex ? 1 : tokenCells(c); return {x: Math.round((u - n / 2) * 100) / 100, y: Math.round((v - n / 2) * 100) / 100}; };
   const tokenDown = (ev, c) => { if (tool !== 'move') return; /* with the hand tool, the map moves instead */ ev.stopPropagation(); ev.preventDefault(); const [px, py] = pxOf(ev);
     setDrag({id: c.id, sx: ev.clientX, sy: ev.clientY, px, py, moved: false, can: !pick && mayMove(c)}); try { boxRef.current.setPointerCapture(ev.pointerId); } catch (e) {} };
+  const tplCaster = cell => ({id: '_tpl', pos: cell, size: 'Medium', effects: []});
+  const tplCells = at => { if (!at) return []; const c = G.cellAt(...G.toPx(at[0], at[1])); if (tpl.shape === 'emanation') return c ? areaCells(G, {shape: 'emanation', size: tpl.size}, tplCaster(c), null).concat([[c.x, c.y]]) : [];
+    if (tpl.shape === 'cone' || tpl.shape === 'line') return tplFrom ? areaCells(G, {shape: tpl.shape, size: tpl.size, width: tpl.width}, tplCaster(tplFrom), at) : [];
+    return areaCells(G, {shape: tpl.shape, size: tpl.size}, null, at); };
   const boardDown = ev => { setMenu(null);
+    if (tool === 'template') { const at = G.toPlane(...pxOf(ev)), c = G.cellAt(...pxOf(ev));
+      if ((tpl.shape === 'cone' || tpl.shape === 'line') && !tplFrom) { if (c) setTplFrom(c); return; }
+      const cells = tplCells(at); if (cells.length) setTplPut(prev => [...prev, {id: Date.now(), cells, label: `${tpl.size}-foot ${tpl.shape}`}]); setTplFrom(null); return; }
     if (tool === 'pan') { const sc = boxRef.current.parentElement; panRef.current = {x: ev.clientX, y: ev.clientY, l: sc.scrollLeft, t: sc.scrollTop}; return; }
     const p = cellAt(ev);
     if (pick && pick.area && !ask) return; // placing an area: the click is handled on release
     if (!p) return;
     if (tool === 'terrain' && isDM) { const t = {...map.terrain}, k = cellKey(p.x, p.y); if (t[k]) delete t[k]; else t[k] = 1; setDrag({paint: !!t[k]}); onSetMap({...map, terrain: t}); return; }
     if (tool === 'ruler') setDrag({ruler: true, x0: p.x, y0: p.y, x: p.x, y: p.y}); };
-  const boardMove = ev => { if (panRef.current) { const sc = boxRef.current.parentElement, q = panRef.current; sc.scrollLeft = q.l - (ev.clientX - q.x); sc.scrollTop = q.t - (ev.clientY - q.y); return; }
+  const boardMove = ev => { if (tool === 'template') { setHover(G.toPlane(...pxOf(ev))); return; } if (panRef.current) { const sc = boxRef.current.parentElement, q = panRef.current; sc.scrollLeft = q.l - (ev.clientX - q.x); sc.scrollTop = q.t - (ev.clientY - q.y); return; }
     if (pick && pick.area) setHover(G.toPlane(...pxOf(ev)));
     if (!drag) return; const p = cellAt(ev);
     if (drag.paint != null) { if (!p) return; const k = cellKey(p.x, p.y); if (!!map.terrain[k] !== drag.paint) { const t = {...map.terrain}; if (drag.paint) t[k] = 1; else delete t[k]; onSetMap({...map, terrain: t}); } return; }
@@ -2787,6 +2799,7 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
           <button className={`btn btn-sm ${tool === 'move' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-move" title="Move tokens" onClick={() => setTool('move')}>{pick ? 'Pick' : 'Move tokens'}</button>
           <button className={`btn btn-sm ${tool === 'pan' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-pan" title="Drag the map around" onClick={() => setTool('pan')}>✋ Move map</button>
           <button className={`btn btn-sm ${tool === 'ruler' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-ruler" onClick={() => { setTool('ruler'); setDrag(null); }}>Measure</button>
+          <button className={`btn btn-sm ${tool === 'template' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-template" title="Lay out cones, lines, spheres and cubes to measure" onClick={() => { setTool('template'); setTplFrom(null); }}>Templates</button>
           {isDM && <button className={`btn btn-sm ${tool === 'terrain' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-terrain" title="Click or drag over squares to mark or clear Difficult Terrain" onClick={() => setTool('terrain')}>Difficult Terrain</button>}
         </span>
         <span className="map-tool-group">
@@ -2799,6 +2812,14 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
           {panels && <div className="map-pop" data-testid="map-panels-list" onMouseLeave={() => setPanels(false)}>{FLOATS.map(([k, t]) => <label key={k} className="rule-label" style={{display: 'block', margin: '2px 0'}}><input type="checkbox" data-testid={`map-panel-${k}`} checked={floatsOn[k] !== false} onChange={e => onFloats({...floatsOn, [k]: e.target.checked})}/> {t}</label>)}</div>}</span>
         {active && active.pos && combatStarted && <span className="map-move-left" data-testid="map-move-left"><strong>{active.name}</strong>: {Math.max(0, budget(active) - used(active))} of {budget(active)} ft left</span>}
       </div>
+      {tool === 'template' && <div className="map-row map-setup" data-testid="map-templates">
+        {['sphere', 'cylinder', 'cube', 'cone', 'line', 'emanation'].map(k => <button key={k} className={`btn btn-sm ${tpl.shape === k ? 'btn-primary' : 'btn-ghost'}`} data-testid={`tpl-${k}`} onClick={() => { setTpl({...tpl, shape: k}); setTplFrom(null); }}>{k[0].toUpperCase() + k.slice(1)}</button>)}
+        <label className="rule-label" style={{margin: 0}}>{tpl.shape === 'sphere' || tpl.shape === 'cylinder' ? 'Radius' : tpl.shape === 'cube' ? 'Side' : tpl.shape === 'emanation' ? 'Reach' : 'Length'} <input type="number" data-testid="tpl-size" min={5} max={500} step={5} value={tpl.size} onChange={e => setTpl({...tpl, size: Math.max(5, Math.min(500, +e.target.value || 5))})} style={{width: 60}}/> ft</label>
+        <button className="btn btn-ghost btn-sm" aria-label="Smaller" onClick={() => setTpl({...tpl, size: Math.max(5, tpl.size - 5)})}>−</button><button className="btn btn-ghost btn-sm" aria-label="Bigger" onClick={() => setTpl({...tpl, size: Math.min(500, tpl.size + 5)})}>+</button>
+        {tpl.shape === 'line' && <label className="rule-label" style={{margin: 0}}>Width <input type="number" min={5} max={60} step={5} value={tpl.width} onChange={e => setTpl({...tpl, width: Math.max(5, +e.target.value || 5)})} style={{width: 54}}/> ft</label>}
+        <span className="pp-muted">{tpl.shape === 'cone' || tpl.shape === 'line' ? (tplFrom ? 'Now click where it points.' : 'Click where it starts.') : tpl.shape === 'emanation' ? 'Click the square it spreads from.' : 'Click to place it.'}</span>
+        {tplPut.length > 0 && <button className="btn btn-ghost btn-sm" data-testid="tpl-clear" onClick={() => setTplPut([])}>Clear templates ({tplPut.length})</button>}
+      </div>}
       {isDM && setup && <div className="map-setup" data-testid="map-setup-panel">
         <div className="map-row">
           <label className="rule-label" style={{margin: 0}}>Grid <select data-testid="map-grid" value={map.grid} onChange={e => change({grid: e.target.value})}>{GRID_TYPES.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
@@ -2851,6 +2872,9 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
             {outCells.length > 0 && <path className="map-out" data-testid="map-out" d={outCells.map(([x, y]) => 'M' + G.corners(x, y).map(([a, b]) => `${a * zoom} ${b * zoom}`).join('L') + 'Z').join('')}/>}
             {[[ringR, '', 'map-ring'], [ringL, ' long', '']].filter(r => r[0] > 0).map(([r, k, t]) => G.hex ? <circle key={k || 'n'} className={'map-range' + k} data-testid={t || undefined} cx={casterMid[0] * zoom} cy={casterMid[1] * zoom} r={r}/>
               : <rect key={k || 'n'} className={'map-range' + k} data-testid={t || undefined} x={casterMid[0] * zoom - r} y={casterMid[1] * zoom - r} width={2 * r} height={2 * r} rx={6}/>)}
+            {tplPut.map(t => <path key={t.id} className="map-tpl" data-testid="map-tpl" d={t.cells.map(([x, y]) => 'M' + G.corners(x, y).map(([a, b]) => `${a * zoom} ${b * zoom}`).join('L') + 'Z').join('')}/>)}
+            {tool === 'template' && hover && (() => { const cells = tplCells(hover); return cells.length ? <path className="map-area" data-testid="map-tpl-preview" d={cells.map(([x, y]) => 'M' + G.corners(x, y).map(([a, b]) => `${a * zoom} ${b * zoom}`).join('L') + 'Z').join('')}/> : null; })()}
+            {tool === 'template' && tplFrom && <polygon className="map-ghost" points={poly(tplFrom.x, tplFrom.y)}/>}
             {shown.length > 0 && <path className="map-area" data-testid="map-area" d={shown.map(([x, y]) => 'M' + G.corners(x, y).map(([a, b]) => `${a * zoom} ${b * zoom}`).join('L') + 'Z').join('')}/>}
             {drag && drag.ruler && (() => { const a = G.center(drag.x0, drag.y0), b = G.center(drag.x, drag.y); return <line className="map-ruler" x1={a[0] * zoom} y1={a[1] * zoom} x2={b[0] * zoom} y2={b[1] * zoom}/>; })()}
             {drg && drag.cell && (G.hex ? [[drag.cell.x, drag.cell.y]] : cellsOf(G, {...drg, pos: drag.cell})).filter(([x, y]) => G.inside(x, y)).map(([x, y]) => <polygon key={x + ',' + y} className="map-ghost" points={poly(x, y)}/>)}
