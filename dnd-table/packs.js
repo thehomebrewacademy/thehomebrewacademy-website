@@ -11,6 +11,7 @@
   function clone(v) { return JSON.parse(JSON.stringify(v)); }
   function low(s) { return String(s == null ? '' : s).trim().toLowerCase(); }
   function entryName(x) { return String((x && (x.name != null ? x.name : x.n)) || '').trim(); }
+  function builtin() { return (window.HBA_ACADEMY_PACKS || []).map(clone); } // The Homebrew Academy's own content, built in
   function stored() { try { var a = JSON.parse(ls(PACKS_KEY) || '[]'); return Array.isArray(a) ? a.filter(function (p) { return p && typeof p === 'object'; }) : []; } catch (e) { return []; } }
   function switches() { try { var o = JSON.parse(ls(BATCHES_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
   function batchOf(p) { return String((p && p.batch) || '').trim().slice(0, 40) || 'Homebrew'; }
@@ -58,7 +59,7 @@
   // Every stored pack with its switched-on patches applied, as the pages should use it. The patches and the
   // on/off switch are left off the result, so two tables with the same patched content compare equal.
   function effective(list) {
-    var src = (list || stored()).map(clone), groups = {}, order = [];
+    var src = (list || stored().concat(builtin())).map(clone), groups = {}, order = [];
     src.forEach(function (p) { var g = low(groupOf(p)); if (!groups[g]) { groups[g] = []; order.push(g); } groups[g].push(p); });
     var out = [];
     order.forEach(function (g) {
@@ -72,6 +73,6 @@
   function active() { var sw = switches(); return effective().filter(function (p) { return isOn(p, sw); }); }
   function stripLocal(p) { var o = clone(p); delete o.off; delete o.batch; delete o.patches; delete o.tableVersion; return o; }
   window.HBA_PACKS = { PACKS_KEY: PACKS_KEY, BATCHES_KEY: BATCHES_KEY, SECTIONS: SECTIONS, OBJ_KEYS: OBJ_KEYS, ARR_KEYS: ARR_KEYS,
-    stored: stored, switches: switches, batchOf: batchOf, groupOf: groupOf, isOn: isOn, patchesOf: patchesOf, patchFits: patchFits,
+    stored: stored, builtin: builtin, switches: switches, batchOf: batchOf, groupOf: groupOf, isOn: isOn, patchesOf: patchesOf, patchFits: patchFits,
     applyPatch: applyPatch, effective: effective, active: active, entryName: entryName, stripLocal: stripLocal };
 })();
