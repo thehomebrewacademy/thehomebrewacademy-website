@@ -248,12 +248,12 @@
     .map-range { fill: none; stroke: #D4A017; stroke-width: 2; stroke-dasharray: 8 6; }
     .map-area { fill: rgba(229,57,53,0.28); stroke: rgba(229,57,53,0.7); stroke-width: 1; }
     .map-board.aiming { cursor: crosshair; }
-    .map-token.shape-square { border-radius: 6px; }
     .map-token.picked { box-shadow: 0 0 0 3px #ff5252, 0 0 16px #ff5252; }
     .map-token.far { opacity: 0.55; }
     .map-token.caster { outline: 2px dashed #D4A017; outline-offset: 3px; }
     .map-count { position: absolute; right: -2px; bottom: -2px; font-style: normal; font-size: 11px; background: #e53935; color: #fff; border-radius: 8px; padding: 0 4px; }
     .map-menu-grant button.on { color: var(--gold); }
+    .resolve-bar.on-map { position: fixed; left: 50%; transform: translateX(-50%); bottom: 10px; z-index: 59; width: min(760px, 70vw); border: 1px solid var(--brass); border-radius: 10px; box-shadow: 0 8px 26px rgba(0,0,0,.6); background: var(--panel); }
     .map-switch { display: flex; gap: 2px; padding: 6px 10px 0; border-bottom: 1px solid #2C3E50; background: #121a24; }
     .map-switch button { font-family: 'Cinzel', serif; font-size: 12px; letter-spacing: 1px; color: var(--text-muted); background: transparent; border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0; padding: 5px 16px; cursor: pointer; }
     .map-switch button.on { color: var(--gold); border-color: #2C3E50; background: #161f2b; }
@@ -268,6 +268,10 @@
     .map-scroll { flex: 1; overflow: auto; border: 1px solid #2C3E50; border-radius: 6px; background: #0b1118; min-height: 200px; }
     .map-board { position: relative; touch-action: none; user-select: none; }
     .map-board.tool-terrain, .map-board.tool-ruler { cursor: crosshair; }
+    .map-board.tool-pan { cursor: grab; } .map-board.tool-pan .map-token { pointer-events: none; }
+    .map-trays { display: flex; gap: 2px; } .map-trays button { background: transparent; border: 1px solid #2C3E50; border-bottom: none; color: var(--text-muted); border-radius: 6px 6px 0 0; padding: 2px 10px; font-size: 12px; cursor: pointer; } .map-trays button.on { color: var(--gold); border-color: var(--brass); }
+    .map-chip img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: 4px; }
+    .map-first { background: rgba(77,163,255,.12); border: 1px solid #4da3ff; border-radius: 8px; padding: 6px 10px; }
     .map-img { position: absolute; left: 0; top: 0; pointer-events: none; }
     .map-grid { position: absolute; left: 0; top: 0; pointer-events: none; }
     .map-terrain { fill: rgba(184,134,11,0.3); stroke: none; }
@@ -2631,7 +2635,7 @@ function Float({id, title, show, openKey, children}) {
       <div className="float-body">{children}</div>
     </div>);
 }
-function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, activeId, combatStarted, speedOf, picOf, onSetMap, onSetImg, onSetSet, onMove, onView, onTarget, onShape, shrink, pick, floatsOn, onFloats}) {
+function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, activeId, combatStarted, speedOf, picOf, onSetMap, onSetImg, onSetSet, onMove, onView, onTarget, onShape, shrink, pick, floatsOn, onFloats, lib, monsters, onLibAdd, onLibSave, onPic, onFollow, onRally}) {
   const [zoom, setZoom] = useState(() => { try { return +window.localStorage.getItem('hba-map-zoom') || 1; } catch (e) { return 1; } });
   const [tool, setTool] = useState('move'); // move, terrain, ruler
   const [drag, setDrag] = useState(null); // a token being moved {id, px, py, sx, sy, moved}, a ruler {ruler, x0, y0, x, y} or painting {paint}
@@ -2641,6 +2645,10 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
   const [chosen, setChosen] = useState([]); // targets picked so far on the map
   const [ask, setAsk] = useState(null); // the question before the targets are sent {ids, text, lines, flag, free}
   const [panels, setPanels] = useState(false);
+  const [tray, setTray] = useState(isDM ? 'players' : 'mine'); // which tray: players, monsters, others, library (DM) or mine
+  const [skipped, setSkipped] = useState(() => { try { return JSON.parse(window.sessionStorage.getItem('hba-map-skip') || '[]'); } catch (e) { return []; } });
+  const [libName, setLibName] = useState('');
+  const picRef = useRef(null), libRef = useRef(null), panRef = useRef(null);
   const boxRef = useRef(null), fileRef = useRef(null);
   useEffect(() => { try { window.localStorage.setItem('hba-map-zoom', String(zoom)); } catch (e) {} }, [zoom]);
   useEffect(() => { setChosen([]); setAsk(null); setHover(null); }, [pick && pick.key]);
@@ -2677,6 +2685,10 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
   const granted = c => { const g = set.grant[c.id]; return g === 'all' || (Array.isArray(g) && g.includes(myId)); };
   const mayMove = c => isDM || (!set.lock && (canControl(c) || granted(c) || (neutral(c) && set.neutralAll)));
   const placed = list.filter(c => c.pos), unplaced = list.filter(c => !c.pos && mayMove(c));
+  const kindOfT = c => c.type === 'player' ? 'players' : c.type === 'monster' ? 'monsters' : 'others';
+  const trays = isDM ? [['players', 'Players'], ['monsters', 'Monsters'], ['others', 'Others'], ['library', 'Token Library']] : [['mine', 'My creatures']];
+  const inTray = tray === 'mine' ? unplaced : unplaced.filter(c => kindOfT(c) === tray);
+  const firstUp = !isDM ? list.find(c => c.owner === myId && c.type === 'player' && !c.pos && !skipped.includes(c.id)) : null; // a player's first job: put their character down, or skip
   const pxOf = ev => { const r = boxRef.current.getBoundingClientRect(); return [(ev.clientX - r.left) / zoom, (ev.clientY - r.top) / zoom]; };
   const cellAt = ev => G.cellAt(...pxOf(ev));
   const used = c => +((c.turn || {}).moved) || 0, budget = c => speedOf(c) || 0;
@@ -2697,19 +2709,22 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
     onMove(c, free || cell, c.id === activeId ? ft : 0, issues.join(' '));
   };
   const freeSpot = (c, ev) => { const [u, v] = G.toPlane(...pxOf(ev)), n = G.hex ? 1 : tokenCells(c); return {x: Math.round((u - n / 2) * 100) / 100, y: Math.round((v - n / 2) * 100) / 100}; };
-  const tokenDown = (ev, c) => { if (tool !== 'move') return; ev.stopPropagation(); ev.preventDefault(); const [px, py] = pxOf(ev);
+  const tokenDown = (ev, c) => { if (tool !== 'move') return; /* with the hand tool, the map moves instead */ ev.stopPropagation(); ev.preventDefault(); const [px, py] = pxOf(ev);
     setDrag({id: c.id, sx: ev.clientX, sy: ev.clientY, px, py, moved: false, can: !pick && mayMove(c)}); try { boxRef.current.setPointerCapture(ev.pointerId); } catch (e) {} };
-  const boardDown = ev => { setMenu(null); const p = cellAt(ev);
+  const boardDown = ev => { setMenu(null);
+    if (tool === 'pan') { const sc = boxRef.current.parentElement; panRef.current = {x: ev.clientX, y: ev.clientY, l: sc.scrollLeft, t: sc.scrollTop}; return; }
+    const p = cellAt(ev);
     if (pick && pick.area && !ask) return; // placing an area: the click is handled on release
     if (!p) return;
     if (tool === 'terrain' && isDM) { const t = {...map.terrain}, k = cellKey(p.x, p.y); if (t[k]) delete t[k]; else t[k] = 1; setDrag({paint: !!t[k]}); onSetMap({...map, terrain: t}); return; }
     if (tool === 'ruler') setDrag({ruler: true, x0: p.x, y0: p.y, x: p.x, y: p.y}); };
-  const boardMove = ev => { if (pick && pick.area) setHover(G.toPlane(...pxOf(ev)));
+  const boardMove = ev => { if (panRef.current) { const sc = boxRef.current.parentElement, q = panRef.current; sc.scrollLeft = q.l - (ev.clientX - q.x); sc.scrollTop = q.t - (ev.clientY - q.y); return; }
+    if (pick && pick.area) setHover(G.toPlane(...pxOf(ev)));
     if (!drag) return; const p = cellAt(ev);
     if (drag.paint != null) { if (!p) return; const k = cellKey(p.x, p.y); if (!!map.terrain[k] !== drag.paint) { const t = {...map.terrain}; if (drag.paint) t[k] = 1; else delete t[k]; onSetMap({...map, terrain: t}); } return; }
     if (drag.ruler) { if (p && (p.x !== drag.x || p.y !== drag.y)) setDrag({...drag, x: p.x, y: p.y}); return; }
     if (drag.id && drag.can) { const [px, py] = pxOf(ev); if (drag.moved || Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) > 5) setDrag({...drag, px, py, moved: true, cell: p}); } };
-  const boardUp = ev => {
+  const boardUp = ev => { if (panRef.current) { panRef.current = null; return; }
     if (drag && drag.id) { const c = byId(drag.id); setDrag(null);
       if (c && drag.moved && drag.can) { if (map.snap) tryMove(c, cellAt(ev)); else tryMove(c, cellAt(ev), freeSpot(c, ev)); return; }
       if (c && !drag.moved) { if (pick && !pick.area) pickToken(c); else if (!pick) setMenu({id: c.id, x: ev.clientX, y: ev.clientY}); } return; }
@@ -2766,7 +2781,8 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
       </div>}
       <div className="map-row map-tools">
         <span className="map-tool-group">
-          <button className={`btn btn-sm ${tool === 'move' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-move" onClick={() => setTool('move')}>{pick ? 'Pick' : 'Move'}</button>
+          <button className={`btn btn-sm ${tool === 'move' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-move" title="Move tokens" onClick={() => setTool('move')}>{pick ? 'Pick' : 'Move tokens'}</button>
+          <button className={`btn btn-sm ${tool === 'pan' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-pan" title="Drag the map around" onClick={() => setTool('pan')}>✋ Move map</button>
           <button className={`btn btn-sm ${tool === 'ruler' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-ruler" onClick={() => { setTool('ruler'); setDrag(null); }}>Measure</button>
           {isDM && <button className={`btn btn-sm ${tool === 'terrain' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-terrain" title="Click or drag over squares to mark or clear Difficult Terrain" onClick={() => setTool('terrain')}>Difficult Terrain</button>}
         </span>
@@ -2806,12 +2822,24 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
           <span className="pp-muted">Click a token to hand it to a player.</span>
         </div>
       </div>}
-      {unplaced.length > 0 && <div className="map-row map-tray" data-testid="map-tray"><span className="pp-muted">Not on the map yet (drag onto it):</span>
-        {unplaced.map(c => <span key={c.id} className={`map-chip rel-${relOf(c)}`} data-testid="map-chip" draggable onDragStart={ev => { ev.dataTransfer.setData('text/hba-token', c.id); }}>{c.name}</span>)}</div>}
+      {firstUp && !pick && <div className="map-row map-first" data-testid="map-first"><strong>Place {firstUp.name}:</strong> drag it from the tray onto the map. <button className="btn btn-ghost btn-sm" data-testid="map-skip" onClick={() => { const n = [...skipped, firstUp.id]; setSkipped(n); try { window.sessionStorage.setItem('hba-map-skip', JSON.stringify(n)); } catch (e) {} }}>Skip</button></div>}
+      {!pick && (isDM || unplaced.length > 0) && <div data-testid="map-tray">
+        <div className="map-trays">{trays.map(([k, t]) => <button key={k} className={tray === k ? 'on' : ''} data-testid={`map-tray-${k}`} onClick={() => setTray(k)}>{t}{k !== 'library' ? ` (${(k === 'mine' ? unplaced : unplaced.filter(c => kindOfT(c) === k)).length})` : ''}</button>)}</div>
+        <div className="map-row map-tray">
+          {tray !== 'library' && (inTray.length ? <><span className="pp-muted">Drag onto the map:</span>{inTray.map(c => { const pc = picOf(c); return <span key={c.id} className={`map-chip rel-${relOf(c)}`} data-testid="map-chip" draggable onDragStart={ev => { ev.dataTransfer.setData('text/hba-token', c.id); }}>{pc && pc.seen ? <img src={pc.thumb} alt=""/> : null}{c.name}</span>; })}</> : <span className="pp-muted">Everyone here is on the map.</span>)}
+          {tray === 'library' && <>
+            {Object.keys(lib).length === 0 && <span className="pp-muted">No token pictures saved yet.</span>}
+            {Object.keys(lib).sort().map(n => <span key={n} className="map-chip" data-testid="map-lib-chip" draggable title={`Drag onto the map to add ${n}`} onDragStart={ev => { ev.dataTransfer.setData('text/hba-lib', n); }}><img src={lib[n].thumb} alt=""/>{n}</span>)}
+            <span className="map-tool-group"><input list="hba-mon-names" data-testid="map-lib-name" placeholder="Stat block name" value={libName} onChange={e => setLibName(e.target.value)} style={{width: 170}}/>
+              <datalist id="hba-mon-names">{monsters.slice(0, 600).map(m => <option key={m.n} value={m.n}/>)}</datalist>
+              <button className="btn btn-ghost btn-sm" disabled={!monsters.some(m => m.n === libName)} onClick={() => libRef.current && libRef.current.click()}>Add its picture</button>
+              <input ref={libRef} type="file" accept="image/*" style={{display: 'none'}} onChange={e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f && libName) onLibSave(libName, f); }}/></span>
+          </>}
+        </div></div>}
       <div className="map-scroll">
         <div ref={boxRef} className={`map-board tool-${tool} ${pick && pick.area ? 'aiming' : ''}`} data-testid="map-board" style={{width: pxW * zoom, height: pxH * zoom}}
           onPointerDown={boardDown} onPointerMove={boardMove} onPointerUp={boardUp} onPointerLeave={() => { if (drag && drag.paint != null) setDrag(null); if (!ask) setHover(null); }}
-          onDragOver={ev => ev.preventDefault()} onDrop={ev => { ev.preventDefault(); const id = ev.dataTransfer.getData('text/hba-token'), c = byId(id); if (!c) return; if (map.snap) tryMove(c, cellAt(ev)); else tryMove(c, cellAt(ev), freeSpot(c, ev)); }}>
+          onDragOver={ev => ev.preventDefault()} onDrop={ev => { ev.preventDefault(); const ln = ev.dataTransfer.getData('text/hba-lib'); if (ln) { const p = cellAt(ev); if (p) onLibAdd(ln, p); return; } const id = ev.dataTransfer.getData('text/hba-token'), c = byId(id); if (!c) return; if (map.snap) tryMove(c, cellAt(ev)); else tryMove(c, cellAt(ev), freeSpot(c, ev)); }}>
           {img ? <img className="map-img" src={img} alt="" draggable={false} style={{width: (map.w || pxW) * map.scale * zoom, height: (map.h || pxH) * map.scale * zoom}}/> : null}
           <svg className="map-grid" width={pxW * zoom} height={pxH * zoom}>
             {Object.keys(map.terrain).map(k => { const [x, y] = k.split(',').map(Number); return G.inside(x, y) ? <polygon key={k} points={poly(x, y)} className="map-terrain"/> : null; })}
@@ -2826,7 +2854,7 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
           </svg>
           {placed.map(c => { const b = tokenBox(c), pc = picOf(c), sel = pick && (chosen.includes(c.id) || hitIds.includes(c.id)), far = pick && !pick.area && rCells != null && c.id !== pick.casterId && rangeNote(c);
             const lift = drg && drg.id === c.id; return (
-            <div key={c.id} className={`map-token shape-${c.tokenShape === 'square' ? 'square' : 'circle'} rel-${relOf(c)} ${c.id === activeId ? 'active' : ''} ${mayMove(c) && !pick ? 'movable' : ''} ${lift ? 'lifted' : ''} ${sel ? 'picked' : ''} ${far ? 'far' : ''} ${pick && c.id === pick.casterId ? 'caster' : ''}`} data-testid="map-token" data-name={c.name}
+            <div key={c.id} className={`map-token rel-${relOf(c)} ${c.id === activeId ? 'active' : ''} ${mayMove(c) && !pick ? 'movable' : ''} ${lift ? 'lifted' : ''} ${sel ? 'picked' : ''} ${far ? 'far' : ''} ${pick && c.id === pick.casterId ? 'caster' : ''}`} data-testid="map-token" data-name={c.name}
               title={`${c.name}${c.currentHP <= 0 ? ' (down)' : ''}`} style={{left: lift ? (drag.px * zoom - b.size / 2) : b.left, top: lift ? (drag.py * zoom - b.size / 2) : b.top, width: b.size, height: b.size, fontSize: Math.max(9, b.size * 0.3)}}
               onPointerDown={ev => tokenDown(ev, c)}>
               {pc && pc.seen ? <img src={pc.thumb} alt="" draggable={false}/> : <span>{c.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase()}</span>}
@@ -2841,7 +2869,11 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
         <div className="card-menu" data-testid="map-menu" style={{left: menu.x, top: menu.y}} onClick={e => e.stopPropagation()}>
           <button data-testid="map-menu-view" onClick={() => { onView(menuC); setMenu(null); }}>View {menuC.name}</button>
           <button data-testid="map-menu-target" onClick={() => { onTarget(menuC); setMenu(null); }}>Target {menuC.name}</button>
-          {(isDM || canControl(menuC)) && <button data-testid="map-menu-shape" onClick={() => { onShape(menuC, menuC.tokenShape === 'square' ? 'circle' : 'square'); setMenu(null); }}>Token: make it a {menuC.tokenShape === 'square' ? 'circle' : 'square'}</button>}
+          {(isDM || canControl(menuC)) && <button data-testid="map-menu-pic" onClick={() => picRef.current && picRef.current.click()}>Settings: change its picture</button>}
+          {(isDM || canControl(menuC)) && <input ref={picRef} type="file" accept="image/*" style={{display: 'none'}} onChange={e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) onPic(menuC, f); setMenu(null); }}/>}
+          {!combatStarted && mayMove(menuC) && (() => { const mine = list.filter(o => o.id !== menuC.id && o.pos && mayMove(o) && (isDM ? o.owner === menuC.owner && (o.owner || o.type !== 'player') : canControl(o))); if (!mine.length) return null; const all = mine.every(o => o.follow === menuC.id); return <>
+            <button data-testid="map-menu-follow" onClick={() => { mine.forEach(o => onFollow(o, all ? '' : menuC.id)); setMenu(null); }}>{all ? `Stop following ${menuC.name}` : `My other tokens follow ${menuC.name}`}</button>
+            <button data-testid="map-menu-rally" onClick={() => { onRally(menuC, mine.map(o => o.id)); setMenu(null); }}>Rally my other tokens here</button></>; })()}
           {isDM && menuC.pos && <button data-testid="map-menu-off" onClick={() => { onMove(menuC, null, 0, ''); setMenu(null); }}>Take it off the map</button>}
           {isDM && <div className="map-menu-grant"><div className="pp-muted" style={{fontSize: 12, padding: '4px 10px 0'}}>Who can move it</div>
             {[['', 'Its owner and the DM'], ['all', 'Everyone'], ...players.map(p => [p.id, p.name])].map(([k, t]) => { const g = set.grant[menuC.id], on = k === '' ? !g : k === 'all' ? g === 'all' : Array.isArray(g) && g.includes(k);
@@ -3577,8 +3609,9 @@ function App() {
   const addMonster = (m, opt) => { const o = opt || {};
     const n = combatants.filter(c => c.base === m.n).length;
     const init = rosterInit.mode === 'avg' ? 10 + monInit(m) : rosterInit.mode === 'type' && String(rosterInit.val).trim() !== '' && Number.isFinite(+rosterInit.val) ? Math.round(+rosterInit.val) : rollD(20) + monInit(m); // rolled, its average, or what the DM typed
-    const nm = String(o.name || '').trim().slice(0, 40), c = {...monsterToCombatant(m), name: nm || (n ? `${m.n} ${n + 1}` : m.n), initiative: init, ...(Array.isArray(o.see) ? {see: o.see} : {})};
+    const nm = String(o.name || '').trim().slice(0, 40), c = {...monsterToCombatant(m), name: nm || (n ? `${m.n} ${n + 1}` : m.n), initiative: init, ...(Array.isArray(o.see) ? {see: o.see} : {}), ...(o.pos ? {pos: o.pos} : {})};
     setCombatants(prev => placeByInitiative(prev, c));
+    const lib = tokenLib[m.n]; if (lib && lib.thumb) putPic(c.id, {big: lib.big || lib.thumb, thumb: lib.thumb, show: false}); // its picture from the token library
   };
 
   const removeCombatant = (id) => {
@@ -3845,7 +3878,12 @@ function App() {
   const floatShow = id => mapOpen && !PHONE_LINK ? (floatsOn[id] === false ? 'hide' : 'float') : 'inline';
   const putFloats = o => { setFloatsOn(o); try { window.localStorage.setItem('hba-floats', JSON.stringify(o)); } catch (e) {} };
   const shapeToken = (c, shape) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, tokenShape: shape}));
+  const followToken = (c, leaderId) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : leaderId ? {...x, follow: leaderId} : (({follow, ...rest}) => rest)(x)));
+  const rallyTo = (leader, ids) => setCombatants(prev => { const taken = new Set(prev.filter(x => x.pos && !ids.includes(x.id)).map(x => Math.round(x.pos.x) + ',' + Math.round(x.pos.y))); const spots = [];
+    for (let r = 1; r < 8 && spots.length < ids.length; r++) for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !leader.pos) continue; const x = Math.round(leader.pos.x) + dx, y = Math.round(leader.pos.y) + dy, k = x + ',' + y; if (x < 0 || y < 0 || (map && (x >= map.cols || y >= map.rows)) || taken.has(k)) continue; taken.add(k); spots.push({x, y}); }
+    let i = 0; return prev.map(x => ids.includes(x.id) && x.id !== leader.id && spots[i] ? {...x, pos: spots[i++]} : x); });
   const moveToken = (c, to, ft, flag) => {
+    if (to && c.pos && !combatStarted) { const dx = to.x - c.pos.x, dy = to.y - c.pos.y; setCombatants(prev => prev.map(x => x.follow === c.id && x.pos && x.id !== c.id ? {...x, pos: {x: Math.max(0, x.pos.x + dx), y: Math.max(0, x.pos.y + dy)}} : x)); } // followers keep their places around the leader
     if (!to) { setCombatants(prev => prev.map(x => x.id !== c.id ? x : (({pos, ...rest}) => rest)(x))); return; } // taken off the map
     setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, pos: {x: to.x, y: to.y}, ...(+ft > 0 ? {turn: {...(x.turn || {}), moved: (+((x.turn || {}).moved) || 0) + (+ft)}} : {})}));
     if (flag) setLog(prev => [...prev, stamp({type: 'roll', flag: String(flag).slice(0, 300), html: `<strong>${esc(c.name)}</strong> moves anyway${ft ? ` (${ft} ft)` : ''}`})]);
@@ -5739,7 +5777,13 @@ function App() {
   const picOf = (c) => { if (!c) return null; const p = pics[c.id] && typeof pics[c.id] === 'object' ? pics[c.id] : null, thumb = p && isPicUrl(p.thumb) ? p.thumb : (isPicUrl(c.pic) ? c.pic : ''), big = p && isPicUrl(p.big) ? p.big : thumb;
     if (!thumb) return null; const open = c.type === 'player' || !p || !!p.show; return {thumb, big, show: open, seen: open || isDM || (!!c.owner && c.owner === myId)}; };
   const putPic = (id, rec) => { const r = rec ? plain({...rec, at: Date.now()}) : null; setPics(prev => { const n = {...prev}; if (r) n[id] = r; else delete n[id]; return n; }); if (room && db) { const ref = db.ref('rooms/' + room + '/pics/' + id); (r ? ref.set(r) : ref.remove()).catch(() => window.alert('That picture could not be saved. It may be too large.')); } };
-  const loadPic = (c, file) => { const r = new FileReader(); r.onload = async () => { const big = await shrinkImg(r.result, 1200, 0.85), thumb = await shrinkImg(r.result, 96, 0.8); if (big) putPic(c.id, {big, thumb, show: c.type === 'player'}); }; r.readAsDataURL(file); };
+  const loadPic = (c, file) => { const r = new FileReader(); r.onload = async () => { const big = await shrinkImg(r.result, 1200, 0.85), thumb = await shrinkImg(r.result, 96, 0.8); if (big) { putPic(c.id, {big, thumb, show: c.type === 'player'}); if (isDM && c.type === 'monster') saveTokenLib(c.base || c.name, thumb, big); } }; r.readAsDataURL(file); };
+  // The DM's token library: a stat block's picture is kept on this computer and used whenever that creature is added
+  const [tokenLib, setTokenLib] = useState(() => { try { return JSON.parse(window.localStorage.getItem('hba-token-lib') || '{}') || {}; } catch (e) { return {}; } });
+  const saveTokenLib = (name, thumb, big) => setTokenLib(prev => { const n = {...prev}; if (thumb) n[name] = {thumb, big: big || thumb, at: Date.now()}; else delete n[name];
+    let keys = Object.keys(n).sort((a, b) => (n[b].at || 0) - (n[a].at || 0)), out = {}; keys.forEach(k => { out[k] = n[k]; });
+    for (;;) { try { window.localStorage.setItem('hba-token-lib', JSON.stringify(out)); break; } catch (e) { keys = keys.slice(0, -1); if (!keys.length) break; const o2 = {}; keys.forEach(k => { o2[k] = out[k]; }); out = o2; } } // full: the oldest pictures give way
+    return out; });
   const picPub = useRef({});
   useEffect(() => { // this player's own characters carry the picture from their sheet
     if (!room || !db) return; const d = readStoredCharacter(playerCode); if (!d || !isPicUrl(d.portrait)) return;
@@ -6912,7 +6956,8 @@ function App() {
   const mapTargets = (ids, flag, free) => {
     if (flag && viewed) setLog(prev => [...prev, stamp({type: 'roll', flag: String(flag).slice(0, 300), html: `<strong>${esc(viewed.name)}</strong> targets out of range with <span class="log-result">${esc(selAction ? selAction.name : '')}</span>`})]);
     if (free) { setTargetIds([]); setFreeT(free); } else { setFreeT(null); setTargetIds(ids); }
-    setMapPick(false); setMapOpen(false); endTargeting(); };
+    if (ids.length && mapOpen) { setInfoId(ids[0]); setInfoAt(Date.now()); } // on the map, the target's card opens; roll from the bar at the bottom
+    setMapPick(false); setTargeting(false); setConfirmT(''); setFreeAsk(null); setMoveT(null); };
   useEffect(() => { if (!targeting) setMapPick(false); }, [targeting]);
   const localPick = mapPick && targeting && selAction && viewed && !moveT ? {key: 'me:' + selAction.id + ':' + viewed.id, casterId: viewed.id, name: selAction.name, range: actRange(selAction), area: actArea(selAction), max: selMax, multi: !!selAction.multi, selfOk,
     onDone: mapTargets, onCancel: () => { setSelectedAction(null); endTargeting(); setMapPick(false); setMapOpen(false); }, onList: () => { setMapPick(false); setMapOpen(false); setLeftTab('order'); setPane('order'); }} : null;
@@ -6924,6 +6969,7 @@ function App() {
   useEffect(() => { if (!PHONE_LINK || !aimRef.current) return; const a = aims[myId], pk = a && a.pick; if (!pk || +a.at !== aimRef.current) return;
     const ids = (Array.isArray(pk.ids) ? pk.ids : Object.values(pk.ids || {})).filter(id => inPlay.some(c => c.id === id)); aimRef.current = 0; if (room && db) db.ref('rooms/' + room + '/aim/' + myId).remove().catch(() => {});
     mapTargets(ids, pk.flag || '', pk.free || ''); }, [aims]);
+  const aimSend = (ids, flag, free) => { if (room && db) db.ref('rooms/' + room + '/aim/' + myId + '/pick').set(plain({ids, flag: flag || '', free: free || '', at: Date.now()})).catch(() => {}); setAimPick(''); };
   const phoneAim = !PHONE_LINK && aims[myId] && !aims[myId].pick && inPlay.some(c => c.id === aims[myId].caster) ? aims[myId] : null;
   const aimPickObj = phoneAim && aimPick === String(phoneAim.at) ? {key: 'aim:' + phoneAim.at, casterId: phoneAim.caster, name: phoneAim.name, range: phoneAim.range || null, area: phoneAim.area || null, max: +phoneAim.max || 1, multi: !!phoneAim.multi, selfOk: !!phoneAim.selfOk,
     onDone: (ids, flag, free) => { if (room && db) db.ref('rooms/' + room + '/aim/' + myId + '/pick').set(plain({ids, flag: flag || '', free: free || '', at: Date.now()})).catch(() => {}); setAimPick(''); },
@@ -7177,7 +7223,7 @@ function App() {
       {phoneAim && !aimPickObj && (
         <div className="target-banner" data-testid="aim-banner">
           <strong>📱 Your phone is choosing a target for {phoneAim.name}.</strong>
-          <span className="prompt-wait">Pick it on the phone, or here on the map.</span>
+          <span className="prompt-wait">Pick it on the phone, here on the Initiative tracker, or on the map.</span>
           {map && <button className="btn btn-primary btn-sm" data-testid="aim-map" onClick={() => { setAimPick(String(phoneAim.at)); setMapOpen(true); }}>Choose on the map</button>}
         </div>
       )}
@@ -7422,7 +7468,7 @@ function App() {
                 className={`combatant-card ${folded.includes(c.id) ? 'folded' : ''} ${isActive?'active':''} ${targetIds.includes(c.id)?'targeted':''} ${c.currentHP<=0?'dead':''} ${c.type==='monster' && c.currentHP<=0 && !openDown[c.id]?'down':''} ${c.pending?'pending':''} ${c.owner===myId?'mine':''} rel-${relOf(c)} ${c.summonOf && c.currentHP > 0 && !openDown[c.id] ? 'folded' : ''} ${massRun && massRun.mode && massRun.i < massRun.ids.length && (massRun.mode === 'same' ? massRun.ids.includes(c.id) : massRun.ids[massRun.i] === c.id) ? 'mass-now' : ''} ${massRun && massRun.mode && massRun.i < massRun.ids.length && !massRun.ids.includes(c.id) ? 'mass-pickable' : ''}`}
                 data-rel={relOf(c)} data-ex="card" data-exc={c.id}
                 onContextMenu={e=>{ e.preventDefault(); setCardMenu({id: c.id, x: Math.min(e.clientX, window.innerWidth - 190), y: Math.min(e.clientY, window.innerHeight - 170)}); }}
-                onClick={()=>{ if (c.pending) return; if (massRun && massRun.mode && massRun.i < massRun.ids.length) { massPickTarget(c); return; } if (condPick) { setCondTargets(t => t.includes(c.id) ? t.filter(x => x !== c.id) : [...t, c.id]); return; } if (targeting) { pickCard(c); return; } if (canControl(c)) { setViewId(c.id); setSelectedAction(null); } else if (!viewed || c.id!==viewed.id) toggleTarget(c.id); }}
+                onClick={()=>{ if (c.pending) return; if (massRun && massRun.mode && massRun.i < massRun.ids.length) { massPickTarget(c); return; } if (condPick) { setCondTargets(t => t.includes(c.id) ? t.filter(x => x !== c.id) : [...t, c.id]); return; } if (targeting) { pickCard(c); return; } if (phoneAim && !aimPickObj) { aimSend([c.id]); return; } if (canControl(c)) { setViewId(c.id); setSelectedAction(null); } else if (!viewed || c.id!==viewed.id) toggleTarget(c.id); }}
                 title={canControl(c) ? 'Click to open this sheet' : 'Click to target'}
               >
                 {isActive && <div className="turn-marker"/>}
@@ -7658,7 +7704,9 @@ function App() {
           {mapOpen && !PHONE_LINK && <MapView map={map} img={mapImg} set={mapSet} isDM={isDM} myId={myId} list={inPlay} players={Array.from(new Map(inPlay.filter(c => c.owner && c.type === 'player').map(c => [c.owner, {id: c.owner, name: c.name}])).values())}
             canControl={canControl} relOf={relOf} activeId={activeId} combatStarted={combatStarted} speedOf={effectiveSpeed} picOf={picOf} onSetMap={putMap} onSetImg={putMapImg} onSetSet={putMapSet} onMove={moveToken} shrink={shrinkImg}
             onView={c => { setInfoId(c.id); setInfoAt(Date.now()); if (floatsOn.info === false) putFloats({...floatsOn, info: true}); }} onTarget={c => { if (targeting) pickCard(c); else if (!viewed || c.id !== viewed.id) toggleTarget(c.id); }} onShape={shapeToken}
-            pick={mapPickObj} floatsOn={floatsOn} onFloats={putFloats}/>}
+            pick={mapPickObj} floatsOn={floatsOn} onFloats={putFloats} lib={isDM ? tokenLib : {}} monsters={MONSTERS} onPic={loadPic} onFollow={followToken} onRally={rallyTo}
+            onLibSave={(name, f) => { const r = new FileReader(); r.onload = async () => { const big = await shrinkImg(r.result, 1200, 0.85), thumb = await shrinkImg(r.result, 96, 0.8); if (thumb) saveTokenLib(name, thumb, big); }; r.readAsDataURL(f); }}
+            onLibAdd={(name, pos) => { const m = MONSTERS.find(x => x.n === name); if (!m) return; if (window.confirm(`Add ${name} to initiative here?`)) addMonster(m, {pos}); }}/>}
           <div className="action-area" style={mapOpen && !PHONE_LINK ? {display: 'none'} : undefined}>
             {isDM && inPlay.some(c => c.type === 'monster') && (
               <div className="board-line" data-testid="board-line">
@@ -8010,8 +8058,8 @@ function App() {
           </div>
 
           {/* Resolve Bar */}
-          {showSheet && !(mapOpen && !PHONE_LINK) && (
-            <div className="resolve-bar">
+          {showSheet && (!(mapOpen && !PHONE_LINK) || selAction) && (
+            <div className={`resolve-bar ${mapOpen && !PHONE_LINK ? 'on-map' : ''}`} data-testid="resolve-bar">
               {fight && turnSecs > 0 && active && active.owner && (isDM || canControl(active)) && (() => { const left = Math.max(0, Math.min(turnSecs, Math.ceil((turnSecs * 1000 - turnUsed()) / 1000))); return hideTimer
                 ? <button className="btn btn-ghost btn-sm" data-testid="timer-show" onClick={() => setHideTimer(false)}>Show timer</button>
                 : <span className={`turn-timer ${left <= 0 ? 'out' : ''} ${turnPaused ? 'paused' : ''}`} data-testid="turn-timer">⏱ {left <= 0 ? 'Time is up' : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`}{turnPaused ? ' (paused)' : ''}{isDM && <button className="link-btn" data-testid="timer-pause" title={turnPaused ? 'Start the turn timer again' : 'Stop the turn timer for everyone'} onClick={() => setTurnPaused(v => !v)}>{turnPaused ? 'resume' : 'pause'}</button>}<button className="link-btn" data-testid="timer-hide" title="Hide the timer" onClick={() => setHideTimer(true)}>hide</button></span>; })()}
