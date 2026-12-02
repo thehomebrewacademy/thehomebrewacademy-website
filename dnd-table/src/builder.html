@@ -638,6 +638,7 @@ regain: what using it gives back: "regain": { "pool": "Bardic Inspiration", "amo
 cost: when using it costs gold, add "cost": { "gp": 50, "consumed": true }. The gold must be on hand and is taken when it is used (once only if not consumed).
 items: an activated ability granted by an item ("grantedBy": { "type": "item", "name": ... }) can also be used from the Inventory tab of the character sheet, next to that item.
 creates: when using it makes things that stay around, add "creates": [ { "name": "Spirit Lantern", "duration": { "amount": 1, "unit": "hours" }, "note": "what it does" } ]. Leave "duration" out if it does not expire. A thing with a place but no weight (a light, a ward, an illusion, an eye) is listed as an active effect the user controls. A physical thing the character carries gets "item": true, and may add "count": 10 (how many), "spoilsInto": "Spoiled Food" (what it becomes when its duration ends, instead of vanishing), and "whenUsed": { "activation": "bonus" or "action", "heal": "1", "effect": { "name": "Nourished", "duration": { "amount": 1, "unit": "days" }, "note": "what it does" } } for something eaten, drunk or used up one at a time.
+zone: when using it leaves an area in play that stays (smoke, a cloud, a field of spikes), add "zone" with only the keys that apply: { "obscured": "lightly" or "heavily", "difficult": true, "block": true (nothing can move through it: a wall, a fortress), "enter": true, "startTurn": true, "endTurn": true, "duration": { "amount": 10, "unit": "minutes" } }, and give its shape in "area". The Combat Resolver draws it on the battle map, and it is gone when the duration ends.
 castOn: true when it is used on an object or a spot, not a creature. The user types what it is used on.
 message: true when the user sends words to the target. The user types them.
 escape: when an affected creature can take an action to make a check and free itself, add "escape": { "ability": "Strength", "skill": "Athletics", "dc": "8+PROF+WIS" }.
@@ -650,6 +651,7 @@ More effect keys (inside an "effects" entry), each exactly as written here:
   "advantageOnChecks": "Strength"     Advantage on checks with that ability
   "disadvantageOnSaves": "Dexterity"  Disadvantage on saves with that ability
   "sizeChange": 1 or -1               one size larger or smaller
+  "toggle": "Works only on stone"     the player and the DM can switch it off and on while it lasts; the text says when
   "speedZero": true                   Speed becomes 0
   "noReactions": true, "noHealing": true, "cannotCastSpells": true, "cannotTakeActions": true
   "acMinimum": 16, "acBase": 13       AC can't be lower than / base AC before Dexterity
@@ -1770,6 +1772,7 @@ function compileOutcome(o, ctx) {
     if (CONDITION_NAMES.includes(e.immuneTo) || isPh(e.immuneTo)) out.immune = e.immuneTo;
     if (RESIST_TYPES.includes(e.reduceDamageType) || isPh(e.reduceDamageType)) out.resistType = e.reduceDamageType;
     if (e.sense) out.sense = pStr(e.sense, 60);
+    if (e.toggle) out.toggle = pStr(e.toggle, 60); // the player and the DM can switch it off and on while it lasts
     if (e.movement) out.move = pStr(e.movement, 60);
     const rd = pArr(e.resistDamage).map((t) => pStr(t, 20)).filter(Boolean);
     if (rd.length) out.resist = rd.join(", ");
@@ -1877,6 +1880,7 @@ function compileAbility(ab0, ctx) {
     if (Object.keys(g).length) out.tgt = { kind: "creature", self: "no", ...g };
     const rg = pObj(ab.range); if (rg.kind) out.range = { kind: pStr(rg.kind, 12), feet: Math.max(0, +rg.feet || 0) };
     const ar = pObj(ab.area); if (ar.shape) out.area = { shape: pStr(ar.shape, 12), size: +ar.size || 0, width: +ar.width || 0, height: +ar.height || 0 };
+    const zn = pObj(ab.zone); if (ar.shape && Object.keys(zn).length) { out.zone = { enter: !!zn.enter, start: !!zn.startTurn, end: !!zn.endTurn, difficult: !!zn.difficult, obscured: ["lightly", "heavily"].includes(zn.obscured) ? zn.obscured : "", once: !!zn.once, ...(zn.block ? { block: true } : {}) }; const zs = durationSeconds(zn.duration); if (zs > 0) out.zone.secs = zs; } // an area that stays on the map
   }
   if (typeof ab.trigger === "string" && ab.trigger.trim()) out.trigger = ab.trigger.trim().slice(0, 240); // when a Reaction can be taken
   if (ab.statBlock === "form" || ab.statBlock === "summon") out.block = ab.statBlock; // using it asks which creature, and shows its stat block
@@ -3423,12 +3427,13 @@ function CharacterSheet() {
     mech.entries.forEach(e => {
       if (e.castSpell) { try { const cs = pObj(e.castSpell), sp = spellOf(cs.spell); if (!sp) return;
         const lvl = Math.max(0, Math.min(9, parseInt(cs.level, 10) || sp.l)), ctx2 = { ...ctxOf(e), ...(+cs.dc > 0 ? { SPELLDC: +cs.dc } : {}), ...(cs.attack != null && cs.attack !== "" ? { SPELLATK: +cs.attack } : {}), ...(cs.mod != null && cs.mod !== "" ? { SPELLMOD: +cs.mod } : {}) };
-        const a = spellAction({ ...sp, l: lvl || sp.l }, ctx2, {});
-        a.name = pStr(e.name || sp.n, 60); a.spellName = sp.n; a.slot = lvl; a.fromItem = true; delete a.ritual;
+        const a = spellAction(sp, ctx2, {}); // built at the spell's own level, so a higher "level N version" gains what casting it higher gives
+        a.name = pStr(e.name || sp.n, 60); a.spellName = sp.n; a.slot = sp.l; a.fromItem = true; delete a.ritual;
         if (pObj(e.grantedBy).type === "item") a.item = pStr(e.grantedBy.name, 80);
         const u = pObj(e.uses), cost = Math.max(0, parseInt(u.cost != null ? u.cost : 1, 10) || 0), maxLvl = Math.max(lvl, Math.min(9, parseInt(cs.maxLevel, 10) || lvl));
-        if (u.pool) { a.pool = pStr(u.pool, 40); a.cost = cost; if (lvl > 0) { a.pointCosts = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(l => l < lvl || l > maxLvl ? 0 : cost + (l - lvl) * (parseInt(cs.perLevel, 10) || 1)); a.maxLvl = maxLvl; } }
+        if (u.pool && !(cost === 0 && maxLvl === lvl)) { a.pool = pStr(u.pool, 40); a.cost = cost; if (lvl > 0) { a.pointCosts = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(l => l < lvl || l > maxLvl ? 0 : cost + (l - lvl) * (parseInt(cs.perLevel, 10) || 1)); a.maxLvl = maxLvl; } }
         else if (u.max != null) { const n = evalFormula(u.max, ctxOf(e)); if (n > 0) { a.usesMax = n; a.recharge = ["short", "dawn", "none"].includes(u.recharge) ? u.recharge : u.recharge === "after" && durationSeconds(u.after) > 0 ? "after" : "long"; if (a.recharge === "after") a.wait = durationSeconds(u.after); } }
+        if (!a.pointCosts && sp.l > 0) { a.innate = true; a.baseLvl = sp.l; if (lvl > sp.l) a.atLvl = lvl; a.slot = 0; } // its uses, its charges at one cost, or at will: cast without a spell slot, at the level it names
         out.push(a); } catch (err) {} return; }
       if (!isActivated(e)) return;
       try {

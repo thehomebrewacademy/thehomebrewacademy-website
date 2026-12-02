@@ -279,7 +279,7 @@
   M.push(
     spc("Dwarf", "Dwarven Resilience", { statics: { resist: ["Poison"], conditionAdvantage: ["Poisoned"] } }),
     spc("Dwarf", "Dwarven Toughness", { statics: { hp: "LEVEL" } }),
-    spc("Dwarf", "Stonecunning", { activation: "bonus", target: "self", roll: "none", uses: { max: "PROF", recharge: "long" }, onUse: { effects: [{ name: "Stonecunning", duration: min(10), sense: "Tremorsense 60 ft." }] } }),
+    spc("Dwarf", "Stonecunning", { activation: "bonus", target: "self", roll: "none", uses: { max: "PROF", recharge: "long" }, onUse: { effects: [{ name: "Stonecunning", duration: min(10), sense: "Tremorsense 60 ft.", toggle: "Works only while on or touching stone" }] } }),
     spc("Elf", "Fey Ancestry", { statics: { conditionAdvantage: ["Charmed"] } }),
     lin("Elf", "Drow", "Drow lineage", { statics: { senses: ["Darkvision 120 ft."], spells: { 1: ["Dancing Lights"], 3: ["Faerie Fire"], 5: ["Darkness"] } } }),
     lin("Elf", "High Elf", "High Elf lineage", { statics: spellsAt({ 1: ["Prestidigitation"], 3: ["Detect Magic"], 5: ["Misty Step"] }) }),
@@ -287,7 +287,7 @@
     spc("Gnome", "Gnomish Cunning", { statics: { saveAdvantage: ["Intelligence", "Wisdom", "Charisma"] } }),
     lin("Gnome", "Forest Gnome", "Forest Gnome lineage", { statics: spellsAt({ 1: ["Minor Illusion", "Speak with Animals"] }) }),
     lin("Gnome", "Rock Gnome", "Rock Gnome lineage", { statics: spellsAt({ 1: ["Mending", "Prestidigitation"] }) }),
-    spc("Goliath", "Large Form", { activation: "bonus", target: "self", roll: "none", uses: { max: 1, recharge: "long" }, onUse: { effects: [{ name: "Large Form", duration: min(10), speed: 10, sizeStep: 1, note: "You are Large and have Advantage on Strength checks." }] } }, 5),
+    spc("Goliath", "Large Form", { activation: "bonus", target: "self", roll: "none", uses: { max: 1, recharge: "long" }, onUse: { effects: [{ name: "Large Form", duration: min(10), speed: 10, sizeChange: 1, note: "You are Large and have Advantage on Strength checks." }] } }, 5),
     lin("Goliath", "Cloud's Jaunt", "Cloud's Jaunt", { activation: "bonus", target: "self", roll: "none", uses: { max: "PROF", recharge: "long" } }),
     lin("Goliath", "Fire's Burn", "Fire's Burn", { activation: "free", target: "creature", roll: "none", damage: [{ dice: "1d10", type: "Fire" }], uses: { max: "PROF", recharge: "long" } }),
     lin("Goliath", "Frost's Chill", "Frost's Chill", { activation: "free", target: "creature", roll: "none", damage: [{ dice: "1d6", type: "Cold" }], onUse: { effects: [{ name: "Frost's Chill", duration: rounds(1), speed: -10 }] }, uses: { max: "PROF", recharge: "long" } }),

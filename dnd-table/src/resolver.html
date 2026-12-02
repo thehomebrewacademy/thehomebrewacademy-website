@@ -253,6 +253,8 @@
     .map-board.aiming { cursor: crosshair; }
     .map-token.picked { box-shadow: 0 0 0 3px #ff5252, 0 0 16px #ff5252; }
     .map-token.far { opacity: 0.55; }
+    .pp-arow.eff-off strong, .condition-tag.eff-off { opacity: .55; text-decoration: line-through; }
+    .map-wrap.picking .map-token:not(.far):not(.sensed):not(.unseen):hover { box-shadow: 0 0 0 3px #ffb74d, 0 0 14px #ffb74d; cursor: pointer; }
     .map-token.caster { outline: 2px dashed #D4A017; outline-offset: 3px; }
     .map-count { position: absolute; right: -2px; bottom: -2px; font-style: normal; font-size: 11px; background: #e53935; color: #fff; border-radius: 8px; padding: 0 4px; }
     .map-menu-grant button.on { color: var(--gold); }
@@ -1114,6 +1116,7 @@
 <script src="tutorial.js" defer></script>
 <script src="glossary.js"></script>
 <script src="spells.js"></script>
+<script src="monster-spells.js"></script>
 <script src="items.js"></script>
 <script src="equipment.js"></script>
 <script type="text/babel">
@@ -1636,7 +1639,7 @@ function cleanEffect(e) {
   if (e.abilMin && typeof e.abilMin === 'object') { const am = {}; Object.keys(e.abilMin).forEach(a => { const n = parseInt(e.abilMin[a], 10); if (ABILITIES.includes(a) && n > 0 && n <= 30) am[a] = n; }); if (Object.keys(am).length) out.abilMin = am; }
   if (+e.speedMult > 0 && +e.speedMult !== 1) out.speedMult = Math.min(4, +e.speedMult);
   ['atk','save','check','bonusDmg'].forEach(k => { const v = String(e[k] == null ? '' : e[k]).replace(/\s/g, '').replace(/^\+/, ''); if (v && DMG_RE.test(v.replace(/^-/, ''))) out[k] = v; });
-  ['sense','move','bonusType'].forEach(k => { if (e[k]) out[k] = String(e[k]).slice(0, 60); });
+  ['sense','move','bonusType','toggle'].forEach(k => { if (e[k]) out[k] = String(e[k]).slice(0, 60); }); if (e.off) out.off = true; // toggle: it can be switched off and on while it lasts (Stonecunning off stone)
   if (e.note) out.note = String(e.note).slice(0, 300);
   ['saveAdv','saveAbil','checkDis'].forEach(k => { if (ABILITIES.includes(e[k])) out[k] = e[k]; });
   if (SKILL_ABILITY[e.checkSkill]) out.checkSkill = e.checkSkill;
@@ -1700,7 +1703,7 @@ function cleanEffect(e) {
 }
 // Creature sizes, smallest to largest. An effect can make a creature one size larger or smaller.
 const SIZES = ['Tiny','Small','Medium','Large','Huge','Gargantuan'];
-function sizeIndex(c) { const base = Math.max(0, SIZES.indexOf(c && c.size ? c.size : 'Medium')); return Math.max(0, Math.min(5, base + ((c && c.effects) || []).reduce((t, e) => t + (+e.sizeStep || 0), 0))); }
+function sizeIndex(c) { const base = Math.max(0, SIZES.indexOf(c && c.size ? c.size : 'Medium')); return Math.max(0, Math.min(5, base + ((c && c.effects) || []).filter(e => !e.off).reduce((t, e) => t + (+e.sizeStep || 0), 0))); }
 function sizeOf(c) { return SIZES[sizeIndex(c)]; }
 function creatureType(c) { // "Humanoid", "Beast", "Undead"... Player characters are Humanoids.
   if (!c || c.type !== 'monster' && !c.sub) return 'Humanoid';
@@ -1874,7 +1877,7 @@ function cleanAction(a, i) {
   if (a.message) out.message = true;
   if (a.escape && typeof a.escape === 'object' && ABILITIES.includes(a.escape.ability)) out.escape = {ability: a.escape.ability, skill: String(a.escape.skill || '').slice(0, 20), ...(a.escape.alt && ABILITIES.includes(a.escape.alt.ability) ? {alt: {ability: a.escape.alt.ability, skill: String(a.escape.alt.skill || '').slice(0, 20)}} : {}), dc: Math.max(0, Math.min(40, +a.escape.dc || 0))};
   if (a.needItem && typeof a.needItem === 'object' && /^[A-Za-z |]{1,60}$/.test(String(a.needItem.re || ''))) out.needItem = {re: String(a.needItem.re)};
-  if (a.zone && typeof a.zone === 'object') out.zone = {enter: !!a.zone.enter, start: !!a.zone.start, end: !!a.zone.end, difficult: !!a.zone.difficult, obscured: String(a.zone.obscured || '').slice(0, 8), once: !!a.zone.once};
+  if (a.zone && typeof a.zone === 'object') out.zone = {enter: !!a.zone.enter, start: !!a.zone.start, end: !!a.zone.end, difficult: !!a.zone.difficult, obscured: String(a.zone.obscured || '').slice(0, 8), once: !!a.zone.once, ...(a.zone.block ? {block: true} : {}), ...(+a.zone.secs > 0 ? {secs: Math.min(MAX_SECONDS, Math.round(+a.zone.secs))} : {})}; // secs: how long an item's area lasts (a spell's comes from its duration)
   if (!String(i).includes('v')) { // variants of this same spell: one per mode, or per band of the target's Hit Points
     if (Array.isArray(a.modes)) { const ms = a.modes.slice(0, 12).map((m, j) => { const va = m && m.a ? cleanAction({...m.a, name: a.name}, i + 'v' + j) : null; return va ? {name: String(m.name || 'Mode').slice(0, 40), a: va} : null; }).filter(Boolean); if (ms.length > 1) { out.modes = ms; if (Number.isInteger(a.modeDefault) && ms[a.modeDefault]) out.modeDefault = a.modeDefault; } } // modeDefault: used unless another is picked (a weapon's own damage type)
     if (Array.isArray(a.byHP)) { const bs = a.byHP.slice(0, 8).map((b, j) => { const va = b && b.a ? cleanAction({...b.a, name: a.name}, i + 'vh' + j) : null; return va ? {max: Math.max(0, +b.max || 0), a: va} : null; }).filter(Boolean); if (bs.length) out.byHP = bs; }
@@ -1905,6 +1908,7 @@ function cleanAction(a, i) {
   if (a.type === 'apply' && !out.onUse && !out.modes && !out.byHP) return null;
   if (out.targets) bits.push(out.targets === 'any' ? 'any number of targets' : `up to ${out.targets} targets`);
   if (out.pool) bits.push(`costs ${out.cost} ${out.pool}`);
+  if (a.innate) { out.innate = true; out.baseLvl = Math.max(0, Math.min(9, +a.baseLvl || 0)); if (+a.atLvl > out.baseLvl) out.atLvl = Math.min(9, +a.atLvl); if (a.statBlock) out.statBlock = true; } // cast from a stat block: no slot, at the level the stat block names
   if (+a.usesMax > 0) { out.usesMax = Math.min(99, Math.round(+a.usesMax)); out.recharge = ['short', 'dawn', 'none', 'after'].includes(a.recharge) ? a.recharge : 'long'; if (out.recharge === 'after') out.wait = Math.max(60, Math.min(MAX_SECONDS, +a.wait || DAY)); }
   if (a.desc) out.desc = String(a.desc).slice(0, 1200);
   if (a.type === 'info') bits.push('Posts its text to the log');
@@ -2215,7 +2219,7 @@ function adjustDamage(target, parts, turnKey, ignoreRes) { // ignoreRes: damage 
   return {total, notes, usedEffects, spent};
 }
 // Stats as they stand right now: the sheet's own value plus whatever effects are on the creature.
-const effs = c => (c && c.effects) || [];
+const effs = c => ((c && c.effects) || []).filter(e => !e.off); // an effect switched off does nothing until it is switched back on (its time still runs)
 const sumEff = (c, k) => effs(c).reduce((t, e) => t + (Number.isFinite(+e[k]) ? +e[k] : 0), 0);
 const srcEff = (c, test) => effs(c).filter(test).map(e => e.name).join(', ');
 const shieldOff = c => !!(c && c.sheet && c.sheet.shield && Array.isArray(c.hands) && !c.hands.includes('Shield')); // a Shield only helps while it is held
@@ -2456,7 +2460,11 @@ function buildActions(combatant) {
 function dmgText(list) { return (list || []).map(d => `${d[0]} ${String(d[1] || '').toLowerCase()}`.trim()).join(' + '); }
 const monInit = m => Number.isFinite(+m.in) && m.in !== '' && m.in != null ? +m.in : mod(m.s[1]); // a 2024 stat block's Initiative, or Dexterity when a pack gives none
 function monsterActions(m) {
-  return (m.a || []).map((a, i) => {
+  const spells = ((window.HBA_MONSTER_SPELLS || {})[m.n] || []).map((a, i) => { const o = cleanAction(a, i); return o ? {...o, id: 'ms' + i, detail: [a.usesMax ? `${a.usesMax}/Day` : 'At Will', a.atLvl ? `Level ${a.atLvl} version` : a.baseLvl ? `Level ${a.baseLvl}` : '', a.baseLvl ? String(o.detail || '').replace(/^Cantrip( · )?/, '') : o.detail].filter(Boolean).join(' · ')} : null; }).filter(Boolean);
+  return (m.a || []).flatMap((a, i) => { const one = monsterAction(a, i); return /Spellcasting/.test(a.n) && spells.length ? [one, ...spells] : [one]; }).concat((m.a || []).some(a => /Spellcasting/.test(a.n)) ? [] : spells);
+}
+function monsterAction(a, i) {
+  {
     const base = {id: 'm' + i, name: a.n, desc: a.d};
     if (a.ab != null && a.dm) {
       const o = {...base, type:'attack', tag:'attack', atk:a.ab, dmgList:a.dm, detail:`+${a.ab} to hit · ${dmgText(a.dm)}`};
@@ -2470,7 +2478,7 @@ function monsterActions(m) {
       return o;
     }
     return {...base, type:'info', tag:'utility', detail:'Posts the stat block text to the log'};
-  });
+  }
 }
 function monsterInfo(m) {
   const items = [];
@@ -2565,7 +2573,8 @@ function rulesIndex(sharedPacks) {
 // Targeting: when an action asks for a target, it can be picked here. Everything out of range is shaded, the range
 // has a dotted ring, an area follows the pointer and lights up who it would catch, and a question confirms the choice.
 const MAP_FT = 5, SQ3 = Math.sqrt(3);
-const tokenCells = c => [1, 1, 1, 2, 3, 4][sizeIndex(c)] || 1; // Tiny to Gargantuan: squares a side
+// Tiny to Gargantuan: squares a side. The token menu can set a different size for the token alone (c.tokenSize); Enlarge, Reduce and the like still change it by one step.
+const tokenCells = c => { const t = c && SIZES.indexOf(c.tokenSize); const i = t >= 0 ? Math.max(0, Math.min(5, t + ((c.effects || []).filter(e => !e.off).reduce((n, e) => n + (+e.sizeStep || 0), 0)))) : sizeIndex(c); return [1, 1, 1, 2, 3, 4][i] || 1; };
 const cellKey = (x, y) => x + ',' + y;
 const GRID_TYPES = [['square', 'Square'], ['diamond', 'Diamond'], ['hex', 'Hex (points up)'], ['hexflat', 'Hex (flat top)']];
 // A spell's area that stays on the map while the spell lasts (Spike Growth, Fog Cloud, Spirit Guardians, Wall of Fire...).
@@ -2600,7 +2609,7 @@ function cleanMap(m, inner) { // what the session holds: no picture (that is kep
     return a.slice(0, 4).map(Number).every(Number.isFinite) ? [Math.round(+a[0]), Math.round(+a[1]), f(2), f(3), f(4), a[5] ? 1 : 0, String(a[6] || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 30), String(a[7] || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 30)] : null; }).filter(Boolean); // [x, y, bright ft, dim ft beyond, darkness ft, magical, spell light id, owner]
   const darks = {}; Object.keys(m.darks && typeof m.darks === 'object' ? m.darks : {}).slice(0, 6000).forEach(k => { if (/^\d{1,3},\d{1,3}$/.test(k)) darks[k] = 1; }); // magical darkness
   const zones = (Array.isArray(m.zones) ? m.zones : Object.values(m.zones && typeof m.zones === 'object' ? m.zones : {})).slice(0, 60).map(cleanZone).filter(Boolean);
-  const base = {zones, id: String(m.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24) || 'map', name: String(m.name || '').slice(0, 60), fogOn: !!m.fogOn, share: !!m.share, light: ['bright', 'dim', 'dark'].includes(m.light) ? m.light : 'bright', lights, darks, seenReset: Math.round(n(m.seenReset, 0, 1e13, 0)), walls, fogs};
+  const base = {zones, ...(['square', 'free'].includes(m.areaSnap) ? {areaSnap: m.areaSnap} : {}), id: String(m.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24) || 'map', name: String(m.name || '').slice(0, 60), fogOn: !!m.fogOn, share: !!m.share, light: ['bright', 'dim', 'dark'].includes(m.light) ? m.light : 'bright', lights, darks, seenReset: Math.round(n(m.seenReset, 0, 1e13, 0)), walls, fogs};
   const alt = !inner && m.alt ? cleanMap(m.alt, true) : null;
   return {...base, ...(alt ? {alt} : {}), grid: GRID_TYPES.some(g => g[0] === m.grid) ? m.grid : 'square', cell: Math.round(n(m.cell, 8, 400, 50) * 10) / 10, ox: Math.round(n(m.ox, -2000, 2000, 0)), oy: Math.round(n(m.oy, -2000, 2000, 0)),
     cols: Math.round(n(m.cols, 1, 150, 24)), rows: Math.round(n(m.rows, 1, 150, 16)), scale: Math.round(n(m.scale, 0.1, 5, 1) * 100) / 100, snap: m.snap !== false, gridAlpha: Math.round(n(m.gridAlpha, 0, 1, 0.35) * 100) / 100,
@@ -2778,7 +2787,7 @@ function Float({id, title, show, openKey, children}) {
       <div className="float-body">{children}</div>
     </div>);
 }
-function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, activeId, combatStarted, speedOf, picOf, onSetMap, onSetImg, onSetSet, onMove, onView, onTarget, onShape, shrink, pick, floatsOn, onFloats, lib, monsters, onLibAdd, onLibSave, onPic, onFollow, onRally,
+function MapView({map, img, set, isDM, onTokSize, myId, list, players, canControl, relOf, activeId, combatStarted, speedOf, picOf, onSetMap, onSetImg, onSetSet, onMove, onView, onTarget, onShape, shrink, pick, floatsOn, onFloats, lib, monsters, onLibAdd, onLibSave, onPic, onFollow, onRally,
   slot = 'a', slots = {a: null, b: null}, onSlot = () => {}, onSend = () => {}, onPutUp = () => {}, seenKey = 'hba-seen', everyone = [], onLight = () => {}, land = null, onLand = () => {}, onCancelLand = () => {}, round = 0, zoneHits = [], onZoneHit = () => {}}) {
   const [zoom, setZoom] = useState(() => { try { return +window.localStorage.getItem('hba-map-zoom') || 1; } catch (e) { return 1; } });
   const [tool, setTool] = useState('move'); // move, terrain, ruler
@@ -2961,7 +2970,7 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
     if (tool === 'ruler') setDrag({ruler: true, x0: p.x, y0: p.y, x: p.x, y: p.y}); };
   const boardMove = ev => { if (tool === 'walls' && drag && drag.wall) { const e = snapCorner(...pxOf(ev)); if (e[0] !== drag.end[0] || e[1] !== drag.end[1]) setDrag({...drag, end: e}); return; }
     if (tool === 'template') { setHover(G.toPlane(...pxOf(ev))); return; } if (panRef.current) { const sc = boxRef.current.parentElement, q = panRef.current; sc.scrollLeft = q.l - (ev.clientX - q.x); sc.scrollTop = q.t - (ev.clientY - q.y); return; }
-    if (pick && pick.area) setHover(G.toPlane(...pxOf(ev)));
+    if (pick && pick.area) setHover(snapAt(G.toPlane(...pxOf(ev))));
     if (!drag) return; const p = cellAt(ev);
     if (drag.wall) { const e = snapCorner(...pxOf(ev)); if (e[0] !== drag.end[0] || e[1] !== drag.end[1]) setDrag({...drag, end: e}); return; }
     if (drag.lightIdx != null) { const [px, py] = pxOf(ev); setDrag({...drag, px, py}); return; }
@@ -2976,11 +2985,17 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
     if (drag && drag.lightIdx != null) { const i = drag.lightIdx, c = G.cellAt(drag.px, drag.py); setDrag(null); if (!c) return; const m = G.center(c.x, c.y); onSetMap({...map, lights: (map.lights || []).map((l, k) => k === i ? [Math.round(m[0]), Math.round(m[1]), ...l.slice(2)] : l)}); return; }
     if (drag && drag.id) { const c = byId(drag.id); setDrag(null);
       if (c && drag.moved && drag.can) { if (map.snap) tryMove(c, cellAt(ev)); else tryMove(c, cellAt(ev), freeSpot(c, ev)); return; }
-      if (c && !drag.moved) { if (pick && !pick.area) pickToken(c); else if (pick && pick.area && !ask) placeArea(G.toPlane(...pxOf(ev))); else if (!pick) setMenu({id: c.id, x: ev.clientX, y: ev.clientY}); } return; } // an area can be put down on top of a creature too
-    if (pick && pick.area && !ask && hover) placeArea(G.toPlane(...pxOf(ev)));
+      if (c && !drag.moved) { if (pick && !pick.area) pickToken(c); else if (pick && pick.area && !ask) placeArea(snapAt(G.toPlane(...pxOf(ev)))); else if (!pick) setMenu({id: c.id, x: ev.clientX, y: ev.clientY}); } return; } // an area can be put down on top of a creature too
+    if (pick && pick.area && !ask && hover) placeArea(snapAt(G.toPlane(...pxOf(ev))));
     if (drag && !drag.ruler) setDrag(null); };
   // ---- targeting ----
   const caster = pick ? byId(pick.casterId) : null;
+  // The point of an area snaps to the grid: a Sphere, Cylinder or even-sized Cube to the corner where squares meet, an odd-sized Cube to a square's middle; on hexes, to a hex's middle
+  function snapAt(at) { if (!at || !pick || !pick.area || ['cone', 'line', 'wall', 'emanation'].includes(pick.area.shape)) return at;
+    if (G.hex) { const c = G.cellAt(...G.toPx(at[0], at[1])); return c ? G.plane(c.x, c.y) : at; }
+    const how = map.areaSnap || 'corner'; if (how === 'free') return at;
+    const mid = how === 'square' ? !(pick.area.shape === 'cube' && Math.round(pick.area.size / MAP_FT) % 2 === 0) : pick.area.shape === 'cube' && Math.round(pick.area.size / MAP_FT) % 2 === 1;
+    return mid ? [Math.floor(at[0]) + 0.5, Math.floor(at[1]) + 0.5] : [Math.round(at[0]), Math.round(at[1])]; }
   const rng = pick ? pick.range : null, rCells = rng && caster && caster.pos ? (rng.ft || 0) / MAP_FT : null, longCells = rng && rng.long ? rng.long / MAP_FT : 0;
   const gap = c => caster && caster.pos && c.pos ? gapCells(G, caster, c) : null;
   const [outCells, longOnly] = (() => { if (rCells == null || pick.area && ['cone', 'line', 'emanation'].includes(pick.area.shape)) return [[], []]; const out = [], lng = [], mine = cellsOf(G, caster), lim = Math.max(rCells, longCells);
@@ -3029,6 +3044,8 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
       {pick && <div className="map-pick-bar" data-testid="map-pick-bar">
         <strong>{verb}.</strong>
         <span className="pp-muted">{pick.area ? (pick.area.shape === 'emanation' ? '' : 'Move the pointer to see who it catches, then click to place it.') : pick.max > 1 ? `${chosen.length} chosen. ${pick.multi ? 'Click a creature again to send more than one at it.' : 'Click a chosen creature again to unpick it.'}` : 'Click a creature.'}{rCells != null && !(pick.area && ['cone', 'line', 'emanation'].includes(pick.area.shape)) ? (longCells ? ' Dark squares are out of range; lightly shaded ones are long range (Disadvantage).' : ' Shaded squares are out of range.') : ''}</span>
+        {pick.area && !['cone', 'line', 'wall', 'emanation'].includes(pick.area.shape) && !G.hex && <select data-testid="map-area-snap" title="Where an area's point goes. The rules put it where squares meet; many tables use the middle of a square." value={map.areaSnap || 'corner'} disabled={!isDM} onChange={e => change({areaSnap: e.target.value})}>
+          <option value="corner">Point on grid corners (rules)</option><option value="square">Point in the middle of a square</option><option value="free">Point anywhere</option></select>}
         {pick.area && pick.area.shape === 'emanation' && <button className="btn btn-primary btn-sm" data-testid="map-pick-emanation" onClick={() => placeArea(null)}>Use it</button>}
         {pick.max > 1 && !pick.area && <><button className="btn btn-ghost btn-sm" disabled={!chosen.length} onClick={() => setChosen([])}>Clear</button><button className="btn btn-primary btn-sm" data-testid="map-pick-done" disabled={!chosen.length} onClick={doneMany}>Done</button></>}
         {pick.onList && <button className="btn btn-ghost btn-sm" data-testid="map-pick-list" onClick={pick.onList}>Pick from the list</button>}
@@ -3226,6 +3243,9 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
               <option value="">None</option>{(((menuC && menuC.sheet) || {}).items || []).map(n => String(n).replace(/\s*\[.*\]$/, '')).filter((n, i, a) => ITEM_LIGHTS[n] && a.indexOf(n) === i).map(n => <option key={'i' + n} value={'item:' + n}>{n}, from its gear ({lightLabel({bright: ITEM_LIGHTS[n][0], dim: ITEM_LIGHTS[n][1]})})</option>)}
               {LIGHT_SOURCES.filter(x => !/\(spell\)|cantrip/.test(x[0])).map(([n]) => <option key={n} value={n}>{n} ({lightLabel(lightOfPreset(n))})</option>)}{menuC.light && !lightOfPreset(menuC.light.name) && !ITEM_LIGHTS[menuC.light.name] && <option value="custom">Custom</option>}</select>
             {everyone.some(x => spellLightsLive(x).some(l => l.on === menuC.id)) && <div className="pp-muted" style={{fontSize: 12, padding: '0 10px 4px'}}>Also lit by: {everyone.flatMap(x => spellLightsLive(x).filter(l => l.on === menuC.id).map(l => l.spell)).join(', ')}</div>}</div>}
+          {(isDM || canControl(menuC)) && <div className="map-menu-grant"><div className="pp-muted" style={{fontSize: 12, padding: '4px 10px 0'}}>Token size</div>
+            <select data-testid="map-menu-size" style={{margin: '2px 10px 6px'}} value={menuC.tokenSize || ''} onChange={e => { onTokSize(menuC, e.target.value); setMenu(null); }}>
+              <option value="">Its own size ({menuC.size || 'Medium'})</option>{SIZES.map(z => <option key={z} value={z}>{z} ({[1, 1, 1, 2, 3, 4][SIZES.indexOf(z)]} {[1, 1, 1, 2, 3, 4][SIZES.indexOf(z)] > 1 ? 'squares' : 'square'} a side)</option>)}</select></div>}
           {isDM && slots.b != null && (() => { const other = slot === 'a' ? 'b' : 'a', crew = [menuC.id, ...list.filter(o => o.follow === menuC.id).map(o => o.id)];
             return <button data-testid="map-menu-send" onClick={() => { onSend(crew, other); setMenu(null); }}>Send to Map {other === 'a' ? 1 : 2}{crew.length > 1 ? ` (with ${crew.length - 1} following)` : ''}</button>; })()}
           {isDM && menuC.pos && <button data-testid="map-menu-off" onClick={() => { onMove(menuC, null, 0, ''); setMenu(null); }}>Take it off the map</button>}
@@ -4292,7 +4312,7 @@ function App() {
       follow: ar.shape === 'emanation' ? caster.id : '', caster: caster.id, hidden: !!z0.hidden, block: !!z0.block, difficult: z0.difficult, obscured: z0.obscured, enter: z0.enter, start: z0.start, end: z0.end, once: z0.once, hue: ZONE_HUES[dmgType] != null ? ZONE_HUES[dmgType] : z0.obscured ? 210 : 280, note: action.mapNote || ''});
     if (!z) return;
     putSlotMap(slot, {...mp, zones: [...(mp.zones || []).filter(x => !(x.caster === caster.id && x.spell === nm)), z]});
-    const conc = !!action.conc, left = conc ? 0 : Math.max(0, +action.dur || +action.concSecs || 0);
+    const conc = !!action.conc, left = conc ? 0 : Math.max(0, +z0.secs || +action.dur || +action.concSecs || 0);
     setCombatants(prev => prev.map(c => c.id !== caster.id ? c : {...c, spellLights: [...(c.spellLights || []).filter(l => !(l.zone && l.spell === nm)), {id: sid, spell: nm, conc, zone: true, placed: slot, ...(left ? {left} : {}), lvl: +action.slot || 0}]}));
     setLog(prev => [...prev, stamp({type: 'roll', forId: caster.id, html: `<strong>${esc(caster.name)}</strong> · ${esc(nm)}<div class="log-detail">Its area is on the map${z.difficult ? ' (Difficult Terrain)' : ''}${z.obscured ? ` (${z.obscured} obscured)` : ''}${z.enter || z.start || z.end ? '; the map says when a creature is caught in it' : ''}.</div>`})]); };
   // Teleporting: choose the landing square on the map (Misty Step, Thunder Step, Dimension Door...)
@@ -4886,6 +4906,9 @@ function App() {
   };
   const poolLeft = (c, name) => Math.max(0, ((((c.sheet || {}).pools || {})[name] || {}).max || 0) - (+((c.poolUsed || {})[name]) || 0));
   // Uses left for a feature: from its shared pool (counted in what one use costs) or its own count.
+  // An effect that can be switched off while it lasts (Stonecunning off stone): it does nothing while off, and its time still runs
+  const toggleEffect = (c, e) => { setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, effects: (x.effects || []).map(y => y.id !== e.id ? y : (({off, ...r}) => e.off ? r : {...r, off: true})(y))}));
+    setLog(prev => [...prev, stamp({type:'roll', html:`<strong>${esc(c.name)}</strong>: <span class="log-result">${esc(e.name)}</span> ${e.off ? 'back on' : 'switched off'}<div class="log-detail">${esc(e.toggle || '')}</div>`})]); };
   const usesLeft = (c, a) => a.pool ? Math.floor(poolLeft(c, a.pool) / (a.cost || 1)) : a.usesMax ? Math.max(0, a.usesMax - (+((c.used || {})[a.id]) || 0)) : null;
   const limited = a => !!(a && (a.pool || a.usesMax));
   // Gives back what an action spent: a pool cost, one of its own uses, and the spell slot it was cast with.
@@ -4980,6 +5003,7 @@ function App() {
     if (action.castNote) setLog(prev => [...prev, stamp({type:'roll', forId: active.id, html:`<strong>${esc(active.name)}</strong> · ${esc(action.name)}<div class="log-detail">${esc(action.castNote)}</div>`})]);
     if (action.castRoll) { const r = parseDamage(action.castRoll.dice); if (action.castRoll.extraTurns) setCombatants(prev => prev.map(c => c.id === active.id ? {...c, extraTurns: r.total} : c)); setLog(prev => [...prev, stamp({type:'roll', forId: active.id, html:`<strong>${esc(active.name)}</strong> · ${esc(action.name)}<br/><span class="log-result">${r.total}</span> ${esc(action.castRoll.text)}<div class="log-dice">${esc(action.castRoll.dice)}</div>`})]); }
     if (action.askDM) setPrompts(prev => [...prev, plain({id: newId(), kind: 'askdm', targetId: active.id, by: myId, spell: String(action.name).slice(0, 60), text: action.askDM, who: active.name})]);
+    if (action.innate) { const L = Math.max(action.baseLvl || 0, action.atLvl || 0); if (L > (action.baseLvl || 0) && action.baseLvl > 0) action = {...upcast({...action, slot: action.baseLvl}, L), slot: 0}; castLvl = L; } // a stat block spell: no slot, cast at the level it names
     if (action.slot && !asRitual) { // a levelled spell spends a slot
       const opts = castOptions(active, action);
       const lvl = opts.includes(castLevel) ? castLevel : opts[0];
@@ -5006,6 +5030,7 @@ function App() {
       setCombatants(prev => prev.map(c => c.id !== active.id ? c : {...c, conc: {name: cname, ...(action.concSecs ? {left: action.concSecs} : {})}}));
     }
     if (action.spell && !re) { castLight(action, active); castZone(action, active); castMove(action, active); }
+    else if (action.zone && !re) castZone(action, active); // an item or feature that leaves an area (the Eversmoking Bottle's smoke)
     { const nm1 = String(action.name || '').replace(/ \(Level \d slot\)$/, ''); // a spell that ends when cast again (Mage Hand, Light, Minor Illusion...): the earlier one goes
       if (action.spell && !re && recastEnds(nm1) && (combatants.some(c => (c.effects || []).some(e => e.name === nm1 && e.casterId === active.id)) || (active.made || []).some(b => b.src === nm1 && b.kind !== 'item'))) {
         setCombatants(prev => prev.map(c => ({...c, effects: (c.effects || []).filter(e => !(e.name === nm1 && e.casterId === active.id)), ...(c.id === active.id && c.made ? {made: c.made.filter(b => !(b.src === nm1 && b.kind !== 'item'))} : {})})));
@@ -6857,11 +6882,14 @@ function App() {
                 {(c.conditions || []).map(k => { const i = condInfoOf(c, k), es = i && i.escape; return <div key={k} className="pp-arow"><span><strong>{k}</strong> <span className="pp-muted">condition{i && +i.left > 0 ? ` · ${timeText(i.left)} left` : ''}</span></span>
                   {ctl && es && <button className="pp-chip on" data-testid="escape-btn" title="Takes an action" onClick={() => tryEscape(c, es, k, null)}>Try to escape: {es.ability}{es.skill ? ` (${es.skill})` : ''} DC {es.dc}</button>}
                   {isDM && <button className="pp-chip" data-testid="cond-remove" aria-label={`Remove ${k}`} onClick={() => removeCondition(c.id, k)}>×</button>}</div>; })}
-                {(c.effects || []).map(e => <div key={e.id} className="pp-arow" title={[describeEffect(e), e.note].filter(Boolean).join('. ')}><span><strong>{e.name}</strong> <span className="pp-muted">on you{e.byName && e.casterId !== c.id && e.byName !== c.name ? ` from ${e.byName}` : ''}{+e.left > 0 ? ` · ${timeText(e.left)} left` : ''}{describeEffect(e) ? ` · ${describeEffect(e)}` : ''}</span></span>{ctl && <span style={{display: 'inline-flex', gap: 6}}>
+                {(c.effects || []).map(e => <div key={e.id} className={`pp-arow ${e.off ? 'eff-off' : ''}`} title={[describeEffect(e), e.note].filter(Boolean).join('. ')}><span><strong>{e.name}</strong>{e.off ? ' (off)' : ''} <span className="pp-muted">on you{e.byName && e.casterId !== c.id && e.byName !== c.name ? ` from ${e.byName}` : ''}{+e.left > 0 ? ` · ${timeText(e.left)} left` : ''}{describeEffect(e) ? ` · ${describeEffect(e)}` : ''}</span></span>{ctl && <span style={{display: 'inline-flex', gap: 6}}>
+                  {e.toggle && (ctl || isDM) && <button className={`pp-chip ${e.off ? '' : 'on'}`} data-testid="effect-toggle" title={e.toggle} onClick={() => toggleEffect(c, e)}>{e.off ? 'Turn on' : 'Turn off'}</button>}
                   {e.punish && isDM && <button className="pp-chip on" data-testid="punish-btn" title="It acted against the command" onClick={() => { const r = parseDamage(e.punish.dice); setLog(prev => [...prev, stamp({type:'attack', forId: c.id, html:`<strong>${esc(c.name)}</strong> acts against <span class="log-result">${esc(e.name)}</span><br/>${dealDamage(c, [{amount: r.total, type: e.punish.type, dice: `${e.punish.dice} = ${r.total}`}]).html}`})]); }}>It acted against it</button>}
                   {e.saveEnds === 'action' && +e.dc > 0 && <button className="pp-chip on" data-testid="action-save" title="Uses its action" onClick={() => setPrompts(prev => [...prev, plain({id: newId(), kind: 'save', by: myId, targetId: c.id, actorId: '', actorName: e.byName || 'The spell', action: {name: `${e.name} (repeat)`, dc: e.dc, saveAbility: e.abil || 'Wisdom', endEff: e.id}})])}>Use an action to repeat the save</button>}
                   {e.escape && !(c.conditions || []).some(k => (condInfoOf(c, k) || {}).escape) && <button className="pp-chip on" data-testid="escape-btn" title="Takes an action" onClick={() => tryEscape(c, e.escape, null, e)}>Try to escape: {e.escape.ability}{e.escape.skill ? ` (${e.escape.skill})` : ''} DC {e.escape.dc}</button>}
                   <button className="pp-chip on" data-testid={e.fromZone ? 'effect-reject' : 'effect-end'} title={e.fromZone ? 'You were not in the area: take it off and tell the table' : undefined} onClick={() => { removeEffect(c.id, e.id); if (e.fromZone) setLog(prev => [...prev, stamp({type:'roll', html:`<strong>${esc(c.name)}</strong> rejects <span class="log-result">${esc(e.name)}</span><div class="log-detail">Not in its area. The DM has the last word.</div>`})]); }}>{e.fromZone ? 'Reject' : 'End'}</button></span>}{!ctl && e.shakeOff && <button className="pp-chip on" data-testid="shake-btn" title="Another creature uses its action" onClick={() => { removeEffect(c.id, e.id); setLog(prev => [...prev, stamp({type:'roll', html:`<strong>${esc(c.name)}</strong> is shaken out of <span class="log-result">${esc(e.name)}</span> by another creature's action`})]); }}>Shake it out of it</button>}</div>)}
+                {spellLightsLive(c).filter(l => l.zone || l.placed).map(l => <div key={l.id} className="pp-arow" data-testid="area-out"><span><strong>{l.spell}</strong> <span className="pp-muted">{l.zone ? 'area' : 'light'} on the map{+l.left > 0 ? ` · ${timeText(l.left)} left` : ''}</span></span>
+                  {(ctl || isDM) && <button className="pp-chip on" data-testid="area-end" title="Take it off the map" onClick={() => { setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, spellLights: (x.spellLights || []).filter(y => y.id !== l.id)})); setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> · ${esc(l.spell)} ends<div class="log-detail">Its ${l.zone ? 'area' : 'light'} is gone from the map</div>`})]); }}>End</button>}</div>)}
                 {inPlay.filter(x => x.id !== c.id).flatMap(x => (x.effects || []).filter(e => e.casterId === c.id || e.concBy === c.id || e.src === c.id).map(e => ({x, e}))).map(({x, e}) => (
                   <div key={e.id} className={`pp-arow ${isMovable(e) ? 'hot' : ''}`} data-testid="active-out"><span><strong>{e.name}</strong> <span className="pp-muted">on {x.name}{+e.left > 0 ? ` · ${timeText(e.left)} left` : ''}</span></span>
                     {ctl && <span style={{display: 'inline-flex', gap: 6}}>
@@ -7378,7 +7406,7 @@ function App() {
   useEffect(() => {
     if (!targetOverlay) return;
     setFreeT(null); setFreeAsk(null); setMoveT(null);
-    if (selAction && needsTarget && viewed && canControl(viewed) && !armed) { setTargetIds([]); setConfirmT(''); setTargeting(true); setLeftTab('order'); setPane('order'); }
+    if (selAction && needsTarget && viewed && canControl(viewed) && !armed) { setTargetIds([]); setConfirmT(''); setTargeting(true); setLeftTab('order'); setPane('order');}
     else { setTargeting(false); setConfirmT(''); }
   }, [selectedAction, viewed && viewed.id]);
   useEffect(() => { // Shillelagh and the like: when nothing in hand or equipped will do, the Inventory tab opens with what will
@@ -7706,7 +7734,7 @@ function App() {
           {selMax > 1 && selAction.multi && targetIds.length > 0 && <button className="btn btn-ghost btn-sm" data-testid="target-clear" onClick={() => setTargetIds([])}>Clear</button>}
           {selMax > 1 && <button className="btn btn-primary btn-sm" data-testid="target-done" disabled={!targetIds.length} onClick={endTargeting}>Done</button>}
           {actArea(selAction) && <button className="btn btn-ghost btn-sm" data-testid="target-none" title="Use the area without picking anyone now" onClick={() => { setTargetIds([]); setFreeT(`the ${actArea(selAction).shape}`); endTargeting(); }}>Use it without a target</button>}
-          {map && viewed && viewed.pos && !PHONE_LINK && <button className="btn btn-primary btn-sm" data-testid="target-map" title="Pick the target on the battle map" onClick={() => { setMapPick(true); setMapOpen(true); setPane('sheet'); }}>Choose on the map</button>}
+          {map && viewed && viewed.pos && !PHONE_LINK && <button className="btn btn-primary btn-sm" data-testid="target-map" title="Pick the target on the battle map" onClick={() => { setMapPick(true); setMapOpen(true); setPane('sheet'); }}>Select target on map</button>}
           {freeAsk == null ? <button className="btn btn-ghost btn-sm" data-testid="target-else" title="Use it on something that is not on the tracker" onClick={() => setFreeAsk('')}>Something else</button>
             : <><input autoFocus aria-label="What it is used on" data-testid="target-else-name" placeholder="What is it? (optional)" value={freeAsk} maxLength={60} onChange={e => setFreeAsk(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { setTargetIds([]); setFreeT(freeAsk); endTargeting(); } }} style={{width: 190}}/>
               <button className="btn btn-primary btn-sm" data-testid="target-else-go" onClick={() => { setTargetIds([]); setFreeT(freeAsk); endTargeting(); }}>Use this</button></>}
@@ -7976,8 +8004,8 @@ function App() {
                     ))}
                     {(c.effects||[]).map(e=>{
                       const rm = isDM || ctl || e.by === myId;
-                      return <span key={e.id} className={`condition-tag ${e.act || (lenOf(e) > 0 && lenOf(e) <= ROUND_SECONDS) ? 'act' : 'good'} ${rm?'removable':''}`} data-ex={`eff:${e.id}`} data-exc={c.id} title={`${[describeEffect(e), e.note].filter(Boolean).join('. ')||e.name}${e.conc?'. Concentration':''}${+e.left>0?`. ${timeText(e.left)} left`:''}${e.byName?` (from ${e.byName})`:''}`}
-                        onClick={ev=>{ev.stopPropagation(); if (rm) removeEffect(c.id,e.id);}}>{e.name}{e.lvl?` ${e.lvl}`:''}{e.endTurn?' · this turn':e.endStart?' · to its next turn':+e.left>0?` · ${timeText(e.left)}`:''}{rm?' ×':''}</span>;
+                      return <React.Fragment key={e.id}>{e.toggle && (isDM || ctl) && <span className={`condition-tag ${e.off ? '' : 'good'} removable`} data-testid="effect-toggle" title={`${e.toggle}. Click to turn ${e.name} ${e.off ? 'on' : 'off'}.`} onClick={ev => { ev.stopPropagation(); toggleEffect(c, e); }}>{e.off ? '○ off' : '● on'}</span>}<span className={`condition-tag${e.off ? ' eff-off' : ''} ${e.act || (lenOf(e) > 0 && lenOf(e) <= ROUND_SECONDS) ? 'act' : 'good'} ${rm?'removable':''}`} data-ex={`eff:${e.id}`} data-exc={c.id} title={`${[describeEffect(e), e.note].filter(Boolean).join('. ')||e.name}${e.conc?'. Concentration':''}${+e.left>0?`. ${timeText(e.left)} left`:''}${e.byName?` (from ${e.byName})`:''}`}
+                        onClick={ev=>{ev.stopPropagation(); if (rm) removeEffect(c.id,e.id);}}>{e.name}{e.lvl?` ${e.lvl}`:''}{e.endTurn?' · this turn':e.endStart?' · to its next turn':+e.left>0?` · ${timeText(e.left)}`:''}{rm?' ×':''}</span></React.Fragment>;
                     })}
                   </div>
                 )}
@@ -8174,7 +8202,7 @@ function App() {
             <button className={mapOpen ? 'on' : ''} data-tut="map" data-testid="map-switch-map" onClick={() => setMapOpen(true)}>Map{map ? '' : isDM ? ' (set up)' : ''}</button>
           </div>}
           {mapOpen && !PHONE_LINK && (() => { const meC = inPlay.find(c => c.owner === myId && c.type === 'player'), slot = (isDM ? dmSlot : (meC && meC.mapSlot === 'b' ? 'b' : 'a')) === 'b' && mapB ? 'b' : 'a';
-            return <MapView map={slot === 'b' ? mapB : mapA} img={slot === 'b' ? altImg : mapImg} slot={slot} slots={{a: mapA ? mapA.name || '' : null, b: mapB ? mapB.name || '' : null}} onSlot={setDmSlot} onSend={sendToMap} onPutUp={putUpMap} land={land && ((combatants.find(c => c.id === land.casterId) || {}).mapSlot === 'b' ? 'b' : 'a') === slot ? land : null} onLand={doLand} onCancelLand={() => setLand(null)} round={round} zoneHits={isDM ? zoneHits : []} onZoneHit={onZoneHit} onLight={(c, L) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : L ? {...x, light: L} : (({light, ...rest}) => rest)(x)))}
+            return <MapView map={slot === 'b' ? mapB : mapA} img={slot === 'b' ? altImg : mapImg} slot={slot} slots={{a: mapA ? mapA.name || '' : null, b: mapB ? mapB.name || '' : null}} onSlot={setDmSlot} onSend={sendToMap} onPutUp={putUpMap} land={land && ((combatants.find(c => c.id === land.casterId) || {}).mapSlot === 'b' ? 'b' : 'a') === slot ? land : null} onLand={doLand} onCancelLand={() => setLand(null)} round={round} zoneHits={isDM ? zoneHits : []} onZoneHit={onZoneHit} onTokSize={(c, z) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : z ? {...x, tokenSize: z} : (({tokenSize, ...rest}) => rest)(x)))} onLight={(c, L) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : L ? {...x, light: L} : (({light, ...rest}) => rest)(x)))}
             seenKey={`hba-seen-${room || 'local'}-${myId}`} everyone={inPlay} set={mapSet} isDM={isDM} myId={myId} list={inPlay.filter(c => (c.mapSlot === 'b' ? 'b' : 'a') === slot)} players={Array.from(new Map(inPlay.filter(c => c.owner && c.type === 'player').map(c => [c.owner, {id: c.owner, name: c.name}])).values())}
             canControl={canControl} relOf={relOf} activeId={activeId} combatStarted={combatStarted} speedOf={effectiveSpeed} picOf={picOf} onSetMap={m => putSlotMap(slot, m)} onSetImg={src => putSlotImg(slot, src)} onSetSet={putMapSet} onMove={moveToken} shrink={shrinkImg}
             onView={c => { setInfoId(c.id); setInfoAt(Date.now()); if (floatsOn.info === false) putFloats({...floatsOn, info: true}); }} onTarget={c => { if (targeting) pickCard(c); else if (!viewed || c.id !== viewed.id) toggleTarget(c.id); }} onShape={shapeToken}
