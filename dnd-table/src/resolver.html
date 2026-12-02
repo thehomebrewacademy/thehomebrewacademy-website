@@ -278,6 +278,22 @@
     .map-img { position: absolute; left: 0; top: 0; pointer-events: none; }
     .map-grid { position: absolute; left: 0; top: 0; pointer-events: none; }
     .map-terrain { fill: rgba(184,134,11,0.3); stroke: none; }
+    .map-fogarea { fill: rgba(200,205,215,0.35); stroke: none; }
+    .map-wall { stroke: #e0533d; stroke-width: 4; stroke-linecap: round; }
+    .map-door { stroke: #c98a2b; stroke-width: 6; stroke-linecap: butt; stroke-dasharray: 10 4; }
+    .map-door.open { stroke-opacity: 0.45; stroke-dasharray: 3 6; }
+    .map-fog { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 3; }
+    .map-fog-dark { fill: #07080b; }
+    .map-fog-dark.dm { fill: rgba(7,8,11,0.78); }
+    .map-fog-dim { fill: rgba(7,8,11,0.62); }
+    .map-slots button { background: transparent; border: 1px solid rgba(212,160,23,0.5); color: inherit; border-radius: 14px; padding: 3px 12px; margin-right: 6px; cursor: pointer; }
+    .map-slots button.on { background: #d4a017; color: #111; }
+    .map-lib-list { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+    .map-lib-item { width: 168px; border: 1px solid rgba(212,160,23,0.35); border-radius: 8px; padding: 6px; background: rgba(0,0,0,0.2); }
+    .map-lib-item img, .map-lib-blank { width: 100%; height: 90px; object-fit: cover; border-radius: 4px; display: block; background: rgba(255,255,255,0.05); }
+    .map-lib-name { font-weight: 700; margin: 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .map-lib-btns { display: flex; flex-wrap: wrap; gap: 4px; }
+    .map-who { display: inline-flex; align-items: center; gap: 3px; margin-right: 10px; }
     .map-ruler { stroke: #D4A017 !important; stroke-width: 3 !important; stroke-dasharray: 6 4; }
     .map-ghost { fill: rgba(212,160,23,0.18); stroke: #D4A017; stroke-width: 2; stroke-dasharray: 4 3; }
     .map-token { position: absolute; box-sizing: border-box; border-radius: 50%; border: 3px solid #888; background: #22303F; color: #EDE4D3; display: flex; align-items: center; justify-content: center; overflow: hidden; font-family: 'Cinzel', serif; font-weight: 700; box-shadow: 0 2px 6px rgba(0,0,0,.6); transition: left .15s, top .15s; }
@@ -2536,11 +2552,17 @@ const MAP_FT = 5, SQ3 = Math.sqrt(3);
 const tokenCells = c => [1, 1, 1, 2, 3, 4][sizeIndex(c)] || 1; // Tiny to Gargantuan: squares a side
 const cellKey = (x, y) => x + ',' + y;
 const GRID_TYPES = [['square', 'Square'], ['diamond', 'Diamond'], ['hex', 'Hex (points up)'], ['hexflat', 'Hex (flat top)']];
-function mapDefaults() { return {grid: 'square', cell: 50, ox: 0, oy: 0, cols: 24, rows: 16, scale: 1, snap: true, gridAlpha: 0.35, w: 0, h: 0, terrain: {}}; }
-function cleanMap(m) { // what the session holds: no picture (that is kept apart), numbers kept in range
+const newMapId = () => 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function mapDefaults() { return {id: newMapId(), name: '', walls: [], fogs: {}, fogOn: false, share: false, grid: 'square', cell: 50, ox: 0, oy: 0, cols: 24, rows: 16, scale: 1, snap: true, gridAlpha: 0.35, w: 0, h: 0, terrain: {}}; }
+function cleanMap(m, inner) { // what the session holds: no picture (that is kept apart), numbers kept in range. alt: the second active map
   if (!m || typeof m !== 'object') return null; const n = (v, lo, hi, d) => Number.isFinite(+v) ? Math.max(lo, Math.min(hi, +v)) : d;
   const terrain = {}; Object.keys(m.terrain && typeof m.terrain === 'object' ? m.terrain : {}).slice(0, 6000).forEach(k => { if (/^\d{1,3},\d{1,3}$/.test(k)) terrain[k] = 1; });
-  return {grid: GRID_TYPES.some(g => g[0] === m.grid) ? m.grid : 'square', cell: Math.round(n(m.cell, 8, 400, 50) * 10) / 10, ox: Math.round(n(m.ox, -2000, 2000, 0)), oy: Math.round(n(m.oy, -2000, 2000, 0)),
+  const fogs = {}; Object.keys(m.fogs && typeof m.fogs === 'object' ? m.fogs : {}).slice(0, 6000).forEach(k => { if (/^\d{1,3},\d{1,3}$/.test(k)) fogs[k] = Math.round(n(m.fogs[k], 0, 300, 10)); }); // fog areas: how many feet anyone can see through them
+  const walls = (Array.isArray(m.walls) ? m.walls : Object.values(m.walls && typeof m.walls === 'object' ? m.walls : {})).slice(0, 3000).filter(w => Array.isArray(w) || (w && typeof w === 'object'))
+    .map(w => { const a = Object.values(w).map(Number); return a.slice(0, 4).every(Number.isFinite) ? [...a.slice(0, 4).map(v => Math.round(Math.max(-2000, Math.min(20000, v)) * 10) / 10), [0, 1, 2].includes(a[4]) ? a[4] : 0] : null; }).filter(Boolean); // [x1, y1, x2, y2, kind]: 0 wall, 1 closed door, 2 open door
+  const base = {id: String(m.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24) || 'map', name: String(m.name || '').slice(0, 60), fogOn: !!m.fogOn, share: !!m.share, seenReset: Math.round(n(m.seenReset, 0, 1e13, 0)), walls, fogs};
+  const alt = !inner && m.alt ? cleanMap(m.alt, true) : null;
+  return {...base, ...(alt ? {alt} : {}), grid: GRID_TYPES.some(g => g[0] === m.grid) ? m.grid : 'square', cell: Math.round(n(m.cell, 8, 400, 50) * 10) / 10, ox: Math.round(n(m.ox, -2000, 2000, 0)), oy: Math.round(n(m.oy, -2000, 2000, 0)),
     cols: Math.round(n(m.cols, 1, 150, 24)), rows: Math.round(n(m.rows, 1, 150, 16)), scale: Math.round(n(m.scale, 0.1, 5, 1) * 100) / 100, snap: m.snap !== false, gridAlpha: Math.round(n(m.gridAlpha, 0, 1, 0.35) * 100) / 100,
     w: Math.round(n(m.w, 0, 9000, 0)), h: Math.round(n(m.h, 0, 9000, 0)), terrain};
 }
@@ -2575,6 +2597,32 @@ function mapGeo(map) {
   const extent = hexP ? [ox + W * s + s / 2, oy + (H - 1) * 1.5 * R + 2 * R] : hexF ? [ox + (W - 1) * 1.5 * R + 2 * R, oy + H * s + s / 2] : dia ? [X0 + W * s / 2, oy + (W + H) * s / 4] : [ox + W * s, oy + H * s];
   return {hex, dia, s, W, H, R, center, toPx, toPlane, plane, dist, inside, cellAt, neighbors, corners, extent};
 }
+// ---- Fog of war: what a creature can see ----
+// Walls and doors are lines on the picture; a creature sees a square when a straight line from its middle to the square is not cut by a wall
+// or a closed door, and does not run through more fog than the fog allows (a fog area lets anyone see only so many feet through it).
+function segCross(ax, ay, bx, by, cx, cy, dx, dy) { // do the segments a-b and c-d cross?
+  const d = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx); if (Math.abs(d) < 1e-9) return false;
+  const t = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / d, u = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / d;
+  return t > 1e-6 && t < 1 - 1e-6 && u >= -1e-6 && u <= 1 + 1e-6; }
+function sightCells(G, map, viewers) {
+  const seen = new Set(); if (!G || !viewers.length) return seen;
+  const walls = (map.walls || []).filter(w => w[4] !== 2), fogs = map.fogs || {}, foggy = Object.keys(fogs).length > 0, s = G.s;
+  const blocked = (a, b) => walls.some(w => segCross(a[0], a[1], b[0], b[1], w[0], w[1], w[2], w[3]));
+  const fogOk = (a, b) => { if (!foggy) return true; const len = Math.hypot(b[0] - a[0], b[1] - a[1]), steps = Math.max(1, Math.ceil(len / (s / 3))); let feet = 0, lim = Infinity;
+    const pa = G.toPlane(a[0], a[1]), pb = G.toPlane(b[0], b[1]), stepFt = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) * MAP_FT / steps;
+    for (let i = 1; i < steps; i++) { const t = i / steps, c = G.cellAt(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); if (!c) continue; const f = fogs[cellKey(c.x, c.y)]; if (f == null) continue; lim = Math.min(lim, f); feet += stepFt; if (feet > lim + 0.01) return false; }
+    return true; };
+  viewers.forEach(v => { if (!v.pos) return; const o = G.toPx(...tokenMid(G, v)); cellsOf(G, v).forEach(([x, y]) => seen.add(cellKey(x, y)));
+    for (let x = 0; x < G.W; x++) for (let y = 0; y < G.H; y++) { const k = cellKey(x, y); if (seen.has(k)) continue; const c = G.center(x, y);
+      if (!blocked(o, c)) { if (fogOk(o, c)) seen.add(k); continue; }
+      if (G.corners(x, y).some(([px, py]) => { const q = [c[0] + (px - c[0]) * 0.8, c[1] + (py - c[1]) * 0.8]; return !blocked(o, q) && fogOk(o, q); })) seen.add(k); } });
+  return seen; }
+// The DM's saved maps, kept on this computer (pictures are too big for ordinary browser storage, so they go in its database).
+const MAPLIB = (() => { let dbp = null;
+  const open = () => dbp || (dbp = new Promise((res, rej) => { if (!window.indexedDB) { rej(new Error('This browser cannot keep maps.')); return; } const r = window.indexedDB.open('hba-maps', 1);
+    r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('maps')) r.result.createObjectStore('maps', {keyPath: 'id'}); }; r.onsuccess = () => res(r.result); r.onerror = () => { dbp = null; rej(r.error); }; }));
+  const run = (mode, fn) => open().then(db => new Promise((res, rej) => { const t = db.transaction('maps', mode), q = fn(t.objectStore('maps')); t.oncomplete = () => res(q ? q.result : undefined); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }));
+  return {all: () => run('readonly', st => st.getAll()).then(a => (a || []).sort((x, y) => (y.at || 0) - (x.at || 0))), put: rec => run('readwrite', st => st.put(rec)), del: id => run('readwrite', st => st.delete(id))}; })();
 const cellsOf = (G, c) => { if (!c.pos) return []; const x0 = Math.round(c.pos.x), y0 = Math.round(c.pos.y); if (G.hex) return [[x0, y0]]; const n = tokenCells(c), out = []; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) out.push([x0 + i, y0 + j]); return out; };
 const gapCells = (G, a, b) => { let best = 1e9; cellsOf(G, a).forEach(([x1, y1]) => cellsOf(G, b).forEach(([x2, y2]) => { best = Math.min(best, G.dist({x: x1, y: y1}, {x: x2, y: y2})); })); return best; }; // squares between two creatures
 const tokenMid = (G, c) => { const n = G.hex ? 1 : tokenCells(c); return G.hex ? G.plane(Math.round(c.pos.x), Math.round(c.pos.y)) : [c.pos.x + n / 2, c.pos.y + n / 2]; };
@@ -2640,7 +2688,8 @@ function Float({id, title, show, openKey, children}) {
       <div className="float-body">{children}</div>
     </div>);
 }
-function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, activeId, combatStarted, speedOf, picOf, onSetMap, onSetImg, onSetSet, onMove, onView, onTarget, onShape, shrink, pick, floatsOn, onFloats, lib, monsters, onLibAdd, onLibSave, onPic, onFollow, onRally}) {
+function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, activeId, combatStarted, speedOf, picOf, onSetMap, onSetImg, onSetSet, onMove, onView, onTarget, onShape, shrink, pick, floatsOn, onFloats, lib, monsters, onLibAdd, onLibSave, onPic, onFollow, onRally,
+  slot = 'a', slots = {a: null, b: null}, onSlot = () => {}, onSend = () => {}, onPutUp = () => {}, seenKey = 'hba-seen', everyone = []}) {
   const [zoom, setZoom] = useState(() => { try { return +window.localStorage.getItem('hba-map-zoom') || 1; } catch (e) { return 1; } });
   const [tool, setTool] = useState('move'); // move, terrain, ruler
   const [drag, setDrag] = useState(null); // a token being moved {id, px, py, sx, sy, moved}, a ruler {ruler, x0, y0, x, y} or painting {paint}
@@ -2655,6 +2704,16 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
   const [libName, setLibName] = useState('');
   const picRef = useRef(null), libRef = useRef(null), panRef = useRef(null);
   const [tpl, setTpl] = useState({shape: 'sphere', size: 20, width: 5}); // the measuring template being placed
+  const [libOpen, setLibOpen] = useState(false); // the DM's map library
+  const [libMaps, setLibMaps] = useState(null); // the maps saved on this computer (null: not read yet)
+  const [libMsg, setLibMsg] = useState('');
+  const [wallKind, setWallKind] = useState('wall'); // wall, door or erase
+  const [fogFt, setFogFt] = useState(10); // how far anyone sees through a fog area being painted
+  const [seeAs, setSeeAs] = useState(''); // the DM looking through a player's eyes ('' = the DM's own view)
+  const readLib = () => MAPLIB.all().then(a => setLibMaps(a)).catch(e => { setLibMaps([]); setLibMsg(String((e && e.message) || 'The map library could not be opened.')); });
+  const saveToLib = (m, picture, name) => { if (!m) return Promise.resolve(); const nm = String(name || m.name || 'Untitled map').slice(0, 60); const {alt, ...plainMap} = m;
+    return (picture ? shrink(picture, 220, 0.7) : Promise.resolve('')).then(thumb => MAPLIB.put({id: m.id || newMapId(), name: nm, map: {...plainMap, name: nm}, img: picture || '', thumb: thumb || '', at: Date.now()}))
+      .then(() => { setLibMsg(`Saved "${nm}" to your maps on this computer.`); return readLib(); }).catch(() => setLibMsg('That map could not be saved on this computer. The browser may be out of room.')); };
   const [tplFrom, setTplFrom] = useState(null); // where a cone or line starts
   const [tplPut, setTplPut] = useState([]); // templates placed on this screen
   const boxRef = useRef(null), fileRef = useRef(null);
@@ -2664,9 +2723,14 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
   const gridPath = useMemo(() => { if (!G) return ''; let d = ''; const f = v => Math.round(v * 10) / 10;
     if (!G.hex && !G.dia) { for (let i = 0; i <= G.W; i++) { const [a, b] = G.toPx(i, 0), [c, e] = G.toPx(i, G.H); d += `M${f(a)} ${f(b)}L${f(c)} ${f(e)}`; } for (let j = 0; j <= G.H; j++) { const [a, b] = G.toPx(0, j), [c, e] = G.toPx(G.W, j); d += `M${f(a)} ${f(b)}L${f(c)} ${f(e)}`; } return d; }
     for (let x = 0; x < G.W; x++) for (let y = 0; y < G.H; y++) { const k = G.corners(x, y); d += 'M' + k.map(([a, b]) => f(a) + ' ' + f(b)).join('L') + 'Z'; } return d; }, [G]);
+  const addToLib = ev => { const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return; // a new map picture, kept in the library without putting it up
+    const r = new FileReader(); r.onload = async () => { const src = await shrink(r.result, 2400, 0.8); if (!src) { window.alert('That picture could not be read.'); return; }
+      const im = new Image(); im.onload = () => { const base = {...mapDefaults(), name: f.name.replace(/\.[a-z0-9]+$/i, '').slice(0, 60), w: im.width, h: im.height}; saveToLib({...base, ...fitGrid(base)}, src, base.name); }; im.src = src; }; r.readAsDataURL(f); };
+  const libFileRef = useRef(null);
   const uploadPic = (keep) => ev => { const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return;
     const r = new FileReader(); r.onload = async () => { const src = await shrink(r.result, 2400, 0.8); if (!src) { window.alert('That picture could not be read.'); return; }
-      const im = new Image(); im.onload = () => { onSetImg(src); const base = keep || mapDefaults(); onSetMap({...base, w: im.width, h: im.height, ...fitGrid({...base, w: im.width, h: im.height})}); setSetup(true); }; im.src = src; }; r.readAsDataURL(f); };
+      const im = new Image(); im.onload = () => { onSetImg(src); const base = keep || {...mapDefaults(), name: f.name.replace(/\.[a-z0-9]+$/i, '').slice(0, 60)}, nm = {...base, w: im.width, h: im.height, ...fitGrid({...base, w: im.width, h: im.height})}; onSetMap(nm); setSetup(true);
+        if (isDM) saveToLib(nm, src, nm.name); }; im.src = src; }; r.readAsDataURL(f); };
   const fitGrid = m => { const g = mapGeo({...m, cols: 1, rows: 1}), iw = (m.w || 0) * (m.scale || 1), ih = (m.h || 0) * (m.scale || 1); if (!iw) return {};
     const s = m.cell, R = s / SQ3; let cols, rows;
     if (m.grid === 'hex') { cols = Math.floor((iw - m.ox - s / 2) / s); rows = Math.floor((ih - m.oy - R / 2) / (1.5 * R)); }
@@ -2675,6 +2739,31 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
     else { cols = Math.floor((iw - m.ox) / s); rows = Math.floor((ih - m.oy) / s); }
     return {cols: Math.max(1, Math.min(150, cols)), rows: Math.max(1, Math.min(150, rows))}; };
   const change = patch => { const m = {...map, ...patch}; onSetMap({...m, ...(img && ['cell', 'ox', 'oy', 'scale', 'grid'].some(k => k in patch) ? fitGrid(m) : {})}); };
+  // ---- fog of war: a player sees what their creatures see, and remembers where they have been, without what changed there since ----
+  // (these hooks run before the "no map yet" screen, so React always sees the same ones)
+  const fogView = !!(map && G && map.fogOn && (!isDM || seeAs));
+  const viewers = !fogView ? [] : list.filter(c => c.pos && (isDM ? (c.owner === seeAs || (map.share && c.type === 'player')) : (canControl(c) || (map.share && c.type === 'player'))));
+  const viewSig = viewers.map(c => `${c.id}:${c.pos.x},${c.pos.y}:${c.size || ''}`).join('|');
+  const sight = useMemo(() => fogView ? sightCells(G, map, viewers) : null, [G, fogView, viewSig, map && JSON.stringify(map.walls), map && JSON.stringify(map.fogs)]);
+  const seenStore = `${seenKey}-${map ? map.id : ''}`, seenReset = map ? map.seenReset || 0 : 0;
+  const [explored, setExplored] = useState(() => new Set());
+  useEffect(() => { try { const o = JSON.parse(window.localStorage.getItem(seenStore) || 'null'); setExplored(new Set(o && (o.at || 0) >= seenReset && Array.isArray(o.cells) ? o.cells : [])); } catch (e) { setExplored(new Set()); } }, [seenStore, seenReset]);
+  useEffect(() => { if (!sight || isDM) return; let grew = false; const n = new Set(explored); sight.forEach(k => { if (!n.has(k)) { n.add(k); grew = true; } }); if (!grew) return; setExplored(n);
+    try { window.localStorage.setItem(seenStore, JSON.stringify({at: Date.now(), cells: Array.from(n).slice(0, 25000)})); } catch (e) {} }, [sight]);
+  useEffect(() => { if (isDM && (libOpen || !map) && libMaps == null) readLib(); }, [isDM, libOpen, !map]);
+  // A map that came from the library keeps its walls, doors, fog and grid there as the DM changes them
+  const mapSig = map ? JSON.stringify((({alt, seenReset, ...rest}) => rest)(map)) : '';
+  useEffect(() => { if (!isDM || !map || !map.id) return; const t = setTimeout(() => { MAPLIB.all().then(all => { const r = all.find(x => x.id === map.id); if (r) { const {alt, ...m} = map; return MAPLIB.put({...r, map: {...m, name: r.name}}); } }).catch(() => {}); }, 1500); return () => clearTimeout(t); }, [mapSig]);
+  const libList = (where) => libMaps == null ? <span className="pp-muted">Reading your saved maps...</span> : !libMaps.length ? <span className="pp-muted">No saved maps yet. Every map you upload is kept here.</span>
+    : <div className="map-lib-list">{libMaps.map(r => <div key={r.id} className="map-lib-item" data-testid="map-lib-item" data-name={r.name}>
+        {r.thumb ? <img src={r.thumb} alt=""/> : <div className="map-lib-blank">{GRID_TYPES.find(g => g[0] === (r.map || {}).grid) ? '#' : ''}</div>}
+        <div className="map-lib-name">{r.name}</div>
+        <div className="map-lib-btns">
+          <button className="btn btn-ghost btn-sm" data-testid="map-lib-up-a" onClick={() => { onPutUp('a', r); setLibOpen(false); }}>{where === 'empty' ? 'Put it up' : 'Map 1'}</button>
+          {where !== 'empty' && <button className="btn btn-ghost btn-sm" data-testid="map-lib-up-b" onClick={() => { onPutUp('b', r); setLibOpen(false); }}>Map 2</button>}
+          <button className="btn btn-ghost btn-sm" aria-label="Rename" title="Rename" onClick={() => { const n = window.prompt('Name this map:', r.name); if (n && n.trim()) MAPLIB.put({...r, name: n.trim().slice(0, 60), map: {...r.map, name: n.trim().slice(0, 60)}}).then(readLib); }}>✎</button>
+          <button className="btn btn-ghost btn-sm" aria-label="Delete" title="Delete from this computer" data-testid="map-lib-del" onClick={() => { if (window.confirm(`Delete "${r.name}" from your saved maps? A map that is up stays up.`)) MAPLIB.del(r.id).then(readLib); }}>✕</button>
+        </div></div>)}</div>;
   if (!map || !G) return (
     <div className="map-wrap" data-testid="map-none"><div className="setup-screen">
       <div className="big-icon">🗺️</div><h2>Battle Map</h2>
@@ -2685,6 +2774,7 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
           <button className="btn btn-ghost btn-sm" data-testid="map-blank" onClick={() => { onSetImg(''); onSetMap(mapDefaults()); setSetup(true); }}>Blank grid</button>
         </div>
         <input ref={fileRef} type="file" accept="image/*" style={{display: 'none'}} data-testid="map-file" onChange={uploadPic(null)}/>
+        <div style={{marginTop: 18, textAlign: 'left'}} data-testid="map-lib-empty"><h3 style={{margin: '0 0 6px'}}>Your saved maps</h3>{libList('empty')}</div>
       </> : <p>The DM has not put up a map yet.</p>}
     </div></div>);
   const cs = G.s, pxW = Math.max((map.w || 0) * map.scale, G.extent[0]), pxH = Math.max((map.h || 0) * map.scale, G.extent[1]);
@@ -2692,7 +2782,9 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
   const neutral = c => c.type === 'monster' && c.rel === 'neutral';
   const granted = c => { const g = set.grant[c.id]; return g === 'all' || (Array.isArray(g) && g.includes(myId)); };
   const mayMove = c => isDM || (!set.lock && (canControl(c) || granted(c) || (neutral(c) && set.neutralAll)));
-  const placed = list.filter(c => c.pos), unplaced = list.filter(c => !c.pos && mayMove(c));
+  const placedAll = list.filter(c => c.pos), unplaced = list.filter(c => !c.pos && mayMove(c));
+  const canSee = c => !fogView || (!isDM && canControl(c)) || cellsOf(G, c).some(([x, y]) => sight.has(cellKey(x, y)));
+  const placed = placedAll.filter(canSee);
   const kindOfT = c => c.type === 'player' ? 'players' : c.type === 'monster' ? 'monsters' : 'others';
   const trays = isDM ? [['players', 'Players'], ['monsters', 'Monsters'], ['others', 'Others'], ['library', 'Token Library']] : [['mine', 'My creatures']];
   const inTray = tray === 'mine' ? unplaced : unplaced.filter(c => kindOfT(c) === tray);
@@ -2723,7 +2815,19 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
   const tplCells = at => { if (!at) return []; const c = G.cellAt(...G.toPx(at[0], at[1])); if (tpl.shape === 'emanation') return c ? areaCells(G, {shape: 'emanation', size: tpl.size}, tplCaster(c), null).concat([[c.x, c.y]]) : [];
     if (tpl.shape === 'cone' || tpl.shape === 'line') return tplFrom ? areaCells(G, {shape: tpl.shape, size: tpl.size, width: tpl.width}, tplCaster(tplFrom), at) : [];
     return areaCells(G, {shape: tpl.shape, size: tpl.size}, null, at); };
+  // ---- walls and doors (the DM draws them; they stop sight when fog of war is on) ----
+  const walls = map.walls || [];
+  const snapCorner = (px, py) => { const c = G.cellAt(px, py); if (!c) return [Math.round(px), Math.round(py)]; let best = null, bd = 1e18;
+    [[c.x, c.y], ...G.neighbors(c.x, c.y)].forEach(([x, y]) => G.corners(x, y).forEach(([a, b]) => { const d = (a - px) ** 2 + (b - py) ** 2; if (d < bd) { bd = d; best = [Math.round(a * 10) / 10, Math.round(b * 10) / 10]; } })); return best; };
+  const segDist = (w, px, py) => { const dx = w[2] - w[0], dy = w[3] - w[1], L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((px - w[0]) * dx + (py - w[1]) * dy) / L)); return Math.hypot(w[0] + t * dx - px, w[1] + t * dy - py); };
+  const wallAt = (px, py, doorsOnly) => { let best = -1, bd = Math.max(6, cs * 0.18) / Math.max(zoom, 0.5); walls.forEach((w, i) => { if (doorsOnly && !w[4]) return; const d = segDist(w, px, py); if (d < bd) { bd = d; best = i; } }); return best; };
+  const nearDoor = w => isDM || list.some(c => c.pos && canControl(c) && Math.hypot(...((m => [m[0] - (w[0] + w[2]) / 2, m[1] - (w[1] + w[3]) / 2])(G.toPx(...tokenMid(G, c))))) <= cs * (tokenCells(c) / 2 + 1.25)); // a player opens a door next to one of their creatures
+  const toggleDoor = i => { const w = walls[i]; if (!w || !w[4] || !nearDoor(w)) return false; onSetMap({...map, walls: walls.map((x, k) => k === i ? [...x.slice(0, 4), x[4] === 1 ? 2 : 1] : x)}); return true; };
   const boardDown = ev => { setMenu(null);
+    if (tool === 'walls' && isDM) { const [px, py] = pxOf(ev); if (wallKind === 'erase') { const i = wallAt(px, py); if (i >= 0) onSetMap({...map, walls: walls.filter((_, k) => k !== i)}); return; }
+      const a = snapCorner(px, py); setDrag({wall: a, end: a}); return; }
+    if (tool === 'fog' && isDM) { const p = cellAt(ev); if (!p) return; const f = {...(map.fogs || {})}, k = cellKey(p.x, p.y); if (f[k] != null) delete f[k]; else f[k] = fogFt; setDrag({fogPaint: f[k] != null}); onSetMap({...map, fogs: f}); return; }
+    if (tool === 'move' && !pick && walls.some(w => w[4])) { const [px, py] = pxOf(ev), i = wallAt(px, py, true); if (i >= 0 && toggleDoor(i)) return; }
     if (tool === 'template') { const at = G.toPlane(...pxOf(ev)), c = G.cellAt(...pxOf(ev));
       if ((tpl.shape === 'cone' || tpl.shape === 'line') && !tplFrom) { if (c) setTplFrom(c); return; }
       const cells = tplCells(at); if (cells.length) setTplPut(prev => [...prev, {id: Date.now(), cells, label: `${tpl.size}-foot ${tpl.shape}`}]); setTplFrom(null); return; }
@@ -2733,13 +2837,18 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
     if (!p) return;
     if (tool === 'terrain' && isDM) { const t = {...map.terrain}, k = cellKey(p.x, p.y); if (t[k]) delete t[k]; else t[k] = 1; setDrag({paint: !!t[k]}); onSetMap({...map, terrain: t}); return; }
     if (tool === 'ruler') setDrag({ruler: true, x0: p.x, y0: p.y, x: p.x, y: p.y}); };
-  const boardMove = ev => { if (tool === 'template') { setHover(G.toPlane(...pxOf(ev))); return; } if (panRef.current) { const sc = boxRef.current.parentElement, q = panRef.current; sc.scrollLeft = q.l - (ev.clientX - q.x); sc.scrollTop = q.t - (ev.clientY - q.y); return; }
+  const boardMove = ev => { if (tool === 'walls' && drag && drag.wall) { const e = snapCorner(...pxOf(ev)); if (e[0] !== drag.end[0] || e[1] !== drag.end[1]) setDrag({...drag, end: e}); return; }
+    if (tool === 'template') { setHover(G.toPlane(...pxOf(ev))); return; } if (panRef.current) { const sc = boxRef.current.parentElement, q = panRef.current; sc.scrollLeft = q.l - (ev.clientX - q.x); sc.scrollTop = q.t - (ev.clientY - q.y); return; }
     if (pick && pick.area) setHover(G.toPlane(...pxOf(ev)));
     if (!drag) return; const p = cellAt(ev);
+    if (drag.wall) { const e = snapCorner(...pxOf(ev)); if (e[0] !== drag.end[0] || e[1] !== drag.end[1]) setDrag({...drag, end: e}); return; }
+    if (drag.fogPaint != null) { if (!p) return; const k = cellKey(p.x, p.y), f = map.fogs || {}; if ((f[k] != null) !== drag.fogPaint) { const n = {...f}; if (drag.fogPaint) n[k] = fogFt; else delete n[k]; onSetMap({...map, fogs: n}); } return; }
     if (drag.paint != null) { if (!p) return; const k = cellKey(p.x, p.y); if (!!map.terrain[k] !== drag.paint) { const t = {...map.terrain}; if (drag.paint) t[k] = 1; else delete t[k]; onSetMap({...map, terrain: t}); } return; }
     if (drag.ruler) { if (p && (p.x !== drag.x || p.y !== drag.y)) setDrag({...drag, x: p.x, y: p.y}); return; }
-    if (drag.id && drag.can) { const [px, py] = pxOf(ev); if (drag.moved || Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) > 5) setDrag({...drag, px, py, moved: true, cell: p}); } };
+    if (drag.id) { const [px, py] = pxOf(ev); if (drag.moved || Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) > 5) setDrag({...drag, px, py, moved: true, cell: p}); } }; // a drag on a token you cannot move does nothing (and opens no menu)
   const boardUp = ev => { if (panRef.current) { panRef.current = null; return; }
+    if (drag && drag.wall) { const a = drag.wall, e = drag.end; setDrag(null); if (a[0] !== e[0] || a[1] !== e[1]) onSetMap({...map, walls: [...walls, [a[0], a[1], e[0], e[1], wallKind === 'door' ? 1 : 0]]}); return; }
+    if (drag && drag.fogPaint != null) { setDrag(null); return; }
     if (drag && drag.id) { const c = byId(drag.id); setDrag(null);
       if (c && drag.moved && drag.can) { if (map.snap) tryMove(c, cellAt(ev)); else tryMove(c, cellAt(ev), freeSpot(c, ev)); return; }
       if (c && !drag.moved) { if (pick && !pick.area) pickToken(c); else if (!pick) setMenu({id: c.id, x: ev.clientX, y: ev.clientY}); } return; }
@@ -2801,6 +2910,8 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
           <button className={`btn btn-sm ${tool === 'ruler' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-ruler" onClick={() => { setTool('ruler'); setDrag(null); }}>Measure</button>
           <button className={`btn btn-sm ${tool === 'template' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-template" title="Lay out cones, lines, spheres and cubes to measure" onClick={() => { setTool('template'); setTplFrom(null); }}>Templates</button>
           {isDM && <button className={`btn btn-sm ${tool === 'terrain' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-terrain" title="Click or drag over squares to mark or clear Difficult Terrain" onClick={() => setTool('terrain')}>Difficult Terrain</button>}
+          {isDM && <button className={`btn btn-sm ${tool === 'walls' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-walls" title="Draw walls and doors: they block sight when fog of war is on" onClick={() => { setTool('walls'); setDrag(null); }}>Walls & Doors</button>}
+          {isDM && <button className={`btn btn-sm ${tool === 'fog' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-fog" title="Paint fog areas: anyone sees only so many feet through them" onClick={() => setTool('fog')}>Fog Areas</button>}
         </span>
         <span className="map-tool-group">
           <button className="btn btn-ghost btn-sm" aria-label="Zoom out" onClick={() => setZoom(z => Math.max(0.25, +(z - 0.25).toFixed(2)))}>−</button>
@@ -2808,10 +2919,36 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
           <button className="btn btn-ghost btn-sm" aria-label="Zoom in" onClick={() => setZoom(z => Math.min(3, +(z + 0.25).toFixed(2)))}>+</button>
         </span>
         {isDM && <button className={`btn btn-sm ${setup ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-setup" onClick={() => setSetup(!setup)}>Map settings</button>}
+        {isDM && <button className={`btn btn-sm ${libOpen ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-lib" onClick={() => setLibOpen(!libOpen)}>Maps ▾</button>}
         <span style={{position: 'relative'}}><button className="btn btn-ghost btn-sm" data-testid="map-panels" onClick={() => setPanels(!panels)}>Windows ▾</button>
           {panels && <div className="map-pop" data-testid="map-panels-list" onMouseLeave={() => setPanels(false)}>{FLOATS.map(([k, t]) => <label key={k} className="rule-label" style={{display: 'block', margin: '2px 0'}}><input type="checkbox" data-testid={`map-panel-${k}`} checked={floatsOn[k] !== false} onChange={e => onFloats({...floatsOn, [k]: e.target.checked})}/> {t}</label>)}</div>}</span>
         {active && active.pos && combatStarted && <span className="map-move-left" data-testid="map-move-left"><strong>{active.name}</strong>: {Math.max(0, budget(active) - used(active))} of {budget(active)} ft left</span>}
       </div>
+      {tool === 'walls' && isDM && <div className="map-row map-setup" data-testid="map-walls-row">
+        {[['wall', 'Wall'], ['door', 'Door'], ['erase', 'Erase']].map(([k, t]) => <button key={k} className={`btn btn-sm ${wallKind === k ? 'btn-primary' : 'btn-ghost'}`} data-testid={`map-wall-${k}`} onClick={() => setWallKind(k)}>{t}</button>)}
+        <span className="pp-muted">{wallKind === 'erase' ? 'Click a wall or door to take it away.' : `Drag from corner to corner to draw a ${wallKind}. ${wallKind === 'door' ? 'Doors start closed; click one with Move tokens to open or close it.' : ''}`} {map.fogOn ? '' : 'Walls only block sight when fog of war is on (Map settings).'}</span>
+        {walls.length > 0 && <button className="btn btn-ghost btn-sm" onClick={() => { if (window.confirm('Take away every wall and door on this map?')) onSetMap({...map, walls: []}); }}>Clear all ({walls.length})</button>}
+      </div>}
+      {tool === 'fog' && isDM && <div className="map-row map-setup" data-testid="map-fog-row">
+        <label className="rule-label" style={{margin: 0}}>Anyone can see <input type="number" data-testid="map-fog-ft" min={0} max={300} step={5} value={fogFt} onChange={e => setFogFt(Math.max(0, Math.min(300, +e.target.value || 0)))} style={{width: 60}}/> ft through it</label>
+        <span className="pp-muted">Click or drag over squares to paint fog, or over painted fog to clear it. Fog areas limit sight when fog of war is on.</span>
+        {Object.keys(map.fogs || {}).length > 0 && <button className="btn btn-ghost btn-sm" onClick={() => onSetMap({...map, fogs: {}})}>Clear all fog</button>}
+      </div>}
+      {libOpen && isDM && <div className="map-setup" data-testid="map-lib-panel">
+        <div className="map-row"><strong>Up now:</strong>
+          {['a', 'b'].map(k => slots[k] != null ? <span key={k} className="map-tool-group"><button className={`btn btn-sm ${slot === k ? 'btn-primary' : 'btn-ghost'}`} data-testid={`map-slot-${k}`} onClick={() => onSlot(k)}>Map {k === 'a' ? 1 : 2}: {slots[k] || 'Untitled'}</button>
+            {k === 'b' && <button className="btn btn-ghost btn-sm" data-testid="map-slot-b-down" onClick={() => { if (window.confirm('Take Map 2 down? Creatures on it go back to Map 1, off the board.')) onPutUp('b', null); }}>Take it down</button>}</span> : null)}
+          {slots.b == null && <span className="pp-muted">One map is up. Put up a second one from your saved maps below (up to 2 at once).</span>}
+          <button className="btn btn-ghost btn-sm" data-testid="map-lib-add" onClick={() => libFileRef.current && libFileRef.current.click()}>Add a map picture</button>
+          <input ref={libFileRef} type="file" accept="image/*" style={{display: 'none'}} data-testid="map-lib-file" onChange={addToLib}/>
+          <button className="btn btn-ghost btn-sm" data-testid="map-lib-save" onClick={() => { const n = window.prompt('Save this map to your maps on this computer as:', map.name || 'Untitled map'); if (n && n.trim()) { onSetMap({...map, name: n.trim().slice(0, 60)}); saveToLib({...map, name: n.trim()}, img, n.trim()); } }}>Save this map</button>
+          {libMsg && <span className="pp-muted" data-testid="map-lib-msg">{libMsg}</span>}
+        </div>
+        {slots.b != null && <div className="map-row" data-testid="map-who"><span className="pp-muted">Who is on which map:</span>
+          {everyone.map(c => { const on = c.mapSlot === 'b' ? 'b' : 'a'; return <span key={c.id} className="map-who"><span>{c.name}</span>
+            {['a', 'b'].map(k => <button key={k} className={`btn btn-sm ${on === k ? 'btn-primary' : 'btn-ghost'}`} data-testid={`map-who-${k}`} data-name={c.name} onClick={() => { if (on !== k) onSend([c.id], k); }}>{k === 'a' ? 1 : 2}</button>)}</span>; })}</div>}
+        <div className="map-row" style={{display: 'block'}}><strong>Your saved maps</strong> <span className="pp-muted">(kept on this computer)</span>{libList('panel')}</div>
+      </div>}
       {tool === 'template' && <div className="map-row map-setup" data-testid="map-templates">
         {['sphere', 'cylinder', 'cube', 'cone', 'line', 'emanation'].map(k => <button key={k} className={`btn btn-sm ${tpl.shape === k ? 'btn-primary' : 'btn-ghost'}`} data-testid={`tpl-${k}`} onClick={() => { setTpl({...tpl, shape: k}); setTplFrom(null); }}>{k[0].toUpperCase() + k.slice(1)}</button>)}
         <label className="rule-label" style={{margin: 0}}>{tpl.shape === 'sphere' || tpl.shape === 'cylinder' ? 'Radius' : tpl.shape === 'cube' ? 'Side' : tpl.shape === 'emanation' ? 'Reach' : 'Length'} <input type="number" data-testid="tpl-size" min={5} max={500} step={5} value={tpl.size} onChange={e => setTpl({...tpl, size: Math.max(5, Math.min(500, +e.target.value || 5))})} style={{width: 60}}/> ft</label>
@@ -2839,6 +2976,15 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
           <button className="btn btn-danger btn-sm" data-testid="map-remove" onClick={() => { if (window.confirm('Take the map down? Tokens keep their places if you put up another map.')) { onSetImg(''); onSetMap(null); } }}>Remove the map</button>
           <input ref={fileRef} type="file" accept="image/*" style={{display: 'none'}} onChange={uploadPic(map)}/>
         </div>
+        <div className="map-row" data-testid="map-fog-settings">
+          <label className="rule-label" style={{margin: 0}}>Name <input value={map.name || ''} data-testid="map-name" onChange={e => change({name: e.target.value.slice(0, 60)})} style={{width: 150}}/></label>
+          <label className="rule-label" style={{margin: 0}}><input type="checkbox" data-testid="map-fog-on" checked={!!map.fogOn} onChange={e => change({fogOn: e.target.checked})}/> Fog of war</label>
+          {map.fogOn && <>
+            <label className="rule-label" style={{margin: 0}}><input type="checkbox" data-testid="map-fog-share" checked={!!map.share} onChange={e => change({share: e.target.checked})}/> Players share what their characters see</label>
+            <button className="btn btn-ghost btn-sm" data-testid="map-fog-reset" onClick={() => { if (window.confirm('Forget everything the players have explored on this map?')) change({seenReset: Date.now()}); }}>Reset what they have explored</button>
+            <label className="rule-label" style={{margin: 0}}>See as <select data-testid="map-see-as" value={seeAs} onChange={e => setSeeAs(e.target.value)}><option value="">The DM (everything)</option>{players.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+          </>}
+        </div>
         <div className="map-row">
           <span className="pp-muted">Who moves tokens (kept for this session and the party):</span>
           <label className="rule-label" style={{margin: 0}}><input type="checkbox" data-testid="map-neutral" checked={set.neutralAll} onChange={e => onSetSet({...set, neutralAll: e.target.checked})}/> Anyone can move neutral creatures</label>
@@ -2860,6 +3006,11 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
               <input ref={libRef} type="file" accept="image/*" style={{display: 'none'}} onChange={e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f && libName) onLibSave(libName, f); }}/></span>
           </>}
         </div></div>}
+      {(slots.b != null || (map.name && !isDM)) && <div className="map-row map-slots" data-testid="map-slots">
+        {isDM ? ['a', 'b'].map(k => <button key={k} className={slot === k ? 'on' : ''} data-testid={`map-tab-${k}`} onClick={() => onSlot(k)}>Map {k === 'a' ? 1 : 2}: {slots[k] || 'Untitled'}</button>)
+          : <span className="pp-muted" data-testid="map-where">{map.name ? `You are on: ${map.name}` : ''}</span>}
+        {isDM && map.fogOn && seeAs && <span className="pp-muted">Seeing as {(players.find(p => p.id === seeAs) || {}).name}</span>}
+      </div>}
       <div className="map-scroll">
         <div ref={boxRef} className={`map-board tool-${tool} ${pick && pick.area ? 'aiming' : ''}`} data-testid="map-board" style={{width: pxW * zoom, height: pxH * zoom}}
           onPointerDown={boardDown} onPointerMove={boardMove} onPointerUp={boardUp} onPointerLeave={() => { if (drag && drag.paint != null) setDrag(null); if (!ask) setHover(null); }}
@@ -2867,7 +3018,11 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
           {img ? <img className="map-img" src={img} alt="" draggable={false} style={{width: (map.w || pxW) * map.scale * zoom, height: (map.h || pxH) * map.scale * zoom}}/> : null}
           <svg className="map-grid" width={pxW * zoom} height={pxH * zoom}>
             {Object.keys(map.terrain).map(k => { const [x, y] = k.split(',').map(Number); return G.inside(x, y) ? <polygon key={k} points={poly(x, y)} className="map-terrain"/> : null; })}
+            {Object.keys(map.fogs || {}).length > 0 && <path className="map-fogarea" data-testid="map-fogarea" d={Object.keys(map.fogs).map(k => k.split(',').map(Number)).filter(([x, y]) => G.inside(x, y) && (!fogView || sight.has(cellKey(x, y)) || explored.has(cellKey(x, y)))).map(([x, y]) => 'M' + G.corners(x, y).map(([a, b]) => `${a * zoom} ${b * zoom}`).join('L') + 'Z').join('')}/>}
             <g transform={`scale(${zoom})`}><path d={gridPath} className="map-lines" style={{strokeOpacity: map.gridAlpha, strokeWidth: 1 / zoom}}/></g>
+            {walls.map((w, i) => { if (!isDM && !w[4]) return null; const mid = G.cellAt((w[0] + w[2]) / 2, (w[1] + w[3]) / 2); if (!isDM && fogView && !(mid && sight.has(cellKey(mid.x, mid.y)))) return null;
+              return <line key={i} className={w[4] === 0 ? 'map-wall' : w[4] === 1 ? 'map-door' : 'map-door open'} data-testid={w[4] ? 'map-door' : 'map-wall'} x1={w[0] * zoom} y1={w[1] * zoom} x2={w[2] * zoom} y2={w[3] * zoom}/>; })}
+            {drag && drag.wall && <line className={wallKind === 'door' ? 'map-door' : 'map-wall'} style={{opacity: 0.6}} x1={drag.wall[0] * zoom} y1={drag.wall[1] * zoom} x2={drag.end[0] * zoom} y2={drag.end[1] * zoom}/>}
             {longOnly.length > 0 && <path className="map-long" data-testid="map-long" d={longOnly.map(([x, y]) => 'M' + G.corners(x, y).map(([a, b]) => `${a * zoom} ${b * zoom}`).join('L') + 'Z').join('')}/>}
             {outCells.length > 0 && <path className="map-out" data-testid="map-out" d={outCells.map(([x, y]) => 'M' + G.corners(x, y).map(([a, b]) => `${a * zoom} ${b * zoom}`).join('L') + 'Z').join('')}/>}
             {[[ringR, '', 'map-ring'], [ringL, ' long', '']].filter(r => r[0] > 0).map(([r, k, t]) => G.hex ? <circle key={k || 'n'} className={'map-range' + k} data-testid={t || undefined} cx={casterMid[0] * zoom} cy={casterMid[1] * zoom} r={r}/>
@@ -2887,6 +3042,9 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
               {pc && pc.seen ? <img src={pc.thumb} alt="" draggable={false}/> : <span className="map-name" style={{fontSize: Math.max(8, Math.min(14, b.size / Math.max(4, Math.min(c.name.length, 14)) * 1.5))}}>{c.name}</span>}
               {pick && pick.multi && chosen.filter(x => x === c.id).length > 1 && <em className="map-count">×{chosen.filter(x => x === c.id).length}</em>}
             </div>); })}
+          {fogView && <svg className="map-fog" data-testid="map-fog" width={pxW * zoom} height={pxH * zoom}>{(() => { let dark = '', dim = '';
+            for (let x = 0; x < G.W; x++) for (let y = 0; y < G.H; y++) { const k = cellKey(x, y); if (sight.has(k)) continue; const d = 'M' + G.corners(x, y).map(([a, b]) => `${Math.round(a * zoom * 10) / 10} ${Math.round(b * zoom * 10) / 10}`).join('L') + 'Z'; if (!isDM && explored.has(k)) dim += d; else dark += d; }
+            return <>{dark && <path className={isDM ? 'map-fog-dark dm' : 'map-fog-dark'} data-testid="map-fog-dark" d={dark}/>}{dim && <path className="map-fog-dim" data-testid="map-fog-dim" d={dim}/>}</>; })()}</svg>}
           {drag && drag.ruler && (() => { const b = G.center(drag.x, drag.y); return <div className="map-label" style={{left: (b[0] + cs / 2) * zoom, top: (b[1] - cs / 2) * zoom}} data-testid="map-ruler-ft">{rulerFt} ft</div>; })()}
           {drg && preview != null && (() => { const b = G.center(drag.cell.x, drag.cell.y); return <div className={`map-label ${drg.id === activeId && preview > budget(drg) - used(drg) ? 'over' : ''}`} style={{left: (b[0] + cs / 2) * zoom, top: (b[1] - cs / 2) * zoom}} data-testid="map-move-ft">{preview} ft</div>; })()}
         </div>
@@ -2903,6 +3061,8 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
           {!combatStarted && mayMove(menuC) && (() => { const mine = list.filter(o => o.id !== menuC.id && o.pos && mayMove(o) && (isDM ? o.owner === menuC.owner && (o.owner || o.type !== 'player') : canControl(o))); if (!mine.length) return null; const all = mine.every(o => o.follow === menuC.id); return <>
             <button data-testid="map-menu-follow" onClick={() => { mine.forEach(o => onFollow(o, all ? '' : menuC.id)); setMenu(null); }}>{all ? `Stop following ${menuC.name}` : `My other tokens follow ${menuC.name}`}</button>
             <button data-testid="map-menu-rally" onClick={() => { onRally(menuC, mine.map(o => o.id)); setMenu(null); }}>Rally my other tokens here</button></>; })()}
+          {isDM && slots.b != null && (() => { const other = slot === 'a' ? 'b' : 'a', crew = [menuC.id, ...list.filter(o => o.follow === menuC.id).map(o => o.id)];
+            return <button data-testid="map-menu-send" onClick={() => { onSend(crew, other); setMenu(null); }}>Send to Map {other === 'a' ? 1 : 2}{crew.length > 1 ? ` (with ${crew.length - 1} following)` : ''}</button>; })()}
           {isDM && menuC.pos && <button data-testid="map-menu-off" onClick={() => { onMove(menuC, null, 0, ''); setMenu(null); }}>Take it off the map</button>}
           {isDM && <div className="map-menu-grant"><div className="pp-muted" style={{fontSize: 12, padding: '4px 10px 0'}}>Who can move it</div>
             {[['', 'Its owner and the DM'], ['all', 'Everyone'], ...players.map(p => [p.id, p.name])].map(([k, t]) => { const g = set.grant[menuC.id], on = k === '' ? !g : k === 'all' ? g === 'all' : Array.isArray(g) && g.includes(k);
@@ -3324,6 +3484,8 @@ function App() {
   const [shared, setShared] = useState({}); // homebrew Content Packs the DM shares with this session: {key: pack}
   const [map, setMap] = useState(() => { try { return cleanMap(JSON.parse(window.localStorage.getItem('hba-map') || 'null')); } catch (e) { return null; } }); // the battle map (its picture is kept apart)
   const [mapImg, setMapImg] = useState(() => { try { return window.localStorage.getItem('hba-map-img') || ''; } catch (e) { return ''; } });
+  const [dmSlot, setDmSlotRaw] = useState(() => { try { return window.sessionStorage.getItem('hba-map-slot') === 'b' ? 'b' : 'a'; } catch (e) { return 'a'; } }); // which of the two maps the DM is looking at
+  const setDmSlot = k => { setDmSlotRaw(k); try { window.sessionStorage.setItem('hba-map-slot', k); } catch (e) {} };
   const [mapOpen, setMapOpen] = useState(false);
   const [mapSet, setMapSet] = useState(() => { try { return cleanMapSet(JSON.parse(window.localStorage.getItem('hba-map-set') || 'null')); } catch (e) { return cleanMapSet(null); } }); // who moves what
   const [mapPick, setMapPick] = useState(false); // picking this screen's target on the map
@@ -3638,7 +3800,7 @@ function App() {
   const addMonster = (m, opt) => { const o = opt || {};
     const n = combatants.filter(c => c.base === m.n).length;
     const init = rosterInit.mode === 'avg' ? 10 + monInit(m) : rosterInit.mode === 'type' && String(rosterInit.val).trim() !== '' && Number.isFinite(+rosterInit.val) ? Math.round(+rosterInit.val) : rollD(20) + monInit(m); // rolled, its average, or what the DM typed
-    const nm = String(o.name || '').trim().slice(0, 40), c = {...monsterToCombatant(m), name: nm || (n ? `${m.n} ${n + 1}` : m.n), initiative: init, ...(Array.isArray(o.see) ? {see: o.see} : {}), ...(o.pos ? {pos: o.pos} : {})};
+    const nm = String(o.name || '').trim().slice(0, 40), c = {...monsterToCombatant(m), name: nm || (n ? `${m.n} ${n + 1}` : m.n), initiative: init, ...(Array.isArray(o.see) ? {see: o.see} : {}), ...(o.pos ? {pos: o.pos} : {}), ...(o.mapSlot === 'b' ? {mapSlot: 'b'} : {})};
     setCombatants(prev => placeByInitiative(prev, c));
     const lib = tokenLib[m.n]; if (lib && lib.thumb) putPic(c.id, {big: lib.big || lib.thumb, thumb: lib.thumb, show: false}); // its picture from the token library
   };
@@ -3903,6 +4065,20 @@ function App() {
   const putMap = m => { const c = m ? cleanMap(m) : null; setMap(c); if (room && db) { db.ref('rooms/' + room + '/map').set(c).catch(() => {}); } else { try { if (c) window.localStorage.setItem('hba-map', JSON.stringify(c)); else window.localStorage.removeItem('hba-map'); } catch (e) {} } };
   const putMapImg = src => { setMapImg(src || ''); if (room && db) { db.ref('rooms/' + room + '/mapimg').set(src || null).catch(() => window.alert('The map picture could not be saved. It may be too large.')); } else { try { if (src) window.localStorage.setItem('hba-map-img', src); else window.localStorage.removeItem('hba-map-img'); } catch (e) {} } };
   // A token moved on the map: in combat, the feet count against this turn's movement (the Actions panel shows the same); anything against the rules is flagged
+  // Two maps can be up at once: Map 1 is "map", Map 2 rides inside it as map.alt, and its picture is kept with the pictures (pics/_mapalt).
+  const altImg = (() => { const p = pics && pics._mapalt; if (p && typeof p.img === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(p.img)) return p.img; if (!room) { try { return window.localStorage.getItem('hba-map-img2') || ''; } catch (e) {} } return ''; })();
+  const putAltImg = src => { if (room && db) putPic('_mapalt', src ? {img: src} : null); else { setPics(prev => { const n = {...prev}; if (src) n._mapalt = {img: src}; else delete n._mapalt; return n; }); try { if (src) window.localStorage.setItem('hba-map-img2', src); else window.localStorage.removeItem('hba-map-img2'); } catch (e) {} } };
+  const mapA = map ? (({alt, ...rest}) => rest)(map) : null, mapB = map && map.alt ? map.alt : null;
+  const backToA = (keepPos) => setCombatants(prev => prev.map(x => x.mapSlot !== 'b' ? x : (({mapSlot, pos, ...rest}) => keepPos && pos ? {...rest, pos} : rest)(x)));
+  const putSlotMap = (slot, m) => {
+    if (slot === 'b') { if (!map) return; if (m) putMap({...map, alt: (({alt, ...rest}) => rest)(m)}); else { putMap(mapA); putAltImg(''); backToA(false); } return; }
+    if (m) { putMap({...(({alt, ...rest}) => rest)(m), ...(mapB ? {alt: mapB} : {})}); return; }
+    if (mapB) { putMap(mapB); putMapImg(altImg); putAltImg(''); backToA(true); } else putMap(null); }; // Map 1 taken down: Map 2 becomes Map 1
+  const putSlotImg = (slot, src) => slot === 'b' ? putAltImg(src) : putMapImg(src);
+  const sendToMap = (ids, slot) => setCombatants(prev => prev.map(x => !ids.includes(x.id) ? x : (({pos, mapSlot, follow, ...rest}) => slot === 'b' ? {...rest, ...(follow && ids.includes(follow) ? {follow} : {}), mapSlot: 'b'} : {...rest, ...(follow && ids.includes(follow) ? {follow} : {})})(x)));
+  const putUpMap = (slot, rec) => { if (!rec) { putSlotMap(slot, null); return; } const m = {...cleanMap(rec.map || {}), id: rec.id, name: rec.name};
+    if (slot === 'b' && !map) slot = 'a';
+    putSlotMap(slot, m); putSlotImg(slot, rec.img || ''); if (slot === 'b') setDmSlot('b'); };
   const putMapSet = m => { const c = cleanMapSet(m); setMapSet(c); if (room && db) db.ref('rooms/' + room + '/mapset').set(c).catch(() => {}); try { window.localStorage.setItem('hba-map-set', JSON.stringify({neutralAll: c.neutralAll, lock: c.lock})); } catch (e) {} }; // this computer remembers the DM's choices for new tables too
   const floatShow = id => mapOpen && !PHONE_LINK ? (floatsOn[id] === false ? 'hide' : 'float') : 'inline';
   const putFloats = o => { setFloatsOn(o); try { window.localStorage.setItem('hba-floats', JSON.stringify(o)); } catch (e) {} };
@@ -7731,12 +7907,14 @@ function App() {
             <button className={!mapOpen ? 'on' : ''} data-testid="map-switch-sheet" onClick={() => setMapOpen(false)}>Sheet</button>
             <button className={mapOpen ? 'on' : ''} data-tut="map" data-testid="map-switch-map" onClick={() => setMapOpen(true)}>Map{map ? '' : isDM ? ' (set up)' : ''}</button>
           </div>}
-          {mapOpen && !PHONE_LINK && <MapView map={map} img={mapImg} set={mapSet} isDM={isDM} myId={myId} list={inPlay} players={Array.from(new Map(inPlay.filter(c => c.owner && c.type === 'player').map(c => [c.owner, {id: c.owner, name: c.name}])).values())}
-            canControl={canControl} relOf={relOf} activeId={activeId} combatStarted={combatStarted} speedOf={effectiveSpeed} picOf={picOf} onSetMap={putMap} onSetImg={putMapImg} onSetSet={putMapSet} onMove={moveToken} shrink={shrinkImg}
+          {mapOpen && !PHONE_LINK && (() => { const meC = inPlay.find(c => c.owner === myId && c.type === 'player'), slot = (isDM ? dmSlot : (meC && meC.mapSlot === 'b' ? 'b' : 'a')) === 'b' && mapB ? 'b' : 'a';
+            return <MapView map={slot === 'b' ? mapB : mapA} img={slot === 'b' ? altImg : mapImg} slot={slot} slots={{a: mapA ? mapA.name || '' : null, b: mapB ? mapB.name || '' : null}} onSlot={setDmSlot} onSend={sendToMap} onPutUp={putUpMap}
+            seenKey={`hba-seen-${room || 'local'}-${myId}`} everyone={inPlay} set={mapSet} isDM={isDM} myId={myId} list={inPlay.filter(c => (c.mapSlot === 'b' ? 'b' : 'a') === slot)} players={Array.from(new Map(inPlay.filter(c => c.owner && c.type === 'player').map(c => [c.owner, {id: c.owner, name: c.name}])).values())}
+            canControl={canControl} relOf={relOf} activeId={activeId} combatStarted={combatStarted} speedOf={effectiveSpeed} picOf={picOf} onSetMap={m => putSlotMap(slot, m)} onSetImg={src => putSlotImg(slot, src)} onSetSet={putMapSet} onMove={moveToken} shrink={shrinkImg}
             onView={c => { setInfoId(c.id); setInfoAt(Date.now()); if (floatsOn.info === false) putFloats({...floatsOn, info: true}); }} onTarget={c => { if (targeting) pickCard(c); else if (!viewed || c.id !== viewed.id) toggleTarget(c.id); }} onShape={shapeToken}
             pick={mapPickObj} floatsOn={floatsOn} onFloats={putFloats} lib={isDM ? tokenLib : {}} monsters={MONSTERS} onPic={loadPic} onFollow={followToken} onRally={rallyTo}
             onLibSave={(name, f) => { const r = new FileReader(); r.onload = async () => { const big = await shrinkImg(r.result, 1200, 0.85), thumb = await shrinkImg(r.result, 96, 0.8); if (thumb) saveTokenLib(name, thumb, big); }; r.readAsDataURL(f); }}
-            onLibAdd={(name, pos) => { const m = MONSTERS.find(x => x.n === name); if (!m) return; if (window.confirm(`Add ${name} to initiative here?`)) addMonster(m, {pos}); }}/>}
+            onLibAdd={(name, pos) => { const m = MONSTERS.find(x => x.n === name); if (!m) return; if (window.confirm(`Add ${name} to initiative here?`)) addMonster(m, {pos, ...(slot === 'b' ? {mapSlot: 'b'} : {})}); }}/>; })()}
           <div className="action-area" style={mapOpen && !PHONE_LINK ? {display: 'none'} : undefined}>
             {isDM && inPlay.some(c => c.type === 'monster') && (
               <div className="board-line" data-testid="board-line">
