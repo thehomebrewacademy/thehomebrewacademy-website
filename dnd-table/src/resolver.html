@@ -286,6 +286,13 @@
     .map-fog-dark { fill: #07080b; }
     .map-fog-dark.dm { fill: rgba(7,8,11,0.78); }
     .map-fog-dim { fill: rgba(7,8,11,0.62); }
+    .map-lit-dim { fill: rgba(7,8,11,0.32); }
+    .map-dm-dim { fill: rgba(20,24,40,0.16); } .map-dm-dark { fill: rgba(10,12,25,0.38); } .map-dm-magic { fill: rgba(40,10,60,0.5); }
+    .map-darkarea { fill: rgba(60,20,90,0.25); stroke: rgba(140,90,200,0.5); stroke-width: 1; }
+    .map-lightsrc { fill: rgba(255,214,90,0.85); stroke: #8a6a10; stroke-width: 1.5; }
+    .map-token.sensed { opacity: 0.55; border-style: dashed; }
+    .map-door.locked, .map-door[data-locked] { stroke: #8b1e1e; }
+    .map-note { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: rgba(0,0,0,0.8); color: #fff; padding: 6px 14px; border-radius: 14px; z-index: 5; pointer-events: none; }
     .map-slots button { background: transparent; border: 1px solid rgba(212,160,23,0.5); color: inherit; border-radius: 14px; padding: 3px 12px; margin-right: 6px; cursor: pointer; }
     .map-slots button.on { background: #d4a017; color: #111; }
     .map-lib-list { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
@@ -2553,14 +2560,16 @@ const tokenCells = c => [1, 1, 1, 2, 3, 4][sizeIndex(c)] || 1; // Tiny to Gargan
 const cellKey = (x, y) => x + ',' + y;
 const GRID_TYPES = [['square', 'Square'], ['diamond', 'Diamond'], ['hex', 'Hex (points up)'], ['hexflat', 'Hex (flat top)']];
 const newMapId = () => 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-function mapDefaults() { return {id: newMapId(), name: '', walls: [], fogs: {}, fogOn: false, share: false, grid: 'square', cell: 50, ox: 0, oy: 0, cols: 24, rows: 16, scale: 1, snap: true, gridAlpha: 0.35, w: 0, h: 0, terrain: {}}; }
+function mapDefaults() { return {id: newMapId(), name: '', walls: [], fogs: {}, fogOn: false, share: false, light: 'bright', lights: [], darks: {}, grid: 'square', cell: 50, ox: 0, oy: 0, cols: 24, rows: 16, scale: 1, snap: true, gridAlpha: 0.35, w: 0, h: 0, terrain: {}}; }
 function cleanMap(m, inner) { // what the session holds: no picture (that is kept apart), numbers kept in range. alt: the second active map
   if (!m || typeof m !== 'object') return null; const n = (v, lo, hi, d) => Number.isFinite(+v) ? Math.max(lo, Math.min(hi, +v)) : d;
   const terrain = {}; Object.keys(m.terrain && typeof m.terrain === 'object' ? m.terrain : {}).slice(0, 6000).forEach(k => { if (/^\d{1,3},\d{1,3}$/.test(k)) terrain[k] = 1; });
   const fogs = {}; Object.keys(m.fogs && typeof m.fogs === 'object' ? m.fogs : {}).slice(0, 6000).forEach(k => { if (/^\d{1,3},\d{1,3}$/.test(k)) fogs[k] = Math.round(n(m.fogs[k], 0, 300, 10)); }); // fog areas: how many feet anyone can see through them
   const walls = (Array.isArray(m.walls) ? m.walls : Object.values(m.walls && typeof m.walls === 'object' ? m.walls : {})).slice(0, 3000).filter(w => Array.isArray(w) || (w && typeof w === 'object'))
-    .map(w => { const a = Object.values(w).map(Number); return a.slice(0, 4).every(Number.isFinite) ? [...a.slice(0, 4).map(v => Math.round(Math.max(-2000, Math.min(20000, v)) * 10) / 10), [0, 1, 2].includes(a[4]) ? a[4] : 0] : null; }).filter(Boolean); // [x1, y1, x2, y2, kind]: 0 wall, 1 closed door, 2 open door
-  const base = {id: String(m.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24) || 'map', name: String(m.name || '').slice(0, 60), fogOn: !!m.fogOn, share: !!m.share, seenReset: Math.round(n(m.seenReset, 0, 1e13, 0)), walls, fogs};
+    .map(w => { const a = Object.values(w).map(Number); return a.slice(0, 4).every(Number.isFinite) ? [...a.slice(0, 4).map(v => Math.round(Math.max(-2000, Math.min(20000, v)) * 10) / 10), [0, 1, 2, 3].includes(a[4]) ? a[4] : 0] : null; }).filter(Boolean); // [x1, y1, x2, y2, kind]: 0 wall, 1 closed door, 2 open door, 3 locked door
+  const lights = (Array.isArray(m.lights) ? m.lights : Object.values(m.lights && typeof m.lights === 'object' ? m.lights : {})).slice(0, 300).map(l => { const a = Object.values(l || {}).map(Number); return a.slice(0, 4).every(Number.isFinite) ? [Math.round(a[0]), Math.round(a[1]), Math.max(0, Math.min(600, a[2])), Math.max(0, Math.min(600, a[3]))] : null; }).filter(Boolean); // [x, y, bright feet, dim feet beyond]
+  const darks = {}; Object.keys(m.darks && typeof m.darks === 'object' ? m.darks : {}).slice(0, 6000).forEach(k => { if (/^\d{1,3},\d{1,3}$/.test(k)) darks[k] = 1; }); // magical darkness
+  const base = {id: String(m.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24) || 'map', name: String(m.name || '').slice(0, 60), fogOn: !!m.fogOn, share: !!m.share, light: ['bright', 'dim', 'dark'].includes(m.light) ? m.light : 'bright', lights, darks, seenReset: Math.round(n(m.seenReset, 0, 1e13, 0)), walls, fogs};
   const alt = !inner && m.alt ? cleanMap(m.alt, true) : null;
   return {...base, ...(alt ? {alt} : {}), grid: GRID_TYPES.some(g => g[0] === m.grid) ? m.grid : 'square', cell: Math.round(n(m.cell, 8, 400, 50) * 10) / 10, ox: Math.round(n(m.ox, -2000, 2000, 0)), oy: Math.round(n(m.oy, -2000, 2000, 0)),
     cols: Math.round(n(m.cols, 1, 150, 24)), rows: Math.round(n(m.rows, 1, 150, 16)), scale: Math.round(n(m.scale, 0.1, 5, 1) * 100) / 100, snap: m.snap !== false, gridAlpha: Math.round(n(m.gridAlpha, 0, 1, 0.35) * 100) / 100,
@@ -2604,19 +2613,43 @@ function segCross(ax, ay, bx, by, cx, cy, dx, dy) { // do the segments a-b and c
   const d = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx); if (Math.abs(d) < 1e-9) return false;
   const t = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / d, u = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / d;
   return t > 1e-6 && t < 1 - 1e-6 && u >= -1e-6 && u <= 1 + 1e-6; }
-function sightCells(G, map, viewers) {
-  const seen = new Set(); if (!G || !viewers.length) return seen;
+// Light, 2024 rules: Bright light, Dim light (lightly obscured) and Darkness (heavily obscured). A light source sheds bright light out to some
+// distance and dim light for some distance beyond; walls and closed doors stop it. Magical darkness is painted by the DM: darkvision does not see into it.
+const LIGHT_SOURCES = [['Candle', 5, 5], ['Torch', 20, 20], ['Lamp', 15, 30], ['Lantern', 30, 30], ['Light (cantrip)', 20, 20], ['Daylight (spell)', 60, 60], ['Continual Flame', 20, 20]];
+function lightCells(G, map, carriers) { // cell -> 2 bright, 1 dim, 0 darkness, -1 magical darkness
+  const base = map.light === 'dark' ? 0 : map.light === 'dim' ? 1 : 2, out = new Map(), walls = (map.walls || []).filter(w => w[4] !== 2);
+  const blocked = (a, b) => walls.some(w => segCross(a[0], a[1], b[0], b[1], w[0], w[1], w[2], w[3]));
+  const srcs = [...(map.lights || []).map(l => ({px: [l[0], l[1]], cell: G.cellAt(l[0], l[1]), bright: l[2], dim: l[3]})),
+    ...carriers.filter(c => c.pos && c.light && (+c.light.bright || +c.light.dim)).map(c => { const px = G.toPx(...tokenMid(G, c)); return {px, cell: G.cellAt(...px), bright: +c.light.bright || 0, dim: +c.light.dim || 0}; })].filter(x => x.cell);
+  for (let x = 0; x < G.W; x++) for (let y = 0; y < G.H; y++) { const k = cellKey(x, y); if ((map.darks || {})[k]) { out.set(k, -1); continue; } let lv = base;
+    if (lv < 2) srcs.forEach(src => { if (lv >= 2) return; const d = G.dist(src.cell, {x, y}) * MAP_FT, got = d <= src.bright ? 2 : d <= src.bright + src.dim ? 1 : 0; if (got > lv && !blocked(src.px, G.center(x, y))) lv = got; });
+    out.set(k, lv); }
+  return out; }
+// A creature's senses, from its stat block or sheet: "Darkvision 60 ft.", "Blindsight 30 ft.", "Truesight 120 ft.", "Tremorsense 60 ft.", Devil's Sight.
+function sensesOf(c) { const out = {dv: 0, bs: 0, ts: 0, trem: 0, devil: 0}; effectiveSenses(c).concat((c.features || []).map(f => typeof f === 'string' ? f : (f && f.n) || '')).forEach(t => { const x = String(t || '');
+    [['dv', /darkvision\s*(\d+)/i], ['bs', /blindsight\s*(\d+)/i], ['ts', /truesight\s*(\d+)/i], ['trem', /tremorsense\s*(\d+)/i]].forEach(([k, re]) => { const m = re.exec(x); if (m) out[k] = Math.max(out[k], +m[1]); });
+    if (/devil.s sight/i.test(x)) out.devil = Math.max(out.devil, 120); if (/darkvision\s*(\d+)[^,;]*unimpeded by magical darkness/i.test(x)) out.devil = Math.max(out.devil, +/darkvision\s*(\d+)/i.exec(x)[1]); });
+  return out; }
+// What a group of creatures sees: seen squares, and which of them only in dim light (or darkness seen with darkvision).
+function sightCells(G, map, viewers, light) {
+  const seen = new Set(), dim = new Set(), clear = new Set(); if (!G || !viewers.length) return {seen, dim};
   const walls = (map.walls || []).filter(w => w[4] !== 2), fogs = map.fogs || {}, foggy = Object.keys(fogs).length > 0, s = G.s;
   const blocked = (a, b) => walls.some(w => segCross(a[0], a[1], b[0], b[1], w[0], w[1], w[2], w[3]));
   const fogOk = (a, b) => { if (!foggy) return true; const len = Math.hypot(b[0] - a[0], b[1] - a[1]), steps = Math.max(1, Math.ceil(len / (s / 3))); let feet = 0, lim = Infinity;
     const pa = G.toPlane(a[0], a[1]), pb = G.toPlane(b[0], b[1]), stepFt = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) * MAP_FT / steps;
     for (let i = 1; i < steps; i++) { const t = i / steps, c = G.cellAt(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); if (!c) continue; const f = fogs[cellKey(c.x, c.y)]; if (f == null) continue; lim = Math.min(lim, f); feet += stepFt; if (feet > lim + 0.01) return false; }
     return true; };
-  viewers.forEach(v => { if (!v.pos) return; const o = G.toPx(...tokenMid(G, v)); cellsOf(G, v).forEach(([x, y]) => seen.add(cellKey(x, y)));
-    for (let x = 0; x < G.W; x++) for (let y = 0; y < G.H; y++) { const k = cellKey(x, y); if (seen.has(k)) continue; const c = G.center(x, y);
-      if (!blocked(o, c)) { if (fogOk(o, c)) seen.add(k); continue; }
-      if (G.corners(x, y).some(([px, py]) => { const q = [c[0] + (px - c[0]) * 0.8, c[1] + (py - c[1]) * 0.8]; return !blocked(o, q) && fogOk(o, q); })) seen.add(k); } });
-  return seen; }
+  viewers.forEach(v => { if (!v.pos) return; const o = G.toPx(...tokenMid(G, v)), sn = sensesOf(v), mine = cellsOf(G, v); mine.forEach(([x, y]) => { seen.add(cellKey(x, y)); clear.add(cellKey(x, y)); });
+    for (let x = 0; x < G.W; x++) for (let y = 0; y < G.H; y++) { const k = cellKey(x, y); if (clear.has(k)) continue;
+      const ft = Math.min(...mine.map(([a, b]) => G.dist({x: a, y: b}, {x, y}))) * MAP_FT, lv = light ? light.get(k) : 2, sense = ft <= sn.bs || ft <= sn.ts; // blindsight and truesight need no light
+      if (!sense && (lv === 0 ? ft > sn.dv : lv === -1 ? ft > sn.devil : false)) continue; // too dark to see there
+      const c = G.center(x, y), ok = q => !blocked(o, q) && (sense || fogOk(o, q));
+      if (!ok(c) && !G.corners(x, y).some(([px, py]) => ok([c[0] + (px - c[0]) * 0.8, c[1] + (py - c[1]) * 0.8]))) continue;
+      // Darkvision: Dim light counts as Bright, Darkness as Dim. Devil's Sight: sees normally in Dim light and any Darkness.
+      const normal = sense || lv === 2 || ft <= sn.devil || (lv === 1 && ft <= sn.dv);
+      seen.add(k); if (normal) { clear.add(k); dim.delete(k); } else dim.add(k); } });
+  clear.forEach(k => dim.delete(k));
+  return {seen, dim}; }
 // The DM's saved maps, kept on this computer (pictures are too big for ordinary browser storage, so they go in its database).
 const MAPLIB = (() => { let dbp = null;
   const open = () => dbp || (dbp = new Promise((res, rej) => { if (!window.indexedDB) { rej(new Error('This browser cannot keep maps.')); return; } const r = window.indexedDB.open('hba-maps', 1);
@@ -2689,7 +2722,7 @@ function Float({id, title, show, openKey, children}) {
     </div>);
 }
 function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, activeId, combatStarted, speedOf, picOf, onSetMap, onSetImg, onSetSet, onMove, onView, onTarget, onShape, shrink, pick, floatsOn, onFloats, lib, monsters, onLibAdd, onLibSave, onPic, onFollow, onRally,
-  slot = 'a', slots = {a: null, b: null}, onSlot = () => {}, onSend = () => {}, onPutUp = () => {}, seenKey = 'hba-seen', everyone = []}) {
+  slot = 'a', slots = {a: null, b: null}, onSlot = () => {}, onSend = () => {}, onPutUp = () => {}, seenKey = 'hba-seen', everyone = [], onLight = () => {}}) {
   const [zoom, setZoom] = useState(() => { try { return +window.localStorage.getItem('hba-map-zoom') || 1; } catch (e) { return 1; } });
   const [tool, setTool] = useState('move'); // move, terrain, ruler
   const [drag, setDrag] = useState(null); // a token being moved {id, px, py, sx, sy, moved}, a ruler {ruler, x0, y0, x, y} or painting {paint}
@@ -2710,6 +2743,10 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
   const [wallKind, setWallKind] = useState('wall'); // wall, door or erase
   const [fogFt, setFogFt] = useState(10); // how far anyone sees through a fog area being painted
   const [seeAs, setSeeAs] = useState(''); // the DM looking through a player's eyes ('' = the DM's own view)
+  const [lightKind, setLightKind] = useState('Torch'); // the light source being placed, or 'darkness' to paint magical darkness
+  const [lightCustom, setLightCustom] = useState([20, 20]);
+  const [doorMenu, setDoorMenu] = useState(null); // the DM's menu for one door {i, x, y}
+  const [note, setNote] = useState(''); // a short message on the map ("It's locked.")
   const readLib = () => MAPLIB.all().then(a => setLibMaps(a)).catch(e => { setLibMaps([]); setLibMsg(String((e && e.message) || 'The map library could not be opened.')); });
   const saveToLib = (m, picture, name) => { if (!m) return Promise.resolve(); const nm = String(name || m.name || 'Untitled map').slice(0, 60); const {alt, ...plainMap} = m;
     return (picture ? shrink(picture, 220, 0.7) : Promise.resolve('')).then(thumb => MAPLIB.put({id: m.id || newMapId(), name: nm, map: {...plainMap, name: nm}, img: picture || '', thumb: thumb || '', at: Date.now()}))
@@ -2743,12 +2780,14 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
   // (these hooks run before the "no map yet" screen, so React always sees the same ones)
   const fogView = !!(map && G && map.fogOn && (!isDM || seeAs));
   const viewers = !fogView ? [] : list.filter(c => c.pos && (isDM ? (c.owner === seeAs || (map.share && c.type === 'player')) : (canControl(c) || (map.share && c.type === 'player'))));
-  const viewSig = viewers.map(c => `${c.id}:${c.pos.x},${c.pos.y}:${c.size || ''}`).join('|');
-  const sight = useMemo(() => fogView ? sightCells(G, map, viewers) : null, [G, fogView, viewSig, map && JSON.stringify(map.walls), map && JSON.stringify(map.fogs)]);
+  const viewSig = viewers.map(c => `${c.id}:${c.pos.x},${c.pos.y}:${c.size || ''}:${effectiveSenses(c).join(',')}`).join('|');
+  const carrySig = list.filter(c => c.pos && c.light).map(c => `${c.id}:${c.pos.x},${c.pos.y}:${c.light.bright},${c.light.dim}`).join('|');
+  const lightMap = useMemo(() => map && G && map.fogOn ? lightCells(G, map, list) : null, [G, map && map.fogOn, map && map.light, map && JSON.stringify(map.lights), map && JSON.stringify(map.darks), map && JSON.stringify(map.walls), carrySig]);
+  const sight = useMemo(() => fogView ? sightCells(G, map, viewers, lightMap) : null, [G, fogView, viewSig, lightMap, map && JSON.stringify(map.fogs)]);
   const seenStore = `${seenKey}-${map ? map.id : ''}`, seenReset = map ? map.seenReset || 0 : 0;
   const [explored, setExplored] = useState(() => new Set());
   useEffect(() => { try { const o = JSON.parse(window.localStorage.getItem(seenStore) || 'null'); setExplored(new Set(o && (o.at || 0) >= seenReset && Array.isArray(o.cells) ? o.cells : [])); } catch (e) { setExplored(new Set()); } }, [seenStore, seenReset]);
-  useEffect(() => { if (!sight || isDM) return; let grew = false; const n = new Set(explored); sight.forEach(k => { if (!n.has(k)) { n.add(k); grew = true; } }); if (!grew) return; setExplored(n);
+  useEffect(() => { if (!sight || isDM) return; let grew = false; const n = new Set(explored); sight.seen.forEach(k => { if (!n.has(k)) { n.add(k); grew = true; } }); if (!grew) return; setExplored(n);
     try { window.localStorage.setItem(seenStore, JSON.stringify({at: Date.now(), cells: Array.from(n).slice(0, 25000)})); } catch (e) {} }, [sight]);
   useEffect(() => { if (isDM && (libOpen || !map) && libMaps == null) readLib(); }, [isDM, libOpen, !map]);
   // A map that came from the library keeps its walls, doors, fog and grid there as the DM changes them
@@ -2783,7 +2822,11 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
   const granted = c => { const g = set.grant[c.id]; return g === 'all' || (Array.isArray(g) && g.includes(myId)); };
   const mayMove = c => isDM || (!set.lock && (canControl(c) || granted(c) || (neutral(c) && set.neutralAll)));
   const placedAll = list.filter(c => c.pos), unplaced = list.filter(c => !c.pos && mayMove(c));
-  const canSee = c => !fogView || (!isDM && canControl(c)) || cellsOf(G, c).some(([x, y]) => sight.has(cellKey(x, y)));
+  const near = (c, key) => viewers.some(v => { const r = sensesOf(v)[key]; return r > 0 && gapCells(G, v, c) * MAP_FT <= r; });
+  const sensed = c => fogView && !(!isDM && canControl(c)) && !cellsOf(G, c).some(([x, y]) => sight.seen.has(cellKey(x, y))) && near(c, 'trem'); // felt through the ground, not seen
+  const canSee = c => { if (!fogView || (!isDM && canControl(c))) return true; if (sensed(c)) return true;
+    if (!cellsOf(G, c).some(([x, y]) => sight.seen.has(cellKey(x, y)))) return false;
+    return !hasCond(c, 'Invisible') || near(c, 'bs') || near(c, 'ts'); };
   const placed = placedAll.filter(canSee);
   const kindOfT = c => c.type === 'player' ? 'players' : c.type === 'monster' ? 'monsters' : 'others';
   const trays = isDM ? [['players', 'Players'], ['monsters', 'Monsters'], ['others', 'Others'], ['library', 'Token Library']] : [['mine', 'My creatures']];
@@ -2822,12 +2865,23 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
   const segDist = (w, px, py) => { const dx = w[2] - w[0], dy = w[3] - w[1], L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((px - w[0]) * dx + (py - w[1]) * dy) / L)); return Math.hypot(w[0] + t * dx - px, w[1] + t * dy - py); };
   const wallAt = (px, py, doorsOnly) => { let best = -1, bd = Math.max(6, cs * 0.18) / Math.max(zoom, 0.5); walls.forEach((w, i) => { if (doorsOnly && !w[4]) return; const d = segDist(w, px, py); if (d < bd) { bd = d; best = i; } }); return best; };
   const nearDoor = w => isDM || list.some(c => c.pos && canControl(c) && Math.hypot(...((m => [m[0] - (w[0] + w[2]) / 2, m[1] - (w[1] + w[3]) / 2])(G.toPx(...tokenMid(G, c))))) <= cs * (tokenCells(c) / 2 + 1.25)); // a player opens a door next to one of their creatures
-  const toggleDoor = i => { const w = walls[i]; if (!w || !w[4] || !nearDoor(w)) return false; onSetMap({...map, walls: walls.map((x, k) => k === i ? [...x.slice(0, 4), x[4] === 1 ? 2 : 1] : x)}); return true; };
+  const setDoor = (i, kind) => onSetMap({...map, walls: walls.map((x, k) => k === i ? [...x.slice(0, 4), kind] : x)});
+  const toggleDoor = (i, ev) => { const w = walls[i]; if (!w || !w[4]) return false;
+    if (isDM) { setDoorMenu({i, x: ev.clientX, y: ev.clientY}); return true; }
+    if (!nearDoor(w)) return false;
+    if (w[4] === 3) { setNote("It's locked."); setTimeout(() => setNote(''), 2500); return true; } // a locked door only the DM opens
+    setDoor(i, w[4] === 1 ? 2 : 1); return true; };
   const boardDown = ev => { setMenu(null);
     if (tool === 'walls' && isDM) { const [px, py] = pxOf(ev); if (wallKind === 'erase') { const i = wallAt(px, py); if (i >= 0) onSetMap({...map, walls: walls.filter((_, k) => k !== i)}); return; }
       const a = snapCorner(px, py); setDrag({wall: a, end: a}); return; }
+    if (tool === 'light' && isDM) { const [px, py] = pxOf(ev);
+      if (lightKind === 'darkness') { const p = cellAt(ev); if (!p) return; const d = {...(map.darks || {})}, k = cellKey(p.x, p.y); if (d[k]) delete d[k]; else d[k] = 1; setDrag({darkPaint: !!d[k]}); onSetMap({...map, darks: d}); return; }
+      const ls = map.lights || [], hit = ls.findIndex(l => Math.hypot(l[0] - px, l[1] - py) < cs * 0.35);
+      if (hit >= 0) { onSetMap({...map, lights: ls.filter((_, k) => k !== hit)}); return; }
+      const src = lightKind === 'custom' ? lightCustom : (LIGHT_SOURCES.find(x => x[0] === lightKind) || LIGHT_SOURCES[1]).slice(1); const c = G.cellAt(px, py); if (!c) return; const m = G.center(c.x, c.y);
+      onSetMap({...map, lights: [...ls, [Math.round(m[0]), Math.round(m[1]), src[0], src[1]]]}); return; }
     if (tool === 'fog' && isDM) { const p = cellAt(ev); if (!p) return; const f = {...(map.fogs || {})}, k = cellKey(p.x, p.y); if (f[k] != null) delete f[k]; else f[k] = fogFt; setDrag({fogPaint: f[k] != null}); onSetMap({...map, fogs: f}); return; }
-    if (tool === 'move' && !pick && walls.some(w => w[4])) { const [px, py] = pxOf(ev), i = wallAt(px, py, true); if (i >= 0 && toggleDoor(i)) return; }
+    if (tool === 'move' && !pick && walls.some(w => w[4])) { const [px, py] = pxOf(ev), i = wallAt(px, py, true); if (i >= 0 && toggleDoor(i, ev)) return; }
     if (tool === 'template') { const at = G.toPlane(...pxOf(ev)), c = G.cellAt(...pxOf(ev));
       if ((tpl.shape === 'cone' || tpl.shape === 'line') && !tplFrom) { if (c) setTplFrom(c); return; }
       const cells = tplCells(at); if (cells.length) setTplPut(prev => [...prev, {id: Date.now(), cells, label: `${tpl.size}-foot ${tpl.shape}`}]); setTplFrom(null); return; }
@@ -2842,13 +2896,14 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
     if (pick && pick.area) setHover(G.toPlane(...pxOf(ev)));
     if (!drag) return; const p = cellAt(ev);
     if (drag.wall) { const e = snapCorner(...pxOf(ev)); if (e[0] !== drag.end[0] || e[1] !== drag.end[1]) setDrag({...drag, end: e}); return; }
+    if (drag.darkPaint != null) { if (!p) return; const k = cellKey(p.x, p.y), d = map.darks || {}; if (!!d[k] !== drag.darkPaint) { const n = {...d}; if (drag.darkPaint) n[k] = 1; else delete n[k]; onSetMap({...map, darks: n}); } return; }
     if (drag.fogPaint != null) { if (!p) return; const k = cellKey(p.x, p.y), f = map.fogs || {}; if ((f[k] != null) !== drag.fogPaint) { const n = {...f}; if (drag.fogPaint) n[k] = fogFt; else delete n[k]; onSetMap({...map, fogs: n}); } return; }
     if (drag.paint != null) { if (!p) return; const k = cellKey(p.x, p.y); if (!!map.terrain[k] !== drag.paint) { const t = {...map.terrain}; if (drag.paint) t[k] = 1; else delete t[k]; onSetMap({...map, terrain: t}); } return; }
     if (drag.ruler) { if (p && (p.x !== drag.x || p.y !== drag.y)) setDrag({...drag, x: p.x, y: p.y}); return; }
     if (drag.id) { const [px, py] = pxOf(ev); if (drag.moved || Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) > 5) setDrag({...drag, px, py, moved: true, cell: p}); } }; // a drag on a token you cannot move does nothing (and opens no menu)
   const boardUp = ev => { if (panRef.current) { panRef.current = null; return; }
-    if (drag && drag.wall) { const a = drag.wall, e = drag.end; setDrag(null); if (a[0] !== e[0] || a[1] !== e[1]) onSetMap({...map, walls: [...walls, [a[0], a[1], e[0], e[1], wallKind === 'door' ? 1 : 0]]}); return; }
-    if (drag && drag.fogPaint != null) { setDrag(null); return; }
+    if (drag && drag.wall) { const a = drag.wall, e = drag.end; setDrag(null); if (a[0] !== e[0] || a[1] !== e[1]) onSetMap({...map, walls: [...walls, [a[0], a[1], e[0], e[1], wallKind === 'door' ? 1 : wallKind === 'locked' ? 3 : 0]]}); return; }
+    if (drag && (drag.fogPaint != null || drag.darkPaint != null)) { setDrag(null); return; }
     if (drag && drag.id) { const c = byId(drag.id); setDrag(null);
       if (c && drag.moved && drag.can) { if (map.snap) tryMove(c, cellAt(ev)); else tryMove(c, cellAt(ev), freeSpot(c, ev)); return; }
       if (c && !drag.moved) { if (pick && !pick.area) pickToken(c); else if (!pick) setMenu({id: c.id, x: ev.clientX, y: ev.clientY}); } return; }
@@ -2911,6 +2966,7 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
           <button className={`btn btn-sm ${tool === 'template' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-template" title="Lay out cones, lines, spheres and cubes to measure" onClick={() => { setTool('template'); setTplFrom(null); }}>Templates</button>
           {isDM && <button className={`btn btn-sm ${tool === 'terrain' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-terrain" title="Click or drag over squares to mark or clear Difficult Terrain" onClick={() => setTool('terrain')}>Difficult Terrain</button>}
           {isDM && <button className={`btn btn-sm ${tool === 'walls' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-walls" title="Draw walls and doors: they block sight when fog of war is on" onClick={() => { setTool('walls'); setDrag(null); }}>Walls & Doors</button>}
+          {isDM && <button className={`btn btn-sm ${tool === 'light' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-light" title="Place light sources and paint magical darkness" onClick={() => setTool('light')}>Light</button>}
           {isDM && <button className={`btn btn-sm ${tool === 'fog' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-fog" title="Paint fog areas: anyone sees only so many feet through them" onClick={() => setTool('fog')}>Fog Areas</button>}
         </span>
         <span className="map-tool-group">
@@ -2925,9 +2981,18 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
         {active && active.pos && combatStarted && <span className="map-move-left" data-testid="map-move-left"><strong>{active.name}</strong>: {Math.max(0, budget(active) - used(active))} of {budget(active)} ft left</span>}
       </div>
       {tool === 'walls' && isDM && <div className="map-row map-setup" data-testid="map-walls-row">
-        {[['wall', 'Wall'], ['door', 'Door'], ['erase', 'Erase']].map(([k, t]) => <button key={k} className={`btn btn-sm ${wallKind === k ? 'btn-primary' : 'btn-ghost'}`} data-testid={`map-wall-${k}`} onClick={() => setWallKind(k)}>{t}</button>)}
-        <span className="pp-muted">{wallKind === 'erase' ? 'Click a wall or door to take it away.' : `Drag from corner to corner to draw a ${wallKind}. ${wallKind === 'door' ? 'Doors start closed; click one with Move tokens to open or close it.' : ''}`} {map.fogOn ? '' : 'Walls only block sight when fog of war is on (Map settings).'}</span>
+        {[['wall', 'Wall'], ['door', 'Door'], ['locked', 'Locked door'], ['erase', 'Erase']].map(([k, t]) => <button key={k} className={`btn btn-sm ${wallKind === k ? 'btn-primary' : 'btn-ghost'}`} data-testid={`map-wall-${k}`} onClick={() => setWallKind(k)}>{t}</button>)}
+        <span className="pp-muted">{wallKind === 'erase' ? 'Click a wall or door to take it away.' : `Drag from corner to corner to draw a ${wallKind}. ${wallKind === 'door' || wallKind === 'locked' ? 'Click a door with Move tokens to open, close, lock or unlock it. Players cannot open a locked door.' : ''}`} {map.fogOn ? '' : 'Walls only block sight when fog of war is on (Map settings).'}</span>
         {walls.length > 0 && <button className="btn btn-ghost btn-sm" onClick={() => { if (window.confirm('Take away every wall and door on this map?')) onSetMap({...map, walls: []}); }}>Clear all ({walls.length})</button>}
+      </div>}
+      {tool === 'light' && isDM && <div className="map-row map-setup" data-testid="map-light-row">
+        <select data-testid="map-light-kind" value={lightKind} onChange={e => setLightKind(e.target.value)}>
+          {LIGHT_SOURCES.map(([n, b, d]) => <option key={n} value={n}>{n}: {b} ft bright, {d} ft dim</option>)}
+          <option value="custom">Custom size</option><option value="darkness">Magical darkness (paint squares)</option></select>
+        {lightKind === 'custom' && <><label className="rule-label" style={{margin: 0}}>Bright <input type="number" min={0} max={600} step={5} value={lightCustom[0]} onChange={e => setLightCustom([Math.max(0, +e.target.value || 0), lightCustom[1]])} style={{width: 56}}/> ft</label>
+          <label className="rule-label" style={{margin: 0}}>then dim <input type="number" min={0} max={600} step={5} value={lightCustom[1]} onChange={e => setLightCustom([lightCustom[0], Math.max(0, +e.target.value || 0)])} style={{width: 56}}/> ft more</label></>}
+        <span className="pp-muted">{lightKind === 'darkness' ? 'Click or drag over squares to paint or clear magical darkness. Darkvision cannot see into it; Devil\'s Sight, Blindsight and Truesight can.' : 'Click a square to place the light, or click a light to take it away. Walls and closed doors stop light.'} {map.fogOn ? '' : 'Light only matters when fog of war is on (Map settings).'}</span>
+        {((map.lights || []).length > 0 || Object.keys(map.darks || {}).length > 0) && <button className="btn btn-ghost btn-sm" onClick={() => onSetMap({...map, lights: [], darks: {}})}>Clear all light and darkness</button>}
       </div>}
       {tool === 'fog' && isDM && <div className="map-row map-setup" data-testid="map-fog-row">
         <label className="rule-label" style={{margin: 0}}>Anyone can see <input type="number" data-testid="map-fog-ft" min={0} max={300} step={5} value={fogFt} onChange={e => setFogFt(Math.max(0, Math.min(300, +e.target.value || 0)))} style={{width: 60}}/> ft through it</label>
@@ -2978,8 +3043,9 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
         </div>
         <div className="map-row" data-testid="map-fog-settings">
           <label className="rule-label" style={{margin: 0}}>Name <input value={map.name || ''} data-testid="map-name" onChange={e => change({name: e.target.value.slice(0, 60)})} style={{width: 150}}/></label>
-          <label className="rule-label" style={{margin: 0}}><input type="checkbox" data-testid="map-fog-on" checked={!!map.fogOn} onChange={e => change({fogOn: e.target.checked})}/> Fog of war</label>
+          <label className="rule-label" style={{margin: 0}}><input type="checkbox" data-testid="map-fog-on" checked={!!map.fogOn} onChange={e => change({fogOn: e.target.checked})}/> Fog of war and light</label>
           {map.fogOn && <>
+            <label className="rule-label" style={{margin: 0}}>Light on this map <select data-testid="map-light-level" value={map.light || 'bright'} onChange={e => change({light: e.target.value})}><option value="bright">Bright light</option><option value="dim">Dim light</option><option value="dark">Darkness</option></select></label>
             <label className="rule-label" style={{margin: 0}}><input type="checkbox" data-testid="map-fog-share" checked={!!map.share} onChange={e => change({share: e.target.checked})}/> Players share what their characters see</label>
             <button className="btn btn-ghost btn-sm" data-testid="map-fog-reset" onClick={() => { if (window.confirm('Forget everything the players have explored on this map?')) change({seenReset: Date.now()}); }}>Reset what they have explored</button>
             <label className="rule-label" style={{margin: 0}}>See as <select data-testid="map-see-as" value={seeAs} onChange={e => setSeeAs(e.target.value)}><option value="">The DM (everything)</option>{players.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
@@ -3018,10 +3084,12 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
           {img ? <img className="map-img" src={img} alt="" draggable={false} style={{width: (map.w || pxW) * map.scale * zoom, height: (map.h || pxH) * map.scale * zoom}}/> : null}
           <svg className="map-grid" width={pxW * zoom} height={pxH * zoom}>
             {Object.keys(map.terrain).map(k => { const [x, y] = k.split(',').map(Number); return G.inside(x, y) ? <polygon key={k} points={poly(x, y)} className="map-terrain"/> : null; })}
-            {Object.keys(map.fogs || {}).length > 0 && <path className="map-fogarea" data-testid="map-fogarea" d={Object.keys(map.fogs).map(k => k.split(',').map(Number)).filter(([x, y]) => G.inside(x, y) && (!fogView || sight.has(cellKey(x, y)) || explored.has(cellKey(x, y)))).map(([x, y]) => 'M' + G.corners(x, y).map(([a, b]) => `${a * zoom} ${b * zoom}`).join('L') + 'Z').join('')}/>}
+            {Object.keys(map.fogs || {}).length > 0 && <path className="map-fogarea" data-testid="map-fogarea" d={Object.keys(map.fogs).map(k => k.split(',').map(Number)).filter(([x, y]) => G.inside(x, y) && (!fogView || sight.seen.has(cellKey(x, y)) || explored.has(cellKey(x, y)))).map(([x, y]) => 'M' + G.corners(x, y).map(([a, b]) => `${a * zoom} ${b * zoom}`).join('L') + 'Z').join('')}/>}
             <g transform={`scale(${zoom})`}><path d={gridPath} className="map-lines" style={{strokeOpacity: map.gridAlpha, strokeWidth: 1 / zoom}}/></g>
-            {walls.map((w, i) => { if (!isDM && !w[4]) return null; const mid = G.cellAt((w[0] + w[2]) / 2, (w[1] + w[3]) / 2); if (!isDM && fogView && !(mid && sight.has(cellKey(mid.x, mid.y)))) return null;
-              return <line key={i} className={w[4] === 0 ? 'map-wall' : w[4] === 1 ? 'map-door' : 'map-door open'} data-testid={w[4] ? 'map-door' : 'map-wall'} x1={w[0] * zoom} y1={w[1] * zoom} x2={w[2] * zoom} y2={w[3] * zoom}/>; })}
+            {walls.map((w, i) => { if (!isDM && !w[4]) return null; const mid = G.cellAt((w[0] + w[2]) / 2, (w[1] + w[3]) / 2); if (!isDM && fogView && !(mid && sight.seen.has(cellKey(mid.x, mid.y)))) return null;
+              return <line key={i} className={w[4] === 0 ? 'map-wall' : w[4] === 2 ? 'map-door open' : w[4] === 3 && isDM ? 'map-door locked' : 'map-door'} data-testid={w[4] ? 'map-door' : 'map-wall'} x1={w[0] * zoom} y1={w[1] * zoom} x2={w[2] * zoom} y2={w[3] * zoom}/>; })}
+            {Object.keys(map.darks || {}).length > 0 && (isDM || !fogView) && <path className="map-darkarea" data-testid="map-darkarea" d={Object.keys(map.darks).map(k => k.split(',').map(Number)).filter(([x, y]) => G.inside(x, y)).map(([x, y]) => 'M' + G.corners(x, y).map(([a, b]) => `${a * zoom} ${b * zoom}`).join('L') + 'Z').join('')}/>}
+            {isDM && (map.lights || []).map((l, i) => <g key={'l' + i} data-testid="map-lightsrc"><circle className="map-lightsrc" cx={l[0] * zoom} cy={l[1] * zoom} r={Math.max(6, cs * 0.22 * zoom)}/><text x={l[0] * zoom} y={l[1] * zoom + 4} textAnchor="middle" fontSize={Math.max(9, cs * 0.25 * zoom)}>☀</text></g>)}
             {drag && drag.wall && <line className={wallKind === 'door' ? 'map-door' : 'map-wall'} style={{opacity: 0.6}} x1={drag.wall[0] * zoom} y1={drag.wall[1] * zoom} x2={drag.end[0] * zoom} y2={drag.end[1] * zoom}/>}
             {longOnly.length > 0 && <path className="map-long" data-testid="map-long" d={longOnly.map(([x, y]) => 'M' + G.corners(x, y).map(([a, b]) => `${a * zoom} ${b * zoom}`).join('L') + 'Z').join('')}/>}
             {outCells.length > 0 && <path className="map-out" data-testid="map-out" d={outCells.map(([x, y]) => 'M' + G.corners(x, y).map(([a, b]) => `${a * zoom} ${b * zoom}`).join('L') + 'Z').join('')}/>}
@@ -3036,15 +3104,20 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
           </svg>
           {placed.map(c => { const b = tokenBox(c), pc = picOf(c), sel = pick && (chosen.includes(c.id) || hitIds.includes(c.id)), far = pick && !pick.area && rCells != null && c.id !== pick.casterId && rangeNote(c);
             const lift = drg && drg.id === c.id; return (
-            <div key={c.id} className={`map-token rel-${relOf(c)} ${c.id === activeId ? 'active' : ''} ${mayMove(c) && !pick ? 'movable' : ''} ${lift ? 'lifted' : ''} ${sel ? 'picked' : ''} ${far ? 'far' : ''} ${pick && c.id === pick.casterId ? 'caster' : ''}`} data-testid="map-token" data-name={c.name}
+            <div key={c.id} className={`map-token rel-${relOf(c)} ${c.id === activeId ? 'active' : ''} ${mayMove(c) && !pick ? 'movable' : ''} ${lift ? 'lifted' : ''} ${sel ? 'picked' : ''} ${far ? 'far' : ''} ${pick && c.id === pick.casterId ? 'caster' : ''} ${sensed(c) ? 'sensed' : ''}`} data-testid="map-token" data-name={c.name}
               title={`${c.name}${c.currentHP <= 0 ? ' (down)' : ''}`} style={{left: lift ? (drag.px * zoom - b.size / 2) : b.left, top: lift ? (drag.py * zoom - b.size / 2) : b.top, width: b.size, height: b.size, fontSize: Math.max(9, b.size * 0.3)}}
               onPointerDown={ev => tokenDown(ev, c)}>
               {pc && pc.seen ? <img src={pc.thumb} alt="" draggable={false}/> : <span className="map-name" style={{fontSize: Math.max(8, Math.min(14, b.size / Math.max(4, Math.min(c.name.length, 14)) * 1.5))}}>{c.name}</span>}
               {pick && pick.multi && chosen.filter(x => x === c.id).length > 1 && <em className="map-count">×{chosen.filter(x => x === c.id).length}</em>}
             </div>); })}
           {fogView && <svg className="map-fog" data-testid="map-fog" width={pxW * zoom} height={pxH * zoom}>{(() => { let dark = '', dim = '';
-            for (let x = 0; x < G.W; x++) for (let y = 0; y < G.H; y++) { const k = cellKey(x, y); if (sight.has(k)) continue; const d = 'M' + G.corners(x, y).map(([a, b]) => `${Math.round(a * zoom * 10) / 10} ${Math.round(b * zoom * 10) / 10}`).join('L') + 'Z'; if (!isDM && explored.has(k)) dim += d; else dark += d; }
-            return <>{dark && <path className={isDM ? 'map-fog-dark dm' : 'map-fog-dark'} data-testid="map-fog-dark" d={dark}/>}{dim && <path className="map-fog-dim" data-testid="map-fog-dim" d={dim}/>}</>; })()}</svg>}
+            for (let x = 0; x < G.W; x++) for (let y = 0; y < G.H; y++) { const k = cellKey(x, y); if (sight.seen.has(k)) continue; const d = 'M' + G.corners(x, y).map(([a, b]) => `${Math.round(a * zoom * 10) / 10} ${Math.round(b * zoom * 10) / 10}`).join('L') + 'Z'; if (!isDM && explored.has(k)) dim += d; else dark += d; }
+            let lit = ''; sight.dim.forEach(k => { const [x, y] = k.split(',').map(Number); lit += 'M' + G.corners(x, y).map(([a, b]) => `${Math.round(a * zoom * 10) / 10} ${Math.round(b * zoom * 10) / 10}`).join('L') + 'Z'; });
+            return <>{dark && <path className={isDM ? 'map-fog-dark dm' : 'map-fog-dark'} data-testid="map-fog-dark" d={dark}/>}{dim && <path className="map-fog-dim" data-testid="map-fog-dim" d={dim}/>}{lit && <path className="map-lit-dim" data-testid="map-lit-dim" d={lit}/>}</>; })()}</svg>}
+          {!fogView && isDM && lightMap && <svg className="map-fog" data-testid="map-light-dm" width={pxW * zoom} height={pxH * zoom}>{(() => { const by = {1: '', 0: '', '-1': ''}; // the DM sees how lit each square is, faintly
+            lightMap.forEach((lv, k) => { if (lv === 2) return; const [x, y] = k.split(',').map(Number); by[lv] += 'M' + G.corners(x, y).map(([a, b]) => `${Math.round(a * zoom * 10) / 10} ${Math.round(b * zoom * 10) / 10}`).join('L') + 'Z'; });
+            return <>{by[1] && <path className="map-dm-dim" d={by[1]}/>}{by[0] && <path className="map-dm-dark" d={by[0]}/>}{by['-1'] && <path className="map-dm-magic" d={by['-1']}/>}</>; })()}</svg>}
+          {note && <div className="map-note" data-testid="map-note">{note}</div>}
           {drag && drag.ruler && (() => { const b = G.center(drag.x, drag.y); return <div className="map-label" style={{left: (b[0] + cs / 2) * zoom, top: (b[1] - cs / 2) * zoom}} data-testid="map-ruler-ft">{rulerFt} ft</div>; })()}
           {drg && preview != null && (() => { const b = G.center(drag.cell.x, drag.cell.y); return <div className={`map-label ${drg.id === activeId && preview > budget(drg) - used(drg) ? 'over' : ''}`} style={{left: (b[0] + cs / 2) * zoom, top: (b[1] - cs / 2) * zoom}} data-testid="map-move-ft">{preview} ft</div>; })()}
         </div>
@@ -3061,12 +3134,20 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
           {!combatStarted && mayMove(menuC) && (() => { const mine = list.filter(o => o.id !== menuC.id && o.pos && mayMove(o) && (isDM ? o.owner === menuC.owner && (o.owner || o.type !== 'player') : canControl(o))); if (!mine.length) return null; const all = mine.every(o => o.follow === menuC.id); return <>
             <button data-testid="map-menu-follow" onClick={() => { mine.forEach(o => onFollow(o, all ? '' : menuC.id)); setMenu(null); }}>{all ? `Stop following ${menuC.name}` : `My other tokens follow ${menuC.name}`}</button>
             <button data-testid="map-menu-rally" onClick={() => { onRally(menuC, mine.map(o => o.id)); setMenu(null); }}>Rally my other tokens here</button></>; })()}
+          {(isDM || canControl(menuC)) && <div className="map-menu-grant"><div className="pp-muted" style={{fontSize: 12, padding: '4px 10px 0'}}>Carries a light</div>
+            <select data-testid="map-menu-light" style={{margin: '2px 10px 6px'}} value={menuC.light ? (LIGHT_SOURCES.find(x => x[1] === +menuC.light.bright && x[2] === +menuC.light.dim) || ['custom'])[0] : ''} onChange={e => { const L = LIGHT_SOURCES.find(x => x[0] === e.target.value); onLight(menuC, L ? {name: L[0], bright: L[1], dim: L[2]} : null); setMenu(null); }}>
+              <option value="">None</option>{LIGHT_SOURCES.map(([n]) => <option key={n} value={n}>{n}</option>)}{menuC.light && !LIGHT_SOURCES.some(x => x[1] === +menuC.light.bright && x[2] === +menuC.light.dim) && <option value="custom">Custom</option>}</select></div>}
           {isDM && slots.b != null && (() => { const other = slot === 'a' ? 'b' : 'a', crew = [menuC.id, ...list.filter(o => o.follow === menuC.id).map(o => o.id)];
             return <button data-testid="map-menu-send" onClick={() => { onSend(crew, other); setMenu(null); }}>Send to Map {other === 'a' ? 1 : 2}{crew.length > 1 ? ` (with ${crew.length - 1} following)` : ''}</button>; })()}
           {isDM && menuC.pos && <button data-testid="map-menu-off" onClick={() => { onMove(menuC, null, 0, ''); setMenu(null); }}>Take it off the map</button>}
           {isDM && <div className="map-menu-grant"><div className="pp-muted" style={{fontSize: 12, padding: '4px 10px 0'}}>Who can move it</div>
             {[['', 'Its owner and the DM'], ['all', 'Everyone'], ...players.map(p => [p.id, p.name])].map(([k, t]) => { const g = set.grant[menuC.id], on = k === '' ? !g : k === 'all' ? g === 'all' : Array.isArray(g) && g.includes(k);
               return <button key={k || 'none'} data-testid={`map-grant-${k || 'none'}`} className={on ? 'on' : ''} onClick={() => { const gr = {...set.grant}; if (k === '') delete gr[menuC.id]; else if (k === 'all') gr[menuC.id] = 'all'; else { const cur = Array.isArray(gr[menuC.id]) ? gr[menuC.id] : []; const nx = cur.includes(k) ? cur.filter(x => x !== k) : [...cur, k]; if (nx.length) gr[menuC.id] = nx; else delete gr[menuC.id]; } onSetSet({...set, grant: gr}); }}>{on ? '✓ ' : ''}{t}</button>; })}</div>}
+        </div></div>}
+      {doorMenu && walls[doorMenu.i] && <div style={{position: 'fixed', inset: 0, zIndex: 69}} onClick={() => setDoorMenu(null)}>
+        <div className="card-menu" data-testid="map-door-menu" style={{left: doorMenu.x, top: doorMenu.y}} onClick={e => e.stopPropagation()}>{(() => { const k = walls[doorMenu.i][4], go = n => { setDoor(doorMenu.i, n); setDoorMenu(null); }; return <>
+          {k === 2 ? <button data-testid="map-door-close" onClick={() => go(1)}>Close the door</button> : <button data-testid="map-door-open" onClick={() => go(2)}>Open the door{k === 3 ? ' (unlocks it)' : ''}</button>}
+          {k === 3 ? <button data-testid="map-door-unlock" onClick={() => go(1)}>Unlock it</button> : <button data-testid="map-door-lock" onClick={() => go(3)}>{k === 2 ? 'Close and lock it' : 'Lock it'}</button>}</>; })()}
         </div></div>}
       {ask && <div className="modal-overlay" style={{background: 'rgba(0,0,0,0.25)'}} onClick={() => setAsk(null)}>
         <div className="modal" data-testid="map-confirm" onClick={e => e.stopPropagation()} style={{maxWidth: 420}}>
@@ -7908,7 +7989,7 @@ function App() {
             <button className={mapOpen ? 'on' : ''} data-tut="map" data-testid="map-switch-map" onClick={() => setMapOpen(true)}>Map{map ? '' : isDM ? ' (set up)' : ''}</button>
           </div>}
           {mapOpen && !PHONE_LINK && (() => { const meC = inPlay.find(c => c.owner === myId && c.type === 'player'), slot = (isDM ? dmSlot : (meC && meC.mapSlot === 'b' ? 'b' : 'a')) === 'b' && mapB ? 'b' : 'a';
-            return <MapView map={slot === 'b' ? mapB : mapA} img={slot === 'b' ? altImg : mapImg} slot={slot} slots={{a: mapA ? mapA.name || '' : null, b: mapB ? mapB.name || '' : null}} onSlot={setDmSlot} onSend={sendToMap} onPutUp={putUpMap}
+            return <MapView map={slot === 'b' ? mapB : mapA} img={slot === 'b' ? altImg : mapImg} slot={slot} slots={{a: mapA ? mapA.name || '' : null, b: mapB ? mapB.name || '' : null}} onSlot={setDmSlot} onSend={sendToMap} onPutUp={putUpMap} onLight={(c, L) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : L ? {...x, light: L} : (({light, ...rest}) => rest)(x)))}
             seenKey={`hba-seen-${room || 'local'}-${myId}`} everyone={inPlay} set={mapSet} isDM={isDM} myId={myId} list={inPlay.filter(c => (c.mapSlot === 'b' ? 'b' : 'a') === slot)} players={Array.from(new Map(inPlay.filter(c => c.owner && c.type === 'player').map(c => [c.owner, {id: c.owner, name: c.name}])).values())}
             canControl={canControl} relOf={relOf} activeId={activeId} combatStarted={combatStarted} speedOf={effectiveSpeed} picOf={picOf} onSetMap={m => putSlotMap(slot, m)} onSetImg={src => putSlotImg(slot, src)} onSetSet={putMapSet} onMove={moveToken} shrink={shrinkImg}
             onView={c => { setInfoId(c.id); setInfoAt(Date.now()); if (floatsOn.info === false) putFloats({...floatsOn, info: true}); }} onTarget={c => { if (targeting) pickCard(c); else if (!viewed || c.id !== viewed.id) toggleTarget(c.id); }} onShape={shapeToken}
