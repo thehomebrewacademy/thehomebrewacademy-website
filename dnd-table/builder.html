@@ -141,6 +141,7 @@ FILE SHAPE
   "author": "Who wrote the content",
   "classes": { },
   "subclasses": { },
+  "subclassCasting": { },
   "species": { },
   "backgrounds": { },
   "feats": { },
@@ -152,6 +153,19 @@ FILE SHAPE
 }
 
 Leave out any section you have nothing for. Names are the keys. A pack entry with the same name as a built-in option replaces it.
+
+---------------------------------------------------------------------
+TRANSLATE THE SAME WAY EVERY TIME
+---------------------------------------------------------------------
+Two people giving you the same source must get the same file. So there is one way to write each kind of rule, and you always use it:
+1. Tables are copied, never guessed. Every column of a class's table becomes a list of exactly 20 numbers in the field made for it: spell slots in "spellSlots" (or "pactSlots"), the highest spell level in "maxSpellLevels", prepared spells in "preparedSpells", cantrips in "cantripsKnown", a pool's size in that resource's "max". Write a formula only when the source itself states one ("equal to your Wisdom modifier").
+2. A class from a source never uses the shortcut words. Its casterType is "custom", with its own table written out, even when it looks exactly like a Wizard's or a Paladin's. "full", "half", "third" and "pact" are for the built-in classes.
+3. One feature, one ability. Every name in a class or subclass table is an ability with exactly that name, and its "text" is the rules text copied word for word.
+4. Uses: a set number of uses is "uses" with "max" and "recharge"; points or charges that several features spend are one "resource", spent with "pool" and "cost"; "regain one on a Short Rest" is "shortRegain": 1. Never track the same uses twice.
+5. Choices: picked once (when gained, or on a rest) is "options"; picked each time it is used is "choices".
+6. Anything that depends on the character is a formula; anything the source fixes is a number.
+7. Nothing is invented. A rule with no field goes in "text" and in "warnings" (or "requests"), never in a field that only looks close.
+8. The builder checks the file when it is added: features with no rules, tables that go down, a pool that cannot pay for the highest spell, abilities granted by something that does not exist. Treat each of these as a mistake to fix before you hand the file over.
 
 ---------------------------------------------------------------------
 CLASSES
@@ -185,7 +199,16 @@ CLASSES
 Rules for classes:
 - hitDie is 6, 8, 10 or 12. saves is exactly two full ability names.
 - Ability names are always written in full: Strength, Dexterity, Constitution, Intelligence, Wisdom, Charisma.
-- casterType is "full", "half" or "pact". Leave casterType and spellAbility out for a class with no spellcasting.
+- casterType is "full", "half", "third", "pact" or "custom". Leave casterType and spellAbility out for a class with no spellcasting. The first four use the standard tables (full: Wizard, half: Paladin, third: Eldritch Knight, pact: Warlock). Every class can instead have a progression of its own:
+  "spellSlots": 20 rows, one for each class level, each listing the slots of Level 1, 2, 3 and so on: [[2], [3], [4, 2], ...]. Use casterType "custom" with it.
+  "pactSlots": 20 rows of { "slots": 2, "level": 3 } for slots that are all one level and come back on a Short Rest.
+  "slotRecharge": "short" when the class's regular slots come back on a Short Rest.
+  "maxSpellLevels": 20 numbers, the highest spell level at each class level (needed with spellPoints, or to cap a table).
+  "multiclassCasting": "full", "half", "third" or "none": how the class's levels count toward shared multiclass spell slots. "none" keeps its own slots and adds them on top. A class with its own table defaults to "none".
+  "preparedChange": "all" (it can change its whole list of prepared spells after a Long Rest) or a number (how many it can replace).
+  "spellLists": ["Wizard"]: other classes' spell lists that are also this class's list.
+  "multiclass": { "armor": ["Light"], "weapons": ["Martial"], "skills": 1, "skillAny": true, "tool": "one Musical Instrument" }: what a character gets when this class is not their first.
+- A subclass that brings spellcasting to a class that has none (an Eldritch Knight) goes in "subclassCasting": { "Eldritch Knight": { "casterType": "third", "spellAbility": "Intelligence", "spellLists": ["Wizard"], "cantripsKnown": [...20], "preparedSpells": [...20] } }, inside the class, or at the top level of the file as "subclassCasting": { "Fighter": { "Eldritch Knight": { ... } } } for a built-in class. It takes every field a class's spellcasting takes.
 - A class that casts with points instead of spell slots (spell points, mana, a pool with its own name) adds "spellPoints": { "pool": "Acuity", "costs": [2, 3, 5, 6, 7, 9, 10, 11, 13] }. costs is what a spell of Level 1 to Level 9 costs. Keep casterType, because it sets the highest spell level the class can cast at each level. Define the pool itself in "abilities" as a resource with exactly the same name (see RESOURCES), with a max for each level and its recharge. The builder then shows the costs instead of slots, and the Combat Resolver asks which level to cast at, prices each level in points and takes them from the pool.
 - features has one list per level, levels "1" to "20". A level with nothing new can be left out.
 - Write the exact text "Ability Score Improvement" at each level that grants one, and "Epic Boon" at level 19 if the class has it.
@@ -2356,6 +2379,14 @@ var CLASSES = {
     }
   }
 };
+
+// How many prepared spells a class may change after a Long Rest ("all" = its whole list). Pack classes give "preparedChange".
+[["Cleric", "all"], ["Druid", "all"], ["Wizard", "all"], ["Paladin", 1], ["Ranger", 1]].forEach(function (_ref18) {
+  var _ref19 = _slicedToArray(_ref18, 2),
+    k = _ref19[0],
+    v = _ref19[1];
+  if (CLASSES[k]) CLASSES[k].preparedChange = v;
+});
 var FULL_CASTER_SLOTS = {
   1: [2],
   2: [3],
@@ -3927,16 +3958,16 @@ var fmt = function fmt(n) {
 function abilityScoreImprovementLevels(className) {
   var cls = CLASSES[className];
   if (!cls) return [];
-  return Object.entries(cls.features).filter(function (_ref18) {
-    var _ref19 = _slicedToArray(_ref18, 2),
-      lvl = _ref19[0],
-      feats = _ref19[1];
+  return Object.entries(cls.features).filter(function (_ref20) {
+    var _ref21 = _slicedToArray(_ref20, 2),
+      lvl = _ref21[0],
+      feats = _ref21[1];
     return feats.some(function (f) {
       return f.includes("Ability Score Improvement");
     });
-  }).map(function (_ref20) {
-    var _ref21 = _slicedToArray(_ref20, 1),
-      lvl = _ref21[0];
+  }).map(function (_ref22) {
+    var _ref23 = _slicedToArray(_ref22, 1),
+      lvl = _ref23[0];
     return parseInt(lvl);
   });
 }
@@ -3974,13 +4005,62 @@ function getFeaturesUpToLevel(className, subclassName, level) {
   }
   return out;
 }
-function getSpellSlots(className, level) {
-  var cls = CLASSES[className];
+
+/* ============ SPELLCASTING PROGRESSIONS ============
+   Every class casts by its own table. The built-in tables are shorthand ("full", "half", "third", "pact");
+   a Content Pack class can give any table of its own:
+     spellSlots: 20 rows, each the slots of Level 1, 2, 3... at that class level
+     pactSlots: 20 rows of { slots, level } for slots that are all one level
+     maxSpellLevels: 20 numbers, for a class that casts with points (spellPoints) or caps its level some other way
+     slotRecharge: "short" when its slots come back on a Short Rest
+     multiclassCasting: "full", "half", "third" or "none": how its levels count toward shared multiclass slots
+   A subclass can bring spellcasting to a class that has none (subclassCasting). */
+var trimSlots = function trimSlots(row) {
+  var r = (row || []).map(function (n) {
+    return Math.max(0, +n || 0);
+  });
+  while (r.length && !r[r.length - 1]) r.pop();
+  return r;
+};
+// The regular spell slots a class has at a level (index 0 = Level 1), or null if it has none.
+function classSlotRow(cls, level) {
   if (!cls || !cls.casterType) return null;
-  if (cls.casterType === "full") return FULL_CASTER_SLOTS[level] || [];
-  if (cls.casterType === "half") return HALF_CASTER_SLOTS[level] || [];
-  if (cls.casterType === "pact") return null; // handled separately
+  var L = Math.max(1, Math.min(20, +level || 1));
+  if (Array.isArray(cls.spellSlots)) return trimSlots(cls.spellSlots[L - 1]);
+  if (cls.casterType === "full") return FULL_CASTER_SLOTS[L] || [];
+  if (cls.casterType === "half") return HALF_CASTER_SLOTS[L] || [];
+  if (cls.casterType === "third") return L < 3 ? [] : FULL_CASTER_SLOTS[Math.ceil(L / 3)] || [];
   return null;
+}
+// Slots that are all one level (Pact Magic), or null.
+function classPact(cls, level) {
+  if (!cls || !cls.casterType) return null;
+  var L = Math.max(1, Math.min(20, +level || 1));
+  if (Array.isArray(cls.pactSlots)) {
+    var r = cls.pactSlots[L - 1] || {};
+    return +r.slots > 0 && +r.level > 0 ? {
+      slots: +r.slots,
+      level: Math.min(9, +r.level)
+    } : null;
+  }
+  return cls.casterType === "pact" ? PACT_SLOTS[L] : null;
+}
+// How many caster levels a class adds to the shared multiclass slot table.
+function multiclassShare(cls, level) {
+  if (!cls || !cls.casterType) return 0;
+  var t = cls.multiclassCasting || (cls.spellSlots || cls.pactSlots || cls.spellPoints ? "none" : cls.casterType);
+  return t === "full" ? level : t === "half" ? Math.ceil(level / 2) : t === "third" ? Math.floor(level / 3) : 0;
+}
+// A class as it stands for one character: a subclass may bring spellcasting, and the player may pick the spellcasting ability.
+function effectiveClass(name, sub, pick) {
+  var c = CLASSES[name];
+  if (!c) return c;
+  var sc = sub && c.subclassCasting && c.subclassCasting[sub];
+  if (sc && !c.casterType) c = _objectSpread(_objectSpread({}, c), sc);
+  return withSpellAbility(name, c, pick);
+}
+function getSpellSlots(className, level) {
+  return classSlotRow(CLASSES[className], level);
 }
 
 /* ============ WHERE PROFICIENCIES COME FROM ============ */
@@ -4275,10 +4355,10 @@ function evalDice(src, ctx) {
     return b[0] - a[0];
   });
   if (!parts.length || parts[0][0] < 0) parts.unshift([1, "0"]);
-  return parts.map(function (_ref22, k) {
-    var _ref23 = _slicedToArray(_ref22, 2),
-      sg = _ref23[0],
-      t = _ref23[1];
+  return parts.map(function (_ref24, k) {
+    var _ref25 = _slicedToArray(_ref24, 2),
+      sg = _ref25[0],
+      t = _ref25[1];
     return (k === 0 ? "" : sg > 0 ? "+" : "-") + t;
   }).join("");
 }
@@ -4335,19 +4415,19 @@ function compileOutcome(o, ctx) {
     var left = durationSeconds(e.duration);
     if (left) out.left = left;
     if (e.concentration) out.conc = true;
-    [["ac", "ac"], ["speed", "speed"], ["initiative", "init"], ["d20Tests", "d20"], ["tempHPEachTurn", "tempEachTurn"], ["hitPointMaximum", "hpMax"]].forEach(function (_ref24) {
-      var _ref25 = _slicedToArray(_ref24, 2),
-        from = _ref25[0],
-        to = _ref25[1];
+    [["ac", "ac"], ["speed", "speed"], ["initiative", "init"], ["d20Tests", "d20"], ["tempHPEachTurn", "tempEachTurn"], ["hitPointMaximum", "hpMax"]].forEach(function (_ref26) {
+      var _ref27 = _slicedToArray(_ref26, 2),
+        from = _ref27[0],
+        to = _ref27[1];
       if (e[from] == null) return;
       var n = evalFormula(e[from], ctx);
       if (Number.isFinite(n) && n) out[to] = n;
     });
     if (+e.speedMultiplier > 0 && +e.speedMultiplier !== 1) out.speedMult = +e.speedMultiplier;
-    [["attackRolls", "atk"], ["savingThrows", "save"]].forEach(function (_ref26) {
-      var _ref27 = _slicedToArray(_ref26, 2),
-        from = _ref27[0],
-        to = _ref27[1];
+    [["attackRolls", "atk"], ["savingThrows", "save"]].forEach(function (_ref28) {
+      var _ref29 = _slicedToArray(_ref28, 2),
+        from = _ref29[0],
+        to = _ref29[1];
       if (e[from] != null) {
         var d = signedDice(e[from], ctx);
         if (d) out[to] = d;
@@ -4421,29 +4501,29 @@ function compileOutcome(o, ctx) {
       if (Object.keys(am).length) out.abilMin = am;
     } // a score set for a while (Potion of Giant Strength)
     // the same effects the built-in spells use, under plain names
-    [["attackDisadvantage", "atkDis"], ["speedZero", "speedZero"], ["noReactions", "noReact"], ["noHealing", "noHeal"], ["dropTo1Instead", "ward0"], ["sharedWard", "wardShared"], ["endsWhenItActs", "endsOnAct"], ["endsAfterAnyAction", "endsOnAnyAct"], ["endsOnDamage", "endsOnDamage"], ["endsAfterNextAttack", "endsOnAttack"], ["endsWhenNextAttacked", "endsWhenAttacked"], ["cannotCastSpells", "noCast"], ["cannotTakeActions", "noAct"], ["repeatSaveOnDamage", "saveOnDamage"], ["outOfPlay", "away"], ["stable", "stable"], ["dashAsBonusAction", "dashBonus"]].forEach(function (_ref28) {
-      var _ref29 = _slicedToArray(_ref28, 2),
-        from = _ref29[0],
-        to = _ref29[1];
+    [["attackDisadvantage", "atkDis"], ["speedZero", "speedZero"], ["noReactions", "noReact"], ["noHealing", "noHeal"], ["dropTo1Instead", "ward0"], ["sharedWard", "wardShared"], ["endsWhenItActs", "endsOnAct"], ["endsAfterAnyAction", "endsOnAnyAct"], ["endsOnDamage", "endsOnDamage"], ["endsAfterNextAttack", "endsOnAttack"], ["endsWhenNextAttacked", "endsWhenAttacked"], ["cannotCastSpells", "noCast"], ["cannotTakeActions", "noAct"], ["repeatSaveOnDamage", "saveOnDamage"], ["outOfPlay", "away"], ["stable", "stable"], ["dashAsBonusAction", "dashBonus"]].forEach(function (_ref30) {
+      var _ref31 = _slicedToArray(_ref30, 2),
+        from = _ref31[0],
+        to = _ref31[1];
       if (e[from]) out[to] = true;
     });
     if (ABILITIES.includes(e.advantageOnChecks) || isPh(e.advantageOnChecks)) out.checkAdv = e.advantageOnChecks;
     if (ABILITIES.includes(e.disadvantageOnSaves) || isPh(e.disadvantageOnSaves)) out.saveDis = e.disadvantageOnSaves;
     if (e.repeatSaveEachTurn === "start" || e.repeatSaveEachTurn === "end") out.saveEnds = e.repeatSaveEachTurn;
     if (+e.sizeChange === 1 || +e.sizeChange === -1) out.sizeStep = +e.sizeChange;
-    [["acMinimum", "acMin"], ["acBase", "acBase"], ["weaponAttackBonus", "weaponAtk"], ["duplicates", "images"]].forEach(function (_ref30) {
-      var _ref31 = _slicedToArray(_ref30, 2),
-        from = _ref31[0],
-        to = _ref31[1];
+    [["acMinimum", "acMin"], ["acBase", "acBase"], ["weaponAttackBonus", "weaponAtk"], ["duplicates", "images"]].forEach(function (_ref32) {
+      var _ref33 = _slicedToArray(_ref32, 2),
+        from = _ref33[0],
+        to = _ref33[1];
       if (e[from] != null) {
         var _n4 = evalFormula(e[from], ctx);
         if (Number.isFinite(_n4) && _n4) out[to] = _n4;
       }
     });
-    [["immuneDamage", "immuneDmg"], ["vulnerableTo", "vuln"], ["conditionImmunities", "condImmune"]].forEach(function (_ref32) {
-      var _ref33 = _slicedToArray(_ref32, 2),
-        from = _ref33[0],
-        to = _ref33[1];
+    [["immuneDamage", "immuneDmg"], ["vulnerableTo", "vuln"], ["conditionImmunities", "condImmune"]].forEach(function (_ref34) {
+      var _ref35 = _slicedToArray(_ref34, 2),
+        from = _ref35[0],
+        to = _ref35[1];
       var l = pArr(e[from]).map(function (t) {
         return pStr(t, 20);
       }).filter(Boolean);
@@ -4457,10 +4537,10 @@ function compileOutcome(o, ctx) {
         if (wd.type) out.weaponDmgType = pStr(wd.type, 20);
       }
     }
-    [["cannotTakeBonusActions", "noBonus"], ["disadvantageAttackingUser", "atkDisVs"], ["maximumHealing", "maxHeal"], ["hitPointMaximumProtected", "noHpMaxDown"], ["onlyAtZeroHitPoints", "healAt0"], ["breaksConcentration", "breakConc"], ["damageOnUsersTurn", "turnOfCaster"]].forEach(function (_ref34) {
-      var _ref35 = _slicedToArray(_ref34, 2),
-        from = _ref35[0],
-        to = _ref35[1];
+    [["cannotTakeBonusActions", "noBonus"], ["disadvantageAttackingUser", "atkDisVs"], ["maximumHealing", "maxHeal"], ["hitPointMaximumProtected", "noHpMaxDown"], ["onlyAtZeroHitPoints", "healAt0"], ["breaksConcentration", "breakConc"], ["damageOnUsersTurn", "turnOfCaster"]].forEach(function (_ref36) {
+      var _ref37 = _slicedToArray(_ref36, 2),
+        from = _ref37[0],
+        to = _ref37[1];
       if (e[from]) out[to] = true;
     });
     if (e.endsOnDamageFromUserSide) out.endsOnDamageBy = "caster";
@@ -4999,6 +5079,192 @@ function splitPack(raw) {
     });
   });
 }
+// The spellcasting progression of a pack class, or of a subclass that brings spellcasting (checked the same way).
+function castingFields(c, name, errors, warnings) {
+  var out = {},
+    rows20 = function rows20(v) {
+      return Array.isArray(v) && v.length === 20;
+    };
+  var SCHOOLS = ["Abjuration", "Conjuration", "Divination", "Enchantment", "Evocation", "Illusion", "Necromancy", "Transmutation"];
+  if (rows20(c.spellSlots)) out.spellSlots = c.spellSlots.map(function (r) {
+    return pArr(r).slice(0, 9).map(function (n) {
+      return Math.max(0, Math.min(9, parseInt(n, 10) || 0));
+    });
+  });else if (c.spellSlots != null) warnings.push("".concat(name, ": spellSlots must be 20 rows (one for each level), each a list of slots for Level 1, 2, 3 and so on. It was left out."));
+  if (rows20(c.pactSlots)) out.pactSlots = c.pactSlots.map(function (r) {
+    var o = pObj(r);
+    return {
+      slots: Math.max(0, Math.min(9, parseInt(o.slots, 10) || 0)),
+      level: Math.max(0, Math.min(9, parseInt(o.level, 10) || 0))
+    };
+  });else if (c.pactSlots != null) warnings.push("".concat(name, ": pactSlots must be 20 rows of { \"slots\", \"level\" }. It was left out."));
+  if (c.slotRecharge === "short") out.slotRecharge = "short";
+  if (["full", "half", "third", "none"].includes(c.multiclassCasting)) out.multiclassCasting = c.multiclassCasting;
+  if (c.preparedChange === "all" || parseInt(c.preparedChange, 10) > 0) out.preparedChange = c.preparedChange === "all" ? "all" : parseInt(c.preparedChange, 10);
+  var sch = pArr(c.spellSchools).map(function (x) {
+    return pStr(x, 20).trim();
+  }).filter(function (x) {
+    return SCHOOLS.includes(x);
+  });
+  if (sch.length) out.spellSchools = sch;
+  var lists = pArr(c.spellLists).map(function (x) {
+    return pStr(x, 40).trim();
+  }).filter(Boolean);
+  if (lists.length) out.spellLists = lists;
+  var ch = pArr(c.spellAbilityChoice).filter(function (a) {
+    return ABILITIES.includes(a);
+  });
+  if (ch.length > 1 && ch.includes(c.spellAbility)) out.spellAbilityChoice = ch;
+  if (c.casterType === "custom" && !out.spellSlots && !out.pactSlots && !(c.spellPoints && rows20(c.maxSpellLevels))) errors.push("".concat(name, ": casterType \"custom\" needs spellSlots, pactSlots, or spellPoints with maxSpellLevels."));
+  return out;
+}
+function subclassCastingOf(v, name, errors, warnings) {
+  var c = pObj(v),
+    casterType = ["full", "half", "third", "pact", "custom"].includes(c.casterType) ? c.casterType : null;
+  if (!casterType || !ABILITIES.includes(c.spellAbility)) {
+    errors.push("".concat(name, ": subclassCasting needs a casterType and a spellAbility. It was left out."));
+    return null;
+  }
+  var out = _objectSpread({
+    casterType: casterType,
+    spellAbility: c.spellAbility
+  }, castingFields(c, name, errors, warnings));
+  var t20 = function t20(x) {
+    return Array.isArray(x) && x.length === 20 ? x.map(function (n) {
+      return Math.max(0, Math.round(+n || 0));
+    }) : null;
+  };
+  if (t20(c.preparedSpells)) out.preparedSpells = t20(c.preparedSpells);
+  if (t20(c.cantripsKnown)) out.cantripsKnown = t20(c.cantripsKnown);
+  if (t20(c.maxSpellLevels)) out.maxSpellLevels = t20(c.maxSpellLevels).map(function (n) {
+    return Math.min(9, n);
+  });
+  var sp = pObj(c.spellPoints),
+    costs = pArr(sp.costs).slice(0, 9).map(function (n) {
+      return Math.max(0, parseInt(n, 10) || 0);
+    });
+  if (pStr(sp.pool, 40).trim() && costs.some(Boolean)) {
+    while (costs.length < 9) costs.push(0);
+    out.spellPoints = {
+      pool: pStr(sp.pool, 40).trim(),
+      costs: costs
+    };
+  }
+  return out;
+}
+// Upload checks: the pack is compared against itself, so a mistake shows up when it is added, not in the middle of a session.
+function consistencyCheck(pack, warnings) {
+  var SPECIAL = ["Ability Score Improvement", "Epic Boon", "Subclass feature"],
+    abil = pack.abilities || [],
+    others = (window.HBA_MECHANICS || []).concat(typeof PACK_ABILITIES !== "undefined" ? PACK_ABILITIES : []),
+    byName = new Set(abil.concat(others).flatMap(function (a) {
+      return [String(a && a.name || ""), String(a && a.feature || "")];
+    }).map(function (x) {
+      return x.toLowerCase();
+    }).filter(Boolean)); // a feature made of several abilities names them with "feature"
+  var has = function has(n) {
+    return byName.has(String(n || "").toLowerCase());
+  };
+  var pools = new Set(abil.concat(others).filter(function (a) {
+    return a && a.resource && a.resource.name;
+  }).map(function (a) {
+    return String(a.resource.name).toLowerCase();
+  }));
+  var lv20 = function lv20(v) {
+      return Array.isArray(v) && v.length === 20 ? v : null;
+    },
+    at = function at(v, L) {
+      return Array.isArray(v) ? +v[L - 1] || 0 : +v || 0;
+    };
+  var noRules = function noRules(where, list) {
+    return Object.keys(list || {}).forEach(function (l) {
+      return (list[l] || []).forEach(function (f) {
+        if (!SPECIAL.includes(f) && !has(f)) warnings.push("".concat(where, ", level ").concat(l, ": \"").concat(f, "\" has no ability with that exact name, so it shows only as a name with no rules text."));
+      });
+    });
+  };
+  var rising = function rising(where, name, v) {
+    var t = lv20(v);
+    if (!t) return;
+    for (var L = 2; L <= 20; L++) if (+t[L - 1] < +t[L - 2]) {
+      warnings.push("".concat(where, ": ").concat(name, " goes down from level ").concat(L - 1, " to level ").concat(L, " (").concat(t[L - 2], " to ").concat(t[L - 1], "). Check the table."));
+      return;
+    }
+  };
+  var casting = function casting(where, c) {
+    ["preparedSpells", "cantripsKnown", "maxSpellLevels"].forEach(function (k) {
+      return rising(where, k, c[k]);
+    });
+    if (lv20(c.spellSlots)) for (var L = 2; L <= 20; L++) {
+      var a = c.spellSlots[L - 2],
+        b = c.spellSlots[L - 1],
+        top = function top(r) {
+          var n = r.length;
+          while (n && !+r[n - 1]) n--;
+          return n;
+        };
+      if (top(b) < top(a) || b.reduce(function (t, n) {
+        return t + +n;
+      }, 0) < a.reduce(function (t, n) {
+        return t + +n;
+      }, 0)) {
+        warnings.push("".concat(where, ": spellSlots has fewer slots at level ").concat(L, " than at level ").concat(L - 1, ". Check the table."));
+        break;
+      }
+    }
+    if (c.spellPoints) {
+      var pool = String(c.spellPoints.pool || "").toLowerCase(),
+        res = abil.find(function (a) {
+          return a.resource && String(a.resource.name || "").toLowerCase() === pool;
+        });
+      if (!res) warnings.push("".concat(where, ": it casts with \"").concat(c.spellPoints.pool, "\", but no ability defines a resource with that exact name."));else if (lv20(res.resource.max)) for (var _L = 1; _L <= 20; _L++) {
+        var _top = lv20(c.maxSpellLevels) ? +c.maxSpellLevels[_L - 1] : 0,
+          cost = _top ? +c.spellPoints.costs[_top - 1] || 0 : 0,
+          have = at(res.resource.max, _L);
+        if (_top && !cost) {
+          warnings.push("".concat(where, ": at level ").concat(_L, " it can cast Level ").concat(_top, " spells, but spellPoints.costs has no cost for that level."));
+          break;
+        }
+        if (_top && cost > have) {
+          warnings.push("".concat(where, ": at level ").concat(_L, " its highest spell (Level ").concat(_top, ") costs ").concat(cost, " ").concat(c.spellPoints.pool, ", but the pool only holds ").concat(have, "."));
+          break;
+        }
+      }
+      if (!lv20(c.maxSpellLevels)) warnings.push("".concat(where, ": it casts with points, so it needs maxSpellLevels (20 numbers) for the highest spell level at each level."));
+    }
+  };
+  Object.keys(pack.classes || {}).forEach(function (cn) {
+    var c = pack.classes[cn];
+    noRules("Class ".concat(cn), c.features);
+    Object.keys(c.subclasses || {}).forEach(function (sn) {
+      return noRules("Subclass ".concat(sn), c.subclasses[sn]);
+    });
+    if (c.casterType) casting("Class ".concat(cn), c);
+    Object.keys(c.subclassCasting || {}).forEach(function (sn) {
+      return casting("Subclass ".concat(sn), c.subclassCasting[sn]);
+    });
+  });
+  Object.keys(pack.subclasses || {}).forEach(function (cn) {
+    return Object.keys(pack.subclasses[cn] || {}).forEach(function (sn) {
+      return noRules("Subclass ".concat(sn), pack.subclasses[cn][sn]);
+    });
+  });
+  var known = new Set([].concat(_toConsumableArray(Object.keys(CLASSES)), _toConsumableArray(Object.keys(pack.classes || {})), _toConsumableArray(Object.values(CLASSES).flatMap(function (c) {
+    return Object.keys(c.subclasses || {});
+  })), _toConsumableArray(Object.values(pack.classes || {}).flatMap(function (c) {
+    return Object.keys(c.subclasses || {});
+  })), _toConsumableArray(Object.values(pack.subclasses || {}).flatMap(function (o) {
+    return Object.keys(o || {});
+  }))).map(function (x) {
+    return x.toLowerCase();
+  }));
+  abil.forEach(function (a) {
+    var g = a.grantedBy || {};
+    if ((g.type === "class" || g.type === "subclass") && !known.has(String(g.name || "").toLowerCase())) warnings.push("Ability ".concat(a.name, ": it is granted by the ").concat(g.type, " \"").concat(g.name, "\", which is not in this pack or the app."));
+    var u = a.uses || {};
+    if (u.pool && !pools.has(String(u.pool).toLowerCase())) warnings.push("Ability ".concat(a.name, ": it spends \"").concat(u.pool, "\", but no ability defines a pool with that exact name."));
+  });
+}
 function checkPack(raw) {
   var errors = [],
     warnings = [];
@@ -5066,7 +5332,7 @@ function checkPack(raw) {
       errors.push("Class ".concat(name, ": saves must be exactly two full ability names. The class was skipped."));
       return;
     }
-    var casterType = ["full", "half", "pact"].includes(c.casterType) ? c.casterType : null;
+    var casterType = ["full", "half", "third", "pact", "custom"].includes(c.casterType) ? c.casterType : null;
     if (casterType && !ABILITIES.includes(c.spellAbility)) {
       errors.push("Class ".concat(name, ": casterType is set but spellAbility is not a full ability name. The class was skipped."));
       return;
@@ -5120,30 +5386,44 @@ function checkPack(raw) {
     };
     if (table20(c.preparedSpells)) entry.preparedSpells = table20(c.preparedSpells);
     if (table20(c.cantripsKnown)) entry.cantripsKnown = table20(c.cantripsKnown);
+    Object.assign(entry, castingFields(c, name, errors, warnings));
+    if (c.multiclass && _typeof(c.multiclass) === "object") {
+      var m = pObj(c.multiclass),
+        mc = {}; // what a character gets when this is not their first class
+      if (pArr(m.armor).length) mc.armor = pArr(m.armor).map(function (x) {
+        return pStr(x, 20);
+      });
+      if (pArr(m.weapons).length) mc.weapons = pArr(m.weapons).map(function (x) {
+        return pStr(x, 40);
+      });
+      if (+m.skills > 0) mc.skills = Math.min(4, +m.skills);
+      if (m.skillAny) mc.skillAny = true;
+      if (m.tool) mc.tool = pStr(m.tool, 80);
+      entry.multiclass = mc;
+    }
     if (casterType && table20(c.maxSpellLevels)) entry.maxSpellLevels = table20(c.maxSpellLevels).map(function (n) {
       return Math.min(9, n);
     }); // the highest spell level at each class level, when neither full nor half caster fits
-    if (casterType) {
-      var sch = pArr(c.spellSchools).map(function (x) {
-        return pStr(x, 20).trim();
-      }).filter(function (x) {
-        return ["Abjuration", "Conjuration", "Divination", "Enchantment", "Evocation", "Illusion", "Necromancy", "Transmutation"].includes(x);
-      });
-      if (sch.length) entry.spellSchools = sch;
-    } // every spell of these schools is on the class's list
-    if (casterType) {
-      var ch = pArr(c.spellAbilityChoice).filter(function (a) {
-        return ABILITIES.includes(a);
-      });
-      if (ch.length > 1 && ch.includes(c.spellAbility)) entry.spellAbilityChoice = ch;
-    } // the player picks the spellcasting ability
     if (c.expertise && _typeof(c.expertise) === "object") {
       entry.expertise = {};
       Object.keys(c.expertise).forEach(function (l) {
         if (+l >= 1 && +l <= 20 && +c.expertise[l] > 0) entry.expertise[+l] = Math.round(+c.expertise[l]);
       });
     }
+    var subCast = {};
+    Object.keys(pObj(c.subclassCasting)).forEach(function (sn) {
+      var sc = subclassCastingOf(c.subclassCasting[sn], "".concat(name, " (").concat(sn, ")"), errors, warnings);
+      if (sc) subCast[pStr(sn, 60).trim()] = sc;
+    });
+    if (Object.keys(subCast).length) entry.subclassCasting = subCast;
     pack.classes[name] = entry;
+  });
+  Object.keys(pObj(raw.subclassCasting)).forEach(function (cn) {
+    return Object.keys(pObj(raw.subclassCasting[cn])).forEach(function (sn) {
+      // a new subclass of a built-in class that casts (an Eldritch Knight)
+      var sc = subclassCastingOf(raw.subclassCasting[cn][sn], "".concat(cn, " (").concat(sn, ")"), errors, warnings);
+      if (sc) ((pack.subclassCasting = pack.subclassCasting || {})[cn] = pack.subclassCasting[cn] || {})[pStr(sn, 60).trim()] = sc;
+    });
   });
   Object.keys(pObj(raw.subclasses)).forEach(function (cn) {
     if (!CLASSES[cn] && !pack.classes[cn]) {
@@ -5497,19 +5777,19 @@ function checkPack(raw) {
     }).filter(Boolean);
     if (se.length) out.se = se;
     if (m.passivePerception != null) out.pp = parseInt(m.passivePerception, 10) || 10;
-    [["resistances", "res"], ["immunities", "imm"], ["vulnerabilities", "vul"], ["conditionImmunities", "ci"]].forEach(function (_ref36) {
-      var _ref37 = _slicedToArray(_ref36, 2),
-        k = _ref37[0],
-        j = _ref37[1];
+    [["resistances", "res"], ["immunities", "imm"], ["vulnerabilities", "vul"], ["conditionImmunities", "ci"]].forEach(function (_ref38) {
+      var _ref39 = _slicedToArray(_ref38, 2),
+        k = _ref39[0],
+        j = _ref39[1];
       var v = pArr(m[k]).map(function (x) {
         return pStr(x, 30);
       }).filter(Boolean).join(", ") || pStr(typeof m[k] === "string" ? m[k] : "", 200);
       if (v) out[j] = v;
     });
-    [["traits", "tr"], ["bonusActions", "ba"], ["reactions", "re"], ["legendaryActions", "la"]].forEach(function (_ref38) {
-      var _ref39 = _slicedToArray(_ref38, 2),
-        k = _ref39[0],
-        j = _ref39[1];
+    [["traits", "tr"], ["bonusActions", "ba"], ["reactions", "re"], ["legendaryActions", "la"]].forEach(function (_ref40) {
+      var _ref41 = _slicedToArray(_ref40, 2),
+        k = _ref41[0],
+        j = _ref41[1];
       var v = named(m[k]);
       if (v.length) out[j] = v;
     });
@@ -5529,6 +5809,7 @@ function checkPack(raw) {
       t: t
     });
   });
+  consistencyCheck(pack, warnings);
   var counts = {
     rules: (pack.rules || []).length,
     classes: Object.keys(pack.classes).length,
@@ -5606,13 +5887,25 @@ function mergePack(pack) {
       });
     }
     if (c.expertise) EXPERTISE_SLOTS[cn] = c.expertise;
-    if (c.spellSchools) {
-      CLASS_SCHOOLS[cn] = c.spellSchools;
-      ALL_SPELLS.forEach(tagSchools);
-    }
+    if (c.spellSchools) CLASS_SCHOOLS[cn] = c.spellSchools;
+    if (c.spellLists) CLASS_LISTS[cn] = c.spellLists;
+    Object.values(c.subclassCasting || {}).forEach(function (sc) {
+      if (sc.spellSchools) CLASS_SCHOOLS[cn] = (CLASS_SCHOOLS[cn] || []).concat(sc.spellSchools);
+      if (sc.spellLists) CLASS_LISTS[cn] = (CLASS_LISTS[cn] || []).concat(sc.spellLists);
+    });
+    if (CLASS_SCHOOLS[cn] || CLASS_LISTS[cn]) ALL_SPELLS.forEach(tagSchools);
   });
   Object.keys(pack.subclasses).forEach(function (cn) {
     if (CLASSES[cn]) Object.assign(CLASSES[cn].subclasses, pack.subclasses[cn]);
+  });
+  Object.keys(pack.subclassCasting || {}).forEach(function (cn) {
+    if (!CLASSES[cn]) return;
+    CLASSES[cn].subclassCasting = _objectSpread(_objectSpread({}, CLASSES[cn].subclassCasting || {}), pack.subclassCasting[cn]);
+    Object.values(pack.subclassCasting[cn]).forEach(function (sc) {
+      if (sc.spellSchools) CLASS_SCHOOLS[cn] = (CLASS_SCHOOLS[cn] || []).concat(sc.spellSchools);
+      if (sc.spellLists) CLASS_LISTS[cn] = (CLASS_LISTS[cn] || []).concat(sc.spellLists);
+    });
+    ALL_SPELLS.forEach(tagSchools);
   });
   Object.assign(SPECIES, pack.species);
   Object.assign(BACKGROUNDS, pack.backgrounds);
@@ -5712,9 +6005,9 @@ var INSTALLED_PACKS = [];
 // Installed packs are merged in at the bottom of this script, once every list they add to exists.
 
 // The Enable / Disable Content button at the top of the page, and the list it opens.
-function ContentSwitch(_ref40) {
-  var colors = _ref40.colors,
-    fontDisplay = _ref40.fontDisplay;
+function ContentSwitch(_ref42) {
+  var colors = _ref42.colors,
+    fontDisplay = _ref42.fontDisplay;
   var _useState11 = useState(false),
     _useState12 = _slicedToArray(_useState11, 2),
     open = _useState12[0],
@@ -5924,12 +6217,12 @@ function ContentSwitch(_ref40) {
 }
 
 // Write a patch by hand: pick an entry of the pack, change it, and save the change as a patch
-function PatchWriter(_ref41) {
-  var group = _ref41.group,
-    parts = _ref41.parts,
-    colors = _ref41.colors,
-    fontDisplay = _ref41.fontDisplay,
-    onSave = _ref41.onSave;
+function PatchWriter(_ref43) {
+  var group = _ref43.group,
+    parts = _ref43.parts,
+    colors = _ref43.colors,
+    fontDisplay = _ref43.fontDisplay,
+    onSave = _ref43.onSave;
   var P = window.HBA_PACKS,
     isObj = function isObj(k) {
       return P.OBJ_KEYS.includes(k);
@@ -6177,10 +6470,10 @@ function PatchWriter(_ref41) {
     }
   }, err)));
 }
-function ContentPacksTab(_ref43) {
-  var colors = _ref43.colors,
-    fontDisplay = _ref43.fontDisplay,
-    sheetActions = _ref43.sheetActions;
+function ContentPacksTab(_ref45) {
+  var colors = _ref45.colors,
+    fontDisplay = _ref45.fontDisplay,
+    sheetActions = _ref45.sheetActions;
   var inputRef = useRef(null);
   var _useState31 = useState("Homebrew"),
     _useState32 = _slicedToArray(_useState31, 2),
@@ -6487,14 +6780,14 @@ function ContentPacksTab(_ref43) {
     reloadHere();
   };
   var countText = function countText(c) {
-    return Object.entries(c).filter(function (_ref44) {
-      var _ref45 = _slicedToArray(_ref44, 2),
-        n = _ref45[1];
-      return n;
-    }).map(function (_ref46) {
+    return Object.entries(c).filter(function (_ref46) {
       var _ref47 = _slicedToArray(_ref46, 2),
-        k = _ref47[0],
         n = _ref47[1];
+      return n;
+    }).map(function (_ref48) {
+      var _ref49 = _slicedToArray(_ref48, 2),
+        k = _ref49[0],
+        n = _ref49[1];
       return "".concat(n, " ").concat(k);
     }).join(", ") || "nothing";
   };
@@ -7741,22 +8034,22 @@ function weaponActions(weaponNames, ctx, d, featNames, mastered, proficient) {
   });
   return out;
 }
-function GearSection(_ref48) {
-  var inventory = _ref48.inventory,
-    armor = _ref48.armor,
-    setArmor = _ref48.setArmor,
-    shield = _ref48.shield,
-    setShield = _ref48.setShield,
-    weapons = _ref48.weapons,
-    setWeapons = _ref48.setWeapons,
-    ac = _ref48.ac,
-    colors = _ref48.colors,
-    fontDisplay = _ref48.fontDisplay,
-    masteries = _ref48.masteries,
-    setMasteries = _ref48.setMasteries,
-    masteryCount = _ref48.masteryCount,
-    custom = _ref48.custom,
-    glow = _ref48.glow;
+function GearSection(_ref50) {
+  var inventory = _ref50.inventory,
+    armor = _ref50.armor,
+    setArmor = _ref50.setArmor,
+    shield = _ref50.shield,
+    setShield = _ref50.setShield,
+    weapons = _ref50.weapons,
+    setWeapons = _ref50.setWeapons,
+    ac = _ref50.ac,
+    colors = _ref50.colors,
+    fontDisplay = _ref50.fontDisplay,
+    masteries = _ref50.masteries,
+    setMasteries = _ref50.setMasteries,
+    masteryCount = _ref50.masteryCount,
+    custom = _ref50.custom,
+    glow = _ref50.glow;
   var sel = _objectSpread(_objectSpread({}, fieldStyle(colors)), {}, {
     width: 260
   });
@@ -8144,13 +8437,15 @@ function CharacterSheet() {
   })));
   var classesKey = JSON.stringify(allClasses);
   var mcSpellNames = mcList.filter(function (x) {
-    return CLASSES[x.name].casterType;
+    return (effectiveClass(x.name, x.sub) || {}).casterType;
   }).flatMap(function (x) {
     return (x.spells || []).filter(Boolean);
   }); // another class's spells
-  var pactLevel = (allClasses.find(function (x) {
-    return CLASSES[x.name] && CLASSES[x.name].casterType === "pact";
-  }) || {}).level || 0; // Warlock levels, for Pact Magic
+  var pactOf = allClasses.find(function (x) {
+    return classPact(effectiveClass(x.name, x.sub), x.level);
+  }); // Warlock levels (or any class whose slots are all one level), for Pact Magic
+  var pactInfo = pactOf ? classPact(effectiveClass(pactOf.name, pactOf.sub), pactOf.level) : null;
+  var pactLevel = pactOf ? pactOf.level : 0;
   var classLine = mcList.length ? ["".concat(className, " ").concat(level)].concat(_toConsumableArray(mcList.map(function (x) {
     return "".concat(x.name, " ").concat(x.level);
   }))).join(" / ") : "";
@@ -8443,12 +8738,14 @@ function CharacterSheet() {
 
   // A class that lets the player pick its spellcasting ability (Mentalist: Intelligence or Charisma) uses the pick, and so does its saving throw.
   var clsOf = function clsOf(n) {
-    return withSpellAbility(n, CLASSES[n], featureChoices["spell-ability:" + n]);
+    return effectiveClass(n, (allClasses.find(function (x) {
+      return x.name === n;
+    }) || {}).sub, featureChoices["spell-ability:" + n]);
   };
   var abilityPick = featureChoices["spell-ability:" + className];
   var cls = useMemo(function () {
-    return withSpellAbility(className, CLASSES[className], abilityPick);
-  }, [className, abilityPick, CLASSES[className]]);
+    return effectiveClass(className, subclassName, abilityPick);
+  }, [className, subclassName, abilityPick, CLASSES[className]]);
   var profBonus = PROF_BONUS[totalLevel - 1];
   var pointBuyTotal = Object.values(pointBuy).reduce(function (sum, v) {
     return sum + (POINT_BUY_COSTS[v] || 0);
@@ -8508,10 +8805,10 @@ function CharacterSheet() {
   };
   var asiBonuses = useMemo(function () {
     var out = {};
-    Object.entries(asiChoices).forEach(function (_ref49) {
-      var _ref50 = _slicedToArray(_ref49, 2),
-        k = _ref50[0],
-        choice = _ref50[1];
+    Object.entries(asiChoices).forEach(function (_ref51) {
+      var _ref52 = _slicedToArray(_ref51, 2),
+        k = _ref52[0],
+        choice = _ref52[1];
       if (!asiOf(k)) return; // not reached (a lower level, or a class no longer taken)
       if (choice && choice.type === "asi" && choice.abilities) {
         choice.abilities.forEach(function (a) {
@@ -8602,10 +8899,10 @@ function CharacterSheet() {
       var pk = featPicks[sl.id] || {};
       add(sl.id, sl.label, sl.fixed != null ? sl.fixed : pk.name, pk.choices, sl.cats, false);
     });
-    Object.entries(asiChoices).forEach(function (_ref51) {
-      var _ref52 = _slicedToArray(_ref51, 2),
-        lvl = _ref52[0],
-        c = _ref52[1];
+    Object.entries(asiChoices).forEach(function (_ref53) {
+      var _ref54 = _slicedToArray(_ref53, 2),
+        lvl = _ref54[0],
+        c = _ref54[1];
       var a = asiOf(lvl);
       if (!a || !c || c.type !== "feat") return;
       add("asi" + lvl, a.label, c.name, c.choices, ["General", "Origin"].concat(a.lvl >= 19 ? ["Epic Boon"] : []), false);
@@ -8737,7 +9034,7 @@ function CharacterSheet() {
       CHA: finalMods.Charisma,
       PROF: profBonus,
       LEVEL: totalLevel,
-      PACTLEVEL: pactLevel && PACT_SLOTS[pactLevel] ? PACT_SLOTS[pactLevel].level : 0,
+      PACTLEVEL: pactInfo ? pactInfo.level : 0,
       SPELLMOD: spellMod,
       SPELLDC: 8 + profBonus + spellMod + dcB,
       SPELLATK: profBonus + spellMod + atkB
@@ -8865,10 +9162,10 @@ function CharacterSheet() {
       });
     }); // another class's features, marked with where they came from
     // Ability Score Improvements
-    Object.entries(asiChoices).forEach(function (_ref53) {
-      var _ref54 = _slicedToArray(_ref53, 2),
-        lvl = _ref54[0],
-        choice = _ref54[1];
+    Object.entries(asiChoices).forEach(function (_ref55) {
+      var _ref56 = _slicedToArray(_ref55, 2),
+        lvl = _ref56[0],
+        choice = _ref56[1];
       var a = asiOf(lvl);
       if (!a || !choice) return;
       if (choice.type === "asi" && choice.abilities && choice.abilities.filter(Boolean).length) {
@@ -8988,12 +9285,12 @@ function CharacterSheet() {
   }, [cls, className, level, spells, derived, featureChoices, spellExtra]);
   // Multiclassing: each other class that casts spells keeps its own list, with its own ability; slots are shared (2024 rules)
   var mcCasters = mcList.filter(function (x) {
-    return CLASSES[x.name].casterType;
+    return (clsOf(x.name) || {}).casterType;
   });
   var mcSpellInfo = mcCasters.map(function (x) {
     return {
       x: x,
-      info: sortSpells(CLASSES[x.name], x.name, x.level, x.spells && x.spells.length ? x.spells : [""], 0, [], null, spellExtra)
+      info: sortSpells(clsOf(x.name), x.name, x.level, x.spells && x.spells.length ? x.spells : [""], 0, [], null, spellExtra)
     };
   });
   var casterRows = [].concat(_toConsumableArray(cls && cls.casterType ? [{
@@ -9015,15 +9312,25 @@ function CharacterSheet() {
   }))).filter(function (r) {
     return r.cls && r.cls.spellAbility;
   }); // every class that casts, for the Spellcasting overview
+  // Multiclass spell slots: each class adds its share of caster levels (full, half, third) to one shared table (2024 rules).
+  // A class with a table of its own ("none") keeps its own slots, added on top.
   var sharedSlots = function () {
     var cs = allClasses.filter(function (x) {
-      return CLASSES[x.name] && ["full", "half"].includes(CLASSES[x.name].casterType);
+      return multiclassShare(clsOf(x.name), x.level) > 0 || (clsOf(x.name) || {}).spellSlots;
     });
     if (cs.length < 2) return null;
     var n = cs.reduce(function (t, x) {
-      return t + (CLASSES[x.name].casterType === "full" ? x.level : Math.ceil(x.level / 2));
-    }, 0);
-    return FULL_CASTER_SLOTS[Math.min(20, n)] || [];
+        return t + multiclassShare(clsOf(x.name), x.level);
+      }, 0),
+      out = (n > 0 ? FULL_CASTER_SLOTS[Math.min(20, n)] || [] : []).slice();
+    cs.filter(function (x) {
+      return multiclassShare(clsOf(x.name), x.level) === 0;
+    }).forEach(function (x) {
+      return (classSlotRow(clsOf(x.name), x.level) || []).forEach(function (k, i) {
+        out[i] = (out[i] || 0) + k;
+      });
+    });
+    return out;
   }();
   var setMcSpells = function setMcSpells(name, list) {
     return setExtraClasses(function (prev) {
@@ -9063,10 +9370,10 @@ function CharacterSheet() {
       if (e.sp && e.problem) out.push("Spell ".concat(e.sp.n, ": ").concat(e.problem));
     });
     if (maxHp + hpDelta > possibleMaxHp) out.push("Hit Points: ".concat(maxHp + hpDelta, ", above the highest possible ").concat(possibleMaxHp));
-    [["ac", "Armor Class"], ["initiative", "Initiative"], ["speed", "Speed"]].forEach(function (_ref55) {
-      var _ref56 = _slicedToArray(_ref55, 2),
-        k = _ref56[0],
-        l = _ref56[1];
+    [["ac", "Armor Class"], ["initiative", "Initiative"], ["speed", "Speed"]].forEach(function (_ref57) {
+      var _ref58 = _slicedToArray(_ref57, 2),
+        k = _ref58[0],
+        l = _ref58[1];
       if (statAdj[k]) out.push("".concat(l, ": additional modifier ").concat(fmt(statAdj[k])));
     });
     masteries.slice(derived.masteryCount).forEach(function (n) {
@@ -9325,9 +9632,9 @@ function CharacterSheet() {
     spellInfo.list.forEach(function (e) {
       return push(e.sp, tune);
     });
-    mcSpellInfo.forEach(function (_ref57) {
-      var x = _ref57.x,
-        info = _ref57.info;
+    mcSpellInfo.forEach(function (_ref59) {
+      var x = _ref59.x,
+        info = _ref59.info;
       var ab = clsOf(x.name).spellAbility,
         m = ab ? finalMods[ab] : 0,
         dcB = spellCtx.SPELLDC - 8 - profBonus - spellCtx.SPELLMOD,
@@ -9604,15 +9911,15 @@ function CharacterSheet() {
         tab: "features",
         text: "Weapon Mastery: one of your ".concat(derived.masteryCount, " weapon choices")
       });
-      if (kind === "long" && ["Cleric", "Druid", "Wizard"].includes(className)) out.push({
+      if (kind === "long" && cls && cls.preparedChange === "all") out.push({
         key: "spells",
         tab: "spells",
         text: "Prepared spells: you can change your list"
       });
-      if (kind === "long" && ["Paladin", "Ranger"].includes(className)) out.push({
+      if (kind === "long" && cls && +cls.preparedChange > 0) out.push({
         key: "spells",
         tab: "spells",
-        text: "Prepared spells: you can replace one spell"
+        text: "Prepared spells: you can replace ".concat(+cls.preparedChange === 1 ? "one spell" : cls.preparedChange + " spells")
       });
       if (kind === "short" && className === "Wizard" && level >= 5) out.push({
         key: "spells",
@@ -9650,10 +9957,10 @@ function CharacterSheet() {
       ed = palEdits[id] || {},
       ctx = ctxOf(e);
     var stats = {};
-    Object.entries(pObj(cp.stats)).slice(0, 8).forEach(function (_ref58) {
-      var _ref59 = _slicedToArray(_ref58, 2),
-        k = _ref59[0],
-        f = _ref59[1];
+    Object.entries(pObj(cp.stats)).slice(0, 8).forEach(function (_ref60) {
+      var _ref61 = _slicedToArray(_ref60, 2),
+        k = _ref61[0],
+        f = _ref61[1];
       var n = evalFormula(f, ctx);
       if (Number.isFinite(n)) stats[pStr(k, 12)] = Math.round(n);
     });
@@ -9765,17 +10072,17 @@ function CharacterSheet() {
       setHitDiceUsed(0);
       setHdUsedBy({});
     }
-    Object.entries(pools).forEach(function (_ref60) {
-      var _ref61 = _slicedToArray(_ref60, 2),
-        name = _ref61[0],
-        q = _ref61[1];
+    Object.entries(pools).forEach(function (_ref62) {
+      var _ref63 = _slicedToArray(_ref62, 2),
+        name = _ref63[0],
+        q = _ref63[1];
       if (_long || q.recharge === "short") summary.push("".concat(name, ": back to ").concat(q.max));else if (q.shortRegain) summary.push("".concat(name, ": ").concat(q.shortRegain, " use back"));
     });
     var all = [].concat(_toConsumableArray(sheetActions), _toConsumableArray(spellActions));
     all.forEach(function (a) {
       if (a.usesMax && !a.pool && (_long || a.recharge === "short")) summary.push("".concat(a.name, ": ").concat(a.usesMax === 1 ? "its use" : "all ".concat(a.usesMax, " uses"), " back"));
     });
-    if (cls && cls.casterType === "pact") summary.push("Pact Magic slots: all back");else if (_long && cls && cls.casterType) summary.push("Spell slots: all back");
+    if (pactInfo || cls && cls.slotRecharge === "short") summary.push(pactInfo ? "Pact Magic slots: all back" : "Spell slots: all back");else if (_long && cls && cls.casterType) summary.push("Spell slots: all back");
     var snap = {};
     restChanges[kind].forEach(function (r) {
       snap[r.key] = restValue(r.key);
@@ -10238,25 +10545,23 @@ function CharacterSheet() {
       }).filter(Boolean),
       spellcasting: function () {
         var cs = allClasses.filter(function (x) {
-          return CLASSES[x.name] && CLASSES[x.name].casterType;
+          return (clsOf(x.name) || {}).casterType;
         });
         if (!cs.length) return null;
         var first = clsOf(cs[0].name),
           ab = first.spellAbility,
-          slotList = sharedSlots || (cs.find(function (x) {
-            return CLASSES[x.name].casterType !== "pact";
-          }) && !CLASSES[cs.find(function (x) {
-            return CLASSES[x.name].casterType !== "pact";
-          }).name].spellPoints ? getSpellSlots(cs.find(function (x) {
-            return CLASSES[x.name].casterType !== "pact";
-          }).name, cs.find(function (x) {
-            return CLASSES[x.name].casterType !== "pact";
-          }).level) || [] : null);
-        var pact = pactLevel && PACT_SLOTS[pactLevel] ? {
-          slots: PACT_SLOTS[pactLevel].slots,
-          level: PACT_SLOTS[pactLevel].level
+          own = cs.find(function (x) {
+            return !clsOf(x.name).spellPoints && (classSlotRow(clsOf(x.name), x.level) || []).length;
+          }),
+          slotList = sharedSlots || (own ? classSlotRow(clsOf(own.name), own.level) : null);
+        var slotsShort = cs.some(function (x) {
+          return clsOf(x.name).slotRecharge === "short" && (classSlotRow(clsOf(x.name), x.level) || []).length;
+        }); // slots that come back on a Short Rest
+        var pact = pactInfo ? {
+          slots: pactInfo.slots,
+          level: pactInfo.level
         } : null;
-        return _objectSpread(_objectSpread({
+        return _objectSpread(_objectSpread(_objectSpread({
           ability: ab
         }, cs.length > 1 ? {
           byClass: cs.map(function (x) {
@@ -10271,7 +10576,10 @@ function CharacterSheet() {
         } : {}), {}, {
           slotList: slotList,
           points: first.spellPoints || null,
-          pact: pact,
+          pact: pact
+        }, slotsShort ? {
+          slotsShort: true
+        } : {}), {}, {
           dc: 8 + profBonus + finalMods[ab],
           attack: profBonus + finalMods[ab],
           slots: [slotList && slotList.length ? slotList.map(function (n, i) {
@@ -10674,15 +10982,15 @@ function CharacterSheet() {
       return ALL_SKILLS.includes(k);
     }));
     setHpDelta(Math.max(-2000, Math.min(2000, parseInt(s.hpDelta, 10) || 0)));
-    setHpClass(s.hpClass && _typeof(s.hpClass) === "object" ? Object.fromEntries(Object.entries(s.hpClass).filter(function (_ref62) {
-      var _ref63 = _slicedToArray(_ref62, 2),
-        k = _ref63[0],
-        v = _ref63[1];
-      return Number.isFinite(+v);
-    }).map(function (_ref64) {
+    setHpClass(s.hpClass && _typeof(s.hpClass) === "object" ? Object.fromEntries(Object.entries(s.hpClass).filter(function (_ref64) {
       var _ref65 = _slicedToArray(_ref64, 2),
         k = _ref65[0],
         v = _ref65[1];
+      return Number.isFinite(+v);
+    }).map(function (_ref66) {
+      var _ref67 = _slicedToArray(_ref66, 2),
+        k = _ref67[0],
+        v = _ref67[1];
       return [k, Math.max(-500, Math.min(500, Math.round(+v)))];
     })) : {});
     var sa = {};
@@ -11280,10 +11588,10 @@ function CharacterSheet() {
     return fileInputRef.current && fileInputRef.current.click();
   }, true], ["Send to Combat Resolver", sendToResolver, inSuite]].filter(function (x) {
     return x[2];
-  }).map(function (_ref67) {
-    var _ref68 = _slicedToArray(_ref67, 2),
-      label = _ref68[0],
-      fn = _ref68[1];
+  }).map(function (_ref69) {
+    var _ref70 = _slicedToArray(_ref69, 2),
+      label = _ref70[0],
+      fn = _ref70[1];
     return /*#__PURE__*/React.createElement("button", {
       key: label,
       onClick: fn,
@@ -11353,11 +11661,11 @@ function CharacterSheet() {
     return openPlayerCode(codeInput);
   }, !codeInput], ["New Player Code", function () {
     return openPlayerCode(makeCode());
-  }, false]].map(function (_ref69) {
-    var _ref70 = _slicedToArray(_ref69, 3),
-      label = _ref70[0],
-      fn = _ref70[1],
-      off = _ref70[2];
+  }, false]].map(function (_ref71) {
+    var _ref72 = _slicedToArray(_ref71, 3),
+      label = _ref72[0],
+      fn = _ref72[1],
+      off = _ref72[2];
     return /*#__PURE__*/React.createElement("button", {
       key: label,
       onClick: fn,
@@ -11391,10 +11699,10 @@ function CharacterSheet() {
       background: colors.ink,
       borderBottom: "1px solid ".concat(colors.brass, "55")
     }
-  }, [["AC", armorClass], ["Initiative", fmt(initiative)], ["Speed", "".concat(speed, " ft")], ["HP", effectiveMaxHp], ["Prof Bonus", fmt(profBonus)], ["Passive Perception", passivePerception]].map(function (_ref71) {
-    var _ref72 = _slicedToArray(_ref71, 2),
-      label = _ref72[0],
-      val = _ref72[1];
+  }, [["AC", armorClass], ["Initiative", fmt(initiative)], ["Speed", "".concat(speed, " ft")], ["HP", effectiveMaxHp], ["Prof Bonus", fmt(profBonus)], ["Passive Perception", passivePerception]].map(function (_ref73) {
+    var _ref74 = _slicedToArray(_ref73, 2),
+      label = _ref74[0],
+      val = _ref74[1];
     return /*#__PURE__*/React.createElement("div", {
       key: label,
       style: {
@@ -11471,10 +11779,10 @@ function CharacterSheet() {
       borderBottom: "2px solid ".concat(colors.brass),
       overflowX: "auto"
     }
-  }, [["identity", "Identity"], ["abilities", "Abilities"], ["skills", "Skills & Saves"], ["combat", "Combat"], ["features", "Features"], ["spells", "Spellcasting"], ["inventory", "Inventory"], ["journal", "Journal"], ["companions", "Companions"], ["packs", "Content Packs"], ["sheet", "Character Sheet"]].map(function (_ref73) {
-    var _ref74 = _slicedToArray(_ref73, 2),
-      key = _ref74[0],
-      label = _ref74[1];
+  }, [["identity", "Identity"], ["abilities", "Abilities"], ["skills", "Skills & Saves"], ["combat", "Combat"], ["features", "Features"], ["spells", "Spellcasting"], ["inventory", "Inventory"], ["journal", "Journal"], ["companions", "Companions"], ["packs", "Content Packs"], ["sheet", "Character Sheet"]].map(function (_ref75) {
+    var _ref76 = _slicedToArray(_ref75, 2),
+      key = _ref76[0],
+      label = _ref76[1];
     return /*#__PURE__*/React.createElement("button", {
       key: key,
       className: "tab-btn",
@@ -12070,10 +12378,10 @@ function CharacterSheet() {
           fontSize: 13,
           opacity: 0.85
         }
-      }, m.t, " \xB7 AC ", p.stats && p.stats.ac || m.ac, " \xB7 ", p.stats && p.stats.hp || m.hp, " HP \xB7 ", m.sp) : what === "own" && !auto ? [["ac", "AC"], ["hp", "HP"], ["speed", "Speed"]].map(function (_ref75) {
-        var _ref76 = _slicedToArray(_ref75, 2),
-          k = _ref76[0],
-          l = _ref76[1];
+      }, m.t, " \xB7 AC ", p.stats && p.stats.ac || m.ac, " \xB7 ", p.stats && p.stats.hp || m.hp, " HP \xB7 ", m.sp) : what === "own" && !auto ? [["ac", "AC"], ["hp", "HP"], ["speed", "Speed"]].map(function (_ref77) {
+        var _ref78 = _slicedToArray(_ref77, 2),
+          k = _ref78[0],
+          l = _ref78[1];
         return /*#__PURE__*/React.createElement("label", {
           key: k,
           style: {
@@ -12095,10 +12403,10 @@ function CharacterSheet() {
           fontSize: 13,
           opacity: 0.85
         }
-      }, Object.entries(p.stats).map(function (_ref77) {
-        var _ref78 = _slicedToArray(_ref77, 2),
-          k = _ref78[0],
-          v = _ref78[1];
+      }, Object.entries(p.stats).map(function (_ref79) {
+        var _ref80 = _slicedToArray(_ref79, 2),
+          k = _ref80[0],
+          v = _ref80[1];
         return "".concat(k.toUpperCase(), " ").concat(v);
       }).join(" · "), " (grows with your level)") : null, !isSheet && /*#__PURE__*/React.createElement("label", {
         style: {
@@ -12134,10 +12442,10 @@ function CharacterSheet() {
           });
         },
         style: field
-      }, INIT.map(function (_ref79) {
-        var _ref80 = _slicedToArray(_ref79, 2),
-          k = _ref80[0],
-          t = _ref80[1];
+      }, INIT.map(function (_ref81) {
+        var _ref82 = _slicedToArray(_ref81, 2),
+          k = _ref82[0],
+          t = _ref82[1];
         return /*#__PURE__*/React.createElement("option", {
           key: k,
           value: k
@@ -12803,11 +13111,11 @@ function CharacterSheet() {
 
 /* ============ TAB COMPONENTS ============ */
 
-function Section(_ref81) {
-  var title = _ref81.title,
-    colors = _ref81.colors,
-    fontDisplay = _ref81.fontDisplay,
-    children = _ref81.children;
+function Section(_ref83) {
+  var title = _ref83.title,
+    colors = _ref83.colors,
+    fontDisplay = _ref83.fontDisplay,
+    children = _ref83.children;
   return /*#__PURE__*/React.createElement("div", {
     style: {
       marginBottom: 24
@@ -12826,12 +13134,12 @@ function Section(_ref81) {
   }, title), children);
 }
 var FOLDED = {};
-function FoldSection(_ref82) {
-  var id = _ref82.id,
-    title = _ref82.title,
-    colors = _ref82.colors,
-    fontDisplay = _ref82.fontDisplay,
-    children = _ref82.children;
+function FoldSection(_ref84) {
+  var id = _ref84.id,
+    title = _ref84.title,
+    colors = _ref84.colors,
+    fontDisplay = _ref84.fontDisplay,
+    children = _ref84.children;
   var _React$useState = React.useState(!!FOLDED[id]),
     _React$useState2 = _slicedToArray(_React$useState, 2),
     shut = _React$useState2[0],
@@ -12872,56 +13180,56 @@ function fieldStyle(colors) {
   };
 }
 var XP_LEVELS = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000]; // Experience Points needed for each level
-function IdentityTab(_ref83) {
-  var _ref83$mcCustom = _ref83.mcCustom,
-    mcCustom = _ref83$mcCustom === void 0 ? false : _ref83$mcCustom,
-    _ref83$extraClasses = _ref83.extraClasses,
-    extraClasses = _ref83$extraClasses === void 0 ? [] : _ref83$extraClasses,
-    _ref83$setExtraClasse = _ref83.setExtraClasses,
-    setExtraClasses = _ref83$setExtraClasse === void 0 ? function () {} : _ref83$setExtraClasse,
-    _ref83$totalLevel = _ref83.totalLevel,
-    totalLevel = _ref83$totalLevel === void 0 ? 1 : _ref83$totalLevel,
-    _ref83$mcScores = _ref83.mcScores,
-    mcScores = _ref83$mcScores === void 0 ? {} : _ref83$mcScores,
-    _ref83$mcChoices = _ref83.mcChoices,
-    mcChoices = _ref83$mcChoices === void 0 ? {} : _ref83$mcChoices,
-    _ref83$setMcChoices = _ref83.setMcChoices,
-    setMcChoices = _ref83$setMcChoices === void 0 ? function () {} : _ref83$setMcChoices,
-    _ref83$attnEdge = _ref83.attnEdge,
-    attnEdge = _ref83$attnEdge === void 0 ? function () {
+function IdentityTab(_ref85) {
+  var _ref85$mcCustom = _ref85.mcCustom,
+    mcCustom = _ref85$mcCustom === void 0 ? false : _ref85$mcCustom,
+    _ref85$extraClasses = _ref85.extraClasses,
+    extraClasses = _ref85$extraClasses === void 0 ? [] : _ref85$extraClasses,
+    _ref85$setExtraClasse = _ref85.setExtraClasses,
+    setExtraClasses = _ref85$setExtraClasse === void 0 ? function () {} : _ref85$setExtraClasse,
+    _ref85$totalLevel = _ref85.totalLevel,
+    totalLevel = _ref85$totalLevel === void 0 ? 1 : _ref85$totalLevel,
+    _ref85$mcScores = _ref85.mcScores,
+    mcScores = _ref85$mcScores === void 0 ? {} : _ref85$mcScores,
+    _ref85$mcChoices = _ref85.mcChoices,
+    mcChoices = _ref85$mcChoices === void 0 ? {} : _ref85$mcChoices,
+    _ref85$setMcChoices = _ref85.setMcChoices,
+    setMcChoices = _ref85$setMcChoices === void 0 ? function () {} : _ref85$setMcChoices,
+    _ref85$attnEdge = _ref85.attnEdge,
+    attnEdge = _ref85$attnEdge === void 0 ? function () {
       return {};
-    } : _ref83$attnEdge,
-    gold = _ref83.gold,
-    setGold = _ref83.setGold,
-    xp = _ref83.xp,
-    setXp = _ref83.setXp,
-    className = _ref83.className,
-    setClassName = _ref83.setClassName,
-    subclassName = _ref83.subclassName,
-    setSubclassName = _ref83.setSubclassName,
-    level = _ref83.level,
-    setLevel = _ref83.setLevel,
-    species = _ref83.species,
-    setSpecies = _ref83.setSpecies,
-    background = _ref83.background,
-    setBackground = _ref83.setBackground,
-    alignment = _ref83.alignment,
-    setAlignment = _ref83.setAlignment,
-    cls = _ref83.cls,
-    colors = _ref83.colors,
-    fontDisplay = _ref83.fontDisplay,
-    bgBonusMode = _ref83.bgBonusMode,
-    setBgBonusMode = _ref83.setBgBonusMode,
-    bgBonusChoices = _ref83.bgBonusChoices,
-    setBgBonusChoices = _ref83.setBgBonusChoices,
-    pinnedItems = _ref83.pinnedItems,
-    setPinnedItems = _ref83.setPinnedItems,
-    inv = _ref83.inv,
-    bgEff = _ref83.bgEff,
-    originCustom = _ref83.originCustom,
-    setOriginCustom = _ref83.setOriginCustom,
-    lineage = _ref83.lineage,
-    setLineage = _ref83.setLineage;
+    } : _ref85$attnEdge,
+    gold = _ref85.gold,
+    setGold = _ref85.setGold,
+    xp = _ref85.xp,
+    setXp = _ref85.setXp,
+    className = _ref85.className,
+    setClassName = _ref85.setClassName,
+    subclassName = _ref85.subclassName,
+    setSubclassName = _ref85.setSubclassName,
+    level = _ref85.level,
+    setLevel = _ref85.setLevel,
+    species = _ref85.species,
+    setSpecies = _ref85.setSpecies,
+    background = _ref85.background,
+    setBackground = _ref85.setBackground,
+    alignment = _ref85.alignment,
+    setAlignment = _ref85.setAlignment,
+    cls = _ref85.cls,
+    colors = _ref85.colors,
+    fontDisplay = _ref85.fontDisplay,
+    bgBonusMode = _ref85.bgBonusMode,
+    setBgBonusMode = _ref85.setBgBonusMode,
+    bgBonusChoices = _ref85.bgBonusChoices,
+    setBgBonusChoices = _ref85.setBgBonusChoices,
+    pinnedItems = _ref85.pinnedItems,
+    setPinnedItems = _ref85.setPinnedItems,
+    inv = _ref85.inv,
+    bgEff = _ref85.bgEff,
+    originCustom = _ref85.originCustom,
+    setOriginCustom = _ref85.setOriginCustom,
+    lineage = _ref85.lineage,
+    setLineage = _ref85.setLineage;
   var bg = bgEff;
   var _useState189 = useState(false),
     _useState190 = _slicedToArray(_useState189, 2),
@@ -13570,12 +13878,12 @@ function IdentityTab(_ref83) {
     }
   }, /*#__PURE__*/React.createElement("strong", null, "Origin Feat:"), " ", bg.feat, /*#__PURE__*/React.createElement("br", null), /*#__PURE__*/React.createElement("strong", null, "Skill Proficiencies:"), " ", bg.skills.join(", "), /*#__PURE__*/React.createElement("br", null), /*#__PURE__*/React.createElement("strong", null, "Tool Proficiency:"), " ", bg.tool))));
 }
-function PinnedItemRow(_ref84) {
-  var item = _ref84.item,
-    isMagic = _ref84.isMagic,
-    dotColor = _ref84.dotColor,
-    onRemove = _ref84.onRemove,
-    colors = _ref84.colors;
+function PinnedItemRow(_ref86) {
+  var item = _ref86.item,
+    isMagic = _ref86.isMagic,
+    dotColor = _ref86.dotColor,
+    onRemove = _ref86.onRemove,
+    colors = _ref86.colors;
   var _React$useState3 = React.useState(false),
     _React$useState4 = _slicedToArray(_React$useState3, 2),
     hovered = _React$useState4[0],
@@ -13679,10 +13987,10 @@ var attnBadge = function attnBadge(n, title) {
 };
 var CUSTOM_RED = "#E5484D"; // anything changed beyond the rules: red outline when added, red letters when removed
 
-function SourceTag(_ref85) {
-  var text = _ref85.text,
-    custom = _ref85.custom,
-    colors = _ref85.colors;
+function SourceTag(_ref87) {
+  var text = _ref87.text,
+    custom = _ref87.custom,
+    colors = _ref87.colors;
   return /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: 10,
@@ -13696,48 +14004,48 @@ function SourceTag(_ref85) {
     }
   }, text);
 }
-function AbilitiesTab(_ref86) {
-  var featBonuses = _ref86.featBonuses,
-    pointBuy = _ref86.pointBuy,
-    updatePointBuy = _ref86.updatePointBuy,
-    pointBuyRemaining = _ref86.pointBuyRemaining,
-    finalScores = _ref86.finalScores,
-    finalMods = _ref86.finalMods,
-    bgBonuses = _ref86.bgBonuses,
-    asiBonuses = _ref86.asiBonuses,
-    colors = _ref86.colors,
-    fontDisplay = _ref86.fontDisplay,
-    custom = _ref86.custom,
-    abilityMode = _ref86.abilityMode,
-    setAbilityMode = _ref86.setAbilityMode,
-    customScores = _ref86.customScores,
-    setCustomScores = _ref86.setCustomScores,
-    abilityAdj = _ref86.abilityAdj,
-    setAbilityAdj = _ref86.setAbilityAdj,
-    _ref86$bgName = _ref86.bgName,
-    bgName = _ref86$bgName === void 0 ? "" : _ref86$bgName,
-    _ref86$bgAbilities = _ref86.bgAbilities,
-    bgAbilities = _ref86$bgAbilities === void 0 ? [] : _ref86$bgAbilities,
-    _ref86$bgBonusMode = _ref86.bgBonusMode,
-    bgBonusMode = _ref86$bgBonusMode === void 0 ? "2-1" : _ref86$bgBonusMode,
-    _ref86$setBgBonusMode = _ref86.setBgBonusMode,
-    setBgBonusMode = _ref86$setBgBonusMode === void 0 ? function () {} : _ref86$setBgBonusMode,
-    _ref86$bgBonusChoices = _ref86.bgBonusChoices,
-    bgBonusChoices = _ref86$bgBonusChoices === void 0 ? [] : _ref86$bgBonusChoices,
-    _ref86$setBgBonusChoi = _ref86.setBgBonusChoices,
-    setBgBonusChoices = _ref86$setBgBonusChoi === void 0 ? function () {} : _ref86$setBgBonusChoi,
-    _ref86$reachedAsiLeve = _ref86.reachedAsiLevels,
-    reachedAsiLevels = _ref86$reachedAsiLeve === void 0 ? [] : _ref86$reachedAsiLeve,
-    _ref86$asiChoices = _ref86.asiChoices,
-    asiChoices = _ref86$asiChoices === void 0 ? {} : _ref86$asiChoices,
-    _ref86$setAsiType = _ref86.setAsiType,
-    setAsiType = _ref86$setAsiType === void 0 ? function () {} : _ref86$setAsiType,
-    _ref86$setAsiAbilitie = _ref86.setAsiAbilities,
-    setAsiAbilities = _ref86$setAsiAbilitie === void 0 ? function () {} : _ref86$setAsiAbilitie,
-    _ref86$asiLabel = _ref86.asiLabel,
-    asiLabel = _ref86$asiLabel === void 0 ? function (k) {
+function AbilitiesTab(_ref88) {
+  var featBonuses = _ref88.featBonuses,
+    pointBuy = _ref88.pointBuy,
+    updatePointBuy = _ref88.updatePointBuy,
+    pointBuyRemaining = _ref88.pointBuyRemaining,
+    finalScores = _ref88.finalScores,
+    finalMods = _ref88.finalMods,
+    bgBonuses = _ref88.bgBonuses,
+    asiBonuses = _ref88.asiBonuses,
+    colors = _ref88.colors,
+    fontDisplay = _ref88.fontDisplay,
+    custom = _ref88.custom,
+    abilityMode = _ref88.abilityMode,
+    setAbilityMode = _ref88.setAbilityMode,
+    customScores = _ref88.customScores,
+    setCustomScores = _ref88.setCustomScores,
+    abilityAdj = _ref88.abilityAdj,
+    setAbilityAdj = _ref88.setAbilityAdj,
+    _ref88$bgName = _ref88.bgName,
+    bgName = _ref88$bgName === void 0 ? "" : _ref88$bgName,
+    _ref88$bgAbilities = _ref88.bgAbilities,
+    bgAbilities = _ref88$bgAbilities === void 0 ? [] : _ref88$bgAbilities,
+    _ref88$bgBonusMode = _ref88.bgBonusMode,
+    bgBonusMode = _ref88$bgBonusMode === void 0 ? "2-1" : _ref88$bgBonusMode,
+    _ref88$setBgBonusMode = _ref88.setBgBonusMode,
+    setBgBonusMode = _ref88$setBgBonusMode === void 0 ? function () {} : _ref88$setBgBonusMode,
+    _ref88$bgBonusChoices = _ref88.bgBonusChoices,
+    bgBonusChoices = _ref88$bgBonusChoices === void 0 ? [] : _ref88$bgBonusChoices,
+    _ref88$setBgBonusChoi = _ref88.setBgBonusChoices,
+    setBgBonusChoices = _ref88$setBgBonusChoi === void 0 ? function () {} : _ref88$setBgBonusChoi,
+    _ref88$reachedAsiLeve = _ref88.reachedAsiLevels,
+    reachedAsiLevels = _ref88$reachedAsiLeve === void 0 ? [] : _ref88$reachedAsiLeve,
+    _ref88$asiChoices = _ref88.asiChoices,
+    asiChoices = _ref88$asiChoices === void 0 ? {} : _ref88$asiChoices,
+    _ref88$setAsiType = _ref88.setAsiType,
+    setAsiType = _ref88$setAsiType === void 0 ? function () {} : _ref88$setAsiType,
+    _ref88$setAsiAbilitie = _ref88.setAsiAbilities,
+    setAsiAbilities = _ref88$setAsiAbilitie === void 0 ? function () {} : _ref88$setAsiAbilitie,
+    _ref88$asiLabel = _ref88.asiLabel,
+    asiLabel = _ref88$asiLabel === void 0 ? function (k) {
       return "Level ".concat(k);
-    } : _ref86$asiLabel;
+    } : _ref88$asiLabel;
   var _useState191 = useState(false),
     _useState192 = _slicedToArray(_useState191, 2),
     editing = _useState192[0],
@@ -14149,24 +14457,24 @@ function AbilitiesTab(_ref86) {
     }
   }, "Ability Score Improvements come at level 4 and later. Picking the same ability twice gives it +2.")))));
 }
-function SkillsTab(_ref87) {
-  var expertiseMax = _ref87.expertiseMax,
-    expertiseList = _ref87.expertiseList,
-    expertiseCustom = _ref87.expertiseCustom,
-    cls = _ref87.cls,
-    skillInfo = _ref87.skillInfo,
-    toggleSkill = _ref87.toggleSkill,
-    addSkill = _ref87.addSkill,
-    removeSkill = _ref87.removeSkill,
-    skillExpertise = _ref87.skillExpertise,
-    toggleExpertise = _ref87.toggleExpertise,
-    skillMods = _ref87.skillMods,
-    savingThrows = _ref87.savingThrows,
-    saveInfo = _ref87.saveInfo,
-    toggleSave = _ref87.toggleSave,
-    custom = _ref87.custom,
-    colors = _ref87.colors,
-    fontDisplay = _ref87.fontDisplay;
+function SkillsTab(_ref89) {
+  var expertiseMax = _ref89.expertiseMax,
+    expertiseList = _ref89.expertiseList,
+    expertiseCustom = _ref89.expertiseCustom,
+    cls = _ref89.cls,
+    skillInfo = _ref89.skillInfo,
+    toggleSkill = _ref89.toggleSkill,
+    addSkill = _ref89.addSkill,
+    removeSkill = _ref89.removeSkill,
+    skillExpertise = _ref89.skillExpertise,
+    toggleExpertise = _ref89.toggleExpertise,
+    skillMods = _ref89.skillMods,
+    savingThrows = _ref89.savingThrows,
+    saveInfo = _ref89.saveInfo,
+    toggleSave = _ref89.toggleSave,
+    custom = _ref89.custom,
+    colors = _ref89.colors,
+    fontDisplay = _ref89.fontDisplay;
   var pick = _objectSpread(_objectSpread({}, fieldStyle(colors)), {}, {
     width: "auto",
     cursor: "pointer"
@@ -14247,10 +14555,10 @@ function SkillsTab(_ref87) {
       lineHeight: 1.6
     },
     "data-testid": "skill-choices"
-  }, Object.entries(skillInfo.grantedBy).map(function (_ref88) {
-    var _ref89 = _slicedToArray(_ref88, 2),
-      src = _ref89[0],
-      list = _ref89[1];
+  }, Object.entries(skillInfo.grantedBy).map(function (_ref90) {
+    var _ref91 = _slicedToArray(_ref90, 2),
+      src = _ref91[0],
+      list = _ref91[1];
     return /*#__PURE__*/React.createElement("div", {
       key: src
     }, /*#__PURE__*/React.createElement("strong", null, src), " grants ", list.join(" and "), ".");
@@ -14368,48 +14676,48 @@ function SkillsTab(_ref87) {
     }, fmt(skillMods[skill])));
   }))));
 }
-function CombatTab(_ref90) {
-  var _ref90$hpRows = _ref90.hpRows,
-    hpRows = _ref90$hpRows === void 0 ? [] : _ref90$hpRows,
-    _ref90$conPerLevel = _ref90.conPerLevel,
-    conPerLevel = _ref90$conPerLevel === void 0 ? 0 : _ref90$conPerLevel,
-    totalLevel = _ref90.totalLevel,
-    hitDiceText = _ref90.hitDiceText,
-    possibleMaxHp = _ref90.possibleMaxHp,
-    averageHp = _ref90.averageHp,
-    setHpTotal = _ref90.setHpTotal,
-    statAdj = _ref90.statAdj,
-    setStatAdj = _ref90.setStatAdj,
-    inventory = _ref90.inventory,
-    masteries = _ref90.masteries,
-    setMasteries = _ref90.setMasteries,
-    custom = _ref90.custom,
-    masteryGlow = _ref90.masteryGlow,
-    armor = _ref90.armor,
-    setArmor = _ref90.setArmor,
-    shield = _ref90.shield,
-    setShield = _ref90.setShield,
-    weapons = _ref90.weapons,
-    setWeapons = _ref90.setWeapons,
-    ac = _ref90.ac,
-    sheetActions = _ref90.sheetActions,
-    pools = _ref90.pools,
-    derived = _ref90.derived,
-    cls = _ref90.cls,
-    level = _ref90.level,
-    effectiveMaxHp = _ref90.effectiveMaxHp,
-    currentHp = _ref90.currentHp,
-    setCurrentHp = _ref90.setCurrentHp,
-    tempHp = _ref90.tempHp,
-    setTempHp = _ref90.setTempHp,
-    hitDiceUsed = _ref90.hitDiceUsed,
-    setHitDiceUsed = _ref90.setHitDiceUsed,
-    finalMods = _ref90.finalMods,
-    armorClass = _ref90.armorClass,
-    initiative = _ref90.initiative,
-    speed = _ref90.speed,
-    colors = _ref90.colors,
-    fontDisplay = _ref90.fontDisplay;
+function CombatTab(_ref92) {
+  var _ref92$hpRows = _ref92.hpRows,
+    hpRows = _ref92$hpRows === void 0 ? [] : _ref92$hpRows,
+    _ref92$conPerLevel = _ref92.conPerLevel,
+    conPerLevel = _ref92$conPerLevel === void 0 ? 0 : _ref92$conPerLevel,
+    totalLevel = _ref92.totalLevel,
+    hitDiceText = _ref92.hitDiceText,
+    possibleMaxHp = _ref92.possibleMaxHp,
+    averageHp = _ref92.averageHp,
+    setHpTotal = _ref92.setHpTotal,
+    statAdj = _ref92.statAdj,
+    setStatAdj = _ref92.setStatAdj,
+    inventory = _ref92.inventory,
+    masteries = _ref92.masteries,
+    setMasteries = _ref92.setMasteries,
+    custom = _ref92.custom,
+    masteryGlow = _ref92.masteryGlow,
+    armor = _ref92.armor,
+    setArmor = _ref92.setArmor,
+    shield = _ref92.shield,
+    setShield = _ref92.setShield,
+    weapons = _ref92.weapons,
+    setWeapons = _ref92.setWeapons,
+    ac = _ref92.ac,
+    sheetActions = _ref92.sheetActions,
+    pools = _ref92.pools,
+    derived = _ref92.derived,
+    cls = _ref92.cls,
+    level = _ref92.level,
+    effectiveMaxHp = _ref92.effectiveMaxHp,
+    currentHp = _ref92.currentHp,
+    setCurrentHp = _ref92.setCurrentHp,
+    tempHp = _ref92.tempHp,
+    setTempHp = _ref92.setTempHp,
+    hitDiceUsed = _ref92.hitDiceUsed,
+    setHitDiceUsed = _ref92.setHitDiceUsed,
+    finalMods = _ref92.finalMods,
+    armorClass = _ref92.armorClass,
+    initiative = _ref92.initiative,
+    speed = _ref92.speed,
+    colors = _ref92.colors,
+    fontDisplay = _ref92.fontDisplay;
   var displayHp = currentHp === null ? effectiveMaxHp : currentHp;
   // Further Customization: an additional modifier on a stat, shown in red
   var adjust = function adjust(k, step) {
@@ -14657,13 +14965,13 @@ function CombatTab(_ref90) {
       gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
       gap: 12
     }
-  }, [["Armor Class", armorClass, ac.how, "ac", 1], ["Initiative", fmt(initiative), "", "initiative", 1], ["Speed", "".concat(speed, " ft"), "", "speed", 5]].map(function (_ref91) {
-    var _ref92 = _slicedToArray(_ref91, 5),
-      label = _ref92[0],
-      val = _ref92[1],
-      note = _ref92[2],
-      k = _ref92[3],
-      step = _ref92[4];
+  }, [["Armor Class", armorClass, ac.how, "ac", 1], ["Initiative", fmt(initiative), "", "initiative", 1], ["Speed", "".concat(speed, " ft"), "", "speed", 5]].map(function (_ref93) {
+    var _ref94 = _slicedToArray(_ref93, 5),
+      label = _ref94[0],
+      val = _ref94[1],
+      note = _ref94[2],
+      k = _ref94[3],
+      step = _ref94[4];
     return /*#__PURE__*/React.createElement("div", {
       key: label,
       style: {
@@ -14735,10 +15043,10 @@ function CombatTab(_ref90) {
       marginBottom: 10
     },
     "data-testid": "pools"
-  }, /*#__PURE__*/React.createElement("strong", null, "Resources:"), " ", Object.entries(pools).map(function (_ref93) {
-    var _ref94 = _slicedToArray(_ref93, 2),
-      n = _ref94[0],
-      p = _ref94[1];
+  }, /*#__PURE__*/React.createElement("strong", null, "Resources:"), " ", Object.entries(pools).map(function (_ref95) {
+    var _ref96 = _slicedToArray(_ref95, 2),
+      n = _ref96[0],
+      p = _ref96[1];
     return "".concat(n, " ").concat(p.max, " (").concat(p.recharge === "short" ? "Short Rest" : p.shortRegain ? "Long Rest, 1 back on a Short Rest" : "Long Rest", ")");
   }).join(" · ")), sheetActions.map(function (a, i) {
     return /*#__PURE__*/React.createElement("div", {
@@ -14984,10 +15292,10 @@ var EXPERTISE_SLOTS = {
 };
 function expertiseSlots(className, level) {
   var n = 0;
-  Object.entries(EXPERTISE_SLOTS[className] || {}).forEach(function (_ref95) {
-    var _ref96 = _slicedToArray(_ref95, 2),
-      l = _ref96[0],
-      total = _ref96[1];
+  Object.entries(EXPERTISE_SLOTS[className] || {}).forEach(function (_ref97) {
+    var _ref98 = _slicedToArray(_ref97, 2),
+      l = _ref98[0],
+      total = _ref98[1];
     if (level >= +l) n = Math.max(n, total);
   });
   return n;
@@ -15038,11 +15346,11 @@ function featProblem(name, cats, ch) {
 }
 
 // The choices a feat asks for, shown right where the feat is picked.
-function FeatChoices(_ref97) {
-  var name = _ref97.name,
-    choices = _ref97.choices,
-    onChange = _ref97.onChange,
-    colors = _ref97.colors;
+function FeatChoices(_ref99) {
+  var name = _ref99.name,
+    choices = _ref99.choices,
+    onChange = _ref99.onChange,
+    colors = _ref99.colors;
   var def = featDef(name);
   if (!def) return null;
   var g = def.grants || {};
@@ -15194,11 +15502,11 @@ function FeatChoices(_ref97) {
       gap: 8,
       flexWrap: "wrap"
     }
-  }, [["cantrip1", "Cantrip...", 0], ["cantrip2", "Cantrip...", 0], ["spell", "Level 1 spell...", 1]].map(function (_ref98) {
-    var _ref99 = _slicedToArray(_ref98, 3),
-      k = _ref99[0],
-      ph = _ref99[1],
-      lvl = _ref99[2];
+  }, [["cantrip1", "Cantrip...", 0], ["cantrip2", "Cantrip...", 0], ["spell", "Level 1 spell...", 1]].map(function (_ref100) {
+    var _ref101 = _slicedToArray(_ref100, 3),
+      k = _ref101[0],
+      ph = _ref101[1],
+      lvl = _ref101[2];
     var list = c.list || featPreset(name);
     var other = k === "cantrip1" ? c.cantrip2 : k === "cantrip2" ? c.cantrip1 : "";
     return /*#__PURE__*/React.createElement("select", {
@@ -15276,16 +15584,16 @@ function FeatChoices(_ref97) {
 }
 
 // A dropdown of feats. allowed: names the rules allow in this slot. With Further Customization on, the rest are listed too.
-function FeatPicker(_ref100) {
-  var value = _ref100.value,
-    onPick = _ref100.onPick,
-    cats = _ref100.cats,
-    taken = _ref100.taken,
-    custom = _ref100.custom,
-    colors = _ref100.colors,
-    label = _ref100.label,
-    hide = _ref100.hide,
-    className = _ref100.className;
+function FeatPicker(_ref102) {
+  var value = _ref102.value,
+    onPick = _ref102.onPick,
+    cats = _ref102.cats,
+    taken = _ref102.taken,
+    custom = _ref102.custom,
+    colors = _ref102.colors,
+    label = _ref102.label,
+    hide = _ref102.hide,
+    className = _ref102.className;
   // hide: categories the rules allow here but that are only listed with Further Customization on
   var names = Object.keys(FEATS).filter(function (n) {
     return n !== "Ability Score Improvement";
@@ -15344,39 +15652,39 @@ function FeatPicker(_ref100) {
     }, n, " (", FEATS[n].category, ")");
   })));
 }
-function FeaturesTab(_ref101) {
-  var _ref101$asiLabel = _ref101.asiLabel,
-    asiLabel = _ref101$asiLabel === void 0 ? function (k) {
+function FeaturesTab(_ref103) {
+  var _ref103$asiLabel = _ref103.asiLabel,
+    asiLabel = _ref103$asiLabel === void 0 ? function (k) {
       return "Level ".concat(k);
-    } : _ref101$asiLabel,
-    _ref101$attnEdge = _ref101.attnEdge,
-    attnEdge = _ref101$attnEdge === void 0 ? function () {
+    } : _ref103$asiLabel,
+    _ref103$attnEdge = _ref103.attnEdge,
+    attnEdge = _ref103$attnEdge === void 0 ? function () {
       return {};
-    } : _ref101$attnEdge,
-    masteries = _ref101.masteries,
-    setMasteries = _ref101.setMasteries,
-    masteryCount = _ref101.masteryCount,
-    className = _ref101.className,
-    glowOf = _ref101.glowOf,
-    optionSlots = _ref101.optionSlots,
-    featureChoices = _ref101.featureChoices,
-    setFeatureChoices = _ref101.setFeatureChoices,
-    featureLedger = _ref101.featureLedger,
-    reachedAsiLevels = _ref101.reachedAsiLevels,
-    asiChoices = _ref101.asiChoices,
-    setAsiAbilities = _ref101.setAsiAbilities,
-    setAsiType = _ref101.setAsiType,
-    setFeatName = _ref101.setFeatName,
-    setAsiFeatChoices = _ref101.setAsiFeatChoices,
-    colors = _ref101.colors,
-    fontDisplay = _ref101.fontDisplay,
-    slots = _ref101.slots,
-    featPicks = _ref101.featPicks,
-    setFeatPick = _ref101.setFeatPick,
-    extraFeats = _ref101.extraFeats,
-    setExtraFeats = _ref101.setExtraFeats,
-    takenFeats = _ref101.takenFeats,
-    custom = _ref101.custom;
+    } : _ref103$attnEdge,
+    masteries = _ref103.masteries,
+    setMasteries = _ref103.setMasteries,
+    masteryCount = _ref103.masteryCount,
+    className = _ref103.className,
+    glowOf = _ref103.glowOf,
+    optionSlots = _ref103.optionSlots,
+    featureChoices = _ref103.featureChoices,
+    setFeatureChoices = _ref103.setFeatureChoices,
+    featureLedger = _ref103.featureLedger,
+    reachedAsiLevels = _ref103.reachedAsiLevels,
+    asiChoices = _ref103.asiChoices,
+    setAsiAbilities = _ref103.setAsiAbilities,
+    setAsiType = _ref103.setAsiType,
+    setFeatName = _ref103.setFeatName,
+    setAsiFeatChoices = _ref103.setAsiFeatChoices,
+    colors = _ref103.colors,
+    fontDisplay = _ref103.fontDisplay,
+    slots = _ref103.slots,
+    featPicks = _ref103.featPicks,
+    setFeatPick = _ref103.setFeatPick,
+    extraFeats = _ref103.extraFeats,
+    setExtraFeats = _ref103.setExtraFeats,
+    takenFeats = _ref103.takenFeats,
+    custom = _ref103.custom;
   var taken = takenFeats.map(function (f) {
     return f.base;
   });
@@ -15458,10 +15766,10 @@ function FeaturesTab(_ref101) {
         }, masteries[i] ? {} : attnEdge("mastery"))
       }, /*#__PURE__*/React.createElement("option", {
         value: ""
-      }, "Choose a weapon..."), WEAPON_GROUPS.map(function (_ref102) {
-        var _ref103 = _slicedToArray(_ref102, 2),
-          cat = _ref103[0],
-          fits = _ref103[1];
+      }, "Choose a weapon..."), WEAPON_GROUPS.map(function (_ref104) {
+        var _ref105 = _slicedToArray(_ref104, 2),
+          cat = _ref105[0],
+          fits = _ref105[1];
         var list = WEAPONS.filter(function (w) {
           return fits(w) && (custom || masteryEligible(className, w) || w.name === masteries[i]) && (!masteries.includes(w.name) || masteries[i] === w.name);
         });
@@ -15802,11 +16110,18 @@ function FeaturesTab(_ref101) {
 // The spell list comes from spells.js (every SRD 5.2.1 spell) plus any Content Pack spells.
 var ALL_SPELLS = [];
 var SPELL_BY_NAME = {};
-// Classes whose list is whole schools of magic (the Mentalist casts every Illusion, Enchantment and Divination spell).
-var CLASS_SCHOOLS = {};
+// Classes whose list is built from whole schools of magic (the Mentalist casts every Illusion, Enchantment and Divination spell)
+// or from other classes' lists. Those spells carry the class's name, so every list check treats them as its own.
+var CLASS_SCHOOLS = {},
+  CLASS_LISTS = {};
 function tagSchools(sp) {
   Object.keys(CLASS_SCHOOLS).forEach(function (cn) {
     if (CLASS_SCHOOLS[cn].includes(sp.s) && !sp.c.includes(cn)) sp.c = sp.c.concat(cn);
+  });
+  Object.keys(CLASS_LISTS).forEach(function (cn) {
+    if (!sp.c.includes(cn) && CLASS_LISTS[cn].some(function (l) {
+      return sp.c.includes(l);
+    })) sp.c = sp.c.concat(cn);
   });
 }
 function registerSpell(sp) {
@@ -15861,9 +16176,10 @@ function withSpellAbility(name, c, pick) {
 }
 function maxSpellLevel(cls, className, level) {
   if (!cls || !cls.casterType) return 0;
-  if (cls.casterType === "pact") return PACT_SLOTS[level].level;
   if (cls.maxSpellLevels) return cls.maxSpellLevels[Math.max(1, Math.min(20, level)) - 1] || 0;
-  return (getSpellSlots(className, level) || []).length;
+  var pact = classPact(cls, level),
+    row = classSlotRow(cls, level) || [];
+  return Math.max(pact ? pact.level : 0, row.length);
 }
 // Sorts a character's spells into what the rules allow and what goes past them.
 function sortSpells(cls, className, level, names, cantripBonus, extraLists, book, extra) {
@@ -15874,8 +16190,8 @@ function sortSpells(cls, className, level, names, cantripBonus, extraLists, book
   };
   var caster = !!(cls && cls.casterType);
   var maxLevel = maxSpellLevel(cls, className, level);
-  var cantripMax = caster ? cantripsKnown(className, level) + (cantripBonus || 0) : 0;
-  var prepTable = PREPARED_SPELLS[className];
+  var cantripMax = caster ? (Array.isArray(cls.cantripsKnown) ? +cls.cantripsKnown[level - 1] || 0 : cantripsKnown(className, level)) + (cantripBonus || 0) : 0;
+  var prepTable = Array.isArray(cls && cls.preparedSpells) ? cls.preparedSpells : PREPARED_SPELLS[className];
   var prepMax = !caster ? 0 : prepTable ? prepTable[level - 1] : null; // null: a Content Pack class with no table, so no limit
   var cantrips = 0,
     prepared = 0,
@@ -16622,23 +16938,23 @@ function fullSpellAction(sp, ctx, opts) {
         cost: x.cost
       }
     }), ctx, opts);
-    return a ? function (_ref104) {
-      var name = _ref104.name,
-        spell = _ref104.spell,
-        slot = _ref104.slot,
-        desc = _ref104.desc,
-        comp = _ref104.comp,
-        mat = _ref104.mat,
-        matCost = _ref104.matCost,
-        matConsumed = _ref104.matConsumed,
-        conc = _ref104.conc,
-        concSecs = _ref104.concSecs,
-        range = _ref104.range,
-        hand = _ref104.hand,
-        ritual = _ref104.ritual,
-        gp = _ref104.gp,
-        gpConsumed = _ref104.gpConsumed,
-        keep = _objectWithoutProperties(_ref104, _excluded8);
+    return a ? function (_ref106) {
+      var name = _ref106.name,
+        spell = _ref106.spell,
+        slot = _ref106.slot,
+        desc = _ref106.desc,
+        comp = _ref106.comp,
+        mat = _ref106.mat,
+        matCost = _ref106.matCost,
+        matConsumed = _ref106.matConsumed,
+        conc = _ref106.conc,
+        concSecs = _ref106.concSecs,
+        range = _ref106.range,
+        hand = _ref106.hand,
+        ritual = _ref106.ritual,
+        gp = _ref106.gp,
+        gpConsumed = _ref106.gpConsumed,
+        keep = _objectWithoutProperties(_ref106, _excluded8);
       return keep;
     }(a) : null;
   };
@@ -16753,14 +17069,14 @@ var spellTagList = function spellTagList() {
   return SPELL_TAG_LIST || (SPELL_TAG_LIST = Array.from(new Set((window.HBA_SPELLS || []).flatMap(spellTags))).sort());
 };
 // A spell search box that suggests tags as you type
-function SpellSearch(_ref105) {
-  var value = _ref105.value,
-    _onChange = _ref105.onChange,
-    colors = _ref105.colors,
-    style = _ref105.style,
-    testid = _ref105.testid,
-    label = _ref105.label,
-    placeholder = _ref105.placeholder;
+function SpellSearch(_ref107) {
+  var value = _ref107.value,
+    _onChange = _ref107.onChange,
+    colors = _ref107.colors,
+    style = _ref107.style,
+    testid = _ref107.testid,
+    label = _ref107.label,
+    placeholder = _ref107.placeholder;
   var _useState195 = useState(false),
     _useState196 = _slicedToArray(_useState195, 2),
     open = _useState196[0],
@@ -16836,9 +17152,9 @@ function SpellSearch(_ref105) {
     }, t);
   })));
 }
-function SpellMarks(_ref106) {
-  var sp = _ref106.sp,
-    colors = _ref106.colors;
+function SpellMarks(_ref108) {
+  var sp = _ref108.sp,
+    colors = _ref108.colors;
   if (!sp || !(sp.conc || sp.rit)) return null;
   var box = function box(t, title) {
     return /*#__PURE__*/React.createElement("span", {
@@ -16864,14 +17180,14 @@ function SpellMarks(_ref106) {
   };
   return /*#__PURE__*/React.createElement(React.Fragment, null, sp.conc && box("C", "Concentration"), sp.rit && box("R", "Ritual"));
 }
-function SpellRow(_ref107) {
-  var entry = _ref107.entry,
-    onRemove = _ref107.onRemove,
-    _ref107$onExtra = _ref107.onExtra,
-    onExtra = _ref107$onExtra === void 0 ? null : _ref107$onExtra,
-    colors = _ref107.colors,
-    fontDisplay = _ref107.fontDisplay,
-    summary = _ref107.summary;
+function SpellRow(_ref109) {
+  var entry = _ref109.entry,
+    onRemove = _ref109.onRemove,
+    _ref109$onExtra = _ref109.onExtra,
+    onExtra = _ref109$onExtra === void 0 ? null : _ref109$onExtra,
+    colors = _ref109.colors,
+    fontDisplay = _ref109.fontDisplay,
+    summary = _ref109.summary;
   var _useState197 = useState(false),
     _useState198 = _slicedToArray(_useState197, 2),
     open = _useState198[0],
@@ -16985,38 +17301,38 @@ function SpellRow(_ref107) {
     }
   }, /*#__PURE__*/React.createElement("strong", null, "Using a Higher-Level Spell Slot."), " ", sp.h) : null));
 }
-function SpellsTab(_ref108) {
-  var _ref108$spellExtra = _ref108.spellExtra,
-    spellExtra = _ref108$spellExtra === void 0 ? [] : _ref108$spellExtra,
-    _ref108$setSpellExtra = _ref108.setSpellExtra,
-    setSpellExtra = _ref108$setSpellExtra === void 0 ? function () {} : _ref108$setSpellExtra,
-    _ref108$casterRows = _ref108.casterRows,
-    casterRows = _ref108$casterRows === void 0 ? [] : _ref108$casterRows,
-    _ref108$sharedSlots = _ref108.sharedSlots,
-    sharedSlots = _ref108$sharedSlots === void 0 ? null : _ref108$sharedSlots,
-    _ref108$attnEdge = _ref108.attnEdge,
-    attnEdge = _ref108$attnEdge === void 0 ? function () {
+function SpellsTab(_ref110) {
+  var _ref110$spellExtra = _ref110.spellExtra,
+    spellExtra = _ref110$spellExtra === void 0 ? [] : _ref110$spellExtra,
+    _ref110$setSpellExtra = _ref110.setSpellExtra,
+    setSpellExtra = _ref110$setSpellExtra === void 0 ? function () {} : _ref110$setSpellExtra,
+    _ref110$casterRows = _ref110.casterRows,
+    casterRows = _ref110$casterRows === void 0 ? [] : _ref110$casterRows,
+    _ref110$sharedSlots = _ref110.sharedSlots,
+    sharedSlots = _ref110$sharedSlots === void 0 ? null : _ref110$sharedSlots,
+    _ref110$attnEdge = _ref110.attnEdge,
+    attnEdge = _ref110$attnEdge === void 0 ? function () {
       return {};
-    } : _ref108$attnEdge,
-    bookInfo = _ref108.bookInfo,
-    spellbook = _ref108.spellbook,
-    picks = _ref108.picks,
-    featureChoices = _ref108.featureChoices,
-    setFeatureChoices = _ref108.setFeatureChoices,
-    glow = _ref108.glow,
-    grantedSpells = _ref108.grantedSpells,
-    cls = _ref108.cls,
-    className = _ref108.className,
-    level = _ref108.level,
-    finalMods = _ref108.finalMods,
-    profBonus = _ref108.profBonus,
-    colors = _ref108.colors,
-    fontDisplay = _ref108.fontDisplay,
-    spells = _ref108.spells,
-    setSpells = _ref108.setSpells,
-    spellInfo = _ref108.spellInfo,
-    custom = _ref108.custom,
-    spellSummary = _ref108.spellSummary;
+    } : _ref110$attnEdge,
+    bookInfo = _ref110.bookInfo,
+    spellbook = _ref110.spellbook,
+    picks = _ref110.picks,
+    featureChoices = _ref110.featureChoices,
+    setFeatureChoices = _ref110.setFeatureChoices,
+    glow = _ref110.glow,
+    grantedSpells = _ref110.grantedSpells,
+    cls = _ref110.cls,
+    className = _ref110.className,
+    level = _ref110.level,
+    finalMods = _ref110.finalMods,
+    profBonus = _ref110.profBonus,
+    colors = _ref110.colors,
+    fontDisplay = _ref110.fontDisplay,
+    spells = _ref110.spells,
+    setSpells = _ref110.setSpells,
+    spellInfo = _ref110.spellInfo,
+    custom = _ref110.custom,
+    spellSummary = _ref110.spellSummary;
   var _useState199 = useState([]),
     _useState200 = _slicedToArray(_useState199, 2),
     levelsOff = _useState200[0],
@@ -17172,15 +17488,15 @@ function SpellsTab(_ref108) {
     padding: "4px 10px"
   };
   var slotsDisplay = null;
-  if (caster && cls.casterType === "pact") {
-    var pact = PACT_SLOTS[level];
+  if (caster && classPact(cls, level) && !(classSlotRow(cls, level) || []).length) {
+    var pact = classPact(cls, level);
     slotsDisplay = /*#__PURE__*/React.createElement("div", {
       style: {
         fontSize: 14
       }
-    }, pact.slots, " Pact Magic slots, all of level ", pact.level, ". (Slots recharge on a Short or Long Rest.)");
+    }, pact.slots, " ", cls.casterType === "pact" ? "Pact Magic slots" : "spell slots", ", all of level ", pact.level, ". (Slots recharge on a Short or Long Rest.)");
   } else if (caster) {
-    var slots = sharedSlots || getSpellSlots(className, level) || [];
+    var slots = sharedSlots || classSlotRow(cls, level) || [];
     slotsDisplay = /*#__PURE__*/React.createElement("div", {
       style: {
         display: "flex",
@@ -17308,7 +17624,7 @@ function SpellsTab(_ref108) {
   }, "This class spends ", cls.spellPoints.pool, " to cast, not spell slots. A spell costs ", cls.spellPoints.costs.slice(0, Math.max(1, maxLevel)).map(function (n, i) {
     return "".concat(n, " at Level ").concat(i + 1);
   }).join(", "), ".")) : /*#__PURE__*/React.createElement(Section, {
-    title: cls.casterType === "pact" ? "Pact Magic Slots" : "Spell Slots",
+    title: cls.casterType === "pact" ? "Pact Magic Slots" : cls.slotRecharge === "short" ? "Spell Slots (back on a Short Rest)" : "Spell Slots",
     colors: colors,
     fontDisplay: fontDisplay
   }, slotsDisplay)) : /*#__PURE__*/React.createElement(Section, {
@@ -17329,10 +17645,10 @@ function SpellsTab(_ref108) {
       borderBottom: "1px solid ".concat(colors.brass),
       margin: "4px 0 12px"
     }
-  }, [["prepared", "Prepared Spells (".concat(spellInfo.prepared).concat(prepMax == null ? "" : " of ".concat(prepMax), ")")], ["book", "Spellbook (".concat((spellbook || []).length, ")")]].map(function (_ref109) {
-    var _ref110 = _slicedToArray(_ref109, 2),
-      k = _ref110[0],
-      t = _ref110[1];
+  }, [["prepared", "Prepared Spells (".concat(spellInfo.prepared).concat(prepMax == null ? "" : " of ".concat(prepMax), ")")], ["book", "Spellbook (".concat((spellbook || []).length, ")")]].map(function (_ref111) {
+    var _ref112 = _slicedToArray(_ref111, 2),
+      k = _ref112[0],
+      t = _ref112[1];
     return /*#__PURE__*/React.createElement("button", {
       key: k,
       role: "tab",
@@ -17568,7 +17884,7 @@ function SpellsTab(_ref108) {
       fontSize: 13,
       opacity: 0.7
     }
-  }, "No spells yet. Add them from the list below."), ["Cleric", "Druid", "Paladin", "Wizard"].includes(className) && spellRows.some(function (e) {
+  }, "No spells yet. Add them from the list below."), (cls && cls.preparedChange === "all" || className === "Paladin") && spellRows.some(function (e) {
     return !e.extra;
   }) && /*#__PURE__*/React.createElement("button", {
     "data-testid": "clear-prepared",
@@ -17813,12 +18129,12 @@ function SpellsTab(_ref108) {
     return [l, levelName(l), !levelsOff.includes(l), function () {
       return toggleLevel(l);
     }];
-  })).map(function (_ref111) {
-    var _ref112 = _slicedToArray(_ref111, 4),
-      k = _ref112[0],
-      text = _ref112[1],
-      on = _ref112[2],
-      click = _ref112[3];
+  })).map(function (_ref113) {
+    var _ref114 = _slicedToArray(_ref113, 4),
+      k = _ref114[0],
+      text = _ref114[1],
+      on = _ref114[2],
+      click = _ref114[3];
     return /*#__PURE__*/React.createElement("button", {
       key: k,
       "data-testid": "level-chip-".concat(k),
@@ -18104,14 +18420,14 @@ function cleanJournal(raw, oldNotes, oldEquipment) {
   }
   return j;
 }
-function JournalTab(_ref113) {
-  var journal = _ref113.journal,
-    setJournal = _ref113.setJournal,
-    alignment = _ref113.alignment,
-    setAlignment = _ref113.setAlignment,
-    knownTools = _ref113.knownTools,
-    colors = _ref113.colors,
-    fontDisplay = _ref113.fontDisplay;
+function JournalTab(_ref115) {
+  var journal = _ref115.journal,
+    setJournal = _ref115.setJournal,
+    alignment = _ref115.alignment,
+    setAlignment = _ref115.setAlignment,
+    knownTools = _ref115.knownTools,
+    colors = _ref115.colors,
+    fontDisplay = _ref115.fontDisplay;
   var _React$useState5 = React.useState(0),
     _React$useState6 = _slicedToArray(_React$useState5, 2),
     page = _React$useState6[0],
@@ -18170,9 +18486,9 @@ function JournalTab(_ref113) {
       i = o.indexOf(key),
       k = i + by;
     if (k < 0 || k >= o.length) return;
-    var _ref114 = [o[k], o[i]];
-    o[i] = _ref114[0];
-    o[k] = _ref114[1];
+    var _ref116 = [o[k], o[i]];
+    o[i] = _ref116[0];
+    o[k] = _ref116[1];
     set({
       order: o
     });
@@ -18325,10 +18641,10 @@ function JournalTab(_ref113) {
           gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
           gap: 12
         }
-      }, [["traits", "Personality Traits"], ["ideals", "Ideals"], ["bonds", "Bonds"], ["flaws", "Flaws"]].map(function (_ref115) {
-        var _ref116 = _slicedToArray(_ref115, 2),
-          k = _ref116[0],
-          t = _ref116[1];
+      }, [["traits", "Personality Traits"], ["ideals", "Ideals"], ["bonds", "Bonds"], ["flaws", "Flaws"]].map(function (_ref117) {
+        var _ref118 = _slicedToArray(_ref117, 2),
+          k = _ref118[0],
+          t = _ref118[1];
         return /*#__PURE__*/React.createElement("div", {
           key: k
         }, /*#__PURE__*/React.createElement("div", {
@@ -18872,16 +19188,16 @@ function inventoryGroup(item) {
 }
 var inventoryFolded = false,
   inventoryOnlyProf = false; // stay as you left them while the page is open
-function InventoryTab(_ref117) {
-  var inv = _ref117.inv,
-    prof = _ref117.prof,
-    magic = _ref117.magic,
-    mundane = _ref117.mundane,
-    components = _ref117.components,
-    setComponents = _ref117.setComponents,
-    spellMats = _ref117.spellMats,
-    colors = _ref117.colors,
-    fontDisplay = _ref117.fontDisplay;
+function InventoryTab(_ref119) {
+  var inv = _ref119.inv,
+    prof = _ref119.prof,
+    magic = _ref119.magic,
+    mundane = _ref119.mundane,
+    components = _ref119.components,
+    setComponents = _ref119.setComponents,
+    spellMats = _ref119.spellMats,
+    colors = _ref119.colors,
+    fontDisplay = _ref119.fontDisplay;
   var isCaster = function isCaster(item) {
     return /component pouch|arcane focus|druidic focus|holy symbol/i.test(item.name);
   };
@@ -19031,10 +19347,10 @@ function InventoryTab(_ref117) {
     }));
   }), /*#__PURE__*/React.createElement("div", {
     "data-testid": "inventory-list"
-  }, groups.map(function (_ref118) {
-    var _ref119 = _slicedToArray(_ref118, 2),
-      g = _ref119[0],
-      items = _ref119[1];
+  }, groups.map(function (_ref120) {
+    var _ref121 = _slicedToArray(_ref120, 2),
+      g = _ref121[0],
+      items = _ref121[1];
     return /*#__PURE__*/React.createElement("div", {
       key: g,
       "data-testid": "inv-group-".concat(g),
@@ -19453,8 +19769,8 @@ var WEAPON_GROUPS = [["Simple Melee weapons", function (w) {
 }], ["Martial Ranged weapons", function (w) {
   return w.cat === "Martial" && w.ranged;
 }]];
-function KindOptions(_ref120) {
-  var item = _ref120.item;
+function KindOptions(_ref122) {
+  var item = _ref122.item;
   var kinds = magicGearKinds(item),
     info = magicGearInfo(item) || {};
   if (info.kind === "armor") return ["Light", "Medium", "Heavy"].map(function (cat) {
@@ -19471,10 +19787,10 @@ function KindOptions(_ref120) {
       }, a.name, " (AC ", a.base, a.dex ? a.max != null ? " + Dex, max ".concat(a.max) : " + Dex" : "", ")");
     })) : null;
   });
-  return WEAPON_GROUPS.map(function (_ref121) {
-    var _ref122 = _slicedToArray(_ref121, 2),
-      cat = _ref122[0],
-      fits = _ref122[1];
+  return WEAPON_GROUPS.map(function (_ref123) {
+    var _ref124 = _slicedToArray(_ref123, 2),
+      cat = _ref124[0],
+      fits = _ref124[1];
     var list = WEAPONS.filter(function (w) {
       return fits(w) && kinds.includes(w.name);
     });
@@ -19490,12 +19806,12 @@ function KindOptions(_ref120) {
   });
 }
 // The controls for one item: add it to the inventory, mark it important, or remove it.
-function ItemControls(_ref123) {
-  var item = _ref123.item,
-    inv = _ref123.inv,
-    colors = _ref123.colors,
-    small = _ref123.small,
-    onChoose = _ref123.onChoose;
+function ItemControls(_ref125) {
+  var item = _ref125.item,
+    inv = _ref125.inv,
+    colors = _ref125.colors,
+    small = _ref125.small,
+    onChoose = _ref125.onChoose;
   var b = function b(bg, fg) {
     return {
       minWidth: 22,
@@ -19545,10 +19861,10 @@ function ItemControls(_ref123) {
   }, "\xD7");
 }
 // A list of carried items with their controls (Notes tab and the side panels).
-function InventoryList(_ref124) {
-  var items = _ref124.items,
-    inv = _ref124.inv,
-    colors = _ref124.colors;
+function InventoryList(_ref126) {
+  var items = _ref126.items,
+    inv = _ref126.inv,
+    colors = _ref126.colors;
   return /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
@@ -19613,14 +19929,14 @@ function InventoryList(_ref124) {
     }));
   }));
 }
-function ItemRowHover(_ref125) {
-  var item = _ref125.item,
-    inv = _ref125.inv,
-    onSelect = _ref125.onSelect,
-    isSelected = _ref125.isSelected,
-    accentColor = _ref125.accentColor,
-    colors = _ref125.colors,
-    extraBadge = _ref125.extraBadge;
+function ItemRowHover(_ref127) {
+  var item = _ref127.item,
+    inv = _ref127.inv,
+    onSelect = _ref127.onSelect,
+    isSelected = _ref127.isSelected,
+    accentColor = _ref127.accentColor,
+    colors = _ref127.colors,
+    extraBadge = _ref127.extraBadge;
   var _React$useState25 = React.useState(false),
     _React$useState26 = _slicedToArray(_React$useState25, 2),
     hovered = _React$useState26[0],
@@ -19690,21 +20006,21 @@ function ItemRowHover(_ref125) {
     }
   }, "\u2713"));
 }
-function MagicItemsTab(_ref126) {
-  var itemSearch = _ref126.itemSearch,
-    setItemSearch = _ref126.setItemSearch,
-    itemRarityFilter = _ref126.itemRarityFilter,
-    setItemRarityFilter = _ref126.setItemRarityFilter,
-    itemTypeFilter = _ref126.itemTypeFilter,
-    setItemTypeFilter = _ref126.setItemTypeFilter,
-    itemAttunementFilter = _ref126.itemAttunementFilter,
-    setItemAttunementFilter = _ref126.setItemAttunementFilter,
-    selectedItem = _ref126.selectedItem,
-    setSelectedItem = _ref126.setSelectedItem,
-    inv = _ref126.inv,
-    keep = _ref126.keep,
-    colors = _ref126.colors,
-    fontDisplay = _ref126.fontDisplay;
+function MagicItemsTab(_ref128) {
+  var itemSearch = _ref128.itemSearch,
+    setItemSearch = _ref128.setItemSearch,
+    itemRarityFilter = _ref128.itemRarityFilter,
+    setItemRarityFilter = _ref128.setItemRarityFilter,
+    itemTypeFilter = _ref128.itemTypeFilter,
+    setItemTypeFilter = _ref128.setItemTypeFilter,
+    itemAttunementFilter = _ref128.itemAttunementFilter,
+    setItemAttunementFilter = _ref128.setItemAttunementFilter,
+    selectedItem = _ref128.selectedItem,
+    setSelectedItem = _ref128.setSelectedItem,
+    inv = _ref128.inv,
+    keep = _ref128.keep,
+    colors = _ref128.colors,
+    fontDisplay = _ref128.fontDisplay;
   var _React$useState27 = React.useState(false),
     _React$useState28 = _slicedToArray(_React$useState27, 2),
     expanded = _React$useState28[0],
@@ -19816,12 +20132,12 @@ function MagicItemsTab(_ref126) {
         return x !== r;
       }) : [].concat(_toConsumableArray(raritiesOff), [r]));
     }, RARITY_COLORS[r]];
-  })).map(function (_ref127) {
-    var _ref128 = _slicedToArray(_ref127, 4),
-      r = _ref128[0],
-      on = _ref128[1],
-      click = _ref128[2],
-      col = _ref128[3];
+  })).map(function (_ref129) {
+    var _ref130 = _slicedToArray(_ref129, 4),
+      r = _ref130[0],
+      on = _ref130[1],
+      click = _ref130[2],
+      col = _ref130[3];
     return /*#__PURE__*/React.createElement("button", {
       key: r,
       "data-testid": "rarity-chip-".concat(r),
@@ -20089,17 +20405,17 @@ function MagicItemsTab(_ref126) {
     }
   }, "Select an item to view details"))));
 }
-function MundaneItemsTab(_ref129) {
-  var mundaneSearch = _ref129.mundaneSearch,
-    setMundaneSearch = _ref129.setMundaneSearch,
-    mundaneTypeFilter = _ref129.mundaneTypeFilter,
-    setMundaneTypeFilter = _ref129.setMundaneTypeFilter,
-    selectedMundane = _ref129.selectedMundane,
-    setSelectedMundane = _ref129.setSelectedMundane,
-    inv = _ref129.inv,
-    keep = _ref129.keep,
-    colors = _ref129.colors,
-    fontDisplay = _ref129.fontDisplay;
+function MundaneItemsTab(_ref131) {
+  var mundaneSearch = _ref131.mundaneSearch,
+    setMundaneSearch = _ref131.setMundaneSearch,
+    mundaneTypeFilter = _ref131.mundaneTypeFilter,
+    setMundaneTypeFilter = _ref131.setMundaneTypeFilter,
+    selectedMundane = _ref131.selectedMundane,
+    setSelectedMundane = _ref131.setSelectedMundane,
+    inv = _ref131.inv,
+    keep = _ref131.keep,
+    colors = _ref131.colors,
+    fontDisplay = _ref131.fontDisplay;
   var allCategories = React.useMemo(function () {
     var cats = new Set(MUNDANE_ITEMS.map(function (i) {
       return i.category;

@@ -15,11 +15,11 @@ window.HBA_ACADEMY_PACKS = [{
     { name: 'Planar Rift', grantedBy: { type: 'subclass', name: 'Horizon Walker', level: 3 }, activation: 'free', target: 'creature', roll: 'none',
       damage: [{ dice: '1d6', type: 'Force' }], atLevel: { 11: { damage: [{ dice: '2d6', type: 'Force' }] }, 17: { damage: [{ dice: '3d6', type: 'Force' }] } },
       text: 'Whenever you cast Hunter’s Mark or use it to mark a new target, you can also tear open a Rift: a shimmering 5-foot-radius Sphere in an unoccupied space within 10 feet of the marked creature. The Rift doesn’t occupy its space and lasts for 1 minute, or until you open another one. You can have only one Rift open at a time.\nWhile your Rift is open, once on each of your turns you can force a creature of your choice within 10 feet of the Rift to take 1d6 Force damage. This damage increases to 2d6 when you reach Ranger level 11 and 3d6 when you reach Ranger level 17.' },
-    { name: 'Otherworldly Sense', grantedBy: { type: 'subclass', name: 'Horizon Walker', level: 3 }, activation: 'action', target: 'self', roll: 'none',
+    { name: 'Otherworldly Sense', feature: 'Planar Warden', grantedBy: { type: 'subclass', name: 'Horizon Walker', level: 3 }, activation: 'action', target: 'self', roll: 'none',
       uses: { max: 'MAX(1,WIS)', recharge: 'short' },
       onUse: { effects: [{ name: 'Otherworldly Sense', duration: { amount: 1, unit: 'rounds' }, note: 'You know the location of any Aberration, Celestial, Elemental, Fey, or Fiend within 60 feet, and the direction of the nearest planar portal within 1 mile.' }] },
       text: 'Planar Warden. Otherworldly Sense. As a Magic action, you open your awareness to the planes. Until the end of your next turn, you know the location of any Aberration, Celestial, Elemental, Fey, or Fiend within 60 feet of yourself, and you know the direction of the nearest planar portal within 1 mile of yourself.\nYou can take this magic action a number of times equal to your Wisdom modifier (minimum of once) and regain all expended uses when you finish a short or long rest.' },
-    { name: 'Planar Anchor', grantedBy: { type: 'subclass', name: 'Horizon Walker', level: 3 },
+    { name: 'Planar Anchor', feature: 'Planar Warden', grantedBy: { type: 'subclass', name: 'Horizon Walker', level: 3 },
       text: 'Planar Warden. Planar Anchor. While your Rift is open, creatures of your choice within 10 feet of it can’t teleport or leave their current plane of existence, unless they do so through your Rifts.' },
     { name: 'Planar Strike', grantedBy: { type: 'subclass', name: 'Horizon Walker', level: 7 },
       text: 'When you hit a creature with an attack roll using a weapon, you can make the attack a Planar Strike. A Planar Strike deals Force damage instead of its normal damage type, and you can activate the Push or Slow mastery property with it in addition to a different mastery property you’re using with that weapon.\nEach time you use this feature, you can teleport up to 10 feet to an unoccupied space you can see.' },
@@ -91,12 +91,13 @@ window.HBA_ACADEMY_PACKS = [{
    ],
    "subclassLevel": 3,
    "subclassName": "Mentalist Calling",
-   "casterType": "full",
+   "casterType": "custom",
    "spellAbility": "Intelligence",
    "spellAbilityChoice": [
     "Intelligence",
     "Charisma"
    ],
+   "preparedChange": 1,
    "spellSchools": [
     "Illusion",
     "Enchantment",
@@ -1023,7 +1024,7 @@ window.HBA_ACADEMY_PACKS = [{
     "initiative": "MAX(1,SPELLMOD)"
    },
    "summary": "Proficiency in one Mentalist skill and Expertise in another you are proficient in. Add your spellcasting modifier to Initiative (minimum 1).",
-   "text": "Your mind is finely tuned to the currents of another's thoughts, letting you anticipate action before it comes. You gain proficiency in one Mentalist skill of your choice. Additionally, choose one Mentalist skill in which you have proficiency but lack Expertise. You gain Expertise in that skill.\nAdditionally, you add your spellcasting ability modifier (Intelligence or Charisma) to your Initiative rolls (minimu of 1)."
+   "text": "Your mind is finely tuned to the currents of another's thoughts, letting you anticipate action before it comes. You gain proficiency in one Mentalist skill of your choice. Additionally, choose one Mentalist skill in which you have proficiency but lack Expertise. You gain Expertise in that skill.\nAdditionally, you add your spellcasting ability modifier (Intelligence or Charisma) to your Initiative rolls (minimum of 1)."
   },
   {
    "name": "Conditioned Reflects",
