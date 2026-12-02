@@ -287,7 +287,7 @@
     spc("Gnome", "Gnomish Cunning", { statics: { saveAdvantage: ["Intelligence", "Wisdom", "Charisma"] } }),
     lin("Gnome", "Forest Gnome", "Forest Gnome lineage", { statics: spellsAt({ 1: ["Minor Illusion", "Speak with Animals"] }) }),
     lin("Gnome", "Rock Gnome", "Rock Gnome lineage", { statics: spellsAt({ 1: ["Mending", "Prestidigitation"] }) }),
-    spc("Goliath", "Large Form", { activation: "bonus", target: "self", roll: "none", uses: { max: 1, recharge: "long" }, onUse: { effects: [{ name: "Large Form", duration: min(10), speed: 10, note: "You are Large and have Advantage on Strength checks." }] } }, 5),
+    spc("Goliath", "Large Form", { activation: "bonus", target: "self", roll: "none", uses: { max: 1, recharge: "long" }, onUse: { effects: [{ name: "Large Form", duration: min(10), speed: 10, sizeStep: 1, note: "You are Large and have Advantage on Strength checks." }] } }, 5),
     lin("Goliath", "Cloud's Jaunt", "Cloud's Jaunt", { activation: "bonus", target: "self", roll: "none", uses: { max: "PROF", recharge: "long" } }),
     lin("Goliath", "Fire's Burn", "Fire's Burn", { activation: "free", target: "creature", roll: "none", damage: [{ dice: "1d10", type: "Fire" }], uses: { max: "PROF", recharge: "long" } }),
     lin("Goliath", "Frost's Chill", "Frost's Chill", { activation: "free", target: "creature", roll: "none", damage: [{ dice: "1d6", type: "Cold" }], onUse: { effects: [{ name: "Frost's Chill", duration: rounds(1), speed: -10 }] }, uses: { max: "PROF", recharge: "long" } }),

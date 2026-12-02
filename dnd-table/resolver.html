@@ -279,6 +279,9 @@
     .map-grid { position: absolute; left: 0; top: 0; pointer-events: none; }
     .map-terrain { fill: rgba(184,134,11,0.3); stroke: none; }
     .map-fogarea { fill: rgba(200,205,215,0.35); stroke: none; }
+    .map-zone { stroke-width: 1.5; stroke-dasharray: 5 3; }
+    .map-zone-label { fill: #fff; font-size: 11px; paint-order: stroke; stroke: rgba(0,0,0,0.75); stroke-width: 3px; pointer-events: none; }
+    .map-land-bar { background: rgba(60,30,90,0.9); border: 1px solid #b48cff; color: #fff; }
     .map-wall { stroke: #e0533d; stroke-width: 4; stroke-linecap: round; }
     .map-door { stroke: #c98a2b; stroke-width: 6; stroke-linecap: butt; stroke-dasharray: 10 4; }
     .map-door.open { stroke-opacity: 0.45; stroke-dasharray: 3 6; }
@@ -5268,6 +5271,119 @@ var cellKey = function cellKey(x, y) {
   return x + ',' + y;
 };
 var GRID_TYPES = [['square', 'Square'], ['diamond', 'Diamond'], ['hex', 'Hex (points up)'], ['hexflat', 'Hex (flat top)']];
+// A spell's area that stays on the map while the spell lasts (Spike Growth, Fog Cloud, Spirit Guardians, Wall of Fire...).
+// at: its point (picture pixels); from: where a cone, line or wall starts; follow: the creature an Emanation moves with.
+var ZONE_SHAPES = ['sphere', 'cube', 'cylinder', 'emanation', 'cone', 'line', 'wall'];
+function cleanZone(z) {
+  if (!z || _typeof(z) !== 'object' || !ZONE_SHAPES.includes(z.shape)) return null;
+  var n = function n(v, lo, hi) {
+      return Math.max(lo, Math.min(hi, Math.round(+v) || 0));
+    },
+    id = function id(v) {
+      return String(v || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 30);
+    };
+  var pt = function pt(v) {
+    return Array.isArray(v) || v && _typeof(v) === 'object' ? Object.values(v).slice(0, 2).map(function (x) {
+      return n(x, -2000, 20000);
+    }) : null;
+  };
+  return _objectSpread(_objectSpread(_objectSpread({
+    sid: id(z.sid),
+    spell: String(z.spell || '').slice(0, 60),
+    shape: z.shape,
+    size: n(z.size, 5, 600),
+    width: n(z.width, 0, 120)
+  }, pt(z.at) ? {
+    at: pt(z.at)
+  } : {}), pt(z.from) ? {
+    from: pt(z.from)
+  } : {}), {}, {
+    follow: id(z.follow),
+    caster: id(z.caster),
+    hidden: !!z.hidden,
+    block: !!z.block,
+    difficult: !!z.difficult,
+    obscured: ['heavily', 'lightly'].includes(z.obscured) ? z.obscured : '',
+    enter: !!z.enter,
+    start: !!z.start,
+    end: !!z.end,
+    once: !!z.once,
+    hue: n(z.hue, 0, 360),
+    note: String(z.note || '').slice(0, 300)
+  });
+}
+// Spells whose area stays on the map but whose own data has no "zone": what the map shows for them.
+// hidden: only the DM sees it (an illusion, a ward); block: it stops movement (Wall of Force, Forcecage); obscured heavily: it blocks sight (Wall of Stone).
+var MAP_ZONE_EXTRA = {
+  'Alarm': {
+    hidden: true,
+    enter: true
+  },
+  'Antilife Shell': {},
+  'Antimagic Field': {},
+  'Globe of Invulnerability': {},
+  'Tiny Hut': {},
+  'Holy Aura': {},
+  'Pass without Trace': {},
+  'Call Lightning': {},
+  'Delayed Blast Fireball': {},
+  'Forcecage': {
+    block: true
+  },
+  'Wall of Force': {
+    block: true
+  },
+  'Wall of Stone': {
+    block: true,
+    obscured: 'heavily'
+  },
+  'Wind Wall': {},
+  'Silent Image': {
+    hidden: true
+  },
+  'Major Image': {
+    hidden: true
+  },
+  'Hallucinatory Terrain': {
+    hidden: true
+  },
+  'Reverse Gravity': {},
+  'Teleportation Circle': {},
+  'Guards and Wards': {
+    hidden: true
+  },
+  'Private Sanctum': {
+    hidden: true
+  }
+};
+// The squares a zone covers right now (an Emanation moves with its creature).
+function zoneCells(G, z, list) {
+  var area = {
+    shape: z.shape === 'wall' ? 'line' : z.shape,
+    size: z.size,
+    width: z.shape === 'wall' ? Math.max(5, z.width || 5) : z.width
+  };
+  if (z.shape === 'emanation') {
+    var c = (list || []).find(function (x) {
+      return x.id === z.follow;
+    });
+    return c && c.pos ? areaCells(G, area, c, null).concat(cellsOf(G, c)) : [];
+  }
+  if (area.shape === 'cone' || area.shape === 'line') {
+    var o = z.from || z.at,
+      oc = G.cellAt(o[0], o[1]);
+    if (!oc || !z.at) return [];
+    var t = z.at === z.from ? null : z.at;
+    return t ? areaCells(G, area, {
+      pos: {
+        x: oc.x,
+        y: oc.y
+      },
+      size: 'Tiny'
+    }, G.toPlane(t[0], t[1])) : [];
+  }
+  return z.at ? areaCells(G, area, null, G.toPlane(z.at[0], z.at[1])) : [];
+}
 var newMapId = function newMapId() {
   return 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 };
@@ -5329,7 +5445,9 @@ function cleanMap(m, inner) {
   Object.keys(m.darks && _typeof(m.darks) === 'object' ? m.darks : {}).slice(0, 6000).forEach(function (k) {
     if (/^\d{1,3},\d{1,3}$/.test(k)) darks[k] = 1;
   }); // magical darkness
+  var zones = (Array.isArray(m.zones) ? m.zones : Object.values(m.zones && _typeof(m.zones) === 'object' ? m.zones : {})).slice(0, 60).map(cleanZone).filter(Boolean);
   var base = {
+    zones: zones,
     id: String(m.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24) || 'map',
     name: String(m.name || '').slice(0, 60),
     fogOn: !!m.fogOn,
@@ -5626,6 +5744,24 @@ var LIGHT_SPELLS = {
     lvl: 2
   }
 };
+var ITEM_LIGHTS = function () {
+  var out = {
+    Torch: [20, 20],
+    Candle: [5, 5],
+    Lamp: [15, 30],
+    'Lantern, Hooded': [30, 30],
+    'Lantern, Bullseye': [60, 60],
+    'Hooded Lantern': [30, 30],
+    'Bullseye Lantern': [60, 60]
+  };
+  (window.HBA_ITEMS || []).forEach(function (it) {
+    var d = String(it.description || ''),
+      m = /Bright Light in a (\d+)[- ]foot radius and Dim Light for an additional (\d+) feet/i.exec(d),
+      m2 = /Dim Light (?:in a (\d+)-foot radius|out to (\d+) feet)/i.exec(d);
+    if (m) out[it.name] = [+m[1], +m[2]];else if (m2) out[it.name] = [0, +(m2[1] || m2[2])];
+  });
+  return out;
+}(); // name -> [bright feet, dim feet beyond]
 var cleanLight = function cleanLight(l) {
   if (!l || _typeof(l) !== 'object') return null;
   var n = function n(v) {
@@ -5814,7 +5950,8 @@ function sightCells(G, map, viewers, light) {
     if (!v.pos) return;
     var o = _callSpread(G.toPx, G, _toConsumableArray(tokenMid(G, v))),
       sn = sensesOf(v),
-      mine = cellsOf(G, v);
+      mine = cellsOf(G, v),
+      blind = hasCond(v, 'Blinded');
     mine.forEach(function (_ref23) {
       var _ref24 = _slicedToArray(_ref23, 2),
         x = _ref24[0],
@@ -5840,6 +5977,8 @@ function sightCells(G, map, viewers, light) {
             }))) * MAP_FT,
             lv = light ? light.get(k) : 2,
             sense = ft <= sn.bs || ft <= sn.ts; // blindsight and truesight need no light
+          if (!sense && blind) return 0; // continue
+          // a Blinded creature sees nothing; Blindsight and Truesight still work
           if (!sense && (lv === 0 ? ft > sn.dv : lv === -1 ? ft > sn.devil : false)) return 0; // continue
           // too dark to see there
           var c = G.center(x, y),
@@ -6129,6 +6268,7 @@ function moveCost(map, G, mover, others, from, to) {
       var k = cellKey(x + i, y + j);
       if (x + i >= W || y + j >= H) blocked = true;
       if (occ[k] === 'block') blocked = true;
+      if ((map.blocked || {})[k]) blocked = true;
       if (map.terrain[k] || occ[k] === 'slow') c = MAP_FT * 2;
     }
     return blocked ? INF : c;
@@ -6353,7 +6493,19 @@ function MapView(_ref44) {
     _ref44$everyone = _ref44.everyone,
     everyone = _ref44$everyone === void 0 ? [] : _ref44$everyone,
     _ref44$onLight = _ref44.onLight,
-    onLight = _ref44$onLight === void 0 ? function () {} : _ref44$onLight;
+    onLight = _ref44$onLight === void 0 ? function () {} : _ref44$onLight,
+    _ref44$land = _ref44.land,
+    land = _ref44$land === void 0 ? null : _ref44$land,
+    _ref44$onLand = _ref44.onLand,
+    onLand = _ref44$onLand === void 0 ? function () {} : _ref44$onLand,
+    _ref44$onCancelLand = _ref44.onCancelLand,
+    onCancelLand = _ref44$onCancelLand === void 0 ? function () {} : _ref44$onCancelLand,
+    _ref44$round = _ref44.round,
+    round = _ref44$round === void 0 ? 0 : _ref44$round,
+    _ref44$zoneHits = _ref44.zoneHits,
+    zoneHits = _ref44$zoneHits === void 0 ? [] : _ref44$zoneHits,
+    _ref44$onZoneHit = _ref44.onZoneHit,
+    onZoneHit = _ref44$onZoneHit === void 0 ? function () {} : _ref44$onZoneHit;
   var _useState5 = useState(function () {
       try {
         return +window.localStorage.getItem('hba-map-zoom') || 1;
@@ -6696,12 +6848,50 @@ function MapView(_ref44) {
   }).map(function (c) {
     return "".concat(c.id, ":").concat(c.pos ? c.pos.x + ',' + c.pos.y : '', ":").concat(JSON.stringify(c.light || ''), ":").concat(JSON.stringify(spellLightsLive(c)));
   }).join('|');
+  var zoneSig = map ? JSON.stringify(map.zones || []) + (map.zones || []).filter(function (z) {
+    return z.follow;
+  }).map(function (z) {
+    var c = list.find(function (x) {
+      return x.id === z.follow;
+    });
+    return c && c.pos ? "".concat(c.pos.x, ",").concat(c.pos.y) : '';
+  }).join('|') : '';
+  var zoneMap = useMemo(function () {
+    var out = {
+      difficult: {},
+      heavy: {},
+      block: {},
+      cells: []
+    };
+    if (!map || !G) return out;
+    (map.zones || []).forEach(function (z) {
+      var cells = zoneCells(G, z, list);
+      out.cells.push(cells);
+      cells.forEach(function (_ref49) {
+        var _ref50 = _slicedToArray(_ref49, 2),
+          x = _ref50[0],
+          y = _ref50[1];
+        var k = cellKey(x, y);
+        if (z.difficult) out.difficult[k] = 1;
+        if (z.obscured === 'heavily') out.heavy[k] = 0;
+        if (z.block) out.block[k] = 1;
+      });
+    });
+    return out;
+  }, [G, zoneSig]);
+  var mapPlus = useMemo(function () {
+    return map ? _objectSpread(_objectSpread({}, map), {}, {
+      terrain: _objectSpread(_objectSpread({}, map.terrain || {}), zoneMap.difficult),
+      fogs: _objectSpread(_objectSpread({}, map.fogs || {}), zoneMap.heavy),
+      blocked: zoneMap.block
+    }) : map;
+  }, [map, zoneMap]); // Difficult Terrain and Heavily Obscured areas from spells
   var lightMap = useMemo(function () {
     return map && G && map.fogOn ? lightCells(G, map, list) : null;
   }, [G, map && map.fogOn, map && map.light, map && JSON.stringify(map.lights), map && JSON.stringify(map.darks), map && JSON.stringify(map.walls), carrySig]);
   var sight = useMemo(function () {
-    return fogView ? sightCells(G, map, viewers, lightMap) : null;
-  }, [G, fogView, viewSig, lightMap, map && JSON.stringify(map.fogs)]);
+    return fogView ? sightCells(G, mapPlus, viewers, lightMap) : null;
+  }, [G, fogView, viewSig, lightMap, map && JSON.stringify(map.fogs), zoneMap]);
   var seenStore = "".concat(seenKey, "-").concat(map ? map.id : ''),
     seenReset = map ? map.seenReset || 0 : 0;
   var _useState53 = useState(function () {
@@ -6741,10 +6931,10 @@ function MapView(_ref44) {
     if (isDM && (libOpen || !map) && libMaps == null) readLib();
   }, [isDM, libOpen, !map]);
   // A map that came from the library keeps its walls, doors, fog and grid there as the DM changes them
-  var mapSig = map ? JSON.stringify(function (_ref49) {
-    var alt = _ref49.alt,
-      seenReset = _ref49.seenReset,
-      rest = _objectWithoutProperties(_ref49, _excluded5);
+  var mapSig = map ? JSON.stringify(function (_ref51) {
+    var alt = _ref51.alt,
+      seenReset = _ref51.seenReset,
+      rest = _objectWithoutProperties(_ref51, _excluded5);
     return rest;
   }(map)) : '';
   useEffect(function () {
@@ -6908,25 +7098,34 @@ function MapView(_ref44) {
       return r > 0 && gapCells(G, v, c) * MAP_FT <= r;
     });
   };
+  var stirred = function stirred(c) {
+    return c.movedAt && (combatStarted ? (+c.movedRound || 0) >= round - 1 : Date.now() - +c.movedAt < 30000);
+  }; // Tremorsense feels a creature that moves
   var sensed = function sensed(c) {
-    return fogView && !(!isDM && canControl(c)) && !cellsOf(G, c).some(function (_ref50) {
-      var _ref51 = _slicedToArray(_ref50, 2),
-        x = _ref51[0],
-        y = _ref51[1];
-      return sight.seen.has(cellKey(x, y));
-    }) && near(c, 'trem');
-  }; // felt through the ground, not seen
-  var canSee = function canSee(c) {
-    if (!fogView || !isDM && canControl(c)) return true;
-    if (sensed(c)) return true;
-    if (!cellsOf(G, c).some(function (_ref52) {
+    return fogView && !(!isDM && canControl(c)) && !cellsOf(G, c).some(function (_ref52) {
       var _ref53 = _slicedToArray(_ref52, 2),
         x = _ref53[0],
         y = _ref53[1];
       return sight.seen.has(cellKey(x, y));
+    }) && near(c, 'trem') && stirred(c);
+  }; // felt through the ground, not seen
+  var canSee = function canSee(c) {
+    if (!fogView || !isDM && canControl(c)) return true;
+    if (sensed(c)) return true;
+    if (!cellsOf(G, c).some(function (_ref54) {
+      var _ref55 = _slicedToArray(_ref54, 2),
+        x = _ref55[0],
+        y = _ref55[1];
+      return sight.seen.has(cellKey(x, y));
     })) return false;
-    return !hasCond(c, 'Invisible') || near(c, 'bs') || near(c, 'ts');
-  };
+    return !hasCond(c, 'Invisible') || effs(c).some(function (e) {
+      return e.noInvisible;
+    }) || near(c, 'bs') || near(c, 'ts') || viewers.some(function (v) {
+      return effs(v).some(function (e) {
+        return e.seeInvisible;
+      });
+    });
+  }; // See Invisibility; Faerie Fire
   var placed = placedAll.filter(canSee);
   var kindOfT = function kindOfT(c) {
     return c.type === 'player' ? 'players' : c.type === 'monster' ? 'monsters' : 'others';
@@ -6956,10 +7155,10 @@ function MapView(_ref44) {
     if (!to) return;
     var fits = (G.hex ? [[to.x, to.y]] : cellsOf(G, _objectSpread(_objectSpread({}, c), {}, {
       pos: to
-    }))).every(function (_ref54) {
-      var _ref55 = _slicedToArray(_ref54, 2),
-        x = _ref55[0],
-        y = _ref55[1];
+    }))).every(function (_ref56) {
+      var _ref57 = _slicedToArray(_ref56, 2),
+        x = _ref57[0],
+        y = _ref57[1];
       return G.inside(x, y);
     });
     if (!fits) return;
@@ -6971,16 +7170,16 @@ function MapView(_ref44) {
     var issues = [];
     var ft = 0;
     var over = list.some(function (o) {
-      return o.id !== c.id && o.pos && o.currentHP > 0 && cellsOf(G, o).some(function (_ref56) {
-        var _ref57 = _slicedToArray(_ref56, 2),
-          x = _ref57[0],
-          y = _ref57[1];
+      return o.id !== c.id && o.pos && o.currentHP > 0 && cellsOf(G, o).some(function (_ref58) {
+        var _ref59 = _slicedToArray(_ref58, 2),
+          x = _ref59[0],
+          y = _ref59[1];
         return cellsOf(G, _objectSpread(_objectSpread({}, c), {}, {
           pos: cell
-        })).some(function (_ref58) {
-          var _ref59 = _slicedToArray(_ref58, 2),
-            a = _ref59[0],
-            b = _ref59[1];
+        })).some(function (_ref60) {
+          var _ref61 = _slicedToArray(_ref60, 2),
+            a = _ref61[0],
+            b = _ref61[1];
           return a === x && b === y;
         });
       });
@@ -6988,7 +7187,7 @@ function MapView(_ref44) {
     if (over) issues.push("".concat(c.name, " would end its move in another creature's space."));
     if (combatStarted && c.pos) {
       if (c.id !== activeId && !isDM) issues.push("It is not ".concat(c.name, "'s turn."));
-      var cost = moveCost(map, G, c, list, c.pos, cell);
+      var cost = moveCost(mapPlus, G, c, list, c.pos, cell);
       if (cost == null) {
         issues.push("There is no way through for ".concat(c.name, ": enemies or the edge of the map are in the way."));
         ft = G.dist({
@@ -7066,14 +7265,14 @@ function MapView(_ref44) {
     if (!c) return [Math.round(px), Math.round(py)];
     var best = null,
       bd = 1e18;
-    [[c.x, c.y]].concat(_toConsumableArray(G.neighbors(c.x, c.y))).forEach(function (_ref60) {
-      var _ref61 = _slicedToArray(_ref60, 2),
-        x = _ref61[0],
-        y = _ref61[1];
-      return G.corners(x, y).forEach(function (_ref62) {
-        var _ref63 = _slicedToArray(_ref62, 2),
-          a = _ref63[0],
-          b = _ref63[1];
+    [[c.x, c.y]].concat(_toConsumableArray(G.neighbors(c.x, c.y))).forEach(function (_ref62) {
+      var _ref63 = _slicedToArray(_ref62, 2),
+        x = _ref63[0],
+        y = _ref63[1];
+      return G.corners(x, y).forEach(function (_ref64) {
+        var _ref65 = _slicedToArray(_ref64, 2),
+          a = _ref65[0],
+          b = _ref65[1];
         var d = Math.pow(a - px, 2) + Math.pow(b - py, 2);
         if (d < bd) {
           bd = d;
@@ -7139,8 +7338,28 @@ function MapView(_ref44) {
     setDoor(i, w[4] === 1 ? 2 : 1);
     return true;
   };
+  var landFrom = land ? list.find(function (c) {
+    return c.id === land.casterId;
+  }) : null;
+  var landOk = function landOk(cell) {
+    if (!land || !landFrom || !landFrom.pos || !cell) return false;
+    var free = !list.some(function (o) {
+      return o.id !== landFrom.id && o.pos && o.currentHP > 0 && cellsOf(G, o).some(function (_ref66) {
+        var _ref67 = _slicedToArray(_ref66, 2),
+          x = _ref67[0],
+          y = _ref67[1];
+        return x === cell.x && y === cell.y;
+      });
+    });
+    return free && G.dist(landFrom.pos, cell) * MAP_FT <= land.feet;
+  };
   var boardDown = function boardDown(ev) {
     setMenu(null);
+    if (land) {
+      var c = cellAt(ev);
+      if (landOk(c)) onLand(landFrom, c);
+      return;
+    }
     if (tool === 'walls' && isDM) {
       var _pxOf3 = pxOf(ev),
         _pxOf4 = _slicedToArray(_pxOf3, 2),
@@ -7199,9 +7418,9 @@ function MapView(_ref44) {
         dark: lightCustom[2] || 0,
         magic: lightCustom[3] ? 1 : 0
       } : lightOfPreset(lightKind) || lightOfPreset('Torch');
-      var c = G.cellAt(_px, _py);
-      if (!c) return;
-      var m = G.center(c.x, c.y);
+      var _c2 = G.cellAt(_px, _py);
+      if (!_c2) return;
+      var m = G.center(_c2.x, _c2.y);
       onSetMap(_objectSpread(_objectSpread({}, map), {}, {
         lights: [].concat(_toConsumableArray(ls), [[Math.round(m[0]), Math.round(m[1]), L.bright, L.dim, L.dark, L.magic, '', '']])
       }));
@@ -7251,9 +7470,9 @@ function MapView(_ref44) {
     }
     if (tool === 'template') {
       var at = _callSpread(G.toPlane, G, _toConsumableArray(pxOf(ev))),
-        _c2 = _callSpread(G.cellAt, G, _toConsumableArray(pxOf(ev)));
+        _c3 = _callSpread(G.cellAt, G, _toConsumableArray(pxOf(ev)));
       if ((tpl.shape === 'cone' || tpl.shape === 'line') && !tplFrom) {
-        if (_c2) setTplFrom(_c2);
+        if (_c3) setTplFrom(_c3);
         return;
       }
       var cells = tplCells(at);
@@ -7430,15 +7649,15 @@ function MapView(_ref44) {
       return;
     }
     if (drag && drag.id) {
-      var _c3 = byId(drag.id);
+      var _c4 = byId(drag.id);
       setDrag(null);
-      if (_c3 && drag.moved && drag.can) {
-        if (map.snap) tryMove(_c3, cellAt(ev));else tryMove(_c3, cellAt(ev), freeSpot(_c3, ev));
+      if (_c4 && drag.moved && drag.can) {
+        if (map.snap) tryMove(_c4, cellAt(ev));else tryMove(_c4, cellAt(ev), freeSpot(_c4, ev));
         return;
       }
-      if (_c3 && !drag.moved) {
-        if (pick && !pick.area) pickToken(_c3);else if (pick && pick.area && !ask) placeArea(_callSpread(G.toPlane, G, _toConsumableArray(pxOf(ev))));else if (!pick) setMenu({
-          id: _c3.id,
+      if (_c4 && !drag.moved) {
+        if (pick && !pick.area) pickToken(_c4);else if (pick && pick.area && !ask) placeArea(_callSpread(G.toPlane, G, _toConsumableArray(pxOf(ev))));else if (!pick) setMenu({
+          id: _c4.id,
           x: ev.clientX,
           y: ev.clientY
         });
@@ -7456,7 +7675,7 @@ function MapView(_ref44) {
   var gap = function gap(c) {
     return caster && caster.pos && c.pos ? gapCells(G, caster, c) : null;
   };
-  var _ref64 = function () {
+  var _ref68 = function () {
       if (rCells == null || pick.area && ['cone', 'line', 'emanation'].includes(pick.area.shape)) return [[], []];
       var out = [],
         lng = [],
@@ -7464,10 +7683,10 @@ function MapView(_ref44) {
         lim = Math.max(rCells, longCells);
       var _loop9 = function _loop9(x) {
         var _loop0 = function _loop0(y) {
-          var d = _callSpread(Math.min, Math, _toConsumableArray(mine.map(function (_ref66) {
-            var _ref67 = _slicedToArray(_ref66, 2),
-              a = _ref67[0],
-              b = _ref67[1];
+          var d = _callSpread(Math.min, Math, _toConsumableArray(mine.map(function (_ref70) {
+            var _ref71 = _slicedToArray(_ref70, 2),
+              a = _ref71[0],
+              b = _ref71[1];
             return G.dist({
               x: a,
               y: b
@@ -7487,20 +7706,34 @@ function MapView(_ref44) {
       }
       return [out, lng];
     }(),
-    _ref65 = _slicedToArray(_ref64, 2),
-    outCells = _ref65[0],
-    longOnly = _ref65[1]; // out of range, and long range only (Disadvantage)
-  var areaNow = pick && pick.area ? areaCells(G, pick.area, caster, pick.area.shape === 'emanation' ? null : hover) : [];
+    _ref69 = _slicedToArray(_ref68, 2),
+    outCells = _ref69[0],
+    longOnly = _ref69[1]; // out of range, and long range only (Disadvantage)
+  // A Cube "originating from you" (range Self, as Thunderwave): it sits against the caster, on the side the pointer is, and does not include the caster
+  var selfCube = pick && pick.area && pick.area.shape === 'cube' && rng && !(+rng.ft > 0) && caster && caster.pos;
+  var cubeAt = function cubeAt(at) {
+    if (!selfCube || !at) return at;
+    var o = tokenMid(G, caster),
+      dx = at[0] - o[0],
+      dy = at[1] - o[1],
+      L = pick.area.size / MAP_FT,
+      half = tokenCells(caster) / 2;
+    var sx = Math.abs(dx) < 0.5 * Math.abs(dy) ? 0 : Math.sign(dx),
+      sy = Math.abs(dy) < 0.5 * Math.abs(dx) ? 0 : Math.sign(dy);
+    if (!sx && !sy) return at;
+    return [o[0] + sx * (half + L / 2), o[1] + sy * (half + L / 2)];
+  };
+  var areaNow = pick && pick.area ? areaCells(G, pick.area, caster, pick.area.shape === 'emanation' ? null : cubeAt(hover)) : [];
   var inArea = function inArea(cells) {
     return list.filter(function (c) {
-      return c.pos && c.currentHP > 0 && cellsOf(G, c).some(function (_ref68) {
-        var _ref69 = _slicedToArray(_ref68, 2),
-          x = _ref69[0],
-          y = _ref69[1];
-        return cells.some(function (_ref70) {
-          var _ref71 = _slicedToArray(_ref70, 2),
-            a = _ref71[0],
-            b = _ref71[1];
+      return c.pos && c.currentHP > 0 && cellsOf(G, c).some(function (_ref72) {
+        var _ref73 = _slicedToArray(_ref72, 2),
+          x = _ref73[0],
+          y = _ref73[1];
+        return cells.some(function (_ref74) {
+          var _ref75 = _slicedToArray(_ref74, 2),
+            a = _ref75[0],
+            b = _ref75[1];
           return a === x && b === y;
         });
       }) && !(pick.area.shape === 'emanation' && c.id === pick.casterId);
@@ -7554,18 +7787,21 @@ function MapView(_ref44) {
       flag: far.join(' ')
     });
   };
-  var placeArea = function placeArea(at) {
-    var cells = areaCells(G, pick.area, caster, pick.area.shape === 'emanation' ? null : at),
-      hits = inArea(cells),
+  var placeArea = function placeArea(at0) {
+    var at = cubeAt(at0),
+      cells = areaCells(G, pick.area, caster, pick.area.shape === 'emanation' ? null : at),
+      hits = inArea(cells).filter(function (c) {
+        return !selfCube || c.id !== caster.id;
+      }),
       sh = pick.area.shape;
     var far = '';
-    if (at && rCells != null && !['cone', 'line', 'emanation'].includes(sh)) {
+    if (at && rCells != null && !selfCube && !['cone', 'line', 'emanation'].includes(sh)) {
       var c = _callSpread(G.cellAt, G, _toConsumableArray(G.toPx(at[0], at[1])));
       if (c && caster) {
-        var d = _callSpread(Math.min, Math, _toConsumableArray(cellsOf(G, caster).map(function (_ref72) {
-          var _ref73 = _slicedToArray(_ref72, 2),
-            a = _ref73[0],
-            b = _ref73[1];
+        var d = _callSpread(Math.min, Math, _toConsumableArray(cellsOf(G, caster).map(function (_ref76) {
+          var _ref77 = _slicedToArray(_ref76, 2),
+            a = _ref77[0],
+            b = _ref77[1];
           return G.dist({
             x: a,
             y: b
@@ -7598,10 +7834,10 @@ function MapView(_ref44) {
   var verb = pick ? pick.area ? ['cone', 'line'].includes(pick.area.shape) ? "Aim the ".concat(pick.area.size, "-foot ").concat(pick.area.shape, " of ").concat(pick.name) : pick.area.shape === 'emanation' ? "".concat(pick.name, " reaches everyone within ").concat(pick.area.size, " feet") : "Place the ".concat(pick.area.size, "-foot ").concat(pick.area.shape, " of ").concat(pick.name).concat(rng && rng.ft ? " within ".concat(rng.ft, " feet") : '') : pick.max > 1 ? "Choose ".concat(pick.max < 99 ? "up to ".concat(pick.max) : 'your', " targets for ").concat(pick.name).concat(rng && rng.ft ? " (".concat(rng.touch ? 'touch' : rng.ft + (rng["long"] ? '/' + rng["long"] : '') + ' feet', ")") : '') : "Choose 1 target for ".concat(pick.name).concat(rng && rng.ft ? " (".concat(rng.touch ? 'touch' : rng.ft + (rng["long"] ? '/' + rng["long"] : '') + ' feet', ")") : '') : '';
   // ---- drawing helpers ----
   var poly = function poly(x, y) {
-    return G.corners(x, y).map(function (_ref74) {
-      var _ref75 = _slicedToArray(_ref74, 2),
-        a = _ref75[0],
-        b = _ref75[1];
+    return G.corners(x, y).map(function (_ref78) {
+      var _ref79 = _slicedToArray(_ref78, 2),
+        a = _ref79[0],
+        b = _ref79[1];
       return "".concat(a * zoom, ",").concat(b * zoom);
     }).join(' ');
   };
@@ -7626,7 +7862,7 @@ function MapView(_ref44) {
     };
   };
   var drg = drag && drag.id && drag.moved && drag.can ? byId(drag.id) : null;
-  var preview = drg && drg.pos && combatStarted && drag.cell ? moveCost(map, G, drg, list, drg.pos, drag.cell) : null;
+  var preview = drg && drg.pos && combatStarted && drag.cell ? moveCost(mapPlus, G, drg, list, drg.pos, drag.cell) : null;
   var rulerFt = drag && drag.ruler ? G.dist({
     x: drag.x0,
     y: drag.y0
@@ -7791,10 +8027,10 @@ function MapView(_ref44) {
     onMouseLeave: function onMouseLeave() {
       return setPanels(false);
     }
-  }, FLOATS.map(function (_ref76) {
-    var _ref77 = _slicedToArray(_ref76, 2),
-      k = _ref77[0],
-      t = _ref77[1];
+  }, FLOATS.map(function (_ref80) {
+    var _ref81 = _slicedToArray(_ref80, 2),
+      k = _ref81[0],
+      t = _ref81[1];
     return /*#__PURE__*/React.createElement("label", {
       key: k,
       className: "rule-label",
@@ -7813,13 +8049,39 @@ function MapView(_ref44) {
   }))), active && active.pos && combatStarted && /*#__PURE__*/React.createElement("span", {
     className: "map-move-left",
     "data-testid": "map-move-left"
-  }, /*#__PURE__*/React.createElement("strong", null, active.name), ": ", Math.max(0, budget(active) - used(active)), " of ", budget(active), " ft left")), tool === 'walls' && isDM && /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement("strong", null, active.name), ": ", Math.max(0, budget(active) - used(active)), " of ", budget(active), " ft left")), land && /*#__PURE__*/React.createElement("div", {
+    className: "map-row map-pickbar map-land-bar",
+    "data-testid": "map-land-bar"
+  }, /*#__PURE__*/React.createElement("strong", null, landFrom ? landFrom.name : 'The creature', ": ", land.name, "."), " Click an unoccupied square within ", land.feet, " feet to land there.", /*#__PURE__*/React.createElement("button", {
+    className: "btn btn-ghost btn-sm",
+    "data-testid": "map-land-cancel",
+    onClick: onCancelLand
+  }, "Not now")), zoneHits.length > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "map-row map-setup",
+    "data-testid": "map-zone-hits"
+  }, zoneHits.slice(-4).map(function (h) {
+    return /*#__PURE__*/React.createElement("span", {
+      key: h.id,
+      className: "map-tool-group"
+    }, /*#__PURE__*/React.createElement("span", null, h.text), h.canRoll && /*#__PURE__*/React.createElement("button", {
+      className: "btn btn-primary btn-sm",
+      "data-testid": "zone-roll",
+      onClick: function onClick() {
+        return onZoneHit(h, true);
+      }
+    }, "Roll it"), /*#__PURE__*/React.createElement("button", {
+      className: "btn btn-ghost btn-sm",
+      onClick: function onClick() {
+        return onZoneHit(h, false);
+      }
+    }, "OK"));
+  })), tool === 'walls' && isDM && /*#__PURE__*/React.createElement("div", {
     className: "map-row map-setup",
     "data-testid": "map-walls-row"
-  }, [['wall', 'Wall'], ['door', 'Door'], ['locked', 'Locked door'], ['erase', 'Erase']].map(function (_ref78) {
-    var _ref79 = _slicedToArray(_ref78, 2),
-      k = _ref79[0],
-      t = _ref79[1];
+  }, [['wall', 'Wall'], ['door', 'Door'], ['locked', 'Locked door'], ['erase', 'Erase']].map(function (_ref82) {
+    var _ref83 = _slicedToArray(_ref82, 2),
+      k = _ref83[0],
+      t = _ref83[1];
     return /*#__PURE__*/React.createElement("button", {
       key: k,
       className: "btn btn-sm ".concat(wallKind === k ? 'btn-primary' : 'btn-ghost'),
@@ -7846,9 +8108,9 @@ function MapView(_ref44) {
     onChange: function onChange(e) {
       return setLightKind(e.target.value);
     }
-  }, LIGHT_SOURCES.map(function (_ref80) {
-    var _ref81 = _slicedToArray(_ref80, 1),
-      n = _ref81[0];
+  }, LIGHT_SOURCES.map(function (_ref84) {
+    var _ref85 = _slicedToArray(_ref84, 1),
+      n = _ref85[0];
     return /*#__PURE__*/React.createElement("option", {
       key: n,
       value: n
@@ -8140,10 +8402,10 @@ function MapView(_ref44) {
         grid: e.target.value
       });
     }
-  }, GRID_TYPES.map(function (_ref82) {
-    var _ref83 = _slicedToArray(_ref82, 2),
-      k = _ref83[0],
-      t = _ref83[1];
+  }, GRID_TYPES.map(function (_ref86) {
+    var _ref87 = _slicedToArray(_ref86, 2),
+      k = _ref87[0],
+      t = _ref87[1];
     return /*#__PURE__*/React.createElement("option", {
       key: k,
       value: k
@@ -8238,10 +8500,10 @@ function MapView(_ref44) {
     oy: map.oy - 1
   }], ['↓', {
     oy: map.oy + 1
-  }]].map(function (_ref84) {
-    var _ref85 = _slicedToArray(_ref84, 2),
-      t = _ref85[0],
-      p = _ref85[1];
+  }]].map(function (_ref88) {
+    var _ref89 = _slicedToArray(_ref88, 2),
+      t = _ref89[0],
+      p = _ref89[1];
     return /*#__PURE__*/React.createElement("button", {
       key: t,
       className: "btn btn-ghost btn-sm",
@@ -8487,10 +8749,10 @@ function MapView(_ref44) {
     "data-testid": "map-tray"
   }, /*#__PURE__*/React.createElement("div", {
     className: "map-trays"
-  }, trays.map(function (_ref86) {
-    var _ref87 = _slicedToArray(_ref86, 2),
-      k = _ref87[0],
-      t = _ref87[1];
+  }, trays.map(function (_ref90) {
+    var _ref91 = _slicedToArray(_ref90, 2),
+      k = _ref91[0],
+      t = _ref91[1];
     return /*#__PURE__*/React.createElement("button", {
       key: k,
       className: tray === k ? 'on' : '',
@@ -8657,22 +8919,71 @@ function MapView(_ref44) {
     "data-testid": "map-fogarea",
     d: Object.keys(map.fogs).map(function (k) {
       return k.split(',').map(Number);
-    }).filter(function (_ref88) {
-      var _ref89 = _slicedToArray(_ref88, 2),
-        x = _ref89[0],
-        y = _ref89[1];
+    }).filter(function (_ref92) {
+      var _ref93 = _slicedToArray(_ref92, 2),
+        x = _ref93[0],
+        y = _ref93[1];
       return G.inside(x, y) && (!fogView || sight.seen.has(cellKey(x, y)) || explored.has(cellKey(x, y)));
-    }).map(function (_ref90) {
-      var _ref91 = _slicedToArray(_ref90, 2),
-        x = _ref91[0],
-        y = _ref91[1];
-      return 'M' + G.corners(x, y).map(function (_ref92) {
-        var _ref93 = _slicedToArray(_ref92, 2),
-          a = _ref93[0],
-          b = _ref93[1];
+    }).map(function (_ref94) {
+      var _ref95 = _slicedToArray(_ref94, 2),
+        x = _ref95[0],
+        y = _ref95[1];
+      return 'M' + G.corners(x, y).map(function (_ref96) {
+        var _ref97 = _slicedToArray(_ref96, 2),
+          a = _ref97[0],
+          b = _ref97[1];
         return "".concat(a * zoom, " ").concat(b * zoom);
       }).join('L') + 'Z';
     }).join('')
+  }), (map.zones || []).map(function (z, i) {
+    if (z.hidden && !isDM) return null;
+    var cells = (zoneMap.cells[i] || []).filter(function (_ref98) {
+      var _ref99 = _slicedToArray(_ref98, 2),
+        x = _ref99[0],
+        y = _ref99[1];
+      return !fogView || sight.seen.has(cellKey(x, y)) || explored.has(cellKey(x, y));
+    });
+    if (!cells.length) return null;
+    var d = cells.map(function (_ref100) {
+        var _ref101 = _slicedToArray(_ref100, 2),
+          x = _ref101[0],
+          y = _ref101[1];
+        return 'M' + G.corners(x, y).map(function (_ref102) {
+          var _ref103 = _slicedToArray(_ref102, 2),
+            a = _ref103[0],
+            b = _ref103[1];
+          return "".concat(a * zoom, " ").concat(b * zoom);
+        }).join('L') + 'Z';
+      }).join(''),
+      mid = function (pts) {
+        return [pts.reduce(function (t, p) {
+          return t + p[0];
+        }, 0) / pts.length, pts.reduce(function (t, p) {
+          return t + p[1];
+        }, 0) / pts.length];
+      }(cells.map(function (_ref104) {
+        var _ref105 = _slicedToArray(_ref104, 2),
+          x = _ref105[0],
+          y = _ref105[1];
+        return G.center(x, y);
+      }));
+    return /*#__PURE__*/React.createElement("g", {
+      key: 'z' + i,
+      "data-testid": "map-zone",
+      "data-spell": z.spell
+    }, /*#__PURE__*/React.createElement("path", {
+      className: "map-zone ".concat(z.obscured === 'heavily' ? 'heavy' : ''),
+      style: {
+        fill: "hsla(".concat(z.hue || 280, ", 70%, 55%, ").concat(z.obscured === 'heavily' ? 0.42 : 0.22, ")"),
+        stroke: "hsla(".concat(z.hue || 280, ", 80%, 65%, 0.8)")
+      },
+      d: d
+    }), /*#__PURE__*/React.createElement("text", {
+      className: "map-zone-label",
+      x: mid[0] * zoom,
+      y: mid[1] * zoom,
+      textAnchor: "middle"
+    }, z.spell));
   }), /*#__PURE__*/React.createElement("g", {
     transform: "scale(".concat(zoom, ")")
   }, /*#__PURE__*/React.createElement("path", {
@@ -8700,19 +9011,19 @@ function MapView(_ref44) {
     "data-testid": "map-darkarea",
     d: Object.keys(map.darks).map(function (k) {
       return k.split(',').map(Number);
-    }).filter(function (_ref94) {
-      var _ref95 = _slicedToArray(_ref94, 2),
-        x = _ref95[0],
-        y = _ref95[1];
+    }).filter(function (_ref106) {
+      var _ref107 = _slicedToArray(_ref106, 2),
+        x = _ref107[0],
+        y = _ref107[1];
       return G.inside(x, y);
-    }).map(function (_ref96) {
-      var _ref97 = _slicedToArray(_ref96, 2),
-        x = _ref97[0],
-        y = _ref97[1];
-      return 'M' + G.corners(x, y).map(function (_ref98) {
-        var _ref99 = _slicedToArray(_ref98, 2),
-          a = _ref99[0],
-          b = _ref99[1];
+    }).map(function (_ref108) {
+      var _ref109 = _slicedToArray(_ref108, 2),
+        x = _ref109[0],
+        y = _ref109[1];
+      return 'M' + G.corners(x, y).map(function (_ref110) {
+        var _ref111 = _slicedToArray(_ref110, 2),
+          a = _ref111[0],
+          b = _ref111[1];
         return "".concat(a * zoom, " ").concat(b * zoom);
       }).join('L') + 'Z';
     }).join('')
@@ -8746,38 +9057,38 @@ function MapView(_ref44) {
   }), longOnly.length > 0 && /*#__PURE__*/React.createElement("path", {
     className: "map-long",
     "data-testid": "map-long",
-    d: longOnly.map(function (_ref100) {
-      var _ref101 = _slicedToArray(_ref100, 2),
-        x = _ref101[0],
-        y = _ref101[1];
-      return 'M' + G.corners(x, y).map(function (_ref102) {
-        var _ref103 = _slicedToArray(_ref102, 2),
-          a = _ref103[0],
-          b = _ref103[1];
+    d: longOnly.map(function (_ref112) {
+      var _ref113 = _slicedToArray(_ref112, 2),
+        x = _ref113[0],
+        y = _ref113[1];
+      return 'M' + G.corners(x, y).map(function (_ref114) {
+        var _ref115 = _slicedToArray(_ref114, 2),
+          a = _ref115[0],
+          b = _ref115[1];
         return "".concat(a * zoom, " ").concat(b * zoom);
       }).join('L') + 'Z';
     }).join('')
   }), outCells.length > 0 && /*#__PURE__*/React.createElement("path", {
     className: "map-out",
     "data-testid": "map-out",
-    d: outCells.map(function (_ref104) {
-      var _ref105 = _slicedToArray(_ref104, 2),
-        x = _ref105[0],
-        y = _ref105[1];
-      return 'M' + G.corners(x, y).map(function (_ref106) {
-        var _ref107 = _slicedToArray(_ref106, 2),
-          a = _ref107[0],
-          b = _ref107[1];
+    d: outCells.map(function (_ref116) {
+      var _ref117 = _slicedToArray(_ref116, 2),
+        x = _ref117[0],
+        y = _ref117[1];
+      return 'M' + G.corners(x, y).map(function (_ref118) {
+        var _ref119 = _slicedToArray(_ref118, 2),
+          a = _ref119[0],
+          b = _ref119[1];
         return "".concat(a * zoom, " ").concat(b * zoom);
       }).join('L') + 'Z';
     }).join('')
   }), [[ringR, '', 'map-ring'], [ringL, ' long', '']].filter(function (r) {
     return r[0] > 0;
-  }).map(function (_ref108) {
-    var _ref109 = _slicedToArray(_ref108, 3),
-      r = _ref109[0],
-      k = _ref109[1],
-      t = _ref109[2];
+  }).map(function (_ref120) {
+    var _ref121 = _slicedToArray(_ref120, 3),
+      r = _ref121[0],
+      k = _ref121[1],
+      t = _ref121[2];
     return G.hex ? /*#__PURE__*/React.createElement("circle", {
       key: k || 'n',
       className: 'map-range' + k,
@@ -8800,14 +9111,14 @@ function MapView(_ref44) {
       key: t.id,
       className: "map-tpl",
       "data-testid": "map-tpl",
-      d: t.cells.map(function (_ref110) {
-        var _ref111 = _slicedToArray(_ref110, 2),
-          x = _ref111[0],
-          y = _ref111[1];
-        return 'M' + G.corners(x, y).map(function (_ref112) {
-          var _ref113 = _slicedToArray(_ref112, 2),
-            a = _ref113[0],
-            b = _ref113[1];
+      d: t.cells.map(function (_ref122) {
+        var _ref123 = _slicedToArray(_ref122, 2),
+          x = _ref123[0],
+          y = _ref123[1];
+        return 'M' + G.corners(x, y).map(function (_ref124) {
+          var _ref125 = _slicedToArray(_ref124, 2),
+            a = _ref125[0],
+            b = _ref125[1];
           return "".concat(a * zoom, " ").concat(b * zoom);
         }).join('L') + 'Z';
       }).join('')
@@ -8817,14 +9128,14 @@ function MapView(_ref44) {
     return cells.length ? /*#__PURE__*/React.createElement("path", {
       className: "map-area",
       "data-testid": "map-tpl-preview",
-      d: cells.map(function (_ref114) {
-        var _ref115 = _slicedToArray(_ref114, 2),
-          x = _ref115[0],
-          y = _ref115[1];
-        return 'M' + G.corners(x, y).map(function (_ref116) {
-          var _ref117 = _slicedToArray(_ref116, 2),
-            a = _ref117[0],
-            b = _ref117[1];
+      d: cells.map(function (_ref126) {
+        var _ref127 = _slicedToArray(_ref126, 2),
+          x = _ref127[0],
+          y = _ref127[1];
+        return 'M' + G.corners(x, y).map(function (_ref128) {
+          var _ref129 = _slicedToArray(_ref128, 2),
+            a = _ref129[0],
+            b = _ref129[1];
           return "".concat(a * zoom, " ").concat(b * zoom);
         }).join('L') + 'Z';
       }).join('')
@@ -8835,14 +9146,14 @@ function MapView(_ref44) {
   }), shown.length > 0 && /*#__PURE__*/React.createElement("path", {
     className: "map-area",
     "data-testid": "map-area",
-    d: shown.map(function (_ref118) {
-      var _ref119 = _slicedToArray(_ref118, 2),
-        x = _ref119[0],
-        y = _ref119[1];
-      return 'M' + G.corners(x, y).map(function (_ref120) {
-        var _ref121 = _slicedToArray(_ref120, 2),
-          a = _ref121[0],
-          b = _ref121[1];
+    d: shown.map(function (_ref130) {
+      var _ref131 = _slicedToArray(_ref130, 2),
+        x = _ref131[0],
+        y = _ref131[1];
+      return 'M' + G.corners(x, y).map(function (_ref132) {
+        var _ref133 = _slicedToArray(_ref132, 2),
+          a = _ref133[0],
+          b = _ref133[1];
         return "".concat(a * zoom, " ").concat(b * zoom);
       }).join('L') + 'Z';
     }).join('')
@@ -8858,15 +9169,15 @@ function MapView(_ref44) {
     });
   }(), drg && drag.cell && (G.hex ? [[drag.cell.x, drag.cell.y]] : cellsOf(G, _objectSpread(_objectSpread({}, drg), {}, {
     pos: drag.cell
-  }))).filter(function (_ref122) {
-    var _ref123 = _slicedToArray(_ref122, 2),
-      x = _ref123[0],
-      y = _ref123[1];
+  }))).filter(function (_ref134) {
+    var _ref135 = _slicedToArray(_ref134, 2),
+      x = _ref135[0],
+      y = _ref135[1];
     return G.inside(x, y);
-  }).map(function (_ref124) {
-    var _ref125 = _slicedToArray(_ref124, 2),
-      x = _ref125[0],
-      y = _ref125[1];
+  }).map(function (_ref136) {
+    var _ref137 = _slicedToArray(_ref136, 2),
+      x = _ref137[0],
+      y = _ref137[1];
     return /*#__PURE__*/React.createElement("polygon", {
       key: x + ',' + y,
       className: "map-ghost",
@@ -8921,10 +9232,10 @@ function MapView(_ref44) {
     for (var x = 0; x < G.W; x++) for (var y = 0; y < G.H; y++) {
       var k = cellKey(x, y);
       if (sight.seen.has(k)) continue;
-      var d = 'M' + G.corners(x, y).map(function (_ref126) {
-        var _ref127 = _slicedToArray(_ref126, 2),
-          a = _ref127[0],
-          b = _ref127[1];
+      var d = 'M' + G.corners(x, y).map(function (_ref138) {
+        var _ref139 = _slicedToArray(_ref138, 2),
+          a = _ref139[0],
+          b = _ref139[1];
         return "".concat(Math.round(a * zoom * 10) / 10, " ").concat(Math.round(b * zoom * 10) / 10);
       }).join('L') + 'Z';
       if (!isDM && explored.has(k)) dim += d;else dark += d;
@@ -8935,10 +9246,10 @@ function MapView(_ref44) {
         _k$split$map4 = _slicedToArray(_k$split$map3, 2),
         x = _k$split$map4[0],
         y = _k$split$map4[1];
-      lit += 'M' + G.corners(x, y).map(function (_ref128) {
-        var _ref129 = _slicedToArray(_ref128, 2),
-          a = _ref129[0],
-          b = _ref129[1];
+      lit += 'M' + G.corners(x, y).map(function (_ref140) {
+        var _ref141 = _slicedToArray(_ref140, 2),
+          a = _ref141[0],
+          b = _ref141[1];
         return "".concat(Math.round(a * zoom * 10) / 10, " ").concat(Math.round(b * zoom * 10) / 10);
       }).join('L') + 'Z';
     });
@@ -8972,10 +9283,10 @@ function MapView(_ref44) {
         _k$split$map6 = _slicedToArray(_k$split$map5, 2),
         x = _k$split$map6[0],
         y = _k$split$map6[1];
-      by[lv] += 'M' + G.corners(x, y).map(function (_ref130) {
-        var _ref131 = _slicedToArray(_ref130, 2),
-          a = _ref131[0],
-          b = _ref131[1];
+      by[lv] += 'M' + G.corners(x, y).map(function (_ref142) {
+        var _ref143 = _slicedToArray(_ref142, 2),
+          a = _ref143[0],
+          b = _ref143[1];
         return "".concat(Math.round(a * zoom * 10) / 10, " ").concat(Math.round(b * zoom * 10) / 10);
       }).join('L') + 'Z';
     });
@@ -9118,23 +9429,43 @@ function MapView(_ref44) {
     style: {
       margin: '2px 10px 6px'
     },
-    value: menuC.light && lightOfPreset(menuC.light.name) ? menuC.light.name : menuC.light ? 'custom' : '',
+    value: menuC.light && lightOfPreset(menuC.light.name) ? menuC.light.name : menuC.light && ITEM_LIGHTS[menuC.light.name] ? 'item:' + menuC.light.name : menuC.light ? 'custom' : '',
     onChange: function onChange(e) {
-      onLight(menuC, lightOfPreset(e.target.value));
+      var v = e.target.value,
+        it = v.startsWith('item:') ? v.slice(5) : '';
+      onLight(menuC, it ? {
+        name: it,
+        bright: ITEM_LIGHTS[it][0],
+        dim: ITEM_LIGHTS[it][1],
+        dark: 0,
+        magic: 0
+      } : lightOfPreset(v));
       setMenu(null);
     }
   }, /*#__PURE__*/React.createElement("option", {
     value: ""
-  }, "None"), LIGHT_SOURCES.filter(function (x) {
+  }, "None"), ((menuC && menuC.sheet || {}).items || []).map(function (n) {
+    return String(n).replace(/\s*\[.*\]$/, '');
+  }).filter(function (n, i, a) {
+    return ITEM_LIGHTS[n] && a.indexOf(n) === i;
+  }).map(function (n) {
+    return /*#__PURE__*/React.createElement("option", {
+      key: 'i' + n,
+      value: 'item:' + n
+    }, n, ", from its gear (", lightLabel({
+      bright: ITEM_LIGHTS[n][0],
+      dim: ITEM_LIGHTS[n][1]
+    }), ")");
+  }), LIGHT_SOURCES.filter(function (x) {
     return !/\(spell\)|cantrip/.test(x[0]);
-  }).map(function (_ref132) {
-    var _ref133 = _slicedToArray(_ref132, 1),
-      n = _ref133[0];
+  }).map(function (_ref144) {
+    var _ref145 = _slicedToArray(_ref144, 1),
+      n = _ref145[0];
     return /*#__PURE__*/React.createElement("option", {
       key: n,
       value: n
     }, n, " (", lightLabel(lightOfPreset(n)), ")");
-  }), menuC.light && !lightOfPreset(menuC.light.name) && /*#__PURE__*/React.createElement("option", {
+  }), menuC.light && !lightOfPreset(menuC.light.name) && !ITEM_LIGHTS[menuC.light.name] && /*#__PURE__*/React.createElement("option", {
     value: "custom"
   }, "Custom")), everyone.some(function (x) {
     return spellLightsLive(x).some(function (l) {
@@ -9182,10 +9513,10 @@ function MapView(_ref44) {
     }
   }, "Who can move it"), [['', 'Its owner and the DM'], ['all', 'Everyone']].concat(_toConsumableArray(players.map(function (p) {
     return [p.id, p.name];
-  }))).map(function (_ref134) {
-    var _ref135 = _slicedToArray(_ref134, 2),
-      k = _ref135[0],
-      t = _ref135[1];
+  }))).map(function (_ref146) {
+    var _ref147 = _slicedToArray(_ref146, 2),
+      k = _ref147[0],
+      t = _ref147[1];
     var g = set.grant[menuC.id],
       on = k === '' ? !g : k === 'all' ? g === 'all' : Array.isArray(g) && g.includes(k);
     return /*#__PURE__*/React.createElement("button", {
@@ -9310,11 +9641,11 @@ function MapView(_ref44) {
     }
   }, "Let me rethink that"))))));
 }
-function GlossaryPanel(_ref136) {
-  var onClose = _ref136.onClose,
-    players = _ref136.players,
-    onSend = _ref136.onSend,
-    sharedPacks = _ref136.sharedPacks;
+function GlossaryPanel(_ref148) {
+  var onClose = _ref148.onClose,
+    players = _ref148.players,
+    onSend = _ref148.onSend,
+    sharedPacks = _ref148.sharedPacks;
   var _useState55 = useState(''),
     _useState56 = _slicedToArray(_useState55, 2),
     q = _useState56[0],
@@ -9472,11 +9803,11 @@ function GlossaryPanel(_ref136) {
 }
 
 // The DM's world tracker: time of day, weather, counters that change with time, timers. Pass Time moves all of it.
-function WorldPanel(_ref137) {
-  var world = _ref137.world,
-    setWorld = _ref137.setWorld,
-    log = _ref137.log,
-    startOpen = _ref137.startOpen;
+function WorldPanel(_ref149) {
+  var world = _ref149.world,
+    setWorld = _ref149.setWorld,
+    log = _ref149.log,
+    startOpen = _ref149.startOpen;
   var w = _objectSpread({
     cal: {
       on: false,
@@ -9757,9 +10088,9 @@ function WorldPanel(_ref137) {
       disabled: !i,
       onClick: function onClick() {
         var a = calEd.rows.slice();
-        var _ref138 = [a[i], a[i - 1]];
-        a[i - 1] = _ref138[0];
-        a[i] = _ref138[1];
+        var _ref150 = [a[i], a[i - 1]];
+        a[i - 1] = _ref150[0];
+        a[i] = _ref150[1];
         setCalEd(_objectSpread(_objectSpread({}, calEd), {}, {
           rows: a
         }));
@@ -10455,9 +10786,9 @@ function addNoteTo(who, catName, title, text) {
   return v;
 }
 // Notes: one tab per category; each note folds to its title, and stays open or closed as you left it
-function NotesBody(_ref139) {
-  var who = _ref139.who,
-    version = _ref139.version;
+function NotesBody(_ref151) {
+  var who = _ref151.who,
+    version = _ref151.version;
   var _useState71 = useState(function () {
       return loadNotes(who);
     }),
@@ -10585,9 +10916,9 @@ function NotesBody(_ref139) {
     disabled: ci <= 0,
     onClick: function onClick() {
       var a = v.cats.slice();
-      var _ref140 = [a[ci], a[ci - 1]];
-      a[ci - 1] = _ref140[0];
-      a[ci] = _ref140[1];
+      var _ref152 = [a[ci], a[ci - 1]];
+      a[ci - 1] = _ref152[0];
+      a[ci] = _ref152[1];
       put(_objectSpread(_objectSpread({}, v), {}, {
         cats: a
       }));
@@ -10676,10 +11007,10 @@ function NotesBody(_ref139) {
     }
   }, "+ New note")));
 }
-function NotesPanel(_ref141) {
-  var who = _ref141.who,
-    onClose = _ref141.onClose,
-    version = _ref141.version;
+function NotesPanel(_ref153) {
+  var who = _ref153.who,
+    onClose = _ref153.onClose,
+    version = _ref153.version;
   return /*#__PURE__*/React.createElement("div", {
     className: "modal-overlay",
     onClick: onClose,
@@ -11129,9 +11460,9 @@ function App() {
           })
         }) : over.some(function (m) {
           return m.id === c.id;
-        }) ? function (_ref142) {
-          var conc = _ref142.conc,
-            rest = _objectWithoutProperties(_ref142, _excluded7);
+        }) ? function (_ref154) {
+          var conc = _ref154.conc,
+            rest = _objectWithoutProperties(_ref154, _excluded7);
           return rest;
         }(c) : c;
       });
@@ -12439,9 +12770,9 @@ function App() {
     };
     if (Array.isArray(c.see)) {
       var o = {};
-      SEE_KEYS.forEach(function (_ref143) {
-        var _ref144 = _slicedToArray(_ref143, 1),
-          k = _ref144[0];
+      SEE_KEYS.forEach(function (_ref155) {
+        var _ref156 = _slicedToArray(_ref155, 1),
+          k = _ref156[0];
         o[k] = c.see.includes(k);
       });
       return o;
@@ -12731,10 +13062,10 @@ function App() {
       };
       var pb = profBonus(+form.level || 1);
       var saves = {};
-      ABILITY_KEYS.forEach(function (_ref145) {
-        var _ref146 = _slicedToArray(_ref145, 2),
-          k = _ref146[0],
-          full = _ref146[1];
+      ABILITY_KEYS.forEach(function (_ref157) {
+        var _ref158 = _slicedToArray(_ref157, 2),
+          k = _ref158[0],
+          full = _ref158[1];
         saves[full] = mod(scores[full]) + (type === 'player' ? pb : 0);
       });
       newC = {
@@ -12923,10 +13254,10 @@ function App() {
   var monsterToCombatant = function monsterToCombatant(m) {
     var scores = {};
     var saves = {};
-    ABILITY_KEYS.forEach(function (_ref147, i) {
-      var _ref148 = _slicedToArray(_ref147, 2),
-        k = _ref148[0],
-        full = _ref148[1];
+    ABILITY_KEYS.forEach(function (_ref159, i) {
+      var _ref160 = _slicedToArray(_ref159, 2),
+        k = _ref160[0],
+        full = _ref160[1];
       scores[full] = m.s[i];
       saves[full] = m.sv && m.sv[full] != null ? m.sv[full] : mod(m.s[i]);
     });
@@ -13153,24 +13484,24 @@ function App() {
       row = function row(k, v) {
         return v || v === 0 ? "<div class=\"log-detail\"><strong>".concat(esc(k), "</strong> ").concat(esc(String(v)), "</div>") : '';
       };
-    var html = "<strong>".concat(esc(c.name), "</strong>").concat(to ? " \xB7 shown to ".concat(esc(to.name)) : '').concat(row('', c.sub)).concat(row('Armor Class', c.ac)).concat(row('Hit Points', totalHP(c))).concat(row('Speed', speedText(c))) + "<div class=\"log-detail\">".concat(ABILITY_KEYS.map(function (_ref149) {
+    var html = "<strong>".concat(esc(c.name), "</strong>").concat(to ? " \xB7 shown to ".concat(esc(to.name)) : '').concat(row('', c.sub)).concat(row('Armor Class', c.ac)).concat(row('Hit Points', totalHP(c))).concat(row('Speed', speedText(c))) + "<div class=\"log-detail\">".concat(ABILITY_KEYS.map(function (_ref161) {
       var _sc$full, _sc$full2;
-      var _ref150 = _slicedToArray(_ref149, 2),
-        k = _ref150[0],
-        full = _ref150[1];
+      var _ref162 = _slicedToArray(_ref161, 2),
+        k = _ref162[0],
+        full = _ref162[1];
       return "".concat(k.toUpperCase(), " ").concat((_sc$full = sc[full]) !== null && _sc$full !== void 0 ? _sc$full : 10, " (").concat(modStr((_sc$full2 = sc[full]) !== null && _sc$full2 !== void 0 ? _sc$full2 : 10), ")");
-    }).join(' · '), "</div>") + [['Resistances', c.res], ['Immunities', c.imm], ['Vulnerabilities', c.vul], ['Condition Immunities', c.ci], ['Senses', (c.senses || []).join(', ')]].map(function (_ref151) {
-      var _ref152 = _slicedToArray(_ref151, 2),
-        k = _ref152[0],
-        v = _ref152[1];
+    }).join(' · '), "</div>") + [['Resistances', c.res], ['Immunities', c.imm], ['Vulnerabilities', c.vul], ['Condition Immunities', c.ci], ['Senses', (c.senses || []).join(', ')]].map(function (_ref163) {
+      var _ref164 = _slicedToArray(_ref163, 2),
+        k = _ref164[0],
+        v = _ref164[1];
       return row(k, v);
     }).join('') + (c.actions || []).map(function (a) {
       return row(a.name, a.detail || a.desc || '');
     }).join('') + (c.info || []).flatMap(function (sec) {
-      return (sec.items || []).map(function (_ref153) {
-        var _ref154 = _slicedToArray(_ref153, 2),
-          k = _ref154[0],
-          v = _ref154[1];
+      return (sec.items || []).map(function (_ref165) {
+        var _ref166 = _slicedToArray(_ref165, 2),
+          k = _ref166[0],
+          v = _ref166[1];
         return row(k, v);
       });
     }).join('');
@@ -13244,10 +13575,10 @@ function App() {
         dexM = mod(sc('Dexterity')),
         lightA = opt && /(^|\b)(Padded|Leather|Studded)/i.test(opt.name || '');
       var fall = opt && opt.name ? [[opt.name, opt.ac - (sh.shield ? 2 : 0) - (lightA ? dexM : 0)]].concat(_toConsumableArray(lightA ? [['Dexterity modifier', signed(dexM)]] : [])) : [['Unarmored', 10], ['Dexterity modifier', signed(dexM)]];
-      var parts = why('ac').length ? why('ac').map(function (_ref155, i) {
-        var _ref156 = _slicedToArray(_ref155, 2),
-          n = _ref156[0],
-          v = _ref156[1];
+      var parts = why('ac').length ? why('ac').map(function (_ref167, i) {
+        var _ref168 = _slicedToArray(_ref167, 2),
+          n = _ref168[0],
+          v = _ref168[1];
         return [n, i ? signed(v) : v];
       }) : [].concat(_toConsumableArray(fall), _toConsumableArray(sh.shield && !shieldOff(c) ? [['Shield', '+2']] : []));
       return {
@@ -13258,20 +13589,20 @@ function App() {
     }
     if (kind === 'speed') return {
       title: "Speed ".concat(effectiveSpeed(c), " ft."),
-      lines: [].concat(_toConsumableArray(why('speed').length ? why('speed').map(function (_ref157, i) {
-        var _ref158 = _slicedToArray(_ref157, 2),
-          n = _ref158[0],
-          v = _ref158[1];
+      lines: [].concat(_toConsumableArray(why('speed').length ? why('speed').map(function (_ref169, i) {
+        var _ref170 = _slicedToArray(_ref169, 2),
+          n = _ref170[0],
+          v = _ref170[1];
         return [n, i ? signed(v) : v];
       }) : [['From the character sheet', c.speed]]), _toConsumableArray(live('speed')), [['All speeds', speedText(c)]]),
       text: glossRaw('Speed')
     };
     if (kind === 'init') return {
       title: "Initiative ".concat(signed(effectiveInitBonus(c))),
-      lines: [].concat(_toConsumableArray(why('initiative').length ? why('initiative').map(function (_ref159) {
-        var _ref160 = _slicedToArray(_ref159, 2),
-          n = _ref160[0],
-          v = _ref160[1];
+      lines: [].concat(_toConsumableArray(why('initiative').length ? why('initiative').map(function (_ref171) {
+        var _ref172 = _slicedToArray(_ref171, 2),
+          n = _ref172[0],
+          v = _ref172[1];
         return [n, signed(v)];
       }) : [['From the character sheet', signed(+c.initBonus || 0)]]), _toConsumableArray(live('init')), _toConsumableArray((c.passives || {}).initiativeAdvantage ? [['Advantage', 'a feature']] : [])),
       text: glossRaw('Initiative')
@@ -13300,10 +13631,10 @@ function App() {
         }, 0);
       return {
         title: "".concat(arg, " saving throw ").concat(signed(sv)),
-        lines: [["".concat(arg, " modifier"), modStr(sc(arg))]].concat(_toConsumableArray(pb ? [['Proficiency', signed(pb)]] : []), _toConsumableArray(why('saves').map(function (_ref161) {
-          var _ref162 = _slicedToArray(_ref161, 2),
-            n = _ref162[0],
-            v = _ref162[1];
+        lines: [["".concat(arg, " modifier"), modStr(sc(arg))]].concat(_toConsumableArray(pb ? [['Proficiency', signed(pb)]] : []), _toConsumableArray(why('saves').map(function (_ref173) {
+          var _ref174 = _slicedToArray(_ref173, 2),
+            n = _ref174[0],
+            v = _ref174[1];
           return [n, signed(v)];
         })), _toConsumableArray(test('save', {
           ability: arg
@@ -13342,10 +13673,10 @@ function App() {
     };
     if (kind === 'hp') return {
       title: "Hit Points ".concat(c.currentHP, " of ").concat(totalHP(c)),
-      lines: [['Hit Point maximum', c.maxHP]].concat(_toConsumableArray(why('hp').map(function (_ref163) {
-        var _ref164 = _slicedToArray(_ref163, 2),
-          n = _ref164[0],
-          v = _ref164[1];
+      lines: [['Hit Point maximum', c.maxHP]].concat(_toConsumableArray(why('hp').map(function (_ref175) {
+        var _ref176 = _slicedToArray(_ref175, 2),
+          n = _ref176[0],
+          v = _ref176[1];
         return [n, signed(v)];
       })), _toConsumableArray(live('hp')), _toConsumableArray(+c.tempHP ? [['Temporary Hit Points', c.tempHP]] : [])),
       text: glossRaw('Hit Points') + (+c.tempHP ? '\n\n' + glossRaw('Temporary Hit Points') : '')
@@ -13393,10 +13724,10 @@ function App() {
           name: arg
         },
         _ii = itemInfo(it.name, it.d),
-        ip = Object.entries(sh.pools || {}).find(function (_ref165) {
-          var _ref166 = _slicedToArray(_ref165, 2),
-            n = _ref166[0],
-            q = _ref166[1];
+        ip = Object.entries(sh.pools || {}).find(function (_ref177) {
+          var _ref178 = _slicedToArray(_ref177, 2),
+            n = _ref178[0],
+            q = _ref178[1];
           return q.item === it.name || n === it.name;
         }) || null;
       return {
@@ -13473,10 +13804,10 @@ function App() {
         var d = defensesOf(c);
         return {
           title: c.name,
-          lines: d.length ? d.map(function (_ref167) {
-            var _ref168 = _slicedToArray(_ref167, 2),
-              k = _ref168[0],
-              v = _ref168[1];
+          lines: d.length ? d.map(function (_ref179) {
+            var _ref180 = _slicedToArray(_ref179, 2),
+              k = _ref180[0],
+              v = _ref180[1];
             return [{
               res: 'Resistance',
               imm: 'Immunity',
@@ -13503,10 +13834,10 @@ function App() {
           return ['Condition', k];
         })), _toConsumableArray(effs(c).map(function (e) {
           return ['Effect', "".concat(e.name).concat(+e.left > 0 ? " (".concat(timeText(e.left), " left)") : '')];
-        }))) : []), _toConsumableArray(vis ? defensesOf(c).map(function (_ref169) {
-          var _ref170 = _slicedToArray(_ref169, 2),
-            k = _ref170[0],
-            v = _ref170[1];
+        }))) : []), _toConsumableArray(vis ? defensesOf(c).map(function (_ref181) {
+          var _ref182 = _slicedToArray(_ref181, 2),
+            k = _ref182[0],
+            v = _ref182[1];
           return [{
             res: 'Resistance',
             imm: 'Immunity',
@@ -13532,10 +13863,10 @@ function App() {
         _pz = c.passives || {},
         _n2 = String(f.n || '').replace(/^Feat: /, '');
       var PASSIVE_LINES = [['Alert', _pz.initiativeSwap, [['Initiative', "+".concat(c.pb || 2, " Proficiency Bonus (in the Initiative breakdown)")], ['Initiative Swap', 'Offered in round 1 of a fight']]], ['Defense', true, [['Armor Class', '+1 while wearing armor (in the Armor Class breakdown)']]], ['Archery', _pz.archery, [['Ranged weapon attacks', "".concat(signed(+_pz.archery || 2), " (already in To Hit)")]]], ['Great Weapon Fighting', _pz.gwf, [['Damage', 'A 1 or 2 on a damage die counts as 3 with a Melee weapon held in two hands']]], ['Two-Weapon Fighting', true, [['Light extra attack', 'Adds your ability modifier to its damage']]], ['Savage Attacker', _pz.savage, [['Weapon damage', 'Once per turn on a hit, rolled twice and the higher is used']]], ['Grappler', _pz.grappler, [['Attack rolls', 'Advantage against a creature you are grappling'], ['Punch and Grab', 'Once per turn, an Unarmed Strike hit also makes the target save against your Grapple']]], ['Boon of Combat Prowess', _pz.prowess, [['Peerless Aim', c.prowessUsed ? 'Used, back at the start of your next turn' : 'Ready: a miss can become a hit']]], ['Boon of Dimensional Travel', _pz.blinkSteps, [['Blink Steps', "Teleport up to ".concat(_pz.blinkSteps, " feet after the Attack or Magic action")]]], ['Boon of Fate', _pz.improveFate, [['Improve Fate', c.fateUsed ? 'Used, back on Initiative or a rest' : 'Ready (button in the Epic Boon box)']]], ['Boon of Irresistible Offense', _pz.irresistible, [['Overcome Defenses', 'Your Bludgeoning, Piercing and Slashing damage ignores Resistance'], ['Overwhelming Strike', "+".concat(_pz.irresistible, " damage on a 20")]]], ['Boon of Spell Recall', _pz.freeCasting, [['Free Casting', "A d4 when you cast with a Level 1 to ".concat(_pz.freeCasting, " slot; on its level the slot is not spent")]]], ['Boon of Truesight', true, [['Senses', 'Truesight 60 ft.']]]];
-      var hit = PASSIVE_LINES.find(function (_ref171) {
-        var _ref172 = _slicedToArray(_ref171, 2),
-          k = _ref172[0],
-          on = _ref172[1];
+      var hit = PASSIVE_LINES.find(function (_ref183) {
+        var _ref184 = _slicedToArray(_ref183, 2),
+          k = _ref184[0],
+          on = _ref184[1];
         return on && _n2.startsWith(k);
       });
       return {
@@ -14370,19 +14701,19 @@ function App() {
       } catch (e) {}
     }
   };
-  var mapA = map ? function (_ref173) {
-      var alt = _ref173.alt,
-        rest = _objectWithoutProperties(_ref173, _excluded8);
+  var mapA = map ? function (_ref185) {
+      var alt = _ref185.alt,
+        rest = _objectWithoutProperties(_ref185, _excluded8);
       return rest;
     }(map) : null,
     mapB = map && map.alt ? map.alt : null;
   var backToA = function backToA(keepPos) {
     return setCombatants(function (prev) {
       return prev.map(function (x) {
-        return x.mapSlot !== 'b' ? x : function (_ref174) {
-          var mapSlot = _ref174.mapSlot,
-            pos = _ref174.pos,
-            rest = _objectWithoutProperties(_ref174, _excluded9);
+        return x.mapSlot !== 'b' ? x : function (_ref186) {
+          var mapSlot = _ref186.mapSlot,
+            pos = _ref186.pos,
+            rest = _objectWithoutProperties(_ref186, _excluded9);
           return keepPos && pos ? _objectSpread(_objectSpread({}, rest), {}, {
             pos: pos
           }) : rest;
@@ -14394,9 +14725,9 @@ function App() {
     if (slot === 'b') {
       if (!map) return;
       if (m) putMap(_objectSpread(_objectSpread({}, map), {}, {
-        alt: function (_ref175) {
-          var alt = _ref175.alt,
-            rest = _objectWithoutProperties(_ref175, _excluded0);
+        alt: function (_ref187) {
+          var alt = _ref187.alt,
+            rest = _objectWithoutProperties(_ref187, _excluded0);
           return rest;
         }(m)
       }));else {
@@ -14407,9 +14738,9 @@ function App() {
       return;
     }
     if (m) {
-      putMap(_objectSpread(_objectSpread({}, function (_ref176) {
-        var alt = _ref176.alt,
-          rest = _objectWithoutProperties(_ref176, _excluded1);
+      putMap(_objectSpread(_objectSpread({}, function (_ref188) {
+        var alt = _ref188.alt,
+          rest = _objectWithoutProperties(_ref188, _excluded1);
         return rest;
       }(m)), mapB ? {
         alt: mapB
@@ -14429,11 +14760,11 @@ function App() {
   var sendToMap = function sendToMap(ids, slot) {
     return setCombatants(function (prev) {
       return prev.map(function (x) {
-        return !ids.includes(x.id) ? x : function (_ref177) {
-          var pos = _ref177.pos,
-            mapSlot = _ref177.mapSlot,
-            follow = _ref177.follow,
-            rest = _objectWithoutProperties(_ref177, _excluded10);
+        return !ids.includes(x.id) ? x : function (_ref189) {
+          var pos = _ref189.pos,
+            mapSlot = _ref189.mapSlot,
+            follow = _ref189.follow,
+            rest = _objectWithoutProperties(_ref189, _excluded10);
           return slot === 'b' ? _objectSpread(_objectSpread(_objectSpread({}, rest), follow && ids.includes(follow) ? {
             follow: follow
           } : {}), {}, {
@@ -14541,12 +14872,12 @@ function App() {
       var c0 = Gm.cellAt.apply(Gm, _toConsumableArray(recent || mid));
       spots = c0 ? [Gm.center(c0.x, c0.y)] : [mid];
     } else {
-      var _c4 = Gm.cellAt.apply(Gm, _toConsumableArray(mid));
+      var _c5 = Gm.cellAt.apply(Gm, _toConsumableArray(mid));
       spots = [mid];
-      if (_c4) spots = Gm.neighbors(_c4.x, _c4.y).slice(0, L.count || 4).map(function (_ref178) {
-        var _ref179 = _slicedToArray(_ref178, 2),
-          x = _ref179[0],
-          y = _ref179[1];
+      if (_c5) spots = Gm.neighbors(_c5.x, _c5.y).slice(0, L.count || 4).map(function (_ref190) {
+        var _ref191 = _slicedToArray(_ref190, 2),
+          x = _ref191[0],
+          y = _ref191[1];
         return Gm.center(x, y);
       });
       while (spots.length < (L.count || 1)) spots.push(mid);
@@ -14649,11 +14980,321 @@ function App() {
     return gone;
   };
   // The DM's table keeps the map tidy: a spell's light or darkness leaves the map when the spell ends (its time ran out, Concentration ended, it was dispelled).
-  var staleLights = useRef({});
-  var _useState515 = useState(0),
+  // ---- Spell areas that stay on the map (from the spell's own "zone" data): Difficult Terrain, Heavily Obscured, and what happens to a creature in them ----
+  var ZONE_HUES = {
+    Fire: 20,
+    Cold: 195,
+    Acid: 95,
+    Poison: 110,
+    Necrotic: 280,
+    Radiant: 50,
+    Lightning: 220,
+    Thunder: 230,
+    Force: 300,
+    Psychic: 320,
+    Piercing: 30,
+    Bludgeoning: 35,
+    Slashing: 0
+  };
+  var castZone = function castZone(action, caster) {
+    var z0 = action.zone || MAP_ZONE_EXTRA[String(action.name || '').replace(/ \(Level \d slot\)$/, '')],
+      ar = action.area;
+    if (!z0 || !ar || !ZONE_SHAPES.includes(ar.shape)) return;
+    if (LIGHT_SPELLS[String(action.name || '').replace(/ \(Level \d slot\)$/, '')] && !z0.difficult && !z0.enter && !z0.start && !z0.end) return; // Darkness, Daylight: the light rules already put it on the map
+    var slot = caster.mapSlot === 'b' && mapB ? 'b' : 'a',
+      mp = slot === 'b' ? mapB : mapA;
+    if (!mp || !caster.pos) return;
+    var Gm = mapGeo(mp),
+      mid = _callSpread(Gm.toPx, Gm, _toConsumableArray(tokenMid(Gm, caster))),
+      pt = aimPointRef.current && Date.now() - aimPointRef.current.at < 120000 ? aimPointRef.current.pt : null;
+    var nm = String(action.name || '').replace(/ \(Level \d slot\)$/, ''),
+      sid = 'sz' + newId().slice(0, 12),
+      dmgType = ((action.dmgList || [])[0] || [])[1] || action.dmgType || '';
+    var z = cleanZone({
+      sid: sid,
+      spell: nm,
+      shape: ar.shape,
+      size: (+ar.size || 5) + (+action.areaUp || 0),
+      width: +ar.width || 0,
+      at: ar.shape === 'emanation' ? null : pt || mid,
+      from: ['cone', 'line', 'wall'].includes(ar.shape) ? mid : null,
+      follow: ar.shape === 'emanation' ? caster.id : '',
+      caster: caster.id,
+      hidden: !!z0.hidden,
+      block: !!z0.block,
+      difficult: z0.difficult,
+      obscured: z0.obscured,
+      enter: z0.enter,
+      start: z0.start,
+      end: z0.end,
+      once: z0.once,
+      hue: ZONE_HUES[dmgType] != null ? ZONE_HUES[dmgType] : z0.obscured ? 210 : 280,
+      note: action.mapNote || ''
+    });
+    if (!z) return;
+    putSlotMap(slot, _objectSpread(_objectSpread({}, mp), {}, {
+      zones: [].concat(_toConsumableArray((mp.zones || []).filter(function (x) {
+        return !(x.caster === caster.id && x.spell === nm);
+      })), [z])
+    }));
+    var conc = !!action.conc,
+      left = conc ? 0 : Math.max(0, +action.dur || +action.concSecs || 0);
+    setCombatants(function (prev) {
+      return prev.map(function (c) {
+        return c.id !== caster.id ? c : _objectSpread(_objectSpread({}, c), {}, {
+          spellLights: [].concat(_toConsumableArray((c.spellLights || []).filter(function (l) {
+            return !(l.zone && l.spell === nm);
+          })), [_objectSpread(_objectSpread({
+            id: sid,
+            spell: nm,
+            conc: conc,
+            zone: true,
+            placed: slot
+          }, left ? {
+            left: left
+          } : {}), {}, {
+            lvl: +action.slot || 0
+          })])
+        });
+      });
+    });
+    setLog(function (prev) {
+      return [].concat(_toConsumableArray(prev), [stamp({
+        type: 'roll',
+        forId: caster.id,
+        html: "<strong>".concat(esc(caster.name), "</strong> \xB7 ").concat(esc(nm), "<div class=\"log-detail\">Its area is on the map").concat(z.difficult ? ' (Difficult Terrain)' : '').concat(z.obscured ? " (".concat(z.obscured, " obscured)") : '').concat(z.enter || z.start || z.end ? '; the map says when a creature is caught in it' : '', ".</div>")
+      })]);
+    });
+  };
+  // Teleporting: choose the landing square on the map (Misty Step, Thunder Step, Dimension Door...)
+  var _useState515 = useState(null),
     _useState516 = _slicedToArray(_useState515, 2),
-    lightTick = _useState516[0],
-    setLightTick = _useState516[1];
+    land = _useState516[0],
+    setLand = _useState516[1];
+  var castMove = function castMove(action, caster) {
+    var mv = action.mv;
+    if (!mv || mv.kind !== 'teleport' || !(+mv.feet > 0) || !/self/.test(mv.who || 'self') || !caster.pos) return;
+    var slot = caster.mapSlot === 'b' && mapB ? 'b' : 'a';
+    if (!(slot === 'b' ? mapB : mapA)) return;
+    setLand({
+      casterId: caster.id,
+      feet: Math.min(+mv.feet, 2000),
+      name: String(action.name || '').replace(/ \(Level \d slot\)$/, ''),
+      others: +mv.others || 0
+    });
+    setMapOpen(true);
+  };
+  var doLand = function doLand(c, cell) {
+    var L = land;
+    setLand(null);
+    setCombatants(function (prev) {
+      return prev.map(function (x) {
+        return x.id !== c.id ? x : _objectSpread(_objectSpread({}, x), {}, {
+          pos: {
+            x: cell.x,
+            y: cell.y
+          },
+          movedAt: Date.now(),
+          movedRound: round
+        });
+      });
+    });
+    setLog(function (prev) {
+      return [].concat(_toConsumableArray(prev), [stamp({
+        type: 'roll',
+        forId: c.id,
+        html: "<strong>".concat(esc(c.name), "</strong> teleports (").concat(esc(L ? L.name : ''), ")").concat(L && L.others ? "<div class=\"log-detail\">It can bring ".concat(L.others === 1 ? 'one willing creature' : L.others + ' willing creatures', " along: move ").concat(L.others === 1 ? 'it' : 'them', " next to ").concat(esc(c.name), ".</div>") : '')
+      })]);
+    });
+  };
+  // A creature shoved by a spell slides straight away from (or toward) the caster, stopping at walls, other creatures and the map's edge
+  var shoveOnMap = function shoveOnMap(tgt, actor, feet, pull) {
+    var t = combatants.find(function (c) {
+        return c.id === tgt.id;
+      }),
+      a = combatants.find(function (c) {
+        return c.id === actor.id;
+      });
+    if (!t || !a || t.id === a.id || !t.pos || !a.pos || t.mapSlot === 'b' !== (a.mapSlot === 'b')) return;
+    var mp = t.mapSlot === 'b' ? mapB : mapA;
+    if (!mp) return;
+    var Gm = mapGeo(mp),
+      _Gm$toPx = _callSpread(Gm.toPx, Gm, _toConsumableArray(tokenMid(Gm, a))),
+      _Gm$toPx2 = _slicedToArray(_Gm$toPx, 2),
+      ax = _Gm$toPx2[0],
+      ay = _Gm$toPx2[1],
+      walls = (mp.walls || []).filter(function (w) {
+        return w[4] !== 2;
+      });
+    var _Gm$toPx3 = _callSpread(Gm.toPx, Gm, _toConsumableArray(tokenMid(Gm, t))),
+      _Gm$toPx4 = _slicedToArray(_Gm$toPx3, 2),
+      tx = _Gm$toPx4[0],
+      ty = _Gm$toPx4[1];
+    var dx = tx - ax,
+      dy = ty - ay,
+      len = Math.hypot(dx, dy) || 1,
+      ux = (pull ? -dx : dx) / len,
+      uy = (pull ? -dy : dy) / len;
+    var cur = _objectSpread({}, t.pos),
+      steps = Math.floor(feet / MAP_FT);
+    var _loop1 = function _loop1(i) {
+        var nx = tx + ux * Gm.s * i,
+          ny = ty + uy * Gm.s * i,
+          c2 = Gm.cellAt(nx, ny);
+        if (!c2) return 0; // break
+        if (walls.some(function (w) {
+          return segCross(tx + ux * Gm.s * (i - 1), ty + uy * Gm.s * (i - 1), nx, ny, w[0], w[1], w[2], w[3]);
+        })) return 0; // break
+        if (combatants.some(function (o) {
+          return o.id !== t.id && o.pos && o.currentHP > 0 && o.mapSlot === 'b' === (t.mapSlot === 'b') && cellsOf(Gm, o).some(function (_ref192) {
+            var _ref193 = _slicedToArray(_ref192, 2),
+              x = _ref193[0],
+              y = _ref193[1];
+            return x === c2.x && y === c2.y;
+          });
+        })) return 0; // break
+        if (pull && Gm.dist(c2, a.pos) < 1) return 0; // break
+        cur = {
+          x: c2.x,
+          y: c2.y
+        };
+      },
+      _ret3;
+    for (var i = 1; i <= steps; i++) {
+      _ret3 = _loop1(i);
+      if (_ret3 === 0) break;
+    }
+    if (cur.x === t.pos.x && cur.y === t.pos.y) return;
+    setCombatants(function (prev) {
+      return prev.map(function (x) {
+        return x.id !== t.id ? x : _objectSpread(_objectSpread({}, x), {}, {
+          pos: cur,
+          movedAt: Date.now(),
+          movedRound: round
+        });
+      });
+    });
+  };
+  // The DM's table watches the zones: who enters one, starts a turn in one, or ends a turn in one
+  var _useState517 = useState([]),
+    _useState518 = _slicedToArray(_useState517, 2),
+    zoneHits = _useState518[0],
+    setZoneHits = _useState518[1];
+  var zoneIn = function zoneIn(c) {
+    var mp = c.mapSlot === 'b' ? mapB : mapA;
+    if (!mp || !c.pos || !(mp.zones || []).length) return [];
+    var Gm = mapGeo(mp),
+      mine = cellsOf(Gm, c).map(function (_ref194) {
+        var _ref195 = _slicedToArray(_ref194, 2),
+          x = _ref195[0],
+          y = _ref195[1];
+        return cellKey(x, y);
+      });
+    return (mp.zones || []).filter(function (z) {
+      return z.follow !== c.id && zoneCells(Gm, z, combatants).some(function (_ref196) {
+        var _ref197 = _slicedToArray(_ref196, 2),
+          x = _ref197[0],
+          y = _ref197[1];
+        return mine.includes(cellKey(x, y));
+      });
+    });
+  };
+  var zoneHit = function zoneHit(z, c, when) {
+    var caster = combatants.find(function (x) {
+        return x.id === z.caster;
+      }),
+      run = caster && (caster.running || []).find(function (r) {
+        return r.name === z.spell;
+      });
+    var text = "".concat(c.name, " ").concat(when === 'enter' ? 'enters' : when === 'start' ? 'starts its turn in' : 'ends its turn in', " ").concat(z.spell).concat(caster ? " (".concat(caster.name, ")") : '', ".");
+    setZoneHits(function (prev) {
+      return [].concat(_toConsumableArray(prev.filter(function (h) {
+        return !(h.sid === z.sid && h.target === c.id && h.when === when);
+      })), [{
+        id: newId(),
+        sid: z.sid,
+        target: c.id,
+        caster: z.caster,
+        runId: run ? run.id : '',
+        canRoll: !!run,
+        when: when,
+        text: text
+      }]).slice(-8);
+    });
+    setLog(function (prev) {
+      return [].concat(_toConsumableArray(prev), [stamp({
+        type: 'roll',
+        forId: c.id,
+        html: "<strong>".concat(esc(text), "</strong>").concat(z.note ? "<div class=\"log-detail\">".concat(esc(z.note), "</div>") : '')
+      })]);
+    });
+  };
+  var zonePrev = useRef({});
+  useEffect(function () {
+    if (!isDM) return;
+    var now = {};
+    combatants.forEach(function (c) {
+      if (c.currentHP <= 0) return;
+      var inZ = zoneIn(c);
+      now[c.id] = inZ.map(function (z) {
+        return z.sid;
+      });
+      var before = zonePrev.current[c.id];
+      if (before) inZ.filter(function (z) {
+        return z.enter && !before.includes(z.sid) && (z.follow ? (combatants.find(function (x) {
+          return x.id === c.id;
+        }) || {}).movedAt : true);
+      }).forEach(function (z) {
+        return zoneHit(z, c, 'enter');
+      });
+    });
+    zonePrev.current = now;
+  }, [combatants.map(function (c) {
+    return "".concat(c.id, ":").concat(c.pos ? c.pos.x + ',' + c.pos.y : '', ":").concat(c.mapSlot || '');
+  }).join('|'), JSON.stringify((mapA || {}).zones || []), JSON.stringify((mapB || {}).zones || [])]);
+  var turnPrev = useRef('');
+  useEffect(function () {
+    if (!isDM || !combatStarted) {
+      turnPrev.current = activeId;
+      return;
+    }
+    var was = combatants.find(function (c) {
+        return c.id === turnPrev.current;
+      }),
+      is = combatants.find(function (c) {
+        return c.id === activeId;
+      });
+    if (was && was.id !== activeId) zoneIn(was).filter(function (z) {
+      return z.end;
+    }).forEach(function (z) {
+      return zoneHit(z, was, 'end');
+    });
+    if (is && is.id !== turnPrev.current) zoneIn(is).filter(function (z) {
+      return z.start;
+    }).forEach(function (z) {
+      return zoneHit(z, is, 'start');
+    });
+    turnPrev.current = activeId;
+  }, [activeId]);
+  var onZoneHit = function onZoneHit(h, roll) {
+    setZoneHits(function (prev) {
+      return prev.filter(function (x) {
+        return x.id !== h.id;
+      });
+    });
+    if (!roll || !h.runId) return;
+    setViewId(h.caster);
+    setSelectedAction('run-' + h.runId);
+    setTimeout(function () {
+      setTargetIds([h.target]);
+      setTargeting(false);
+    }, 60);
+  }; // the target goes in once the action is open
+  var staleLights = useRef({});
+  var _useState519 = useState(0),
+    _useState520 = _slicedToArray(_useState519, 2),
+    lightTick = _useState520[0],
+    setLightTick = _useState520[1];
   useEffect(function () {
     if (!isDM) return;
     var live = new Set(combatants.flatMap(function (c) {
@@ -14689,9 +15330,15 @@ function App() {
       var drop = (mp.lights || []).filter(function (l) {
         return l[6] && !live.has(l[6]) && gone(l[6]);
       });
-      if (drop.length) putSlotMap(slot, _objectSpread(_objectSpread({}, mp), {}, {
-        lights: mp.lights.filter(function (l) {
+      var dropZ = (mp.zones || []).filter(function (z) {
+        return z.sid && !live.has(z.sid) && gone(z.sid);
+      });
+      if (drop.length || dropZ.length) putSlotMap(slot, _objectSpread(_objectSpread({}, mp), {}, {
+        lights: (mp.lights || []).filter(function (l) {
           return !drop.includes(l);
+        }),
+        zones: (mp.zones || []).filter(function (z) {
+          return !dropZ.includes(z);
         })
       }));
     });
@@ -14738,9 +15385,9 @@ function App() {
       return prev.map(function (x) {
         return x.id !== c.id ? x : leaderId ? _objectSpread(_objectSpread({}, x), {}, {
           follow: leaderId
-        }) : function (_ref180) {
-          var follow = _ref180.follow,
-            rest = _objectWithoutProperties(_ref180, _excluded11);
+        }) : function (_ref198) {
+          var follow = _ref198.follow,
+            rest = _objectWithoutProperties(_ref198, _excluded11);
           return rest;
         }(x);
       });
@@ -14792,9 +15439,9 @@ function App() {
     if (!to) {
       setCombatants(function (prev) {
         return prev.map(function (x) {
-          return x.id !== c.id ? x : function (_ref181) {
-            var pos = _ref181.pos,
-              rest = _objectWithoutProperties(_ref181, _excluded12);
+          return x.id !== c.id ? x : function (_ref199) {
+            var pos = _ref199.pos,
+              rest = _objectWithoutProperties(_ref199, _excluded12);
             return rest;
           }(x);
         });
@@ -14807,7 +15454,9 @@ function App() {
           pos: {
             x: to.x,
             y: to.y
-          }
+          },
+          movedAt: Date.now(),
+          movedRound: round
         }, +ft > 0 ? {
           turn: _objectSpread(_objectSpread({}, x.turn || {}), {}, {
             moved: (+(x.turn || {}).moved || 0) + +ft
@@ -14987,10 +15636,10 @@ function App() {
   };
   var rollDamageOnce = function rollDamageOnce(action, crit, lowAs3) {
     var list = action.dmgList && action.dmgList.length ? action.dmgList : [[action.dmg, action.dmgType]];
-    return list.map(function (_ref182) {
-      var _ref183 = _slicedToArray(_ref182, 2),
-        expr = _ref183[0],
-        type = _ref183[1];
+    return list.map(function (_ref200) {
+      var _ref201 = _slicedToArray(_ref200, 2),
+        expr = _ref201[0],
+        type = _ref201[1];
       var e = String(expr || '0');
       if (crit) e = e.replace(/(\d+)d(\d+)/g, function (_, c, s) {
         return "".concat(c * 2, "d").concat(s);
@@ -15455,10 +16104,10 @@ function App() {
           });
         });
       });
-      notes.push(Object.entries(outcome.setScores).map(function (_ref184) {
-        var _ref185 = _slicedToArray(_ref184, 2),
-          k = _ref185[0],
-          v = _ref185[1];
+      notes.push(Object.entries(outcome.setScores).map(function (_ref202) {
+        var _ref203 = _slicedToArray(_ref202, 2),
+          k = _ref203[0],
+          v = _ref203[1];
         return "".concat(k, " becomes ").concat(v);
       }).join(', '));
     }
@@ -15567,6 +16216,14 @@ function App() {
     if (parts.length && evade) dmgHtml = passed ? '<div class="log-detail">Evasion: no damage</div>' : dealDamage(tgt, parts, true).html + '<div class="log-detail">Evasion: half damage</div>';else if (parts.length && passed && action.fullOnSave) dmgHtml = dealDamage(tgt, parts, false).html; // the damage came with the hit; the save only decides the rest
     else if (parts.length && (!passed || action.halfOnSave)) dmgHtml = dealDamage(tgt, parts, passed).html;
     var condHtml = applyOutcome(tgt, passed ? action.onSuccess : action.onFail, action, actor);
+    {
+      var from = actor || combatants.find(function (c) {
+        return c.name === actorNameRaw;
+      }) || combatants.find(function (c) {
+        return c.id === activeId;
+      }); // Thunderwave, Gust of Wind...
+      if (!passed && from && action.mv && ['push', 'pull'].includes(action.mv.kind) && +action.mv.feet > 0) shoveOnMap(tgt, from, +action.mv.feet, action.mv.kind === 'pull');
+    }
     var extras = [t.bonusText, inspired && inspired.text].filter(Boolean).join(', ');
     return {
       roll: roll,
@@ -15632,16 +16289,16 @@ function App() {
       deferRef.current = null;
     }
     var after = combatants;
-    ops.forEach(function (_ref186) {
-      var _ref187 = _slicedToArray(_ref186, 2),
-        k = _ref187[0],
-        u = _ref187[1];
+    ops.forEach(function (_ref204) {
+      var _ref205 = _slicedToArray(_ref204, 2),
+        k = _ref205[0],
+        u = _ref205[1];
       if (k === 'c') after = typeof u === 'function' ? u(after) : u;
     });
-    ops.forEach(function (_ref188) {
-      var _ref189 = _slicedToArray(_ref188, 2),
-        k = _ref189[0],
-        u = _ref189[1];
+    ops.forEach(function (_ref206) {
+      var _ref207 = _slicedToArray(_ref206, 2),
+        k = _ref207[0],
+        u = _ref207[1];
       return k === 'c' ? setCombatantsRaw(u) : k === 'p' ? setPromptsRaw(u) : setLogRaw(u);
     });
     return {
@@ -16081,7 +16738,7 @@ function App() {
   };
   var rollMass = /*#__PURE__*/function () {
     var _rollMass = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee3() {
-      var run, _iterator2, _step2, _loop1, _t2;
+      var run, _iterator2, _step2, _loop10, _t2;
       return _regenerator().w(function (_context4) {
         while (1) switch (_context4.p = _context4.n) {
           case 0:
@@ -16095,7 +16752,7 @@ function App() {
             setMassRun(null);
             _iterator2 = _createForOfIteratorHelper(run.ids);
             _context4.p = 2;
-            _loop1 = /*#__PURE__*/_regenerator().m(function _loop1() {
+            _loop10 = /*#__PURE__*/_regenerator().m(function _loop10() {
               var id, t, _iterator3, _step3, a, _t;
               return _regenerator().w(function (_context3) {
                 while (1) switch (_context3.p = _context3.n) {
@@ -16156,7 +16813,7 @@ function App() {
                   case 8:
                     return _context3.a(2);
                 }
-              }, _loop1, null, [[2, 6, 7, 8]]);
+              }, _loop10, null, [[2, 6, 7, 8]]);
             });
             _iterator2.s();
           case 3:
@@ -16164,7 +16821,7 @@ function App() {
               _context4.n = 6;
               break;
             }
-            return _context4.d(_regeneratorValues(_loop1()), 4);
+            return _context4.d(_regeneratorValues(_loop10()), 4);
           case 4:
             if (!_context4.v) {
               _context4.n = 5;
@@ -16690,9 +17347,9 @@ function App() {
     if (!caster || !caster.conc) return;
     setCombatants(function (prev) {
       return reorder(prev.map(function (c) {
-        var out = c.id === casterId ? function (_ref190) {
-          var conc = _ref190.conc,
-            rest = _objectWithoutProperties(_ref190, _excluded16);
+        var out = c.id === casterId ? function (_ref208) {
+          var conc = _ref208.conc,
+            rest = _objectWithoutProperties(_ref208, _excluded16);
           return _objectSpread(_objectSpread(_objectSpread({}, rest), rest.blocks ? {
             blocks: rest.blocks.filter(function (b) {
               return b.conc !== caster.conc.name;
@@ -17568,7 +18225,11 @@ function App() {
           });
         });
       }
-      if (action.spell && !re) castLight(action, active);
+      if (action.spell && !re) {
+        castLight(action, active);
+        castZone(action, active);
+        castMove(action, active);
+      }
       {
         var nm1 = String(action.name || '').replace(/ \(Level \d slot\)$/, ''); // a spell that ends when cast again (Mage Hand, Light, Minor Illusion...): the earlier one goes
         if (action.spell && !re && recastEnds(nm1) && (combatants.some(function (c) {
@@ -17685,9 +18346,9 @@ function App() {
                     });
                     ['onHit', 'onFail', 'onSuccess', 'onUse'].forEach(function (k) {
                       if (o[k] && o[k].effs) o[k] = _objectSpread(_objectSpread({}, o[k]), {}, {
-                        effs: o[k].effs.map(function (_ref191) {
-                          var conc = _ref191.conc,
-                            e = _objectWithoutProperties(_ref191, _excluded22);
+                        effs: o[k].effs.map(function (_ref209) {
+                          var conc = _ref209.conc,
+                            e = _objectWithoutProperties(_ref209, _excluded22);
                           return e;
                         })
                       });
@@ -17900,11 +18561,11 @@ function App() {
           return [t, i, av];
         });
       });
-      runs.forEach(function (_ref192) {
-        var _ref193 = _slicedToArray(_ref192, 3),
-          target = _ref193[0],
-          ti = _ref193[1],
-          actionV = _ref193[2];
+      runs.forEach(function (_ref210) {
+        var _ref211 = _slicedToArray(_ref210, 3),
+          target = _ref211[0],
+          ti = _ref211[1],
+          actionV = _ref211[2];
         var action = actionV;
         var firstEntry = entries.length;
         var targetName = esc((target === null || target === void 0 ? void 0 : target.name) || '???');
@@ -18582,7 +19243,7 @@ function App() {
               targetId: target.id,
               actorId: active.id,
               actorName: active.name,
-              action: _objectSpread(_objectSpread({
+              action: _objectSpread(_objectSpread(_objectSpread({
                 name: _name,
                 dc: _dc,
                 saveAbility: saveAbility,
@@ -18592,7 +19253,10 @@ function App() {
                 halfOnSave: halfOnSave,
                 onFail: onFail,
                 onSuccess: onSuccess,
-                desc: desc,
+                desc: desc
+              }, action.mv ? {
+                mv: action.mv
+              } : {}), {}, {
                 conc: !!action.conc
               }, sculpt.includes(target.id) ? {
                 sculpted: true
@@ -18873,16 +19537,16 @@ function App() {
       if (step) {
         // applied at once; the DM can reverse it from the Combat Log for a round
         var after = combatants;
-        stepHold.forEach(function (_ref194) {
-          var _ref195 = _slicedToArray(_ref194, 2),
-            k = _ref195[0],
-            u = _ref195[1];
+        stepHold.forEach(function (_ref212) {
+          var _ref213 = _slicedToArray(_ref212, 2),
+            k = _ref213[0],
+            u = _ref213[1];
           if (k === 'c') after = typeof u === 'function' ? u(after) : u;
         });
-        stepHold.forEach(function (_ref196) {
-          var _ref197 = _slicedToArray(_ref196, 2),
-            k = _ref197[0],
-            u = _ref197[1];
+        stepHold.forEach(function (_ref214) {
+          var _ref215 = _slicedToArray(_ref214, 2),
+            k = _ref215[0],
+            u = _ref215[1];
           return k === 'c' ? setCombatantsRaw(u) : k === 'p' ? setPromptsRaw(u) : setLogRaw(u);
         });
         offerReactions('damage', deltaOf(combatants, after).filter(function (d) {
@@ -19118,9 +19782,9 @@ function App() {
         return e.dormant && (!ids || ids.includes(giverOf(e)));
       }) ? _objectSpread(_objectSpread({}, c), {}, {
         effects: c.effects.map(function (e) {
-          return e.dormant && (!ids || ids.includes(giverOf(e))) ? function (_ref198) {
-            var dormant = _ref198.dormant,
-              rest = _objectWithoutProperties(_ref198, _excluded27);
+          return e.dormant && (!ids || ids.includes(giverOf(e))) ? function (_ref216) {
+            var dormant = _ref216.dormant,
+              rest = _objectWithoutProperties(_ref216, _excluded27);
             return rest;
           }(e) : e;
         })
@@ -19807,10 +20471,10 @@ function App() {
     }
     var scores = {},
       saves = {};
-    ABILITY_KEYS.forEach(function (_ref199, i) {
-      var _ref200 = _slicedToArray(_ref199, 2),
-        k = _ref200[0],
-        full = _ref200[1];
+    ABILITY_KEYS.forEach(function (_ref217, i) {
+      var _ref218 = _slicedToArray(_ref217, 2),
+        k = _ref218[0],
+        full = _ref218[1];
       scores[full] = m.s[i];
       saves[full] = m.sv && m.sv[full] != null ? m.sv[full] : mod(m.s[i]);
     });
@@ -19927,14 +20591,14 @@ function App() {
     var lines = [];
     var left = _objectSpread({}, c.poolUsed || {});
     if (c.manualCharges) {
-      var due = Object.entries((c.sheet || {}).pools || {}).filter(function (_ref201) {
-        var _ref202 = _slicedToArray(_ref201, 2),
-          k = _ref202[0],
-          q = _ref202[1];
+      var due = Object.entries((c.sheet || {}).pools || {}).filter(function (_ref219) {
+        var _ref220 = _slicedToArray(_ref219, 2),
+          k = _ref220[0],
+          q = _ref220[1];
         return q.recharge === 'dawn' && left[k] > 0;
-      }).map(function (_ref203) {
-        var _ref204 = _slicedToArray(_ref203, 1),
-          k = _ref204[0];
+      }).map(function (_ref221) {
+        var _ref222 = _slicedToArray(_ref221, 1),
+          k = _ref222[0];
         return k;
       });
       if (due.length) {
@@ -19946,10 +20610,10 @@ function App() {
         lines: lines
       };
     }
-    Object.entries((c.sheet || {}).pools || {}).forEach(function (_ref205) {
-      var _ref206 = _slicedToArray(_ref205, 2),
-        k = _ref206[0],
-        q = _ref206[1];
+    Object.entries((c.sheet || {}).pools || {}).forEach(function (_ref223) {
+      var _ref224 = _slicedToArray(_ref223, 2),
+        k = _ref224[0],
+        q = _ref224[1];
       if (q.recharge !== 'dawn' || !(left[k] > 0)) return;
       if (q.regain) {
         var r = parseDamage(q.regain);
@@ -20046,10 +20710,10 @@ function App() {
       rolled = regainLines.current.slice();
     if (after.currentHP !== c.currentHP) lines.push("Hit Points: ".concat(c.currentHP, " to ").concat(after.currentHP));
     if ((+c.tempHP || 0) !== (+after.tempHP || 0)) lines.push("Temporary Hit Points: ".concat(c.tempHP, " to 0"));
-    Object.entries((c.sheet || {}).pools || {}).forEach(function (_ref207) {
-      var _ref208 = _slicedToArray(_ref207, 2),
-        n = _ref208[0],
-        q = _ref208[1];
+    Object.entries((c.sheet || {}).pools || {}).forEach(function (_ref225) {
+      var _ref226 = _slicedToArray(_ref225, 2),
+        n = _ref226[0],
+        q = _ref226[1];
       var b = poolLeft(c, n),
         a = poolLeft(after, n);
       if (a !== b && !rolled.some(function (l) {
@@ -20095,10 +20759,10 @@ function App() {
     {
       var md = manualDawn.current;
       manualDawn.current = {};
-      Object.entries(md).forEach(function (_ref209) {
-        var _ref210 = _slicedToArray(_ref209, 2),
-          cid = _ref210[0],
-          pools = _ref210[1];
+      Object.entries(md).forEach(function (_ref227) {
+        var _ref228 = _slicedToArray(_ref227, 2),
+          cid = _ref228[0],
+          pools = _ref228[1];
         return setPrompts(function (prev) {
           return [].concat(_toConsumableArray(prev.filter(function (q) {
             return !(q.kind === 'dawn' && q.targetId === cid);
@@ -20225,10 +20889,10 @@ function App() {
     if (rest) trackerEvent('*', longRest ? 'long' : 'short');
     var md = manualDawn.current;
     manualDawn.current = {};
-    Object.entries(md).forEach(function (_ref211) {
-      var _ref212 = _slicedToArray(_ref211, 2),
-        id = _ref212[0],
-        pools = _ref212[1];
+    Object.entries(md).forEach(function (_ref229) {
+      var _ref230 = _slicedToArray(_ref229, 2),
+        id = _ref230[0],
+        pools = _ref230[1];
       return setPrompts(function (prev) {
         return [].concat(_toConsumableArray(prev.filter(function (q) {
           return !(q.kind === 'dawn' && q.targetId === id);
@@ -20253,10 +20917,10 @@ function App() {
         html: "<strong>The world</strong>".concat(worldLines.map(function (l) {
           return "<div class=\"log-detail\">".concat(esc(l), "</div>");
         }).join(''))
-      }))] : []), _toConsumableArray(Object.entries(perC).map(function (_ref213) {
-        var _ref214 = _slicedToArray(_ref213, 2),
-          id = _ref214[0],
-          lines = _ref214[1];
+      }))] : []), _toConsumableArray(Object.entries(perC).map(function (_ref231) {
+        var _ref232 = _slicedToArray(_ref231, 2),
+          id = _ref232[0],
+          lines = _ref232[1];
         return stamp({
           type: 'heal',
           forId: id,
@@ -20980,9 +21644,9 @@ function App() {
       mod: mod
     };
   };
-  var exprOf = function exprOf(_ref215) {
-    var dice = _ref215.dice,
-      mod = _ref215.mod;
+  var exprOf = function exprOf(_ref233) {
+    var dice = _ref233.dice,
+      mod = _ref233.mod;
     var d = Object.keys(dice).map(Number).filter(function (s) {
       return dice[s] > 0;
     }).sort(function (a, b) {
@@ -21168,13 +21832,13 @@ function App() {
               return c && c.id && c.type !== 'monster' && !c.pending;
             }).sort(function (a, b) {
               return (a.seq || 0) - (b.seq || 0);
-            }).map(function (_ref216) {
-              var seq = _ref216.seq,
-                turn = _ref216.turn,
-                fight = _ref216.fight,
-                fightStart = _ref216.fightStart,
-                recovered = _ref216.recovered,
-                c = _objectWithoutProperties(_ref216, _excluded28);
+            }).map(function (_ref234) {
+              var seq = _ref234.seq,
+                turn = _ref234.turn,
+                fight = _ref234.fight,
+                fightStart = _ref234.fightStart,
+                recovered = _ref234.recovered,
+                c = _objectWithoutProperties(_ref234, _excluded28);
               return c;
             }); // Hit Points, spell slots, effects and items come along; the old fight's counters do not
             if (party.length) {
@@ -21518,9 +22182,9 @@ function App() {
       logList.forEach(function (e) {
         sigs.log[e.id] = true;
       });
-      setCombatants(list.map(function (_ref217) {
-        var seq = _ref217.seq,
-          c = _objectWithoutProperties(_ref217, _excluded29);
+      setCombatants(list.map(function (_ref235) {
+        var seq = _ref235.seq,
+          c = _objectWithoutProperties(_ref235, _excluded29);
         return c;
       }));
       setLog(logList);
@@ -21791,10 +22455,10 @@ function App() {
   };
 
   // "It's your turn": a player sees it when the turn of one of their creatures (or companions acting with it) begins; it goes when the turn moves on
-  var _useState517 = useState(null),
-    _useState518 = _slicedToArray(_useState517, 2),
-    turnPop = _useState518[0],
-    setTurnPop = _useState518[1];
+  var _useState521 = useState(null),
+    _useState522 = _slicedToArray(_useState521, 2),
+    turnPop = _useState522[0],
+    setTurnPop = _useState522[1];
   useEffect(function () {
     if (!combatStarted || isDM || !activeId) {
       setTurnPop(null);
@@ -21935,10 +22599,10 @@ function App() {
       })]);
     });
   };
-  var _useState519 = useState([]),
-    _useState520 = _slicedToArray(_useState519, 2),
-    pops = _useState520[0],
-    setPops = _useState520[1]; // the DM's short pop-up messages
+  var _useState523 = useState([]),
+    _useState524 = _slicedToArray(_useState523, 2),
+    pops = _useState524[0],
+    setPops = _useState524[1]; // the DM's short pop-up messages
   var addPop = function addPop(text) {
     var id = newId();
     setPops(function (p) {
@@ -21993,10 +22657,10 @@ function App() {
         Level: c.level,
         Speed: c.speed
       };
-    ABILITY_KEYS.forEach(function (_ref218) {
-      var _ref219 = _slicedToArray(_ref218, 2),
-        k = _ref219[0],
-        f = _ref219[1];
+    ABILITY_KEYS.forEach(function (_ref236) {
+      var _ref237 = _slicedToArray(_ref236, 2),
+        k = _ref237[0],
+        f = _ref237[1];
       out[k.toUpperCase()] = (c.scores || {})[f];
     });
     out.Actions = buildActions(c).map(function (a) {
@@ -22193,10 +22857,10 @@ function App() {
       var key = n.kind === 'join' ? 'join' : n.kind + '|' + n.owner + (n.kind === 'sheet' || n.kind === 'homebrew' ? '|' + n.cId : '');
       (g[key] = g[key] || []).push(n);
     });
-    return Object.entries(g).map(function (_ref220) {
-      var _ref221 = _slicedToArray(_ref220, 2),
-        key = _ref221[0],
-        list = _ref221[1];
+    return Object.entries(g).map(function (_ref238) {
+      var _ref239 = _slicedToArray(_ref238, 2),
+        key = _ref239[0],
+        list = _ref239[1];
       var n = list[0],
         k = list.length,
         many = k === 1 ? 'a change' : "".concat(k, " changes"),
@@ -22654,16 +23318,16 @@ function App() {
     r.readAsDataURL(file);
   };
   // The DM's token library: a stat block's picture is kept on this computer and used whenever that creature is added
-  var _useState521 = useState(function () {
+  var _useState525 = useState(function () {
       try {
         return JSON.parse(window.localStorage.getItem('hba-token-lib') || '{}') || {};
       } catch (e) {
         return {};
       }
     }),
-    _useState522 = _slicedToArray(_useState521, 2),
-    tokenLib = _useState522[0],
-    setTokenLib = _useState522[1];
+    _useState526 = _slicedToArray(_useState525, 2),
+    tokenLib = _useState526[0],
+    setTokenLib = _useState526[1];
   var saveTokenLib = function saveTokenLib(name, thumb, big) {
     return setTokenLib(function (prev) {
       var n = _objectSpread({}, prev);
@@ -22679,7 +23343,7 @@ function App() {
       keys.forEach(function (k) {
         out[k] = n[k];
       });
-      var _loop10 = function _loop10() {
+      var _loop11 = function _loop11() {
           try {
             window.localStorage.setItem('hba-token-lib', JSON.stringify(out));
             return 0; // break
@@ -22693,10 +23357,10 @@ function App() {
             out = o2;
           }
         },
-        _ret3;
+        _ret4;
       for (;;) {
-        _ret3 = _loop10();
-        if (_ret3 === 0) break;
+        _ret4 = _loop11();
+        if (_ret4 === 0) break;
       } // full: the oldest pictures give way
       return out;
     });
@@ -22902,9 +23566,9 @@ function App() {
   var setFunds = function setFunds(c, f) {
     return setCombatants(function (prev) {
       return prev.map(function (x) {
-        return x.id !== c.id ? x : function (_ref224) {
-          var purses = _ref224.purses,
-            rest = _objectWithoutProperties(_ref224, _excluded31);
+        return x.id !== c.id ? x : function (_ref242) {
+          var purses = _ref242.purses,
+            rest = _objectWithoutProperties(_ref242, _excluded31);
           return _objectSpread(_objectSpread({}, rest), {}, {
             funds: f,
             moneyAt: Date.now()
@@ -22925,11 +23589,11 @@ function App() {
     var val = function val(r) {
       return Math.round(r * 100) / 100;
     };
-    var rows = tab === 'main' ? [].concat(_toConsumableArray(COINS.map(function (_ref225) {
-      var _ref226 = _slicedToArray(_ref225, 3),
-        k = _ref226[0],
-        n = _ref226[1],
-        r = _ref226[2];
+    var rows = tab === 'main' ? [].concat(_toConsumableArray(COINS.map(function (_ref243) {
+      var _ref244 = _slicedToArray(_ref243, 3),
+        k = _ref244[0],
+        n = _ref244[1],
+        r = _ref244[2];
       return {
         key: k,
         name: "".concat(n, " (").concat(k.toUpperCase(), ")"),
@@ -22975,11 +23639,11 @@ function App() {
           });
         }
       };
-    }))) : [].concat(_toConsumableArray(COINS.map(function (_ref227) {
-      var _ref228 = _slicedToArray(_ref227, 3),
-        k = _ref228[0],
-        n = _ref228[1],
-        r = _ref228[2];
+    }))) : [].concat(_toConsumableArray(COINS.map(function (_ref245) {
+      var _ref246 = _slicedToArray(_ref245, 3),
+        k = _ref246[0],
+        n = _ref246[1],
+        r = _ref246[2];
       return {
         key: k,
         name: "".concat(n, " (").concat(k.toUpperCase(), ")"),
@@ -23027,19 +23691,19 @@ function App() {
     var total = rows.reduce(function (t, r) {
       return t + r.n * (r.value || 0);
     }, 0);
-    var mainTotal = COINS.reduce(function (t, _ref229) {
-      var _ref230 = _slicedToArray(_ref229, 3),
-        k = _ref230[0],
-        r = _ref230[2];
+    var mainTotal = COINS.reduce(function (t, _ref247) {
+      var _ref248 = _slicedToArray(_ref247, 3),
+        k = _ref248[0],
+        r = _ref248[2];
       return t + coinOf(c, k) * r;
     }, 0) + mainX.reduce(function (t, d) {
       return t + coinOf(c, 'c:' + d.id) * (+d.value || 0);
     }, 0);
     var fundTotal = function fundTotal(x) {
-      return COINS.reduce(function (t, _ref231) {
-        var _ref232 = _slicedToArray(_ref231, 3),
-          k = _ref232[0],
-          r = _ref232[2];
+      return COINS.reduce(function (t, _ref249) {
+        var _ref250 = _slicedToArray(_ref249, 3),
+          k = _ref250[0],
+          r = _ref250[2];
         return t + (+(x.coins || {})[k] || 0) * r;
       }, 0) + (x.custom || []).reduce(function (t, d) {
         return t + (+d.n || 0) * (+d.value || 0);
@@ -23195,9 +23859,9 @@ function App() {
         title: r.table ? 'A kind of money the DM set for this table' : ''
       }, /*#__PURE__*/React.createElement("span", {
         className: "fund-name"
-      }, r.name, fundEdit && (r.value || r.wt) && !COINS.some(function (_ref233) {
-        var _ref234 = _slicedToArray(_ref233, 1),
-          k = _ref234[0];
+      }, r.name, fundEdit && (r.value || r.wt) && !COINS.some(function (_ref251) {
+        var _ref252 = _slicedToArray(_ref251, 1),
+          k = _ref252[0];
         return k === r.key;
       }) ? /*#__PURE__*/React.createElement("em", null, r.value ? " \xB7 ".concat(r.value, " GP each") : '', r.wt ? " \xB7 ".concat(r.wt, " lb. each") : '') : ''), ctl ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
         className: "pp-chip on",
@@ -23467,11 +24131,11 @@ function App() {
       }, giveMore ? 'Fewer' : 'Numbers…'), !giveSel && giveMore && /*#__PURE__*/React.createElement("span", {
         className: "custom-grid",
         "data-testid": "give-custom"
-      }, [['ac', 'AC', '+1'], ['speed', 'Speed (ft.)', '+10'], ['init', 'Initiative', '+2'], ['atk', 'Attack rolls', '1d4'], ['save', 'Saving throws', '1d4'], ['sense', 'Sense granted', ''], ['note', 'Note', 'What else it does']].map(function (_ref235) {
-        var _ref236 = _slicedToArray(_ref235, 3),
-          k = _ref236[0],
-          l = _ref236[1],
-          ph = _ref236[2];
+      }, [['ac', 'AC', '+1'], ['speed', 'Speed (ft.)', '+10'], ['init', 'Initiative', '+2'], ['atk', 'Attack rolls', '1d4'], ['save', 'Saving throws', '1d4'], ['sense', 'Sense granted', ''], ['note', 'Note', 'What else it does']].map(function (_ref253) {
+        var _ref254 = _slicedToArray(_ref253, 3),
+          k = _ref254[0],
+          l = _ref254[1],
+          ph = _ref254[2];
         return k === 'sense' ? function () {
           var m = /^(\w+) (\d+) ft\.$/.exec(giveCustom.sense || '') || [],
             kind = m[1] || '',
@@ -23531,19 +24195,19 @@ function App() {
       })));
     }()));
   };
-  var _useState523 = useState(function () {
+  var _useState527 = useState(function () {
       return lsGet('hba-spell-sums') !== 'off';
     }),
-    _useState524 = _slicedToArray(_useState523, 2),
-    spSums = _useState524[0],
-    setSpSums = _useState524[1]; // the Spells tab: a short line under each spell
-  var _useState525 = useState({
+    _useState528 = _slicedToArray(_useState527, 2),
+    spSums = _useState528[0],
+    setSpSums = _useState528[1]; // the Spells tab: a short line under each spell
+  var _useState529 = useState({
       text: '',
       act: 'free'
     }),
-    _useState526 = _slicedToArray(_useState525, 2),
-    quickAct = _useState526[0],
-    setQuickAct = _useState526[1]; // something done on the spot, typed in on the sheet
+    _useState530 = _slicedToArray(_useState529, 2),
+    quickAct = _useState530[0],
+    setQuickAct = _useState530[1]; // something done on the spot, typed in on the sheet
   var doQuick = function doQuick(c) {
     var text = quickAct.text.trim().slice(0, 300);
     if (!c || !text) return;
@@ -23981,38 +24645,38 @@ function App() {
       })]);
     });
   };
-  var _useState527 = useState(null),
-    _useState528 = _slicedToArray(_useState527, 2),
-    hdPick = _useState528[0],
-    setHdPick = _useState528[1];
-  var _useState529 = useState(null),
-    _useState530 = _slicedToArray(_useState529, 2),
-    fatePick = _useState530[0],
-    setFatePick = _useState530[1]; // the Improve Fate window: {cId, entryId}
-  var _useState531 = useState('fate'),
+  var _useState531 = useState(null),
     _useState532 = _slicedToArray(_useState531, 2),
-    rollWin = _useState532[0],
-    setRollWin = _useState532[1]; // the roll window is for Improve Fate or Heroic Inspiration
+    hdPick = _useState532[0],
+    setHdPick = _useState532[1];
   var _useState533 = useState(null),
     _useState534 = _slicedToArray(_useState533, 2),
-    fateChoose = _useState534[0],
-    setFateChoose = _useState534[1]; // picking a roll in the Combat Log for Improve Fate: the character's id
-  var _useState535 = useState(false),
+    fatePick = _useState534[0],
+    setFatePick = _useState534[1]; // the Improve Fate window: {cId, entryId}
+  var _useState535 = useState('fate'),
     _useState536 = _slicedToArray(_useState535, 2),
-    flanked = _useState536[0],
-    setFlanked = _useState536[1]; // Flanking (an optional rule): Advantage on this attack
-  var _useState537 = useState([]),
+    rollWin = _useState536[0],
+    setRollWin = _useState536[1]; // the roll window is for Improve Fate or Heroic Inspiration
+  var _useState537 = useState(null),
     _useState538 = _slicedToArray(_useState537, 2),
-    sculpt = _useState538[0],
-    setSculpt = _useState538[1]; // Sculpt Spells: creatures that automatically succeed
-  var _useState539 = useState({}),
+    fateChoose = _useState538[0],
+    setFateChoose = _useState538[1]; // picking a roll in the Combat Log for Improve Fate: the character's id
+  var _useState539 = useState(false),
     _useState540 = _slicedToArray(_useState539, 2),
-    coverSel = _useState540[0],
-    setCoverSel = _useState540[1]; // which recent attack the sheet's Cover line is set to
-  var _useState541 = useState({}),
+    flanked = _useState540[0],
+    setFlanked = _useState540[1]; // Flanking (an optional rule): Advantage on this attack
+  var _useState541 = useState([]),
     _useState542 = _slicedToArray(_useState541, 2),
-    promptCover = _useState542[0],
-    setPromptCover = _useState542[1]; // cover the creature making a Dexterity save says it has, per prompt
+    sculpt = _useState542[0],
+    setSculpt = _useState542[1]; // Sculpt Spells: creatures that automatically succeed
+  var _useState543 = useState({}),
+    _useState544 = _slicedToArray(_useState543, 2),
+    coverSel = _useState544[0],
+    setCoverSel = _useState544[1]; // which recent attack the sheet's Cover line is set to
+  var _useState545 = useState({}),
+    _useState546 = _slicedToArray(_useState545, 2),
+    promptCover = _useState546[0],
+    setPromptCover = _useState546[1]; // cover the creature making a Dexterity save says it has, per prompt
   var withCover = function withCover(q) {
     return promptCover[q.id] && q.action ? _objectSpread(_objectSpread({}, q), {}, {
       action: _objectSpread(_objectSpread({}, q.action), {}, {
@@ -24020,18 +24684,18 @@ function App() {
       })
     }) : q;
   };
-  var _useState543 = useState([]),
-    _useState544 = _slicedToArray(_useState543, 2),
-    reminders = _useState544[0],
-    setReminders = _useState544[1]; // what a feature lets a creature do right after an action: [{id, texts}]
-  var _useState545 = useState(null),
-    _useState546 = _slicedToArray(_useState545, 2),
-    blink = _useState546[0],
-    setBlink = _useState546[1]; // Blink Steps after the Attack or Magic action: {id, feet, key}
-  var _useState547 = useState({}),
+  var _useState547 = useState([]),
     _useState548 = _slicedToArray(_useState547, 2),
-    swapTo = _useState548[0],
-    setSwapTo = _useState548[1]; // Alert's Initiative Swap: {characterId: allyId}
+    reminders = _useState548[0],
+    setReminders = _useState548[1]; // what a feature lets a creature do right after an action: [{id, texts}]
+  var _useState549 = useState(null),
+    _useState550 = _slicedToArray(_useState549, 2),
+    blink = _useState550[0],
+    setBlink = _useState550[1]; // Blink Steps after the Attack or Magic action: {id, feet, key}
+  var _useState551 = useState({}),
+    _useState552 = _slicedToArray(_useState551, 2),
+    swapTo = _useState552[0],
+    setSwapTo = _useState552[1]; // Alert's Initiative Swap: {characterId: allyId}
   var INCAP = ['Incapacitated', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious'];
   var turnSeq = function turnSeq() {
     return combatStarted ? round * 1000 + Math.max(0, inPlay.findIndex(function (c) {
@@ -24104,12 +24768,12 @@ function App() {
     });
   };
   // Something changed a roll after it was made (Improve Fate, Heroic Inspiration, cover): whoever rolled it is told, and the DM, who can reject it
-  var tellChange = function tellChange(_ref237) {
-    var by = _ref237.by,
-      field = _ref237.field,
-      tag = _ref237.tag,
-      entry = _ref237.entry,
-      text = _ref237.text;
+  var tellChange = function tellChange(_ref255) {
+    var by = _ref255.by,
+      field = _ref255.field,
+      tag = _ref255.tag,
+      entry = _ref255.entry,
+      text = _ref255.text;
     var who = entry && entry.d20 && entry.d20.who;
     var roller = combatants.find(function (x) {
       return x.id === who;
@@ -24697,10 +25361,10 @@ function App() {
       });
     };
     var itemPool = function itemPool(it) {
-      return Object.entries(sh.pools || {}).find(function (_ref238) {
-        var _ref239 = _slicedToArray(_ref238, 2),
-          n = _ref239[0],
-          q = _ref239[1];
+      return Object.entries(sh.pools || {}).find(function (_ref256) {
+        var _ref257 = _slicedToArray(_ref256, 2),
+          n = _ref257[0],
+          q = _ref257[1];
         return q.item === it.name || n === it.name;
       }) || null;
     };
@@ -24917,10 +25581,10 @@ function App() {
         onClick: function onClick(e) {
           return e.stopPropagation();
         }
-      }, /*#__PURE__*/React.createElement("strong", null, title), base.length ? base.map(function (_ref240, i) {
-        var _ref241 = _slicedToArray(_ref240, 2),
-          n = _ref241[0],
-          v = _ref241[1];
+      }, /*#__PURE__*/React.createElement("strong", null, title), base.length ? base.map(function (_ref258, i) {
+        var _ref259 = _slicedToArray(_ref258, 2),
+          n = _ref259[0],
+          v = _ref259[1];
         return /*#__PURE__*/React.createElement("div", {
           key: 'b' + i
         }, /*#__PURE__*/React.createElement("span", null, n), /*#__PURE__*/React.createElement("span", null, typeof v === 'number' && i ? signed(v) : v));
@@ -24931,10 +25595,10 @@ function App() {
         style: {
           marginTop: 4
         }
-      }, "Right now"), live.map(function (_ref242, i) {
-        var _ref243 = _slicedToArray(_ref242, 2),
-          n = _ref243[0],
-          v = _ref243[1];
+      }, "Right now"), live.map(function (_ref260, i) {
+        var _ref261 = _slicedToArray(_ref260, 2),
+          n = _ref261[0],
+          v = _ref261[1];
         return /*#__PURE__*/React.createElement("div", {
           key: 'l' + i
         }, /*#__PURE__*/React.createElement("span", null, n), /*#__PURE__*/React.createElement("span", null, typeof v === 'number' ? signed(v) : v));
@@ -25072,10 +25736,10 @@ function App() {
           setLog(function (prev) {
             return [].concat(_toConsumableArray(prev), [stamp({
               type: 'info',
-              html: "<strong>".concat(esc(c.name), "</strong> \xB7 <span class=\"log-result\">").concat(esc(s.n), "</span>").concat(glossLogHtml(si ? si.lines.map(function (_ref244) {
-                var _ref245 = _slicedToArray(_ref244, 2),
-                  k = _ref245[0],
-                  v = _ref245[1];
+              html: "<strong>".concat(esc(c.name), "</strong> \xB7 <span class=\"log-result\">").concat(esc(s.n), "</span>").concat(glossLogHtml(si ? si.lines.map(function (_ref262) {
+                var _ref263 = _slicedToArray(_ref262, 2),
+                  k = _ref263[0],
+                  v = _ref263[1];
                 return "**".concat(k, ":** ").concat(v);
               }).join('\n') + '\n\n' + si.text : s.sum || ''))
             })]);
@@ -25181,10 +25845,10 @@ function App() {
           style: {
             margin: '4px 0 8px'
           }
-        }, ii.lines.map(function (_ref246, i) {
-          var _ref247 = _slicedToArray(_ref246, 2),
-            k = _ref247[0],
-            v = _ref247[1];
+        }, ii.lines.map(function (_ref264, i) {
+          var _ref265 = _slicedToArray(_ref264, 2),
+            k = _ref265[0],
+            v = _ref265[1];
           return /*#__PURE__*/React.createElement("div", {
             key: i,
             className: "explain-line"
@@ -25340,13 +26004,13 @@ function App() {
           }));
         }
       }, s.name);
-    })), [['main', 'Main color', 'Main style', LOOK_MAIN, 'fm'], ['border', 'Border', 'Border style', LOOK_BORDER, 'fb'], ['text', 'Text', 'Text style', LOOK_TEXT, 'ft']].map(function (_ref248) {
-      var _ref249 = _slicedToArray(_ref248, 5),
-        k = _ref249[0],
-        t = _ref249[1],
-        st = _ref249[2],
-        opts = _ref249[3],
-        fk = _ref249[4];
+    })), [['main', 'Main color', 'Main style', LOOK_MAIN, 'fm'], ['border', 'Border', 'Border style', LOOK_BORDER, 'fb'], ['text', 'Text', 'Text style', LOOK_TEXT, 'ft']].map(function (_ref266) {
+      var _ref267 = _slicedToArray(_ref266, 5),
+        k = _ref267[0],
+        t = _ref267[1],
+        st = _ref267[2],
+        opts = _ref267[3],
+        fk = _ref267[4];
       return /*#__PURE__*/React.createElement("div", {
         className: "pp-pickers",
         key: k,
@@ -25371,10 +26035,10 @@ function App() {
         onChange: function onChange(e) {
           return MY.save(_objectSpread(_objectSpread({}, LT), {}, _defineProperty({}, fk, e.target.value)));
         }
-      }, opts.map(function (_ref250) {
-        var _ref251 = _slicedToArray(_ref250, 2),
-          v = _ref251[0],
-          n = _ref251[1];
+      }, opts.map(function (_ref268) {
+        var _ref269 = _slicedToArray(_ref268, 2),
+          v = _ref269[0],
+          n = _ref269[1];
         return /*#__PURE__*/React.createElement("option", {
           key: v,
           value: v
@@ -25420,10 +26084,10 @@ function App() {
             font: e.target.value
           }));
         }
-      }, LOOK_FONTS.map(function (_ref252) {
-        var _ref253 = _slicedToArray(_ref252, 2),
-          v = _ref253[0],
-          n = _ref253[1];
+      }, LOOK_FONTS.map(function (_ref270) {
+        var _ref271 = _slicedToArray(_ref270, 2),
+          v = _ref271[0],
+          n = _ref271[1];
         return /*#__PURE__*/React.createElement("option", {
           key: v,
           value: v
@@ -25440,10 +26104,10 @@ function App() {
           tex: e.target.value
         }));
       }
-    }, SHEET_TEXTURES.map(function (_ref254) {
-      var _ref255 = _slicedToArray(_ref254, 2),
-        k = _ref255[0],
-        n = _ref255[1];
+    }, SHEET_TEXTURES.map(function (_ref272) {
+      var _ref273 = _slicedToArray(_ref272, 2),
+        k = _ref273[0],
+        n = _ref273[1];
       return /*#__PURE__*/React.createElement("option", {
         key: k,
         value: k
@@ -25520,11 +26184,11 @@ function App() {
       "data-testid": "paper-main"
     }, /*#__PURE__*/React.createElement("div", {
       className: "pp-top"
-    }, ABILITY_KEYS.map(function (_ref256) {
+    }, ABILITY_KEYS.map(function (_ref274) {
       var _ab3, _ab4;
-      var _ref257 = _slicedToArray(_ref256, 2),
-        k = _ref257[0],
-        ab = _ref257[1];
+      var _ref275 = _slicedToArray(_ref274, 2),
+        k = _ref275[0],
+        ab = _ref275[1];
       var score = (_ab3 = (c.scores || {})[ab]) !== null && _ab3 !== void 0 ? _ab3 : 10,
         sv = (_ab4 = (c.saves || {})[ab]) !== null && _ab4 !== void 0 ? _ab4 : mod(score),
         prof = (sh.saveProfs || []).includes(ab) || sv > mod(score);
@@ -25811,11 +26475,11 @@ function App() {
     }, /*#__PURE__*/React.createElement("strong", null, signed(effectiveInitBonus(c))), /*#__PURE__*/React.createElement("span", null, "Init"), whyBox('init')), /*#__PURE__*/React.createElement("div", {
       className: "pp-card pp-passive",
       "data-testid": "pp-passive"
-    }, [['Perception', 'Passive Perception'], ['Investigation', 'Passive Investigation'], ['Insight', 'Passive Insight']].map(function (_ref258) {
+    }, [['Perception', 'Passive Perception'], ['Investigation', 'Passive Investigation'], ['Insight', 'Passive Insight']].map(function (_ref276) {
       var _SKILL_ABILITY$sk3;
-      var _ref259 = _slicedToArray(_ref258, 2),
-        sk = _ref259[0],
-        t = _ref259[1];
+      var _ref277 = _slicedToArray(_ref276, 2),
+        sk = _ref277[0],
+        t = _ref277[1];
       var v = (sh.skills || {})[sk];
       var n = sk === 'Perception' && sh.pp != null ? sh.pp : 10 + (Number.isFinite(+v) ? +v : mod((_SKILL_ABILITY$sk3 = (c.scores || {})[SKILL_ABILITY[sk]]) !== null && _SKILL_ABILITY$sk3 !== void 0 ? _SKILL_ABILITY$sk3 : 10));
       return /*#__PURE__*/React.createElement("div", {
@@ -25827,10 +26491,10 @@ function App() {
       return d.length ? /*#__PURE__*/React.createElement("div", {
         className: "pp-line",
         "data-testid": "pp-defenses"
-      }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("strong", null, "Defenses"), " ", d.map(function (_ref260, i) {
-        var _ref261 = _slicedToArray(_ref260, 2),
-          k = _ref261[0],
-          v = _ref261[1];
+      }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("strong", null, "Defenses"), " ", d.map(function (_ref278, i) {
+        var _ref279 = _slicedToArray(_ref278, 2),
+          k = _ref279[0],
+          v = _ref279[1];
         return /*#__PURE__*/React.createElement("span", {
           key: k,
           className: "def-chip def-".concat(k),
@@ -25943,15 +26607,15 @@ function App() {
           cId: c.id
         });
       }
-    }, "Use"))), Object.entries(sh.pools || {}).filter(function (_ref262) {
-      var _ref263 = _slicedToArray(_ref262, 2),
-        pn = _ref263[0],
-        q = _ref263[1];
+    }, "Use"))), Object.entries(sh.pools || {}).filter(function (_ref280) {
+      var _ref281 = _slicedToArray(_ref280, 2),
+        pn = _ref281[0],
+        q = _ref281[1];
       return !q.item;
-    }).map(function (_ref264) {
-      var _ref265 = _slicedToArray(_ref264, 2),
-        pn = _ref265[0],
-        q = _ref265[1];
+    }).map(function (_ref282) {
+      var _ref283 = _slicedToArray(_ref282, 2),
+        pn = _ref283[0],
+        q = _ref283[1];
       var spend = actions.filter(function (a) {
         return a.pool === pn && !a.pointCosts;
       });
@@ -26352,9 +27016,9 @@ function App() {
           e: e
         };
       });
-    }).map(function (_ref266) {
-      var x = _ref266.x,
-        e = _ref266.e;
+    }).map(function (_ref284) {
+      var x = _ref284.x,
+        e = _ref284.e;
       return /*#__PURE__*/React.createElement("div", {
         key: e.id,
         className: "pp-arow ".concat(isMovable(e) ? 'hot' : ''),
@@ -26399,9 +27063,9 @@ function App() {
           k: k
         };
       });
-    }).map(function (_ref267) {
-      var x = _ref267.x,
-        k = _ref267.k;
+    }).map(function (_ref285) {
+      var x = _ref285.x,
+        k = _ref285.k;
       return /*#__PURE__*/React.createElement("div", {
         key: x.id + k,
         className: "pp-arow"
@@ -26464,10 +27128,10 @@ function App() {
       "data-testid": "act-filter"
     }, /*#__PURE__*/React.createElement("span", {
       className: "pp-muted"
-    }, "Show:"), [['action', 'Action'], ['bonus', 'Bonus Action'], ['reaction', 'Reaction'], ['other', 'Other']].map(function (_ref268) {
-      var _ref269 = _slicedToArray(_ref268, 2),
-        k = _ref269[0],
-        t = _ref269[1];
+    }, "Show:"), [['action', 'Action'], ['bonus', 'Bonus Action'], ['reaction', 'Reaction'], ['other', 'Other']].map(function (_ref286) {
+      var _ref287 = _slicedToArray(_ref286, 2),
+        k = _ref287[0],
+        t = _ref287[1];
       return /*#__PURE__*/React.createElement("button", {
         key: k,
         "data-testid": "filter-".concat(k),
@@ -26582,10 +27246,10 @@ function App() {
       }, ACT_ICON[a.activation] || ACT_ICON.other));
     }), Object.keys(sh.pools || {}).length > 0 && /*#__PURE__*/React.createElement("div", {
       className: "pp-note"
-    }, Object.entries(sh.pools).map(function (_ref270) {
-      var _ref271 = _slicedToArray(_ref270, 2),
-        n = _ref271[0],
-        q = _ref271[1];
+    }, Object.entries(sh.pools).map(function (_ref288) {
+      var _ref289 = _slicedToArray(_ref288, 2),
+        n = _ref289[0],
+        q = _ref289[1];
       return "".concat(n, " ").concat(poolLeft(c, n), "/").concat(q.max);
     }).join(' · ')), cantrips.length > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
       className: "pp-h2"
@@ -27357,11 +28021,11 @@ function App() {
           style: {
             color: one ? hpColor(lead.currentHP, totalHP(lead)) : undefined
           }
-        }, /*#__PURE__*/React.createElement("b", null, "HP"), " ", one ? "".concat(lead.currentHP, "/").concat(totalHP(lead)) : "".concat(hpSum, "/").concat(hpMax, " in all")), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, "Speed"), " ", effectiveSpeed(lead), " ft.", lead.speedExtra ? ", ".concat(lead.speedExtra) : ''), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, "Init"), " ", lead.shareTurn ? 'your turn' : signed(mod((_Dexterity3 = (lead.scores || {}).Dexterity) !== null && _Dexterity3 !== void 0 ? _Dexterity3 : 10))), ABILITY_KEYS.map(function (_ref272) {
+        }, /*#__PURE__*/React.createElement("b", null, "HP"), " ", one ? "".concat(lead.currentHP, "/").concat(totalHP(lead)) : "".concat(hpSum, "/").concat(hpMax, " in all")), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, "Speed"), " ", effectiveSpeed(lead), " ft.", lead.speedExtra ? ", ".concat(lead.speedExtra) : ''), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, "Init"), " ", lead.shareTurn ? 'your turn' : signed(mod((_Dexterity3 = (lead.scores || {}).Dexterity) !== null && _Dexterity3 !== void 0 ? _Dexterity3 : 10))), ABILITY_KEYS.map(function (_ref290) {
           var _ab5;
-          var _ref273 = _slicedToArray(_ref272, 2),
-            kk = _ref273[0],
-            ab = _ref273[1];
+          var _ref291 = _slicedToArray(_ref290, 2),
+            kk = _ref291[0],
+            ab = _ref291[1];
           return /*#__PURE__*/React.createElement("span", {
             key: ab
           }, /*#__PURE__*/React.createElement("b", null, kk.toUpperCase()), " ", modStr((_ab5 = (lead.scores || {})[ab]) !== null && _ab5 !== void 0 ? _ab5 : 10));
@@ -27470,11 +28134,11 @@ function App() {
           }
         }, "Heal")), /*#__PURE__*/React.createElement("div", {
           className: "pal-abils"
-        }, ABILITY_KEYS.map(function (_ref274) {
+        }, ABILITY_KEYS.map(function (_ref292) {
           var _ab6, _ab7;
-          var _ref275 = _slicedToArray(_ref274, 2),
-            kk = _ref275[0],
-            ab = _ref275[1];
+          var _ref293 = _slicedToArray(_ref292, 2),
+            kk = _ref293[0],
+            ab = _ref293[1];
           var sc = (_ab6 = (lead.scores || {})[ab]) !== null && _ab6 !== void 0 ? _ab6 : 10;
           return /*#__PURE__*/React.createElement("div", {
             key: ab,
@@ -27640,10 +28304,10 @@ function App() {
         return /*#__PURE__*/React.createElement("div", {
           className: "pal-mode",
           "data-testid": "pal-mode"
-        }, /*#__PURE__*/React.createElement("strong", null, "Companions' turns:"), PAL_MODES.map(function (_ref276) {
-          var _ref277 = _slicedToArray(_ref276, 2),
-            k = _ref277[0],
-            t = _ref277[1];
+        }, /*#__PURE__*/React.createElement("strong", null, "Companions' turns:"), PAL_MODES.map(function (_ref294) {
+          var _ref295 = _slicedToArray(_ref294, 2),
+            k = _ref295[0],
+            t = _ref295[1];
           return /*#__PURE__*/React.createElement("label", {
             key: k,
             className: "rule-label",
@@ -27755,9 +28419,9 @@ function App() {
             onClick: function onClick() {
               setCombatants(function (prev) {
                 return prev.map(function (y) {
-                  return y.id !== x.id ? y : function (_ref278) {
-                    var lentFrom = _ref278.lentFrom,
-                      rest = _objectWithoutProperties(_ref278, _excluded32);
+                  return y.id !== x.id ? y : function (_ref296) {
+                    var lentFrom = _ref296.lentFrom,
+                      rest = _objectWithoutProperties(_ref296, _excluded32);
                     return _objectSpread(_objectSpread({}, rest), {}, {
                       owner: lentFrom
                     });
@@ -28020,9 +28684,9 @@ function App() {
         "data-testid": "pal-open-all",
         onClick: function onClick() {
           var keys = shownKinds.flatMap(function (k) {
-              return blocksOf(k).map(function (_ref279) {
-                var _ref280 = _slicedToArray(_ref279, 1),
-                  key = _ref280[0];
+              return blocksOf(k).map(function (_ref297) {
+                var _ref298 = _slicedToArray(_ref297, 1),
+                  key = _ref298[0];
                 return key;
               });
             }),
@@ -28034,9 +28698,9 @@ function App() {
           })));
         }
       }, shownKinds.flatMap(function (k) {
-        return blocksOf(k).map(function (_ref281) {
-          var _ref282 = _slicedToArray(_ref281, 1),
-            key = _ref282[0];
+        return blocksOf(k).map(function (_ref299) {
+          var _ref300 = _slicedToArray(_ref299, 1),
+            key = _ref300[0];
           return key;
         });
       }).every(function (k) {
@@ -28053,10 +28717,10 @@ function App() {
         }) ? 1 : 0) - (a[1].some(function (x) {
           return x.id === massCurId;
         }) ? 1 : 0);
-      }).map(function (_ref283) {
-        var _ref284 = _slicedToArray(_ref283, 2),
-          key = _ref284[0],
-          mem = _ref284[1];
+      }).map(function (_ref301) {
+        var _ref302 = _slicedToArray(_ref301, 2),
+          key = _ref302[0],
+          mem = _ref302[1];
         return block(key, mem);
       }), !pals.length && /*#__PURE__*/React.createElement("div", {
         className: "pp-muted"
@@ -28260,10 +28924,10 @@ function App() {
               });
             });
           }
-        }, TRACKER_EVENTS.map(function (_ref285) {
-          var _ref286 = _slicedToArray(_ref285, 2),
-            k = _ref286[0],
-            l = _ref286[1];
+        }, TRACKER_EVENTS.map(function (_ref303) {
+          var _ref304 = _slicedToArray(_ref303, 2),
+            k = _ref304[0],
+            l = _ref304[1];
           return /*#__PURE__*/React.createElement("option", {
             key: k,
             value: k
@@ -28284,14 +28948,14 @@ function App() {
               });
             });
           }
-        }, TRACKER_OPS.filter(function (_ref287) {
-          var _ref288 = _slicedToArray(_ref287, 1),
-            k = _ref288[0];
+        }, TRACKER_OPS.filter(function (_ref305) {
+          var _ref306 = _slicedToArray(_ref305, 1),
+            k = _ref306[0];
           return !k.endsWith('Amt') || ['dealt', 'damaged', 'healed'].includes(r.ev);
-        }).map(function (_ref289) {
-          var _ref290 = _slicedToArray(_ref289, 2),
-            k = _ref290[0],
-            l = _ref290[1];
+        }).map(function (_ref307) {
+          var _ref308 = _slicedToArray(_ref307, 2),
+            k = _ref308[0],
+            l = _ref308[1];
           return /*#__PURE__*/React.createElement("option", {
             key: k,
             value: k
@@ -28383,11 +29047,11 @@ function App() {
       }], {
         min: 0,
         alert: true
-      }]].map(function (_ref291) {
-        var _ref292 = _slicedToArray(_ref291, 3),
-          lbl = _ref292[0],
-          rules = _ref292[1],
-          extra = _ref292[2];
+      }]].map(function (_ref309) {
+        var _ref310 = _slicedToArray(_ref309, 3),
+          lbl = _ref310[0],
+          rules = _ref310[1],
+          extra = _ref310[2];
         return /*#__PURE__*/React.createElement("button", {
           key: lbl,
           className: "pp-chip",
@@ -28435,10 +29099,10 @@ function App() {
       "data-testid": "paper-journal"
     }, [['Alignment', jr.alignment], ['Faith', jr.deity], ['Personality Traits', jr.traits], ['Ideals', jr.ideals], ['Bonds', jr.bonds], ['Flaws', jr.flaws], ['Appearance', jr.appearance], ['Backstory', jr.backstory], ['Allies & Organizations', jr.allies], ['Enemies & Rivals', jr.enemies], ['Quests & Goals', jr.quests], ['Languages', (sh.languages || []).join(', ')], ['Tool Proficiencies', (sh.tools || []).join(', ')]].filter(function (x) {
       return x[1];
-    }).map(function (_ref293) {
-      var _ref294 = _slicedToArray(_ref293, 2),
-        hd = _ref294[0],
-        t = _ref294[1];
+    }).map(function (_ref311) {
+      var _ref312 = _slicedToArray(_ref311, 2),
+        hd = _ref312[0],
+        t = _ref312[1];
       return /*#__PURE__*/React.createElement("div", {
         key: hd,
         className: "pp-entry"
@@ -28519,9 +29183,9 @@ function App() {
         }
       }, "Dismiss"))), m ? /*#__PURE__*/React.createElement("div", {
         className: "pp-etext"
-      }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, m.t), " \xB7 CR ", m.cr, " \xB7 AC ", m.ac, " \xB7 ", m.hp, " HP", m.sp ? " \xB7 Speed ".concat(m.sp) : ''), /*#__PURE__*/React.createElement("div", null, ABILITY_KEYS.map(function (_ref295, i) {
-        var _ref296 = _slicedToArray(_ref295, 1),
-          k = _ref296[0];
+      }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, m.t), " \xB7 CR ", m.cr, " \xB7 AC ", m.ac, " \xB7 ", m.hp, " HP", m.sp ? " \xB7 Speed ".concat(m.sp) : ''), /*#__PURE__*/React.createElement("div", null, ABILITY_KEYS.map(function (_ref313, i) {
+        var _ref314 = _slicedToArray(_ref313, 1),
+          k = _ref314[0];
         return "".concat(k.toUpperCase(), " ").concat(m.s[i], " (").concat(modStr(m.s[i]), ")");
       }).join(' · ')), (m.tr || []).map(function (t, i) {
         return /*#__PURE__*/React.createElement("div", {
@@ -29189,14 +29853,14 @@ function App() {
     return x.c;
   });
   // What is waiting on this person: Reactions they can take, and rolls they are asked to make. These pop up in the middle of the screen.
-  var myAskIds = [].concat(_toConsumableArray(flowPrompts.filter(function (_ref297) {
-    var q = _ref297.q,
-      c = _ref297.c;
+  var myAskIds = [].concat(_toConsumableArray(flowPrompts.filter(function (_ref315) {
+    var q = _ref315.q,
+      c = _ref315.c;
     return canControl(c) && (q.kind === 'incoming' && q.react && !q.answer || q.kind === 'confirm' && !q.answer || q.kind === 'offer' && reactionsFor(c, q.ev).length > 0);
   }).map(function (x) {
     return x.q.id;
-  })), _toConsumableArray(openPrompts.filter(function (_ref298) {
-    var c = _ref298.c;
+  })), _toConsumableArray(openPrompts.filter(function (_ref316) {
+    var c = _ref316.c;
     return canControl(c);
   }).map(function (x) {
     return x.q.id;
@@ -29213,9 +29877,9 @@ function App() {
   }).filter(function (x) {
     return x.c;
   });
-  sidePrompts.forEach(function (_ref299) {
-    var q = _ref299.q,
-      c = _ref299.c;
+  sidePrompts.forEach(function (_ref317) {
+    var q = _ref317.q,
+      c = _ref317.c;
     if ((q.kind === 'askdm' || q.kind === 'time') && isDM || (q.kind === 'form' || q.kind === 'escape' || q.kind === 'death' || q.kind === 'dawn') && canControl(c)) myAskIds.push(q.id);
   });
   var askKey = myAskIds.join(','),
@@ -29704,10 +30368,10 @@ function App() {
     className: "modal-header"
   }, "Clear the table"), /*#__PURE__*/React.createElement("div", {
     className: "modal-body"
-  }, [['log', 'The Combat Log'], ['monsters', 'Monsters and the turn order (ends combat)'], ['players', 'Player characters (their sheets leave the session; players keep their files)'], ['world', 'The World Tracker (time, weather, trackers, timers)'], ['notes', 'My notes']].map(function (_ref300) {
-    var _ref301 = _slicedToArray(_ref300, 2),
-      k = _ref301[0],
-      t = _ref301[1];
+  }, [['log', 'The Combat Log'], ['monsters', 'Monsters and the turn order (ends combat)'], ['players', 'Player characters (their sheets leave the session; players keep their files)'], ['world', 'The World Tracker (time, weather, trackers, timers)'], ['notes', 'My notes']].map(function (_ref318) {
+    var _ref319 = _slicedToArray(_ref318, 2),
+      k = _ref319[0],
+      t = _ref319[1];
     return /*#__PURE__*/React.createElement("label", {
       key: k,
       className: "rule-label",
@@ -30371,10 +31035,10 @@ function App() {
     className: "modal-body"
   }, explained.lines.filter(function (l) {
     return l && l[1] !== '' && l[1] != null;
-  }).map(function (_ref302, i) {
-    var _ref303 = _slicedToArray(_ref302, 2),
-      n = _ref303[0],
-      v = _ref303[1];
+  }).map(function (_ref320, i) {
+    var _ref321 = _slicedToArray(_ref320, 2),
+      n = _ref321[0],
+      v = _ref321[1];
     return /*#__PURE__*/React.createElement("div", {
       key: i,
       className: "explain-line"
@@ -30788,11 +31452,11 @@ function App() {
       onClick: function onClick() {
         setCombatants(function (prev) {
           return reorder(prev.map(function (x) {
-            return x.id !== c.id ? x : function (_ref304) {
-              var together = _ref304.together,
-                shareTurn = _ref304.shareTurn,
-                after = _ref304.after,
-                rest = _objectWithoutProperties(_ref304, _excluded35);
+            return x.id !== c.id ? x : function (_ref322) {
+              var together = _ref322.together,
+                shareTurn = _ref322.shareTurn,
+                after = _ref322.after,
+                rest = _objectWithoutProperties(_ref322, _excluded35);
               return rest;
             }(x);
           }));
@@ -30923,10 +31587,10 @@ function App() {
           });
         }
       }, "No swap"));
-    }), dropped.map(function (_ref305) {
-      var x = _ref305.x,
-        e = _ref305.e,
-        caster = _ref305.caster;
+    }), dropped.map(function (_ref323) {
+      var x = _ref323.x,
+        e = _ref323.e,
+        caster = _ref323.caster;
       return /*#__PURE__*/React.createElement("span", {
         key: e.id,
         className: "p-btns",
@@ -31049,13 +31713,13 @@ function App() {
   }, askPop && /*#__PURE__*/React.createElement("div", {
     className: "pop-title"
   }, /*#__PURE__*/React.createElement("span", null, myAskIds.length > 1 ? 'These need you' : 'This needs you')), function () {
-    var skippable = [].concat(_toConsumableArray(flowPrompts.filter(function (_ref306) {
-      var q = _ref306.q,
-        c = _ref306.c;
+    var skippable = [].concat(_toConsumableArray(flowPrompts.filter(function (_ref324) {
+      var q = _ref324.q,
+        c = _ref324.c;
       return q.kind === 'offer' && canControl(c);
-    })), _toConsumableArray(sidePrompts.filter(function (_ref307) {
-      var q = _ref307.q,
-        c = _ref307.c;
+    })), _toConsumableArray(sidePrompts.filter(function (_ref325) {
+      var q = _ref325.q,
+        c = _ref325.c;
       return ['tell', 'note', 'dawn', 'escape'].includes(q.kind) ? canControl(c) : ['time', 'askdm'].includes(q.kind) && isDM;
     })));
     return skippable.length > 1 ? /*#__PURE__*/React.createElement("div", {
@@ -31068,15 +31732,15 @@ function App() {
       "data-testid": "prompt-skip-all",
       title: "Close all of these messages at once (rolls you still have to make stay)",
       onClick: function onClick() {
-        return skippable.forEach(function (_ref308) {
-          var q = _ref308.q;
+        return skippable.forEach(function (_ref326) {
+          var q = _ref326.q;
           return removePrompt(q.id);
         });
       }
     }, "Close all ", skippable.length)) : null;
-  }(), flowPrompts.map(function (_ref309) {
-    var q = _ref309.q,
-      c = _ref309.c;
+  }(), flowPrompts.map(function (_ref327) {
+    var q = _ref327.q,
+      c = _ref327.c;
     var mine = canControl(c),
       reactions = mine ? reactionsFor(c, q.kind === 'incoming' ? 'targeted' : q.kind === 'offer' ? q.ev : q.hit ? 'hit' : 'miss') : [];
     var react = reactions.length > 0 && /*#__PURE__*/React.createElement("span", {
@@ -31139,9 +31803,9 @@ function App() {
     }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("strong", null, q.actorName), "'s ", q.what, " ", /*#__PURE__*/React.createElement("strong", null, q.hit ? q.crit ? 'is a Critical Hit on' : 'hits' : 'misses'), " ", /*#__PURE__*/React.createElement("strong", null, c.name), q.total != null ? " (".concat(q.total, " to hit)") : '', ". ", mine ? "You have a Reaction: about ".concat(secs, " seconds to use it before this is resolved.") : "".concat(c.name, " has a moment to use a Reaction before this is resolved.")), /*#__PURE__*/React.createElement("span", {
       className: "p-btns"
     }, react, noR));
-  }), sidePrompts.map(function (_ref310) {
-    var q = _ref310.q,
-      c = _ref310.c;
+  }), sidePrompts.map(function (_ref328) {
+    var q = _ref328.q,
+      c = _ref328.c;
     return q.kind === 'tell' ? canControl(c) ? /*#__PURE__*/React.createElement("div", {
       key: q.id,
       className: "prompt-item yours",
@@ -31373,11 +32037,11 @@ function App() {
     }, "Choose the form")) : /*#__PURE__*/React.createElement("span", {
       className: "prompt-wait"
     }, "Waiting for ", c.name));
-  }), openPrompts.map(function (_ref311) {
-    var q = _ref311.q,
-      c = _ref311.c,
-      text = _ref311.text,
-      dc = _ref311.dc;
+  }), openPrompts.map(function (_ref329) {
+    var q = _ref329.q,
+      c = _ref329.c,
+      text = _ref329.text,
+      dc = _ref329.dc;
     return /*#__PURE__*/React.createElement("div", {
       key: q.id,
       className: "prompt-item ".concat(canControl(c) ? 'yours' : '')
@@ -31495,10 +32159,10 @@ function App() {
   }, "Full table"))), /*#__PURE__*/React.createElement("div", {
     className: "pane-tabs ".concat(phoneMine ? 'phone-hide' : ''),
     role: "tablist"
-  }, [['order', 'Order'], ['sheet', 'Sheet'], ['log', 'Log']].map(function (_ref312) {
-    var _ref313 = _slicedToArray(_ref312, 2),
-      k = _ref313[0],
-      l = _ref313[1];
+  }, [['order', 'Order'], ['sheet', 'Sheet'], ['log', 'Log']].map(function (_ref330) {
+    var _ref331 = _slicedToArray(_ref330, 2),
+      k = _ref331[0],
+      l = _ref331[1];
     return /*#__PURE__*/React.createElement("button", {
       key: k,
       role: "tab",
@@ -32473,9 +33137,9 @@ function App() {
         b: b
       };
     });
-  }).map(function (_ref314) {
-    var c = _ref314.c,
-      b = _ref314.b;
+  }).map(function (_ref332) {
+    var c = _ref332.c,
+      b = _ref332.b;
     return /*#__PURE__*/React.createElement("div", {
       key: b.id,
       className: "buff-note",
@@ -32557,10 +33221,10 @@ function App() {
         skill: ''
       }));
     }
-  }, ABILITY_KEYS.map(function (_ref315) {
-    var _ref316 = _slicedToArray(_ref315, 2),
-      k = _ref316[0],
-      full = _ref316[1];
+  }, ABILITY_KEYS.map(function (_ref333) {
+    var _ref334 = _slicedToArray(_ref333, 2),
+      k = _ref334[0],
+      full = _ref334[1];
     return /*#__PURE__*/React.createElement("option", {
       key: full,
       value: full
@@ -33037,14 +33701,24 @@ function App() {
       onSlot: setDmSlot,
       onSend: sendToMap,
       onPutUp: putUpMap,
+      land: land && ((combatants.find(function (c) {
+        return c.id === land.casterId;
+      }) || {}).mapSlot === 'b' ? 'b' : 'a') === slot ? land : null,
+      onLand: doLand,
+      onCancelLand: function onCancelLand() {
+        return setLand(null);
+      },
+      round: round,
+      zoneHits: isDM ? zoneHits : [],
+      onZoneHit: onZoneHit,
       onLight: function onLight(c, L) {
         return setCombatants(function (prev) {
           return prev.map(function (x) {
             return x.id !== c.id ? x : L ? _objectSpread(_objectSpread({}, x), {}, {
               light: L
-            }) : function (_ref317) {
-              var light = _ref317.light,
-                rest = _objectWithoutProperties(_ref317, _excluded36);
+            }) : function (_ref335) {
+              var light = _ref335.light,
+                rest = _objectWithoutProperties(_ref335, _excluded36);
               return rest;
             }(x);
           });
@@ -33249,11 +33923,11 @@ function App() {
         className: "mon-stats"
       }, /*#__PURE__*/React.createElement("span", null, "AC ", effectiveAC(c)), /*#__PURE__*/React.createElement("span", null, c.currentHP, "/", totalHP(c), " HP"), /*#__PURE__*/React.createElement("span", null, effectiveSpeed(c), " ft.", c.speedExtra ? ", ".concat(c.speedExtra) : ''), /*#__PURE__*/React.createElement("span", null, "Init ", effectiveInit(c))), !shut && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
         className: "mon-abil"
-      }, ABILITY_KEYS.map(function (_ref319) {
+      }, ABILITY_KEYS.map(function (_ref337) {
         var _ab8;
-        var _ref320 = _slicedToArray(_ref319, 2),
-          k = _ref320[0],
-          ab = _ref320[1];
+        var _ref338 = _slicedToArray(_ref337, 2),
+          k = _ref338[0],
+          ab = _ref338[1];
         return /*#__PURE__*/React.createElement("span", {
           key: ab
         }, /*#__PURE__*/React.createElement("em", null, k.toUpperCase()), modStr((_ab8 = (c.scores || {})[ab]) !== null && _ab8 !== void 0 ? _ab8 : 10));
@@ -33263,10 +33937,10 @@ function App() {
           className: "mon-sec"
         }, /*#__PURE__*/React.createElement("div", {
           className: "mon-h"
-        }, sec.h), (sec.items || []).map(function (_ref321, j) {
-          var _ref322 = _slicedToArray(_ref321, 2),
-            n = _ref322[0],
-            t = _ref322[1];
+        }, sec.h), (sec.items || []).map(function (_ref339, j) {
+          var _ref340 = _slicedToArray(_ref339, 2),
+            n = _ref340[0],
+            t = _ref340[1];
           return /*#__PURE__*/React.createElement("div", {
             key: j
           }, /*#__PURE__*/React.createElement("strong", null, n, "."), " ", Array.isArray(t) ? t.join(', ') : t);
@@ -33397,11 +34071,11 @@ function App() {
     }, ch.lbl, ch.src ? ' ✦' : ''));
   })), /*#__PURE__*/React.createElement("div", {
     className: "abil-row"
-  }, ABILITY_KEYS.map(function (_ref323) {
+  }, ABILITY_KEYS.map(function (_ref341) {
     var _ab9, _ab0;
-    var _ref324 = _slicedToArray(_ref323, 2),
-      k = _ref324[0],
-      ab = _ref324[1];
+    var _ref342 = _slicedToArray(_ref341, 2),
+      k = _ref342[0],
+      ab = _ref342[1];
     var score = (_ab9 = (viewed.scores || {})[ab]) !== null && _ab9 !== void 0 ? _ab9 : 10;
     return /*#__PURE__*/React.createElement("div", {
       className: "abil",
@@ -33558,9 +34232,9 @@ function App() {
       className: "pp-chip ".concat(cur && cur.length === SEE_KEYS.length ? 'on' : ''),
       "data-testid": "see-all",
       onClick: function onClick() {
-        return set(SEE_KEYS.map(function (_ref325) {
-          var _ref326 = _slicedToArray(_ref325, 1),
-            k = _ref326[0];
+        return set(SEE_KEYS.map(function (_ref343) {
+          var _ref344 = _slicedToArray(_ref343, 1),
+            k = _ref344[0];
           return k;
         }));
       }
@@ -33572,10 +34246,10 @@ function App() {
       onClick: function onClick() {
         return set(['none']);
       }
-    }, "Nothing"), SEE_KEYS.map(function (_ref327) {
-      var _ref328 = _slicedToArray(_ref327, 2),
-        k = _ref328[0],
-        label = _ref328[1];
+    }, "Nothing"), SEE_KEYS.map(function (_ref345) {
+      var _ref346 = _slicedToArray(_ref345, 2),
+        k = _ref346[0],
+        label = _ref346[1];
       var on = cur ? cur.includes(k) : seeOfTable(k);
       return /*#__PURE__*/React.createElement("label", {
         key: k,
@@ -33588,9 +34262,9 @@ function App() {
         "data-testid": "see-".concat(k),
         checked: on,
         onChange: function onChange() {
-          var base = (cur || SEE_KEYS.map(function (_ref329) {
-              var _ref330 = _slicedToArray(_ref329, 1),
-                x = _ref330[0];
+          var base = (cur || SEE_KEYS.map(function (_ref347) {
+              var _ref348 = _slicedToArray(_ref347, 1),
+                x = _ref348[0];
               return x;
             }).filter(seeOfTable)).filter(function (x) {
               return x !== 'none';
@@ -34145,7 +34819,7 @@ function App() {
     style: {
       marginTop: 8
     }
-  }, "Area in play: ", zoneText(selAction), ". Until there is a map, apply it to a creature by choosing that creature as the target", selAction.again ? ' and using it again from Active' : '', "."), selAction && selAction.type === 'attack' && !isArmed && inPlay.find(function (c) {
+  }, "Area in play: ", zoneText(selAction), ". ", mapA ? 'Cast it and its area goes on the map; the map tells you who is caught in it.' : 'Until there is a map, apply it to a creature by choosing that creature as the target', selAction.again ? " ".concat(mapA ? 'Use it again from Active on a creature it catches.' : 'and using it again from Active.') : ''), selAction && selAction.type === 'attack' && !isArmed && inPlay.find(function (c) {
     return c.id === targetIds[0];
   }) && /Advantage|Disadvantage/.test(rollPreview()) && /*#__PURE__*/React.createElement("div", {
     className: "buff-note",
@@ -34273,10 +34947,10 @@ function App() {
     "data-testid": "pool-row"
   }, /*#__PURE__*/React.createElement("span", {
     className: "opt-label"
-  }, "Resources"), Object.entries(viewed.sheet.pools).map(function (_ref331) {
-    var _ref332 = _slicedToArray(_ref331, 2),
-      n = _ref332[0],
-      q = _ref332[1];
+  }, "Resources"), Object.entries(viewed.sheet.pools).map(function (_ref349) {
+    var _ref350 = _slicedToArray(_ref349, 2),
+      n = _ref350[0],
+      q = _ref350[1];
     return /*#__PURE__*/React.createElement("span", {
       key: n,
       className: "slot-chip ".concat(poolLeft(viewed, n) ? '' : 'spent')
@@ -34535,13 +35209,13 @@ function App() {
     };
     var reacts = [['r', 'reaction', 'Reaction', 'econ-reaction']].concat(_toConsumableArray(ex('extraReaction') ? [['xr', 'xreaction', 'Extra Reaction', 'econ-xreaction', ex('extraReaction')]] : []));
     var filt = {};
-    var tile = function tile(_ref333) {
-      var _ref334 = _slicedToArray(_ref333, 5),
-        k = _ref334[0],
-        kind = _ref334[1],
-        lbl = _ref334[2],
-        tid = _ref334[3],
-        why = _ref334[4];
+    var tile = function tile(_ref351) {
+      var _ref352 = _slicedToArray(_ref351, 5),
+        k = _ref352[0],
+        kind = _ref352[1],
+        lbl = _ref352[2],
+        tid = _ref352[3],
+        why = _ref352[4];
       return /*#__PURE__*/React.createElement("span", {
         key: k,
         role: "button",
@@ -34755,10 +35429,10 @@ function App() {
     } : undefined
   }, activeConditions.length === 0 && /*#__PURE__*/React.createElement("div", {
     className: "cond-empty"
-  }, "No active effects"), activeConditions.map(function (_ref335) {
-    var c = _ref335.c,
-      cond = _ref335.cond,
-      info = _ref335.info;
+  }, "No active effects"), activeConditions.map(function (_ref353) {
+    var c = _ref353.c,
+      cond = _ref353.cond,
+      info = _ref353.info;
     return /*#__PURE__*/React.createElement("div", {
       key: c.id + cond,
       className: "cond-item",
@@ -35031,10 +35705,10 @@ function App() {
       "data-testid": "float-info-body"
     }, /*#__PURE__*/React.createElement("div", {
       className: "float-info-title"
-    }, r.title), (r.lines || []).map(function (_ref336, i) {
-      var _ref337 = _slicedToArray(_ref336, 2),
-        k = _ref337[0],
-        v = _ref337[1];
+    }, r.title), (r.lines || []).map(function (_ref354, i) {
+      var _ref355 = _slicedToArray(_ref354, 2),
+        k = _ref355[0],
+        v = _ref355[1];
       return /*#__PURE__*/React.createElement("div", {
         key: i,
         className: "float-info-line"
@@ -35168,10 +35842,10 @@ function App() {
     }, /*#__PURE__*/React.createElement("div", {
       className: "end-tabs",
       role: "tablist"
-    }, [].concat(_toConsumableArray(isDM ? [['xp', 'Experience']] : []), [['do', 'What you can do'], ['summary', 'Summary'], ['starred', "Starred log (".concat(stars.length, ")")]]).map(function (_ref338) {
-      var _ref339 = _slicedToArray(_ref338, 2),
-        k = _ref339[0],
-        l = _ref339[1];
+    }, [].concat(_toConsumableArray(isDM ? [['xp', 'Experience']] : []), [['do', 'What you can do'], ['summary', 'Summary'], ['starred', "Starred log (".concat(stars.length, ")")]]).map(function (_ref356) {
+      var _ref357 = _slicedToArray(_ref356, 2),
+        k = _ref357[0],
+        l = _ref357[1];
       return /*#__PURE__*/React.createElement("button", {
         key: k,
         role: "tab",
@@ -35678,19 +36352,19 @@ function App() {
         // a summoned creature joins the order, straight after its summoner
         var scores = {},
           saves = {};
-        ABILITY_KEYS.forEach(function (_ref340, i) {
-          var _ref341 = _slicedToArray(_ref340, 2),
-            k = _ref341[0],
-            full = _ref341[1];
+        ABILITY_KEYS.forEach(function (_ref358, i) {
+          var _ref359 = _slicedToArray(_ref358, 2),
+            k = _ref359[0],
+            full = _ref359[1];
           scores[full] = m ? m.s[i] : 10;
           saves[full] = m ? m.sv && m.sv[full] != null ? m.sv[full] : mod(m.s[i]) : 0;
         });
         var g = !m && blockPick.gen && blockPick.gen.name === n ? genBlock(blockPick.gen) : null;
         var hp = m ? m.hp : g ? g.hp : Math.max(1, parseInt(blockPick.hp, 10) || 10);
-        if (g) ABILITY_KEYS.forEach(function (_ref342, i) {
-          var _ref343 = _slicedToArray(_ref342, 2),
-            k = _ref343[0],
-            full = _ref343[1];
+        if (g) ABILITY_KEYS.forEach(function (_ref360, i) {
+          var _ref361 = _slicedToArray(_ref360, 2),
+            k = _ref361[0],
+            full = _ref361[1];
           scores[full] = g.s[i];
           saves[full] = mod(g.s[i]);
         });
@@ -36013,9 +36687,9 @@ function App() {
       });
     }
   }, canEndConc(notices[0]) ? 'Keep concentrating' : 'OK')))), function () {
-    var mine = openPrompts.find(function (_ref344) {
-      var q = _ref344.q,
-        c = _ref344.c;
+    var mine = openPrompts.find(function (_ref362) {
+      var q = _ref362.q,
+        c = _ref362.c;
       return canControl(c);
     });
     if (!mine) return null;
@@ -36232,10 +36906,10 @@ function App() {
       }
     }, "\xD7")), /*#__PURE__*/React.createElement("div", {
       className: "modal-body"
-    }, WHAT.map(function (_ref345) {
-      var _ref346 = _slicedToArray(_ref345, 2),
-        k = _ref346[0],
-        txt = _ref346[1];
+    }, WHAT.map(function (_ref363) {
+      var _ref364 = _slicedToArray(_ref363, 2),
+        k = _ref364[0],
+        txt = _ref364[1];
       return /*#__PURE__*/React.createElement("label", {
         key: k,
         className: "rule-label",
@@ -36265,10 +36939,10 @@ function App() {
       }
     }, /*#__PURE__*/React.createElement("option", {
       value: "all"
-    }, "All saving throws"), ABILITY_KEYS.map(function (_ref347) {
-      var _ref348 = _slicedToArray(_ref347, 2),
-        k = _ref348[0],
-        f = _ref348[1];
+    }, "All saving throws"), ABILITY_KEYS.map(function (_ref365) {
+      var _ref366 = _slicedToArray(_ref365, 2),
+        k = _ref366[0],
+        f = _ref366[1];
       return /*#__PURE__*/React.createElement("option", {
         key: f,
         value: f
@@ -36278,10 +36952,10 @@ function App() {
       style: {
         marginTop: 10
       }
-    }, "How long"), UNTIL.map(function (_ref349) {
-      var _ref350 = _slicedToArray(_ref349, 2),
-        k = _ref350[0],
-        txt = _ref350[1];
+    }, "How long"), UNTIL.map(function (_ref367) {
+      var _ref368 = _slicedToArray(_ref367, 2),
+        k = _ref368[0],
+        txt = _ref368[1];
       return /*#__PURE__*/React.createElement("label", {
         key: k,
         className: "rule-label",
@@ -36333,10 +37007,10 @@ function App() {
       }, 0);
     var advRow = /*#__PURE__*/React.createElement("span", {
       className: "mass-adv"
-    }, [[1, 'Advantage'], [0, 'Normal'], [-1, 'Disadvantage']].map(function (_ref351) {
-      var _ref352 = _slicedToArray(_ref351, 2),
-        v = _ref352[0],
-        t = _ref352[1];
+    }, [[1, 'Advantage'], [0, 'Normal'], [-1, 'Disadvantage']].map(function (_ref369) {
+      var _ref370 = _slicedToArray(_ref369, 2),
+        v = _ref370[0],
+        t = _ref370[1];
       return /*#__PURE__*/React.createElement("button", {
         key: v,
         className: "pp-chip ".concat(massRun.adv === v ? 'on' : ''),
@@ -36680,10 +37354,10 @@ function App() {
   }), /*#__PURE__*/React.createElement("div", {
     className: "roster-filters",
     "data-testid": "roster-init"
-  }, /*#__PURE__*/React.createElement("span", null, "Initiative for each one added:"), [['roll', 'Roll it'], ['avg', 'Use the average (10 + its Initiative)'], ['type', 'Type it']].map(function (_ref353) {
-    var _ref354 = _slicedToArray(_ref353, 2),
-      k = _ref354[0],
-      t = _ref354[1];
+  }, /*#__PURE__*/React.createElement("span", null, "Initiative for each one added:"), [['roll', 'Roll it'], ['avg', 'Use the average (10 + its Initiative)'], ['type', 'Type it']].map(function (_ref371) {
+    var _ref372 = _slicedToArray(_ref371, 2),
+      k = _ref372[0],
+      t = _ref372[1];
     return /*#__PURE__*/React.createElement("label", {
       key: k,
       className: "rule-label",
@@ -36885,10 +37559,10 @@ function App() {
           see: null
         }));
       }
-    }, "Table setting"), SEE_KEYS.map(function (_ref355) {
-      var _ref356 = _slicedToArray(_ref355, 2),
-        k = _ref356[0],
-        t = _ref356[1];
+    }, "Table setting"), SEE_KEYS.map(function (_ref373) {
+      var _ref374 = _slicedToArray(_ref373, 2),
+        k = _ref374[0],
+        t = _ref374[1];
       var cur = addAs.see || [];
       return /*#__PURE__*/React.createElement("label", {
         key: k,
@@ -36920,9 +37594,9 @@ function App() {
       }
     }, "Add ", addAs.name.trim() || m.n)), rosterOpen === m.n && /*#__PURE__*/React.createElement("div", {
       className: "roster-detail"
-    }, /*#__PURE__*/React.createElement("div", null, m.t, m.al ? ", ".concat(m.al) : '', " \xB7 Initiative ", signed(monInit(m)), m.xp ? " \xB7 XP ".concat(m.xp) : ''), /*#__PURE__*/React.createElement("div", null, ABILITY_KEYS.map(function (_ref357, i) {
-      var _ref358 = _slicedToArray(_ref357, 1),
-        k = _ref358[0];
+    }, /*#__PURE__*/React.createElement("div", null, m.t, m.al ? ", ".concat(m.al) : '', " \xB7 Initiative ", signed(monInit(m)), m.xp ? " \xB7 XP ".concat(m.xp) : ''), /*#__PURE__*/React.createElement("div", null, ABILITY_KEYS.map(function (_ref375, i) {
+      var _ref376 = _slicedToArray(_ref375, 1),
+        k = _ref376[0];
       return "".concat(k.toUpperCase(), " ").concat(m.s[i], " (").concat(modStr(m.s[i]), ")");
     }).join(' · ')), m.sp && /*#__PURE__*/React.createElement("p", null, /*#__PURE__*/React.createElement("strong", null, "Speed."), " ", m.sp), m.gr && /*#__PURE__*/React.createElement("p", null, /*#__PURE__*/React.createElement("strong", null, "Gear."), " ", m.gr), m.lg && /*#__PURE__*/React.createElement("p", null, /*#__PURE__*/React.createElement("strong", null, "Languages."), " ", m.lg), (m.tr || []).map(function (t, i) {
       return /*#__PURE__*/React.createElement("p", {
@@ -37203,9 +37877,9 @@ function App() {
       gridTemplateColumns: 'repeat(6,1fr)',
       gap: 6
     }
-  }, ABILITY_KEYS.map(function (_ref359) {
-    var _ref360 = _slicedToArray(_ref359, 1),
-      k = _ref360[0];
+  }, ABILITY_KEYS.map(function (_ref377) {
+    var _ref378 = _slicedToArray(_ref377, 1),
+      k = _ref378[0];
     return /*#__PURE__*/React.createElement("div", {
       className: "form-group",
       key: k

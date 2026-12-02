@@ -279,6 +279,9 @@
     .map-grid { position: absolute; left: 0; top: 0; pointer-events: none; }
     .map-terrain { fill: rgba(184,134,11,0.3); stroke: none; }
     .map-fogarea { fill: rgba(200,205,215,0.35); stroke: none; }
+    .map-zone { stroke-width: 1.5; stroke-dasharray: 5 3; }
+    .map-zone-label { fill: #fff; font-size: 11px; paint-order: stroke; stroke: rgba(0,0,0,0.75); stroke-width: 3px; pointer-events: none; }
+    .map-land-bar { background: rgba(60,30,90,0.9); border: 1px solid #b48cff; color: #fff; }
     .map-wall { stroke: #e0533d; stroke-width: 4; stroke-linecap: round; }
     .map-door { stroke: #c98a2b; stroke-width: 6; stroke-linecap: butt; stroke-dasharray: 10 4; }
     .map-door.open { stroke-opacity: 0.45; stroke-dasharray: 3 6; }
@@ -2565,6 +2568,26 @@ const MAP_FT = 5, SQ3 = Math.sqrt(3);
 const tokenCells = c => [1, 1, 1, 2, 3, 4][sizeIndex(c)] || 1; // Tiny to Gargantuan: squares a side
 const cellKey = (x, y) => x + ',' + y;
 const GRID_TYPES = [['square', 'Square'], ['diamond', 'Diamond'], ['hex', 'Hex (points up)'], ['hexflat', 'Hex (flat top)']];
+// A spell's area that stays on the map while the spell lasts (Spike Growth, Fog Cloud, Spirit Guardians, Wall of Fire...).
+// at: its point (picture pixels); from: where a cone, line or wall starts; follow: the creature an Emanation moves with.
+const ZONE_SHAPES = ['sphere', 'cube', 'cylinder', 'emanation', 'cone', 'line', 'wall'];
+function cleanZone(z) { if (!z || typeof z !== 'object' || !ZONE_SHAPES.includes(z.shape)) return null; const n = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(+v) || 0)), id = v => String(v || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 30);
+  const pt = v => Array.isArray(v) || (v && typeof v === 'object') ? Object.values(v).slice(0, 2).map(x => n(x, -2000, 20000)) : null;
+  return {sid: id(z.sid), spell: String(z.spell || '').slice(0, 60), shape: z.shape, size: n(z.size, 5, 600), width: n(z.width, 0, 120), ...(pt(z.at) ? {at: pt(z.at)} : {}), ...(pt(z.from) ? {from: pt(z.from)} : {}),
+    follow: id(z.follow), caster: id(z.caster), hidden: !!z.hidden, block: !!z.block, difficult: !!z.difficult, obscured: ['heavily', 'lightly'].includes(z.obscured) ? z.obscured : '', enter: !!z.enter, start: !!z.start, end: !!z.end, once: !!z.once, hue: n(z.hue, 0, 360), note: String(z.note || '').slice(0, 300)}; }
+// Spells whose area stays on the map but whose own data has no "zone": what the map shows for them.
+// hidden: only the DM sees it (an illusion, a ward); block: it stops movement (Wall of Force, Forcecage); obscured heavily: it blocks sight (Wall of Stone).
+const MAP_ZONE_EXTRA = {
+  'Alarm': {hidden: true, enter: true}, 'Antilife Shell': {}, 'Antimagic Field': {}, 'Globe of Invulnerability': {}, 'Tiny Hut': {}, 'Holy Aura': {}, 'Pass without Trace': {},
+  'Call Lightning': {}, 'Delayed Blast Fireball': {}, 'Forcecage': {block: true}, 'Wall of Force': {block: true}, 'Wall of Stone': {block: true, obscured: 'heavily'}, 'Wind Wall': {},
+  'Silent Image': {hidden: true}, 'Major Image': {hidden: true}, 'Hallucinatory Terrain': {hidden: true}, 'Reverse Gravity': {}, 'Teleportation Circle': {}, 'Guards and Wards': {hidden: true}, 'Private Sanctum': {hidden: true}};
+// The squares a zone covers right now (an Emanation moves with its creature).
+function zoneCells(G, z, list) {
+  const area = {shape: z.shape === 'wall' ? 'line' : z.shape, size: z.size, width: z.shape === 'wall' ? Math.max(5, z.width || 5) : z.width};
+  if (z.shape === 'emanation') { const c = (list || []).find(x => x.id === z.follow); return c && c.pos ? areaCells(G, area, c, null).concat(cellsOf(G, c)) : []; }
+  if (area.shape === 'cone' || area.shape === 'line') { const o = z.from || z.at, oc = G.cellAt(o[0], o[1]); if (!oc || !z.at) return []; const t = z.at === z.from ? null : z.at;
+    return t ? areaCells(G, area, {pos: {x: oc.x, y: oc.y}, size: 'Tiny'}, G.toPlane(t[0], t[1])) : []; }
+  return z.at ? areaCells(G, area, null, G.toPlane(z.at[0], z.at[1])) : []; }
 const newMapId = () => 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 function mapDefaults() { return {id: newMapId(), name: '', walls: [], fogs: {}, fogOn: false, share: false, light: 'bright', lights: [], darks: {}, grid: 'square', cell: 50, ox: 0, oy: 0, cols: 24, rows: 16, scale: 1, snap: true, gridAlpha: 0.35, w: 0, h: 0, terrain: {}}; }
 function cleanMap(m, inner) { // what the session holds: no picture (that is kept apart), numbers kept in range. alt: the second active map
@@ -2576,7 +2599,8 @@ function cleanMap(m, inner) { // what the session holds: no picture (that is kep
   const lights = (Array.isArray(m.lights) ? m.lights : Object.values(m.lights && typeof m.lights === 'object' ? m.lights : {})).slice(0, 300).map(l => { const a = Object.values(l || {}), f = i => Math.max(0, Math.min(600, Math.round(+a[i]) || 0));
     return a.slice(0, 4).map(Number).every(Number.isFinite) ? [Math.round(+a[0]), Math.round(+a[1]), f(2), f(3), f(4), a[5] ? 1 : 0, String(a[6] || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 30), String(a[7] || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 30)] : null; }).filter(Boolean); // [x, y, bright ft, dim ft beyond, darkness ft, magical, spell light id, owner]
   const darks = {}; Object.keys(m.darks && typeof m.darks === 'object' ? m.darks : {}).slice(0, 6000).forEach(k => { if (/^\d{1,3},\d{1,3}$/.test(k)) darks[k] = 1; }); // magical darkness
-  const base = {id: String(m.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24) || 'map', name: String(m.name || '').slice(0, 60), fogOn: !!m.fogOn, share: !!m.share, light: ['bright', 'dim', 'dark'].includes(m.light) ? m.light : 'bright', lights, darks, seenReset: Math.round(n(m.seenReset, 0, 1e13, 0)), walls, fogs};
+  const zones = (Array.isArray(m.zones) ? m.zones : Object.values(m.zones && typeof m.zones === 'object' ? m.zones : {})).slice(0, 60).map(cleanZone).filter(Boolean);
+  const base = {zones, id: String(m.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24) || 'map', name: String(m.name || '').slice(0, 60), fogOn: !!m.fogOn, share: !!m.share, light: ['bright', 'dim', 'dark'].includes(m.light) ? m.light : 'bright', lights, darks, seenReset: Math.round(n(m.seenReset, 0, 1e13, 0)), walls, fogs};
   const alt = !inner && m.alt ? cleanMap(m.alt, true) : null;
   return {...base, ...(alt ? {alt} : {}), grid: GRID_TYPES.some(g => g[0] === m.grid) ? m.grid : 'square', cell: Math.round(n(m.cell, 8, 400, 50) * 10) / 10, ox: Math.round(n(m.ox, -2000, 2000, 0)), oy: Math.round(n(m.oy, -2000, 2000, 0)),
     cols: Math.round(n(m.cols, 1, 150, 24)), rows: Math.round(n(m.rows, 1, 150, 16)), scale: Math.round(n(m.scale, 0.1, 5, 1) * 100) / 100, snap: m.snap !== false, gridAlpha: Math.round(n(m.gridAlpha, 0, 1, 0.35) * 100) / 100,
@@ -2635,6 +2659,9 @@ const LIGHT_SPELLS = {
   'Produce Flame': {how: 'self', bright: 20, dim: 20, secs: 600, lvl: 0}, 'Faerie Fire': {how: 'hit', dim: 10, secs: 60, conc: true, lvl: 1},
   'Dancing Lights': {how: 'near', dim: 10, count: 4, secs: 60, conc: true, lvl: 0, movable: true}, 'Daylight': {how: 'point', bright: 60, dim: 60, secs: 3600, lvl: 3, dispels: 3},
   'Darkness': {how: 'point', dark: 15, magic: 1, secs: 600, conc: true, lvl: 2, dispels: 2}, 'Moonbeam': {how: 'point', dim: 5, secs: 60, conc: true, lvl: 2}};
+const ITEM_LIGHTS = (() => { const out = {Torch: [20, 20], Candle: [5, 5], Lamp: [15, 30], 'Lantern, Hooded': [30, 30], 'Lantern, Bullseye': [60, 60], 'Hooded Lantern': [30, 30], 'Bullseye Lantern': [60, 60]};
+  (window.HBA_ITEMS || []).forEach(it => { const d = String(it.description || ''), m = /Bright Light in a (\d+)[- ]foot radius and Dim Light for an additional (\d+) feet/i.exec(d), m2 = /Dim Light (?:in a (\d+)-foot radius|out to (\d+) feet)/i.exec(d);
+    if (m) out[it.name] = [+m[1], +m[2]]; else if (m2) out[it.name] = [0, +(m2[1] || m2[2])]; }); return out; })(); // name -> [bright feet, dim feet beyond]
 const cleanLight = l => { if (!l || typeof l !== 'object') return null; const n = v => Math.max(0, Math.min(600, Math.round(+v) || 0)); const o = {name: String(l.name || '').slice(0, 40), bright: n(l.bright), dim: n(l.dim), dark: n(l.dark), magic: l.magic ? 1 : 0};
   return o.bright || o.dim || o.dark ? o : null; };
 function lightCells(G, map, carriers) { // cell -> 2 bright, 1 dim, 0 darkness, -1 magical darkness
@@ -2668,9 +2695,10 @@ function sightCells(G, map, viewers, light) {
     const pa = G.toPlane(a[0], a[1]), pb = G.toPlane(b[0], b[1]), stepFt = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) * MAP_FT / steps;
     for (let i = 1; i < steps; i++) { const t = i / steps, c = G.cellAt(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); if (!c) continue; const f = fogs[cellKey(c.x, c.y)]; if (f == null) continue; lim = Math.min(lim, f); feet += stepFt; if (feet > lim + 0.01) return false; }
     return true; };
-  viewers.forEach(v => { if (!v.pos) return; const o = G.toPx(...tokenMid(G, v)), sn = sensesOf(v), mine = cellsOf(G, v); mine.forEach(([x, y]) => { seen.add(cellKey(x, y)); clear.add(cellKey(x, y)); });
+  viewers.forEach(v => { if (!v.pos) return; const o = G.toPx(...tokenMid(G, v)), sn = sensesOf(v), mine = cellsOf(G, v), blind = hasCond(v, 'Blinded'); mine.forEach(([x, y]) => { seen.add(cellKey(x, y)); clear.add(cellKey(x, y)); });
     for (let x = 0; x < G.W; x++) for (let y = 0; y < G.H; y++) { const k = cellKey(x, y); if (clear.has(k)) continue;
       const ft = Math.min(...mine.map(([a, b]) => G.dist({x: a, y: b}, {x, y}))) * MAP_FT, lv = light ? light.get(k) : 2, sense = ft <= sn.bs || ft <= sn.ts; // blindsight and truesight need no light
+      if (!sense && blind) continue; // a Blinded creature sees nothing; Blindsight and Truesight still work
       if (!sense && (lv === 0 ? ft > sn.dv : lv === -1 ? ft > sn.devil : false)) continue; // too dark to see there
       const c = G.center(x, y), ok = q => !blocked(o, q) && (sense || fogOk(o, q));
       if (!ok(c) && !G.corners(x, y).some(([px, py]) => ok([c[0] + (px - c[0]) * 0.8, c[1] + (py - c[1]) * 0.8]))) continue;
@@ -2717,7 +2745,7 @@ function moveCost(map, G, mover, others, from, to) {
   if (!from) return 0; const W = G.W, H = G.H, sz = G.hex ? 1 : tokenCells(mover), INF = 1e9;
   const foe = o => (o.type === 'monster') !== (mover.type === 'monster') && o.rel !== 'neutral' && o.rel !== 'ally' && o.currentHP > 0;
   const occ = {}; others.forEach(o => { if (!o.pos || o.id === mover.id || o.currentHP <= 0) return; cellsOf(G, o).forEach(([x, y]) => { occ[cellKey(x, y)] = foe(o) && Math.abs(sizeIndex(o) - sizeIndex(mover)) < 2 ? 'block' : 'slow'; }); });
-  const stepCost = (x, y) => { let c = MAP_FT, blocked = false; for (let i = 0; i < sz; i++) for (let j = 0; j < sz; j++) { const k = cellKey(x + i, y + j); if (x + i >= W || y + j >= H) blocked = true; if (occ[k] === 'block') blocked = true; if (map.terrain[k] || occ[k] === 'slow') c = MAP_FT * 2; } return blocked ? INF : c; };
+  const stepCost = (x, y) => { let c = MAP_FT, blocked = false; for (let i = 0; i < sz; i++) for (let j = 0; j < sz; j++) { const k = cellKey(x + i, y + j); if (x + i >= W || y + j >= H) blocked = true; if (occ[k] === 'block') blocked = true; if ((map.blocked || {})[k]) blocked = true; if (map.terrain[k] || occ[k] === 'slow') c = MAP_FT * 2; } return blocked ? INF : c; };
   const fx = Math.round(from.x), fy = Math.round(from.y), dist = new Map(), key = (x, y) => y * W + x, goal = key(to.x, to.y);
   dist.set(key(fx, fy), 0); const open = [[0, fx, fy]];
   while (open.length) { let bi = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[bi][0]) bi = i; const [d, x, y] = open.splice(bi, 1)[0];
@@ -2751,7 +2779,7 @@ function Float({id, title, show, openKey, children}) {
     </div>);
 }
 function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, activeId, combatStarted, speedOf, picOf, onSetMap, onSetImg, onSetSet, onMove, onView, onTarget, onShape, shrink, pick, floatsOn, onFloats, lib, monsters, onLibAdd, onLibSave, onPic, onFollow, onRally,
-  slot = 'a', slots = {a: null, b: null}, onSlot = () => {}, onSend = () => {}, onPutUp = () => {}, seenKey = 'hba-seen', everyone = [], onLight = () => {}}) {
+  slot = 'a', slots = {a: null, b: null}, onSlot = () => {}, onSend = () => {}, onPutUp = () => {}, seenKey = 'hba-seen', everyone = [], onLight = () => {}, land = null, onLand = () => {}, onCancelLand = () => {}, round = 0, zoneHits = [], onZoneHit = () => {}}) {
   const [zoom, setZoom] = useState(() => { try { return +window.localStorage.getItem('hba-map-zoom') || 1; } catch (e) { return 1; } });
   const [tool, setTool] = useState('move'); // move, terrain, ruler
   const [drag, setDrag] = useState(null); // a token being moved {id, px, py, sx, sy, moved}, a ruler {ruler, x0, y0, x, y} or painting {paint}
@@ -2811,8 +2839,12 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
   const viewers = !fogView ? [] : list.filter(c => c.pos && (isDM ? (c.owner === seeAs || (map.share && c.type === 'player')) : (canControl(c) || (map.share && c.type === 'player'))));
   const viewSig = viewers.map(c => `${c.id}:${c.pos.x},${c.pos.y}:${c.size || ''}:${effectiveSenses(c).join(',')}`).join('|');
   const carrySig = list.filter(c => c.pos || (c.spellLights || []).length).map(c => `${c.id}:${c.pos ? c.pos.x + ',' + c.pos.y : ''}:${JSON.stringify(c.light || '')}:${JSON.stringify(spellLightsLive(c))}`).join('|');
+  const zoneSig = map ? JSON.stringify(map.zones || []) + (map.zones || []).filter(z => z.follow).map(z => { const c = list.find(x => x.id === z.follow); return c && c.pos ? `${c.pos.x},${c.pos.y}` : ''; }).join('|') : '';
+  const zoneMap = useMemo(() => { const out = {difficult: {}, heavy: {}, block: {}, cells: []}; if (!map || !G) return out; (map.zones || []).forEach(z => { const cells = zoneCells(G, z, list); out.cells.push(cells);
+    cells.forEach(([x, y]) => { const k = cellKey(x, y); if (z.difficult) out.difficult[k] = 1; if (z.obscured === 'heavily') out.heavy[k] = 0; if (z.block) out.block[k] = 1; }); }); return out; }, [G, zoneSig]);
+  const mapPlus = useMemo(() => map ? {...map, terrain: {...(map.terrain || {}), ...zoneMap.difficult}, fogs: {...(map.fogs || {}), ...zoneMap.heavy}, blocked: zoneMap.block} : map, [map, zoneMap]); // Difficult Terrain and Heavily Obscured areas from spells
   const lightMap = useMemo(() => map && G && map.fogOn ? lightCells(G, map, list) : null, [G, map && map.fogOn, map && map.light, map && JSON.stringify(map.lights), map && JSON.stringify(map.darks), map && JSON.stringify(map.walls), carrySig]);
-  const sight = useMemo(() => fogView ? sightCells(G, map, viewers, lightMap) : null, [G, fogView, viewSig, lightMap, map && JSON.stringify(map.fogs)]);
+  const sight = useMemo(() => fogView ? sightCells(G, mapPlus, viewers, lightMap) : null, [G, fogView, viewSig, lightMap, map && JSON.stringify(map.fogs), zoneMap]);
   const seenStore = `${seenKey}-${map ? map.id : ''}`, seenReset = map ? map.seenReset || 0 : 0;
   const [explored, setExplored] = useState(() => new Set());
   useEffect(() => { try { const o = JSON.parse(window.localStorage.getItem(seenStore) || 'null'); setExplored(new Set(o && (o.at || 0) >= seenReset && Array.isArray(o.cells) ? o.cells : [])); } catch (e) { setExplored(new Set()); } }, [seenStore, seenReset]);
@@ -2852,10 +2884,11 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
   const mayMove = c => isDM || (!set.lock && (canControl(c) || granted(c) || (neutral(c) && set.neutralAll)));
   const placedAll = list.filter(c => c.pos), unplaced = list.filter(c => !c.pos && mayMove(c));
   const near = (c, key) => viewers.some(v => { const r = sensesOf(v)[key]; return r > 0 && gapCells(G, v, c) * MAP_FT <= r; });
-  const sensed = c => fogView && !(!isDM && canControl(c)) && !cellsOf(G, c).some(([x, y]) => sight.seen.has(cellKey(x, y))) && near(c, 'trem'); // felt through the ground, not seen
+  const stirred = c => c.movedAt && (combatStarted ? (+c.movedRound || 0) >= round - 1 : Date.now() - +c.movedAt < 30000); // Tremorsense feels a creature that moves
+  const sensed = c => fogView && !(!isDM && canControl(c)) && !cellsOf(G, c).some(([x, y]) => sight.seen.has(cellKey(x, y))) && near(c, 'trem') && stirred(c); // felt through the ground, not seen
   const canSee = c => { if (!fogView || (!isDM && canControl(c))) return true; if (sensed(c)) return true;
     if (!cellsOf(G, c).some(([x, y]) => sight.seen.has(cellKey(x, y)))) return false;
-    return !hasCond(c, 'Invisible') || near(c, 'bs') || near(c, 'ts'); };
+    return !hasCond(c, 'Invisible') || effs(c).some(e => e.noInvisible) || near(c, 'bs') || near(c, 'ts') || viewers.some(v => effs(v).some(e => e.seeInvisible)); }; // See Invisibility; Faerie Fire
   const placed = placedAll.filter(canSee);
   const kindOfT = c => c.type === 'player' ? 'players' : c.type === 'monster' ? 'monsters' : 'others';
   const trays = isDM ? [['players', 'Players'], ['monsters', 'Monsters'], ['others', 'Others'], ['library', 'Token Library']] : [['mine', 'My creatures']];
@@ -2873,7 +2906,7 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
     if (over) issues.push(`${c.name} would end its move in another creature's space.`);
     if (combatStarted && c.pos) {
       if (c.id !== activeId && !isDM) issues.push(`It is not ${c.name}'s turn.`);
-      const cost = moveCost(map, G, c, list, c.pos, cell);
+      const cost = moveCost(mapPlus, G, c, list, c.pos, cell);
       if (cost == null) { issues.push(`There is no way through for ${c.name}: enemies or the edge of the map are in the way.`); ft = G.dist({x: Math.round(c.pos.x), y: Math.round(c.pos.y)}, cell) * MAP_FT; } else ft = cost;
       const left = budget(c) - used(c); if (c.id === activeId && ft > left) issues.push(`That is ${ft} feet, and ${c.name} has ${Math.max(0, left)} feet of movement left.`);
     }
@@ -2900,7 +2933,11 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
     if (!nearDoor(w)) return false;
     if (w[4] === 3) { setNote("It's locked."); setTimeout(() => setNote(''), 2500); return true; } // a locked door only the DM opens
     setDoor(i, w[4] === 1 ? 2 : 1); return true; };
+  const landFrom = land ? list.find(c => c.id === land.casterId) : null;
+  const landOk = cell => { if (!land || !landFrom || !landFrom.pos || !cell) return false; const free = !list.some(o => o.id !== landFrom.id && o.pos && o.currentHP > 0 && cellsOf(G, o).some(([x, y]) => x === cell.x && y === cell.y));
+    return free && G.dist(landFrom.pos, cell) * MAP_FT <= land.feet; };
   const boardDown = ev => { setMenu(null);
+    if (land) { const c = cellAt(ev); if (landOk(c)) onLand(landFrom, c); return; }
     if (tool === 'walls' && isDM) { const [px, py] = pxOf(ev); if (wallKind === 'erase') { const i = wallAt(px, py); if (i >= 0) onSetMap({...map, walls: walls.filter((_, k) => k !== i)}); return; }
       const a = snapCorner(px, py); setDrag({wall: a, end: a}); return; }
     if (tool === 'light' && isDM) { const [px, py] = pxOf(ev);
@@ -2948,7 +2985,12 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
   const gap = c => caster && caster.pos && c.pos ? gapCells(G, caster, c) : null;
   const [outCells, longOnly] = (() => { if (rCells == null || pick.area && ['cone', 'line', 'emanation'].includes(pick.area.shape)) return [[], []]; const out = [], lng = [], mine = cellsOf(G, caster), lim = Math.max(rCells, longCells);
     for (let x = 0; x < G.W; x++) for (let y = 0; y < G.H; y++) { const d = Math.min(...mine.map(([a, b]) => G.dist({x: a, y: b}, {x, y}))); if (d > lim) out.push([x, y]); else if (d > rCells) lng.push([x, y]); } return [out, lng]; })(); // out of range, and long range only (Disadvantage)
-  const areaNow = pick && pick.area ? areaCells(G, pick.area, caster, pick.area.shape === 'emanation' ? null : hover) : [];
+  // A Cube "originating from you" (range Self, as Thunderwave): it sits against the caster, on the side the pointer is, and does not include the caster
+  const selfCube = pick && pick.area && pick.area.shape === 'cube' && rng && !(+rng.ft > 0) && caster && caster.pos;
+  const cubeAt = at => { if (!selfCube || !at) return at; const o = tokenMid(G, caster), dx = at[0] - o[0], dy = at[1] - o[1], L = pick.area.size / MAP_FT, half = tokenCells(caster) / 2;
+    const sx = Math.abs(dx) < 0.5 * Math.abs(dy) ? 0 : Math.sign(dx), sy = Math.abs(dy) < 0.5 * Math.abs(dx) ? 0 : Math.sign(dy); if (!sx && !sy) return at;
+    return [o[0] + sx * (half + L / 2), o[1] + sy * (half + L / 2)]; };
+  const areaNow = pick && pick.area ? areaCells(G, pick.area, caster, pick.area.shape === 'emanation' ? null : cubeAt(hover)) : [];
   const inArea = cells => list.filter(c => c.pos && c.currentHP > 0 && cellsOf(G, c).some(([x, y]) => cells.some(([a, b]) => a === x && b === y)) && !(pick.area.shape === 'emanation' && c.id === pick.casterId));
   const hitNow = pick && pick.area ? inArea(areaNow) : [];
   const rangeNote = c => { const d = gap(c); if (d == null || rCells == null) return ''; const ft = d * MAP_FT;
@@ -2961,8 +3003,8 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
   };
   const doneMany = () => { const ids = chosen, names = ids.map(id => (byId(id) || {}).name).filter(Boolean), far = Array.from(new Set(ids)).map(id => rangeNote(byId(id))).filter(Boolean);
     setAsk({ids, title: `You targeted ${names.join(', ')}.`, lines: [...far, ...Array.from(new Set(ids)).map(id => longNote(byId(id))).filter(Boolean)], flag: far.join(' ')}); };
-  const placeArea = at => { const cells = areaCells(G, pick.area, caster, pick.area.shape === 'emanation' ? null : at), hits = inArea(cells), sh = pick.area.shape;
-    let far = ''; if (at && rCells != null && !['cone', 'line', 'emanation'].includes(sh)) { const c = G.cellAt(...G.toPx(at[0], at[1])); if (c && caster) { const d = Math.min(...cellsOf(G, caster).map(([a, b]) => G.dist({x: a, y: b}, c))); if (d > rCells) far = `That point is ${d * MAP_FT} feet away; the range is ${rng.ft} feet.`; } }
+  const placeArea = at0 => { const at = cubeAt(at0), cells = areaCells(G, pick.area, caster, pick.area.shape === 'emanation' ? null : at), hits = inArea(cells).filter(c => !selfCube || c.id !== caster.id), sh = pick.area.shape;
+    let far = ''; if (at && rCells != null && !selfCube && !['cone', 'line', 'emanation'].includes(sh)) { const c = G.cellAt(...G.toPx(at[0], at[1])); if (c && caster) { const d = Math.min(...cellsOf(G, caster).map(([a, b]) => G.dist({x: a, y: b}, c))); if (d > rCells) far = `That point is ${d * MAP_FT} feet away; the range is ${rng.ft} feet.`; } }
     const ptPx = sh === 'emanation' ? (caster && caster.pos ? G.toPx(...tokenMid(G, caster)) : null) : at ? (c0 => c0 ? G.center(c0.x, c0.y) : G.toPx(at[0], at[1]))(G.cellAt(...G.toPx(at[0], at[1]))) : null;
     setAsk({pt: ptPx ? [Math.round(ptPx[0]), Math.round(ptPx[1])] : null, ids: hits.map(c => c.id), cells, title: hits.length ? `${pick.name} catches ${hits.map(c => c.name).join(', ')}.` : `There is no creature in the ${sh}.`, lines: [far, hits.length ? '' : 'Use it on the area anyway?'].filter(Boolean), flag: far, free: hits.length ? '' : `the ${sh} on the map`}); };
   const shown = ask && ask.cells ? ask.cells : areaNow;
@@ -2976,7 +3018,7 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
     else { const [u, v] = tokenMid(G, c); mid = G.toPx(u, v); d = cs * n * (G.dia ? 0.62 : 0.92); }
     return {left: (mid[0] - d / 2) * zoom, top: (mid[1] - d / 2) * zoom, size: d * zoom}; };
   const drg = drag && drag.id && drag.moved && drag.can ? byId(drag.id) : null;
-  const preview = drg && drg.pos && combatStarted && drag.cell ? moveCost(map, G, drg, list, drg.pos, drag.cell) : null;
+  const preview = drg && drg.pos && combatStarted && drag.cell ? moveCost(mapPlus, G, drg, list, drg.pos, drag.cell) : null;
   const rulerFt = drag && drag.ruler ? G.dist({x: drag.x0, y: drag.y0}, {x: drag.x, y: drag.y}) * MAP_FT : 0;
   const active = list.find(c => c.id === activeId);
   const casterMid = caster && caster.pos ? G.toPx(...tokenMid(G, caster)) : null;
@@ -3014,6 +3056,10 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
           {panels && <div className="map-pop" data-testid="map-panels-list" onMouseLeave={() => setPanels(false)}>{FLOATS.map(([k, t]) => <label key={k} className="rule-label" style={{display: 'block', margin: '2px 0'}}><input type="checkbox" data-testid={`map-panel-${k}`} checked={floatsOn[k] !== false} onChange={e => onFloats({...floatsOn, [k]: e.target.checked})}/> {t}</label>)}</div>}</span>
         {active && active.pos && combatStarted && <span className="map-move-left" data-testid="map-move-left"><strong>{active.name}</strong>: {Math.max(0, budget(active) - used(active))} of {budget(active)} ft left</span>}
       </div>
+      {land && <div className="map-row map-pickbar map-land-bar" data-testid="map-land-bar"><strong>{landFrom ? landFrom.name : 'The creature'}: {land.name}.</strong> Click an unoccupied square within {land.feet} feet to land there.
+        <button className="btn btn-ghost btn-sm" data-testid="map-land-cancel" onClick={onCancelLand}>Not now</button></div>}
+      {zoneHits.length > 0 && <div className="map-row map-setup" data-testid="map-zone-hits">{zoneHits.slice(-4).map(h => <span key={h.id} className="map-tool-group"><span>{h.text}</span>
+        {h.canRoll && <button className="btn btn-primary btn-sm" data-testid="zone-roll" onClick={() => onZoneHit(h, true)}>Roll it</button>}<button className="btn btn-ghost btn-sm" onClick={() => onZoneHit(h, false)}>OK</button></span>)}</div>}
       {tool === 'walls' && isDM && <div className="map-row map-setup" data-testid="map-walls-row">
         {[['wall', 'Wall'], ['door', 'Door'], ['locked', 'Locked door'], ['erase', 'Erase']].map(([k, t]) => <button key={k} className={`btn btn-sm ${wallKind === k ? 'btn-primary' : 'btn-ghost'}`} data-testid={`map-wall-${k}`} onClick={() => setWallKind(k)}>{t}</button>)}
         <span className="pp-muted">{wallKind === 'erase' ? 'Click a wall or door to take it away.' : `Drag from corner to corner to draw a ${wallKind}. ${wallKind === 'door' || wallKind === 'locked' ? 'Click a door with Move tokens to open, close, lock or unlock it. Players cannot open a locked door.' : ''}`} {map.fogOn ? '' : 'Walls only block sight when fog of war is on (Map settings).'}</span>
@@ -3121,6 +3167,10 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
           <svg className="map-grid" width={pxW * zoom} height={pxH * zoom}>
             {Object.keys(map.terrain).map(k => { const [x, y] = k.split(',').map(Number); return G.inside(x, y) ? <polygon key={k} points={poly(x, y)} className="map-terrain"/> : null; })}
             {Object.keys(map.fogs || {}).length > 0 && <path className="map-fogarea" data-testid="map-fogarea" d={Object.keys(map.fogs).map(k => k.split(',').map(Number)).filter(([x, y]) => G.inside(x, y) && (!fogView || sight.seen.has(cellKey(x, y)) || explored.has(cellKey(x, y)))).map(([x, y]) => 'M' + G.corners(x, y).map(([a, b]) => `${a * zoom} ${b * zoom}`).join('L') + 'Z').join('')}/>}
+            {(map.zones || []).map((z, i) => { if (z.hidden && !isDM) return null; const cells = (zoneMap.cells[i] || []).filter(([x, y]) => !fogView || sight.seen.has(cellKey(x, y)) || explored.has(cellKey(x, y))); if (!cells.length) return null;
+              const d = cells.map(([x, y]) => 'M' + G.corners(x, y).map(([a, b]) => `${a * zoom} ${b * zoom}`).join('L') + 'Z').join(''), mid = (pts => [pts.reduce((t, p) => t + p[0], 0) / pts.length, pts.reduce((t, p) => t + p[1], 0) / pts.length])(cells.map(([x, y]) => G.center(x, y)));
+              return <g key={'z' + i} data-testid="map-zone" data-spell={z.spell}><path className={`map-zone ${z.obscured === 'heavily' ? 'heavy' : ''}`} style={{fill: `hsla(${z.hue || 280}, 70%, 55%, ${z.obscured === 'heavily' ? 0.42 : 0.22})`, stroke: `hsla(${z.hue || 280}, 80%, 65%, 0.8)`}} d={d}/>
+                <text className="map-zone-label" x={mid[0] * zoom} y={mid[1] * zoom} textAnchor="middle">{z.spell}</text></g>; })}
             <g transform={`scale(${zoom})`}><path d={gridPath} className="map-lines" style={{strokeOpacity: map.gridAlpha, strokeWidth: 1 / zoom}}/></g>
             {walls.map((w, i) => { if (!isDM && !w[4]) return null; const mid = G.cellAt((w[0] + w[2]) / 2, (w[1] + w[3]) / 2); if (!isDM && fogView && !(mid && sight.seen.has(cellKey(mid.x, mid.y)))) return null;
               return <line key={i} className={w[4] === 0 ? 'map-wall' : w[4] === 2 ? 'map-door open' : w[4] === 3 && isDM ? 'map-door locked' : 'map-door'} data-testid={w[4] ? 'map-door' : 'map-wall'} x1={w[0] * zoom} y1={w[1] * zoom} x2={w[2] * zoom} y2={w[3] * zoom}/>; })}
@@ -3172,8 +3222,9 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
             <button data-testid="map-menu-follow" onClick={() => { mine.forEach(o => onFollow(o, all ? '' : menuC.id)); setMenu(null); }}>{all ? `Stop following ${menuC.name}` : `My other tokens follow ${menuC.name}`}</button>
             <button data-testid="map-menu-rally" onClick={() => { onRally(menuC, mine.map(o => o.id)); setMenu(null); }}>Rally my other tokens here</button></>; })()}
           {(isDM || canControl(menuC)) && <div className="map-menu-grant"><div className="pp-muted" style={{fontSize: 12, padding: '4px 10px 0'}}>Carries a light</div>
-            <select data-testid="map-menu-light" style={{margin: '2px 10px 6px'}} value={menuC.light && lightOfPreset(menuC.light.name) ? menuC.light.name : menuC.light ? 'custom' : ''} onChange={e => { onLight(menuC, lightOfPreset(e.target.value)); setMenu(null); }}>
-              <option value="">None</option>{LIGHT_SOURCES.filter(x => !/\(spell\)|cantrip/.test(x[0])).map(([n]) => <option key={n} value={n}>{n} ({lightLabel(lightOfPreset(n))})</option>)}{menuC.light && !lightOfPreset(menuC.light.name) && <option value="custom">Custom</option>}</select>
+            <select data-testid="map-menu-light" style={{margin: '2px 10px 6px'}} value={menuC.light && lightOfPreset(menuC.light.name) ? menuC.light.name : menuC.light && ITEM_LIGHTS[menuC.light.name] ? 'item:' + menuC.light.name : menuC.light ? 'custom' : ''} onChange={e => { const v = e.target.value, it = v.startsWith('item:') ? v.slice(5) : ''; onLight(menuC, it ? {name: it, bright: ITEM_LIGHTS[it][0], dim: ITEM_LIGHTS[it][1], dark: 0, magic: 0} : lightOfPreset(v)); setMenu(null); }}>
+              <option value="">None</option>{(((menuC && menuC.sheet) || {}).items || []).map(n => String(n).replace(/\s*\[.*\]$/, '')).filter((n, i, a) => ITEM_LIGHTS[n] && a.indexOf(n) === i).map(n => <option key={'i' + n} value={'item:' + n}>{n}, from its gear ({lightLabel({bright: ITEM_LIGHTS[n][0], dim: ITEM_LIGHTS[n][1]})})</option>)}
+              {LIGHT_SOURCES.filter(x => !/\(spell\)|cantrip/.test(x[0])).map(([n]) => <option key={n} value={n}>{n} ({lightLabel(lightOfPreset(n))})</option>)}{menuC.light && !lightOfPreset(menuC.light.name) && !ITEM_LIGHTS[menuC.light.name] && <option value="custom">Custom</option>}</select>
             {everyone.some(x => spellLightsLive(x).some(l => l.on === menuC.id)) && <div className="pp-muted" style={{fontSize: 12, padding: '0 10px 4px'}}>Also lit by: {everyone.flatMap(x => spellLightsLive(x).filter(l => l.on === menuC.id).map(l => l.spell)).join(', ')}</div>}</div>}
           {isDM && slots.b != null && (() => { const other = slot === 'a' ? 'b' : 'a', crew = [menuC.id, ...list.filter(o => o.follow === menuC.id).map(o => o.id)];
             return <button data-testid="map-menu-send" onClick={() => { onSend(crew, other); setMenu(null); }}>Send to Map {other === 'a' ? 1 : 2}{crew.length > 1 ? ` (with ${crew.length - 1} following)` : ''}</button>; })()}
@@ -4230,6 +4281,56 @@ function App() {
     setCombatants(prev => prev.map(c => (c.spellLights || []).some(l => gone.has(l.id)) ? {...c, spellLights: c.spellLights.filter(l => !gone.has(l.id))} : c));
     setLog(prev => [...prev, stamp({type: 'roll', forId: caster.id, html: `<strong>${esc(L.name)}</strong> dispels ${gone.size === 1 ? 'a' : gone.size} ${wantDark ? 'Darkness' : 'light'} spell${gone.size === 1 ? '' : 's'} it overlaps.`})]); return gone; };
   // The DM's table keeps the map tidy: a spell's light or darkness leaves the map when the spell ends (its time ran out, Concentration ended, it was dispelled).
+  // ---- Spell areas that stay on the map (from the spell's own "zone" data): Difficult Terrain, Heavily Obscured, and what happens to a creature in them ----
+  const ZONE_HUES = {Fire: 20, Cold: 195, Acid: 95, Poison: 110, Necrotic: 280, Radiant: 50, Lightning: 220, Thunder: 230, Force: 300, Psychic: 320, Piercing: 30, Bludgeoning: 35, Slashing: 0};
+  const castZone = (action, caster) => { const z0 = action.zone || MAP_ZONE_EXTRA[String(action.name || '').replace(/ \(Level \d slot\)$/, '')], ar = action.area; if (!z0 || !ar || !ZONE_SHAPES.includes(ar.shape)) return;
+    if (LIGHT_SPELLS[String(action.name || '').replace(/ \(Level \d slot\)$/, '')] && !z0.difficult && !z0.enter && !z0.start && !z0.end) return; // Darkness, Daylight: the light rules already put it on the map
+    const slot = caster.mapSlot === 'b' && mapB ? 'b' : 'a', mp = slot === 'b' ? mapB : mapA; if (!mp || !caster.pos) return;
+    const Gm = mapGeo(mp), mid = Gm.toPx(...tokenMid(Gm, caster)), pt = aimPointRef.current && Date.now() - aimPointRef.current.at < 120000 ? aimPointRef.current.pt : null;
+    const nm = String(action.name || '').replace(/ \(Level \d slot\)$/, ''), sid = 'sz' + newId().slice(0, 12), dmgType = ((action.dmgList || [])[0] || [])[1] || action.dmgType || '';
+    const z = cleanZone({sid, spell: nm, shape: ar.shape, size: (+ar.size || 5) + (+action.areaUp || 0), width: +ar.width || 0, at: ar.shape === 'emanation' ? null : (pt || mid), from: ['cone', 'line', 'wall'].includes(ar.shape) ? mid : null,
+      follow: ar.shape === 'emanation' ? caster.id : '', caster: caster.id, hidden: !!z0.hidden, block: !!z0.block, difficult: z0.difficult, obscured: z0.obscured, enter: z0.enter, start: z0.start, end: z0.end, once: z0.once, hue: ZONE_HUES[dmgType] != null ? ZONE_HUES[dmgType] : z0.obscured ? 210 : 280, note: action.mapNote || ''});
+    if (!z) return;
+    putSlotMap(slot, {...mp, zones: [...(mp.zones || []).filter(x => !(x.caster === caster.id && x.spell === nm)), z]});
+    const conc = !!action.conc, left = conc ? 0 : Math.max(0, +action.dur || +action.concSecs || 0);
+    setCombatants(prev => prev.map(c => c.id !== caster.id ? c : {...c, spellLights: [...(c.spellLights || []).filter(l => !(l.zone && l.spell === nm)), {id: sid, spell: nm, conc, zone: true, placed: slot, ...(left ? {left} : {}), lvl: +action.slot || 0}]}));
+    setLog(prev => [...prev, stamp({type: 'roll', forId: caster.id, html: `<strong>${esc(caster.name)}</strong> · ${esc(nm)}<div class="log-detail">Its area is on the map${z.difficult ? ' (Difficult Terrain)' : ''}${z.obscured ? ` (${z.obscured} obscured)` : ''}${z.enter || z.start || z.end ? '; the map says when a creature is caught in it' : ''}.</div>`})]); };
+  // Teleporting: choose the landing square on the map (Misty Step, Thunder Step, Dimension Door...)
+  const [land, setLand] = useState(null);
+  const castMove = (action, caster) => { const mv = action.mv; if (!mv || mv.kind !== 'teleport' || !(+mv.feet > 0) || !/self/.test(mv.who || 'self') || !caster.pos) return;
+    const slot = caster.mapSlot === 'b' && mapB ? 'b' : 'a'; if (!(slot === 'b' ? mapB : mapA)) return;
+    setLand({casterId: caster.id, feet: Math.min(+mv.feet, 2000), name: String(action.name || '').replace(/ \(Level \d slot\)$/, ''), others: +mv.others || 0}); setMapOpen(true); };
+  const doLand = (c, cell) => { const L = land; setLand(null); setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, pos: {x: cell.x, y: cell.y}, movedAt: Date.now(), movedRound: round}));
+    setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> teleports (${esc(L ? L.name : '')})${L && L.others ? `<div class="log-detail">It can bring ${L.others === 1 ? 'one willing creature' : L.others + ' willing creatures'} along: move ${L.others === 1 ? 'it' : 'them'} next to ${esc(c.name)}.</div>` : ''}`})]); };
+  // A creature shoved by a spell slides straight away from (or toward) the caster, stopping at walls, other creatures and the map's edge
+  const shoveOnMap = (tgt, actor, feet, pull) => { const t = combatants.find(c => c.id === tgt.id), a = combatants.find(c => c.id === actor.id); if (!t || !a || t.id === a.id || !t.pos || !a.pos || (t.mapSlot === 'b') !== (a.mapSlot === 'b')) return;
+    const mp = t.mapSlot === 'b' ? mapB : mapA; if (!mp) return; const Gm = mapGeo(mp), [ax, ay] = Gm.toPx(...tokenMid(Gm, a)), walls = (mp.walls || []).filter(w => w[4] !== 2);
+    let [tx, ty] = Gm.toPx(...tokenMid(Gm, t)); const dx = tx - ax, dy = ty - ay, len = Math.hypot(dx, dy) || 1, ux = (pull ? -dx : dx) / len, uy = (pull ? -dy : dy) / len;
+    let cur = {...t.pos}, steps = Math.floor(feet / MAP_FT);
+    for (let i = 1; i <= steps; i++) { const nx = tx + ux * Gm.s * i, ny = ty + uy * Gm.s * i, c2 = Gm.cellAt(nx, ny); if (!c2) break;
+      if (walls.some(w => segCross(tx + ux * Gm.s * (i - 1), ty + uy * Gm.s * (i - 1), nx, ny, w[0], w[1], w[2], w[3]))) break;
+      if (combatants.some(o => o.id !== t.id && o.pos && o.currentHP > 0 && (o.mapSlot === 'b') === (t.mapSlot === 'b') && cellsOf(Gm, o).some(([x, y]) => x === c2.x && y === c2.y))) break;
+      if (pull && Gm.dist(c2, a.pos) < 1) break; cur = {x: c2.x, y: c2.y}; }
+    if (cur.x === t.pos.x && cur.y === t.pos.y) return;
+    setCombatants(prev => prev.map(x => x.id !== t.id ? x : {...x, pos: cur, movedAt: Date.now(), movedRound: round})); };
+  // The DM's table watches the zones: who enters one, starts a turn in one, or ends a turn in one
+  const [zoneHits, setZoneHits] = useState([]);
+  const zoneIn = (c) => { const mp = c.mapSlot === 'b' ? mapB : mapA; if (!mp || !c.pos || !(mp.zones || []).length) return []; const Gm = mapGeo(mp), mine = cellsOf(Gm, c).map(([x, y]) => cellKey(x, y));
+    return (mp.zones || []).filter(z => z.follow !== c.id && zoneCells(Gm, z, combatants).some(([x, y]) => mine.includes(cellKey(x, y)))); };
+  const zoneHit = (z, c, when) => { const caster = combatants.find(x => x.id === z.caster), run = caster && (caster.running || []).find(r => r.name === z.spell);
+    const text = `${c.name} ${when === 'enter' ? 'enters' : when === 'start' ? 'starts its turn in' : 'ends its turn in'} ${z.spell}${caster ? ` (${caster.name})` : ''}.`;
+    setZoneHits(prev => [...prev.filter(h => !(h.sid === z.sid && h.target === c.id && h.when === when)), {id: newId(), sid: z.sid, target: c.id, caster: z.caster, runId: run ? run.id : '', canRoll: !!run, when, text}].slice(-8));
+    setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(text)}</strong>${z.note ? `<div class="log-detail">${esc(z.note)}</div>` : ''}`})]); };
+  const zonePrev = useRef({});
+  useEffect(() => { if (!isDM) return; const now = {}; combatants.forEach(c => { if (c.currentHP <= 0) return; const inZ = zoneIn(c); now[c.id] = inZ.map(z => z.sid);
+      const before = zonePrev.current[c.id]; if (before) inZ.filter(z => z.enter && !before.includes(z.sid) && (z.follow ? (combatants.find(x => x.id === c.id) || {}).movedAt : true)).forEach(z => zoneHit(z, c, 'enter')); });
+    zonePrev.current = now; }, [combatants.map(c => `${c.id}:${c.pos ? c.pos.x + ',' + c.pos.y : ''}:${c.mapSlot || ''}`).join('|'), JSON.stringify((mapA || {}).zones || []), JSON.stringify((mapB || {}).zones || [])]);
+  const turnPrev = useRef('');
+  useEffect(() => { if (!isDM || !combatStarted) { turnPrev.current = activeId; return; } const was = combatants.find(c => c.id === turnPrev.current), is = combatants.find(c => c.id === activeId);
+    if (was && was.id !== activeId) zoneIn(was).filter(z => z.end).forEach(z => zoneHit(z, was, 'end'));
+    if (is && is.id !== turnPrev.current) zoneIn(is).filter(z => z.start).forEach(z => zoneHit(z, is, 'start'));
+    turnPrev.current = activeId; }, [activeId]);
+  const onZoneHit = (h, roll) => { setZoneHits(prev => prev.filter(x => x.id !== h.id)); if (!roll || !h.runId) return; setViewId(h.caster); setSelectedAction('run-' + h.runId); setTimeout(() => { setTargetIds([h.target]); setTargeting(false); }, 60); }; // the target goes in once the action is open
   const staleLights = useRef({}); const [lightTick, setLightTick] = useState(0);
   useEffect(() => { if (!isDM) return; const live = new Set(combatants.flatMap(c => spellLightsLive(c).map(l => l.id)));
     const stale = c => (c.spellLights || []).some(l => l.conc && !(c.conc && c.conc.name === l.spell));
@@ -4237,7 +4338,8 @@ function App() {
     // a light whose spell has ended goes; one just cast may reach the map a moment before its caster does, so it gets a few seconds' grace
     const now = Date.now(), seen = staleLights.current, gone = id => { if (!seen[id]) seen[id] = now; return now - seen[id] > 4000; }; Object.keys(seen).forEach(id => { if (live.has(id)) delete seen[id]; });
     ['a', 'b'].forEach(slot => { const mp = slot === 'b' ? mapB : mapA; if (!mp) return; const drop = (mp.lights || []).filter(l => l[6] && !live.has(l[6]) && gone(l[6]));
-      if (drop.length) putSlotMap(slot, {...mp, lights: mp.lights.filter(l => !drop.includes(l))}); });
+      const dropZ = (mp.zones || []).filter(z => z.sid && !live.has(z.sid) && gone(z.sid));
+      if (drop.length || dropZ.length) putSlotMap(slot, {...mp, lights: (mp.lights || []).filter(l => !drop.includes(l)), zones: (mp.zones || []).filter(z => !dropZ.includes(z))}); });
     const t = Object.keys(seen).length ? setTimeout(() => setLightTick(x => x + 1), 4500) : null; return () => t && clearTimeout(t); }, [combatants, map, lightTick]);
   const putMapSet = m => { const c = cleanMapSet(m); setMapSet(c); if (room && db) db.ref('rooms/' + room + '/mapset').set(c).catch(() => {}); try { window.localStorage.setItem('hba-map-set', JSON.stringify({neutralAll: c.neutralAll, lock: c.lock})); } catch (e) {} }; // this computer remembers the DM's choices for new tables too
   const floatShow = id => mapOpen && !PHONE_LINK ? (floatsOn[id] === false ? 'hide' : 'float') : 'inline';
@@ -4250,7 +4352,7 @@ function App() {
   const moveToken = (c, to, ft, flag) => {
     if (to && c.pos && !combatStarted) { const dx = to.x - c.pos.x, dy = to.y - c.pos.y; setCombatants(prev => prev.map(x => x.follow === c.id && x.pos && x.id !== c.id ? {...x, pos: {x: Math.max(0, x.pos.x + dx), y: Math.max(0, x.pos.y + dy)}} : x)); } // followers keep their places around the leader
     if (!to) { setCombatants(prev => prev.map(x => x.id !== c.id ? x : (({pos, ...rest}) => rest)(x))); return; } // taken off the map
-    setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, pos: {x: to.x, y: to.y}, ...(+ft > 0 ? {turn: {...(x.turn || {}), moved: (+((x.turn || {}).moved) || 0) + (+ft)}} : {})}));
+    setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, pos: {x: to.x, y: to.y}, movedAt: Date.now(), movedRound: round, ...(+ft > 0 ? {turn: {...(x.turn || {}), moved: (+((x.turn || {}).moved) || 0) + (+ft)}} : {})}));
     if (flag) setLog(prev => [...prev, stamp({type: 'roll', flag: String(flag).slice(0, 300), html: `<strong>${esc(c.name)}</strong> moves anyway${ft ? ` (${ft} ft)` : ''}`})]);
   };
   const dmgTwiceRef = useRef(0);
@@ -4421,6 +4523,8 @@ function App() {
     else if (parts.length && passed && action.fullOnSave) dmgHtml = dealDamage(tgt, parts, false).html; // the damage came with the hit; the save only decides the rest
     else if (parts.length && (!passed || action.halfOnSave)) dmgHtml = dealDamage(tgt, parts, passed).html;
     const condHtml = applyOutcome(tgt, passed ? action.onSuccess : action.onFail, action, actor);
+    { const from = actor || combatants.find(c => c.name === actorNameRaw) || combatants.find(c => c.id === activeId); // Thunderwave, Gust of Wind...
+      if (!passed && from && action.mv && ['push', 'pull'].includes(action.mv.kind) && +action.mv.feet > 0) shoveOnMap(tgt, from, +action.mv.feet, action.mv.kind === 'pull'); }
     const extras = [t.bonusText, inspired && inspired.text].filter(Boolean).join(', ');
     return {
       roll, d20: t.autoFail ? null : {tot: saveTotal, vs: action.dc, k: 'save', seq: turnSeq(), die: roll.total, who: tgt.id},
@@ -4901,7 +5005,7 @@ function App() {
       if (active.conc) endConcentration(active.id, `Started concentrating on ${cname}.`);
       setCombatants(prev => prev.map(c => c.id !== active.id ? c : {...c, conc: {name: cname, ...(action.concSecs ? {left: action.concSecs} : {})}}));
     }
-    if (action.spell && !re) castLight(action, active);
+    if (action.spell && !re) { castLight(action, active); castZone(action, active); castMove(action, active); }
     { const nm1 = String(action.name || '').replace(/ \(Level \d slot\)$/, ''); // a spell that ends when cast again (Mage Hand, Light, Minor Illusion...): the earlier one goes
       if (action.spell && !re && recastEnds(nm1) && (combatants.some(c => (c.effects || []).some(e => e.name === nm1 && e.casterId === active.id)) || (active.made || []).some(b => b.src === nm1 && b.kind !== 'item'))) {
         setCombatants(prev => prev.map(c => ({...c, effects: (c.effects || []).filter(e => !(e.name === nm1 && e.casterId === active.id)), ...(c.id === active.id && c.made ? {made: c.made.filter(b => !(b.src === nm1 && b.kind !== 'item'))} : {})})));
@@ -5130,7 +5234,7 @@ function App() {
       const saveAbility = bestSave(target, action.saveBest) || action.saveAbility; // "Strength or Dexterity (it chooses)": the better one
       const dc = action.dc + (action.spell ? sumEff(active, 'dcBonus') : 0); // Innate Sorcery raises a spell's DC
       setPrompts(prev => [...prev, plain({id: newId(), kind: 'save', by: myId, targetId: target.id, actorId: active.id, actorName: active.name,
-        action: {name, dc, saveAbility, dmgList, dmg, dmgType, halfOnSave, onFail, onSuccess, desc, conc: !!action.conc, ...(sculpt.includes(target.id) ? {sculpted: true} : {}), form: action.form || null, escape: action.escape || null, auto: action.auto || null, rerun: !!action.rerun, zone: action.zone || null, advIf: action.advIf || '', concSecs: action.concSecs || 0, rolled: sharedDamage,
+        action: {name, dc, saveAbility, dmgList, dmg, dmgType, halfOnSave, onFail, onSuccess, desc, ...(action.mv ? {mv: action.mv} : {}), conc: !!action.conc, ...(sculpt.includes(target.id) ? {sculpted: true} : {}), form: action.form || null, escape: action.escape || null, auto: action.auto || null, rerun: !!action.rerun, zone: action.zone || null, advIf: action.advIf || '', concSecs: action.concSecs || 0, rolled: sharedDamage,
           refund: action.refundOn && target === picked[0] ? {on: action.refundOn, pool: action.pool, cost: action.cost, usesMax: action.usesMax, id: action.id, slotLvl: castLvl} : null}})]);
       entries.push({
         type:'roll',
@@ -8070,7 +8174,7 @@ function App() {
             <button className={mapOpen ? 'on' : ''} data-tut="map" data-testid="map-switch-map" onClick={() => setMapOpen(true)}>Map{map ? '' : isDM ? ' (set up)' : ''}</button>
           </div>}
           {mapOpen && !PHONE_LINK && (() => { const meC = inPlay.find(c => c.owner === myId && c.type === 'player'), slot = (isDM ? dmSlot : (meC && meC.mapSlot === 'b' ? 'b' : 'a')) === 'b' && mapB ? 'b' : 'a';
-            return <MapView map={slot === 'b' ? mapB : mapA} img={slot === 'b' ? altImg : mapImg} slot={slot} slots={{a: mapA ? mapA.name || '' : null, b: mapB ? mapB.name || '' : null}} onSlot={setDmSlot} onSend={sendToMap} onPutUp={putUpMap} onLight={(c, L) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : L ? {...x, light: L} : (({light, ...rest}) => rest)(x)))}
+            return <MapView map={slot === 'b' ? mapB : mapA} img={slot === 'b' ? altImg : mapImg} slot={slot} slots={{a: mapA ? mapA.name || '' : null, b: mapB ? mapB.name || '' : null}} onSlot={setDmSlot} onSend={sendToMap} onPutUp={putUpMap} land={land && ((combatants.find(c => c.id === land.casterId) || {}).mapSlot === 'b' ? 'b' : 'a') === slot ? land : null} onLand={doLand} onCancelLand={() => setLand(null)} round={round} zoneHits={isDM ? zoneHits : []} onZoneHit={onZoneHit} onLight={(c, L) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : L ? {...x, light: L} : (({light, ...rest}) => rest)(x)))}
             seenKey={`hba-seen-${room || 'local'}-${myId}`} everyone={inPlay} set={mapSet} isDM={isDM} myId={myId} list={inPlay.filter(c => (c.mapSlot === 'b' ? 'b' : 'a') === slot)} players={Array.from(new Map(inPlay.filter(c => c.owner && c.type === 'player').map(c => [c.owner, {id: c.owner, name: c.name}])).values())}
             canControl={canControl} relOf={relOf} activeId={activeId} combatStarted={combatStarted} speedOf={effectiveSpeed} picOf={picOf} onSetMap={m => putSlotMap(slot, m)} onSetImg={src => putSlotImg(slot, src)} onSetSet={putMapSet} onMove={moveToken} shrink={shrinkImg}
             onView={c => { setInfoId(c.id); setInfoAt(Date.now()); if (floatsOn.info === false) putFloats({...floatsOn, info: true}); }} onTarget={c => { if (targeting) pickCard(c); else if (!viewed || c.id !== viewed.id) toggleTarget(c.id); }} onShape={shapeToken}
@@ -8303,7 +8407,7 @@ function App() {
                     <input aria-label="The message" data-testid="message-input" placeholder="What it says" maxLength={300} value={msgText} onChange={e => setMsgText(e.target.value)} style={{width:'100%'}}/>
                   </div>
                 )}
-                {selAction && selAction.zone && <div className="buff-note" data-testid="zone-line" style={{marginTop:8}}>Area in play: {zoneText(selAction)}. Until there is a map, apply it to a creature by choosing that creature as the target{selAction.again ? ' and using it again from Active' : ''}.</div>}
+                {selAction && selAction.zone && <div className="buff-note" data-testid="zone-line" style={{marginTop:8}}>Area in play: {zoneText(selAction)}. {mapA ? 'Cast it and its area goes on the map; the map tells you who is caught in it.' : 'Until there is a map, apply it to a creature by choosing that creature as the target'}{selAction.again ? ` ${mapA ? 'Use it again from Active on a creature it catches.' : 'and using it again from Active.'}` : ''}</div>}
                 {selAction && selAction.type === 'attack' && !isArmed && inPlay.find(c => c.id === targetIds[0]) && /Advantage|Disadvantage/.test(rollPreview()) && <div className="buff-note" data-testid="mode-note" style={{marginTop:8}}>{rollPreview()}</div>}
                 {selAction && mapText(selAction) && <div className="buff-note" data-testid="map-line" style={{marginTop:8}}>🗺 Map feature: {mapText(selAction)}</div>}
                 {/* Advantage */}
