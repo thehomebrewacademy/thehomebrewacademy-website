@@ -192,6 +192,9 @@ Rules for classes:
 - Write the exact text "Ability Score Improvement" at each level that grants one, and "Epic Boon" at level 19 if the class has it.
 - Write the exact text "Subclass feature" at each level where the subclass grants something. The subclass entry then lists what it grants at that same level.
 - Use each feature's exact name. Its mechanics go in "abilities" under the same name.
+- A class whose highest spell level follows its own table (neither "full" nor "half") adds "maxSpellLevels": a list of 20 numbers, the highest spell level at each class level.
+- A class whose spell list is whole schools of magic adds "spellSchools": ["Illusion", "Enchantment"]. Every spell of those schools is then on its list.
+- A class that lets the player pick its spellcasting ability adds "spellAbilityChoice": ["Intelligence", "Charisma"], with spellAbility set to the first. A save in "saves" that is one of these choices follows the player's pick.
 - A spellcasting class can also give: "preparedSpells": a list of 20 numbers (how many spells are prepared at each level), "cantripsKnown": a list of 20 numbers, and "expertise": { "2": 2, "9": 4 } (level reached: total skills with Expertise).
 
 ---------------------------------------------------------------------
@@ -685,6 +688,7 @@ PASSIVE FEATURES: statics
   "skillBonus": { "skills": ["Arcana"], "formula": "MAX(1,WIS)" }   a bonus to those skills
   "spells": { "1": ["Bless"], "5": ["Revivify"] }         spells always prepared from that level (they don't count against the limit)
   "cantripBonus": 1                                       more cantrips known
+  "expertise": 1                                          more skills with Expertise for the player to choose
   "cantripDamage": "WIS"                                  added to the damage of its cantrips
   "schoolDamage": { "school": "Evocation", "formula": "INT" }       added to the damage of spells of that school
   "weaponDamage": { "dice": "1d8", "type": "Radiant", "when": "melee" }   extra damage on every hit. when: "melee", "weapon", "all", or "this" for hits with the magic weapon that grants it only (Frost Brand). Leave "type" out when it is the weapon's own type. Add "vsTypes": ["Dragon"] when the extra damage is only against those creature types (Dragon Slayer, Sun Blade against Undead), and "weapons": ["Longbow", "Shortbow"] when it is only with those weapons (Bracers of Archery: "dice": "2").
@@ -1951,6 +1955,9 @@ function checkPack(raw) {
     const table20 = (v) => (Array.isArray(v) && v.length === 20 && v.every((n) => Number.isFinite(+n)) ? v.map((n) => Math.max(0, Math.round(+n))) : null);
     if (table20(c.preparedSpells)) entry.preparedSpells = table20(c.preparedSpells);
     if (table20(c.cantripsKnown)) entry.cantripsKnown = table20(c.cantripsKnown);
+    if (casterType && table20(c.maxSpellLevels)) entry.maxSpellLevels = table20(c.maxSpellLevels).map((n) => Math.min(9, n)); // the highest spell level at each class level, when neither full nor half caster fits
+    if (casterType) { const sch = pArr(c.spellSchools).map((x) => pStr(x, 20).trim()).filter((x) => ["Abjuration", "Conjuration", "Divination", "Enchantment", "Evocation", "Illusion", "Necromancy", "Transmutation"].includes(x)); if (sch.length) entry.spellSchools = sch; } // every spell of these schools is on the class's list
+    if (casterType) { const ch = pArr(c.spellAbilityChoice).filter((a) => ABILITIES.includes(a)); if (ch.length > 1 && ch.includes(c.spellAbility)) entry.spellAbilityChoice = ch; } // the player picks the spellcasting ability
     if (c.expertise && typeof c.expertise === "object") { entry.expertise = {}; Object.keys(c.expertise).forEach((l) => { if (+l >= 1 && +l <= 20 && +c.expertise[l] > 0) entry.expertise[+l] = Math.round(+c.expertise[l]); }); }
     pack.classes[name] = entry;
   });
@@ -2086,6 +2093,7 @@ function mergePack(pack) {
     if (c.preparedSpells) PREPARED_SPELLS[cn] = c.preparedSpells;
     if (c.cantripsKnown) { CANTRIPS_KNOWN[cn] = {}; c.cantripsKnown.forEach((n, i) => { CANTRIPS_KNOWN[cn][i + 1] = n; }); }
     if (c.expertise) EXPERTISE_SLOTS[cn] = c.expertise;
+    if (c.spellSchools) { CLASS_SCHOOLS[cn] = c.spellSchools; ALL_SPELLS.forEach(tagSchools); }
   });
   Object.keys(pack.subclasses).forEach((cn) => { if (CLASSES[cn]) Object.assign(CLASSES[cn].subclasses, pack.subclasses[cn]); });
   Object.assign(SPECIES, pack.species);
@@ -2552,7 +2560,7 @@ function activeMechanics(ch) {
 // Adds up the passive changes. Formulas are worked out against ctx (this character's numbers).
 function gatherStatics(entries, ctx, gear, level) {
   const d = { acBases: [], acBonus: 0, speedBonus: 0, speedBase: 0, hp: 0, initiative: 0, saveProf: [], saveBonus: 0, saveAdv: [], condImmune: [], condAdv: [], resist: [], senses: [],
-    why: { ac: [], speed: [], initiative: [], saves: [], hp: [] }, spellPicks: [], spellUses: [], spellMods: [], extraLists: [], languages: [], skillAdv: [], immune: [], moves: [], speedMin: 0, spellAtkBonus: 0, spellDcBonus: 0, halfProf: false, classPicks: 0, anyPicks: 0, spells: [], cantripBonus: 0, skillBonus: {}, cantripDamage: 0, schoolDamage: {}, weaponDamage: [], unarmedDie: 0, unarmedDex: false, monkWeapons: false, masteryCount: 0, profArmor: [], profWeapons: [], passives: {} };
+    why: { ac: [], speed: [], initiative: [], saves: [], hp: [] }, spellPicks: [], spellUses: [], spellMods: [], extraLists: [], languages: [], skillAdv: [], immune: [], moves: [], speedMin: 0, spellAtkBonus: 0, spellDcBonus: 0, halfProf: false, classPicks: 0, anyPicks: 0, spells: [], cantripBonus: 0, expertise: 0, skillBonus: {}, cantripDamage: 0, schoolDamage: {}, weaponDamage: [], unarmedDie: 0, unarmedDex: false, monkWeapons: false, masteryCount: 0, profArmor: [], profWeapons: [], passives: {} };
   const num = (f) => { const n = evalFormula(f, ctx); return Number.isFinite(n) ? n : 0; };
   const armorCat = gear.armor ? gear.armor.cat : "";
   const when = (w) => w === "noHeavy" ? armorCat !== "Heavy" : w === "noArmor" ? !armorCat : w === "noArmorNoShield" ? !armorCat && !gear.shield : w === "armor" ? !!armorCat : true;
@@ -2577,6 +2585,7 @@ function gatherStatics(entries, ctx, gear, level) {
     if (s.skillPicks) { d.classPicks += parseInt(pObj(s.skillPicks).class, 10) || 0; d.anyPicks += parseInt(pObj(s.skillPicks).any, 10) || 0; }
     if (s.spells) Object.keys(pObj(s.spells)).forEach(l => { if (+l <= (e.classLevel || level)) pArr(s.spells[l]).forEach(n => d.spells.push({ name: pStr(n, 60), source: e.feature || e.name })); });
     if (s.cantripBonus) d.cantripBonus += num(s.cantripBonus);
+    if (s.expertise) d.expertise += num(s.expertise); // more skills with Expertise
     pArr(s.spellPicks).forEach((q, i) => { const o = pObj(q); const cnt = num(o.count != null ? o.count : 1); if (cnt > 0) d.spellPicks.push({ key: `${e.pickKey || optionKey(e)}|${i}`, label: pStr(o.label, 80) || e.name, source: e.name, count: Math.min(12, cnt), level: o.level === "slot" ? "slot" : Math.max(0, Math.min(9, parseInt(o.level, 10) || 0)), upTo: !!o.upTo, lists: o.lists === "any" ? "any" : pArr(o.lists).map(x => pStr(x, 30)), ritual: !!o.ritual, school: pStr(o.school, 20), cast: ["slot", "once", "short", "atWill", "ritualOnly", "book"].includes(o.cast) ? o.cast : "slot", ability: ABILITIES.includes(o.ability) ? o.ability : "", self: !!o.self, fromBook: !!o.fromBook, castingTime: pStr(o.castingTime, 30) }); });
     pArr(s.spellUses).forEach(q => { const o = pObj(q); const n = pStr(o.spell, 60); if (n) d.spellUses.push({ spell: n, cast: ["once", "short", "atWill"].includes(o.cast) ? o.cast : "atWill", self: !!o.self, maxRoll: !!o.maxRoll, note: pStr(o.note, 200), source: e.name }); });
     pArr(s.spellMods).forEach(q => { const o = pObj(q); const n = pStr(o.spell, 60); if (n) d.spellMods.push({ spell: n, damage: o.damage != null ? num(o.damage) : 0, range: o.range != null ? num(o.range) : 0, note: pStr(o.note, 200), source: e.name }); });
@@ -2873,7 +2882,10 @@ function CharacterSheet() {
     return () => window.removeEventListener("storage", onNote);
   }, [playerCode]);
 
-  const cls = CLASSES[className];
+  // A class that lets the player pick its spellcasting ability (Mentalist: Intelligence or Charisma) uses the pick, and so does its saving throw.
+  const clsOf = (n) => withSpellAbility(n, CLASSES[n], featureChoices["spell-ability:" + n]);
+  const abilityPick = featureChoices["spell-ability:" + className];
+  const cls = useMemo(() => withSpellAbility(className, CLASSES[className], abilityPick), [className, abilityPick, CLASSES[className]]);
   const profBonus = PROF_BONUS[totalLevel - 1];
   const pointBuyTotal = Object.values(pointBuy).reduce((sum, v) => sum + (POINT_BUY_COSTS[v] || 0), 0);
   const pointBuyRemaining = 27 - pointBuyTotal;
@@ -3095,7 +3107,7 @@ function CharacterSheet() {
   const mcSkills = mcList.filter(x => mcOf(x.name).skills && ALL_SKILLS.includes(featureChoices["mc-skill:" + x.name])).map(x => ({ skill: featureChoices["mc-skill:" + x.name], source: `${x.name} (multiclass)` }));
   const skillInfo = useMemo(() => sortSkills(cls, species, [...((bgEff && bgEff.skills) || []).map(k => ({ skill: k, source: "Background" })), ...featSkills.skills, ...mcSkills], skillProfs, skillRemove, { classPicks: derived.classPicks, anyPicks: derived.anyPicks }), [cls, species, bgEff, featSkills, JSON.stringify(mcSkills), skillProfs, skillRemove, derived]);
   // Expertise: the class says how many. Any past that is a customization.
-  const expertiseMax = expertiseSlots(className, level) + mcList.reduce((n, x) => n + expertiseSlots(x.name, x.level), 0);
+  const expertiseMax = expertiseSlots(className, level) + mcList.reduce((n, x) => n + expertiseSlots(x.name, x.level), 0) + (derived.expertise || 0);
   const expertiseList = skillExpertise.filter(k => allSkillProfsOf(skillInfo).includes(k));
   const expertiseCustom = expertiseList.slice(expertiseMax);
   const allSkillProfs = useMemo(() => ALL_SKILLS.filter(k => skillInfo.source[k]), [skillInfo]);
@@ -3120,7 +3132,7 @@ function CharacterSheet() {
   // Multiclassing: each other class that casts spells keeps its own list, with its own ability; slots are shared (2024 rules)
   const mcCasters = mcList.filter(x => CLASSES[x.name].casterType);
   const mcSpellInfo = mcCasters.map(x => ({ x, info: sortSpells(CLASSES[x.name], x.name, x.level, (x.spells && x.spells.length ? x.spells : [""]), 0, [], null, spellExtra) }));
-  const casterRows = [...(cls && cls.casterType ? [{ name: className, level, cls, info: spellInfo }] : []), ...mcSpellInfo.map(m => ({ name: m.x.name, level: m.x.level, cls: CLASSES[m.x.name], info: m.info }))].filter(r => r.cls && r.cls.spellAbility); // every class that casts, for the Spellcasting overview
+  const casterRows = [...(cls && cls.casterType ? [{ name: className, level, cls, info: spellInfo }] : []), ...mcSpellInfo.map(m => ({ name: m.x.name, level: m.x.level, cls: CLASSES[m.x.name], info: m.info })).map(r => ({ ...r, cls: clsOf(r.name) }))].filter(r => r.cls && r.cls.spellAbility); // every class that casts, for the Spellcasting overview
   const sharedSlots = (() => { const cs = allClasses.filter(x => CLASSES[x.name] && ["full", "half"].includes(CLASSES[x.name].casterType)); if (cs.length < 2) return null;
     const n = cs.reduce((t, x) => t + (CLASSES[x.name].casterType === "full" ? x.level : Math.ceil(x.level / 2)), 0); return FULL_CASTER_SLOTS[Math.min(20, n)] || []; })();
   const setMcSpells = (name, list) => setExtraClasses(prev => prev.map(x => x.name === name ? { ...x, spells: list } : x));
@@ -3239,7 +3251,7 @@ function CharacterSheet() {
     const tune = { cantripDamage: derived.cantripDamage, schoolDamage: derived.schoolDamage, potentCantrip: !!derived.passives.potentCantrip,
       points: cls && cls.spellPoints ? { ...cls.spellPoints, maxLevel: spellInfo.maxLevel } : null };
     spellInfo.list.forEach(e => push(e.sp, tune));
-    mcSpellInfo.forEach(({ x, info }) => { const ab = CLASSES[x.name].spellAbility, m = ab ? finalMods[ab] : 0, dcB = spellCtx.SPELLDC - 8 - profBonus - spellCtx.SPELLMOD, atB = spellCtx.SPELLATK - profBonus - spellCtx.SPELLMOD;
+    mcSpellInfo.forEach(({ x, info }) => { const ab = clsOf(x.name).spellAbility, m = ab ? finalMods[ab] : 0, dcB = spellCtx.SPELLDC - 8 - profBonus - spellCtx.SPELLMOD, atB = spellCtx.SPELLATK - profBonus - spellCtx.SPELLMOD;
       const ctx = { ...spellCtx, SPELLMOD: m, SPELLDC: 8 + profBonus + m + dcB, SPELLATK: profBonus + m + atB }; info.list.forEach(e => push(e.sp, { ...tune, ctx, points: null })); }); // another class's spells use that class's ability
     derived.spells.forEach(g => push(spellOf(g.name), { ...tune, once: !(cls && cls.casterType) }));
     takenFeats.forEach(f => {
@@ -3495,11 +3507,11 @@ function CharacterSheet() {
       languages: Array.from(new Set([...journal.languages, ...derived.languages])), tools: Array.from(new Set([...knownTools.map(t => t.name), ...journal.tools])),
       importantItems: pinnedItems.map(i => i && i.name).filter(Boolean),
       spellcasting: (() => { const cs = allClasses.filter(x => CLASSES[x.name] && CLASSES[x.name].casterType); if (!cs.length) return null;
-        const first = CLASSES[cs[0].name], ab = first.spellAbility, slotList = sharedSlots || ((cs.find(x => CLASSES[x.name].casterType !== "pact") && !CLASSES[cs.find(x => CLASSES[x.name].casterType !== "pact").name].spellPoints) ? getSpellSlots(cs.find(x => CLASSES[x.name].casterType !== "pact").name, cs.find(x => CLASSES[x.name].casterType !== "pact").level) || [] : null);
+        const first = clsOf(cs[0].name), ab = first.spellAbility, slotList = sharedSlots || ((cs.find(x => CLASSES[x.name].casterType !== "pact") && !CLASSES[cs.find(x => CLASSES[x.name].casterType !== "pact").name].spellPoints) ? getSpellSlots(cs.find(x => CLASSES[x.name].casterType !== "pact").name, cs.find(x => CLASSES[x.name].casterType !== "pact").level) || [] : null);
         const pact = pactLevel && PACT_SLOTS[pactLevel] ? { slots: PACT_SLOTS[pactLevel].slots, level: PACT_SLOTS[pactLevel].level } : null;
         return {
           ability: ab,
-          ...(cs.length > 1 ? { byClass: cs.map(x => { const a = CLASSES[x.name].spellAbility; return { class: x.name, ability: a, dc: 8 + profBonus + finalMods[a], attack: profBonus + finalMods[a] }; }) } : {}),
+          ...(cs.length > 1 ? { byClass: cs.map(x => { const a = clsOf(x.name).spellAbility; return { class: x.name, ability: a, dc: 8 + profBonus + finalMods[a], attack: profBonus + finalMods[a] }; }) } : {}),
           slotList, points: first.spellPoints || null, pact,
           dc: 8 + profBonus + finalMods[ab], attack: profBonus + finalMods[ab],
           slots: [slotList && slotList.length ? slotList.map((n, i) => `Level ${i + 1}: ${n}`).join(", ") : "", pact ? `${pact.slots} Pact Magic slots of Level ${pact.level}` : ""].filter(Boolean).join("; ")
@@ -4243,6 +4255,12 @@ function IdentityTab({ mcCustom = false, extraClasses = [], setExtraClasses = ()
           <strong>Hit Die:</strong> d{cls.hitDie} &nbsp; <strong>Primary:</strong> {cls.primaryAbility} &nbsp; <strong>Saves:</strong> {cls.saves.map(s => ABBR[s]).join(", ")}<br/>
           <strong>Armor:</strong> {cls.armorProf} &nbsp; <strong>Weapons:</strong> {cls.weaponProf}
         </div>
+        {cls.spellAbilityChoice && <div style={{ marginTop: 10, maxWidth: 320 }}>
+          <label style={{ fontSize: 12, opacity: 0.8 }}>Primary and spellcasting ability</label>
+          <select data-testid="spell-ability" value={cls.spellAbility} onChange={e => setMcChoices(prev => ({ ...prev, ["spell-ability:" + className]: e.target.value }))} style={fieldStyle(colors)}>
+            {cls.spellAbilityChoice.map(a => <option key={a} value={a}>{a}</option>)}
+          </select>
+        </div>}
       </Section>
 
       <Section title="Species & Background" colors={colors} fontDisplay={fontDisplay}>
@@ -4973,7 +4991,11 @@ function FeaturesTab({ asiLabel = (k) => `Level ${k}`, attnEdge = () => ({}), ma
 // The spell list comes from spells.js (every SRD 5.2.1 spell) plus any Content Pack spells.
 const ALL_SPELLS = [];
 const SPELL_BY_NAME = {};
+// Classes whose list is whole schools of magic (the Mentalist casts every Illusion, Enchantment and Divination spell).
+var CLASS_SCHOOLS = {};
+function tagSchools(sp) { Object.keys(CLASS_SCHOOLS).forEach(cn => { if (CLASS_SCHOOLS[cn].includes(sp.s) && !sp.c.includes(cn)) sp.c = sp.c.concat(cn); }); }
 function registerSpell(sp) {
+  tagSchools(sp);
   const key = sp.n.toLowerCase();
   const k = ALL_SPELLS.findIndex(x => x.n.toLowerCase() === key);
   if (k >= 0) ALL_SPELLS[k] = sp; else ALL_SPELLS.push(sp);
@@ -5001,9 +5023,15 @@ function cantripsKnown(className, level) {
   Object.keys(table).map(Number).sort((a, b) => a - b).forEach(t => { if (level >= t) n = table[t]; });
   return n;
 }
+function withSpellAbility(name, c, pick) {
+  if (!c || !c.spellAbilityChoice) return c;
+  const ab = c.spellAbilityChoice.includes(pick) ? pick : c.spellAbility;
+  return { ...c, spellAbility: ab, saves: c.saves.map(x => c.spellAbilityChoice.includes(x) ? ab : x) };
+}
 function maxSpellLevel(cls, className, level) {
   if (!cls || !cls.casterType) return 0;
   if (cls.casterType === "pact") return PACT_SLOTS[level].level;
+  if (cls.maxSpellLevels) return cls.maxSpellLevels[Math.max(1, Math.min(20, level)) - 1] || 0;
   return (getSpellSlots(className, level) || []).length;
 }
 // Sorts a character's spells into what the rules allow and what goes past them.
