@@ -2461,7 +2461,10 @@ function passTime(list, seconds, longRest) {
     });
     if ((c.spellLights || []).length) {
       var _kept = [];
-      c.spellLights.forEach(function (l) {
+      c.spellLights.forEach(function (l0) {
+        var l = l0.grow && !l0.closed ? _objectSpread(_objectSpread({}, l0), {}, {
+          age: (+l0.age || 0) + seconds
+        }) : l0;
         if (longRest && !l.forever) {
           ended.push([c.name, l.spell, 'It ends on a Long Rest']);
           return;
@@ -3417,7 +3420,7 @@ function cleanAction(a, i) {
   if (a.needItem && _typeof(a.needItem) === 'object' && /^[A-Za-z |]{1,60}$/.test(String(a.needItem.re || ''))) out.needItem = {
     re: String(a.needItem.re)
   };
-  if (a.zone && _typeof(a.zone) === 'object') out.zone = _objectSpread(_objectSpread({
+  if (a.zone && _typeof(a.zone) === 'object') out.zone = _objectSpread(_objectSpread(_objectSpread(_objectSpread({
     enter: !!a.zone.enter,
     start: !!a.zone.start,
     end: !!a.zone.end,
@@ -3426,6 +3429,17 @@ function cleanAction(a, i) {
     once: !!a.zone.once
   }, a.zone.block ? {
     block: true
+  } : {}), a.zone.grow && +a.zone.grow.by > 0 && +a.zone.grow.every > 0 ? {
+    grow: {
+      by: Math.min(500, +a.zone.grow.by),
+      every: Math.min(MAX_SECONDS, +a.zone.grow.every),
+      max: Math.min(2000, +a.zone.grow.max || 0)
+    }
+  } : {}), a.zone.close ? {
+    close: {
+      label: String(a.zone.close.label || 'Close it').slice(0, 40),
+      secs: Math.min(MAX_SECONDS, +a.zone.close.secs || 0)
+    }
   } : {}), +a.zone.secs > 0 ? {
     secs: Math.min(MAX_SECONDS, Math.round(+a.zone.secs))
   } : {}); // secs: how long an item's area lasts (a spell's comes from its duration)
@@ -15095,6 +15109,42 @@ function App() {
     Bludgeoning: 35,
     Slashing: 0
   };
+  var closeArea = function closeArea(c, l) {
+    var slot = l.placed === 'b' && mapB ? 'b' : 'a',
+      mp = slot === 'b' ? mapB : mapA;
+    if (mp && c.pos) {
+      var Gm = mapGeo(mp),
+        at = _callSpread(Gm.toPx, Gm, _toConsumableArray(tokenMid(Gm, c)));
+      putSlotMap(slot, _objectSpread(_objectSpread({}, mp), {}, {
+        zones: (mp.zones || []).map(function (z) {
+          return z.sid !== l.id ? z : _objectSpread(_objectSpread({}, z), {}, {
+            follow: '',
+            at: at
+          });
+        })
+      }));
+    }
+    setCombatants(function (prev) {
+      return prev.map(function (x) {
+        return x.id !== c.id ? x : _objectSpread(_objectSpread({}, x), {}, {
+          spellLights: (x.spellLights || []).map(function (y) {
+            return y.id !== l.id ? y : _objectSpread(_objectSpread({}, y), {}, {
+              closed: true
+            }, l.close.secs ? {
+              left: l.close.secs
+            } : {});
+          })
+        });
+      });
+    });
+    setLog(function (prev) {
+      return [].concat(_toConsumableArray(prev), [stamp({
+        type: 'roll',
+        forId: c.id,
+        html: "<strong>".concat(esc(c.name), "</strong> \xB7 ").concat(esc(l.close.label), "<div class=\"log-detail\">").concat(esc(l.spell), " stays where it is").concat(l.close.secs ? " and is gone after ".concat(timeText(l.close.secs)) : '', "</div>")
+      })]);
+    });
+  };
   var castZone = function castZone(action, caster) {
     var z0 = action.zone || MAP_ZONE_EXTRA[String(action.name || '').replace(/ \(Level \d slot\)$/, '')],
       ar = action.area;
@@ -15143,7 +15193,7 @@ function App() {
         return c.id !== caster.id ? c : _objectSpread(_objectSpread({}, c), {}, {
           spellLights: [].concat(_toConsumableArray((c.spellLights || []).filter(function (l) {
             return !(l.zone && l.spell === nm);
-          })), [_objectSpread(_objectSpread({
+          })), [_objectSpread(_objectSpread(_objectSpread({
             id: sid,
             spell: nm,
             conc: conc,
@@ -15153,7 +15203,14 @@ function App() {
             left: left
           } : {}), {}, {
             lvl: +action.slot || 0
-          })])
+          }, z0.grow ? {
+            grow: _objectSpread(_objectSpread({}, z0.grow), {}, {
+              base: z.size
+            }),
+            age: 0
+          } : {}), z0.close ? {
+            close: z0.close
+          } : {})])
         });
       });
     });
@@ -15432,6 +15489,24 @@ function App() {
       var dropZ = (mp.zones || []).filter(function (z) {
         return z.sid && !live.has(z.sid) && gone(z.sid);
       });
+      var growth = {};
+      combatants.forEach(function (c) {
+        return (c.spellLights || []).forEach(function (l) {
+          if (l.zone && l.grow) growth[l.id] = Math.min(l.grow.max || Infinity, l.grow.base + Math.floor((+l.age || 0) / l.grow.every) * l.grow.by);
+        });
+      });
+      if ((mp.zones || []).some(function (z) {
+        return growth[z.sid] != null && growth[z.sid] !== z.size;
+      })) {
+        putSlotMap(slot, _objectSpread(_objectSpread({}, mp), {}, {
+          zones: (mp.zones || []).map(function (z) {
+            return growth[z.sid] != null && growth[z.sid] !== z.size ? _objectSpread(_objectSpread({}, z), {}, {
+              size: growth[z.sid]
+            }) : z;
+          })
+        }));
+        return;
+      }
       if (drop.length || dropZ.length) putSlotMap(slot, _objectSpread(_objectSpread({}, mp), {}, {
         lights: (mp.lights || []).filter(function (l) {
           return !drop.includes(l);
@@ -27153,7 +27228,14 @@ function App() {
         "data-testid": "area-out"
       }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("strong", null, l.spell), " ", /*#__PURE__*/React.createElement("span", {
         className: "pp-muted"
-      }, l.zone ? 'area' : 'light', " on the map", +l.left > 0 ? " \xB7 ".concat(timeText(l.left), " left") : '')), (ctl || isDM) && /*#__PURE__*/React.createElement("button", {
+      }, l.zone ? 'area' : 'light', " on the map", +l.left > 0 ? " \xB7 ".concat(timeText(l.left), " left") : '')), (ctl || isDM) && l.close && !l.closed && /*#__PURE__*/React.createElement("button", {
+        className: "pp-chip",
+        "data-testid": "area-close",
+        title: "It stays where it is".concat(l.close.secs ? " and is gone after ".concat(timeText(l.close.secs)) : ''),
+        onClick: function onClick() {
+          return closeArea(c, l);
+        }
+      }, l.close.label), (ctl || isDM) && /*#__PURE__*/React.createElement("button", {
         className: "pp-chip on",
         "data-testid": "area-end",
         title: "Take it off the map",
