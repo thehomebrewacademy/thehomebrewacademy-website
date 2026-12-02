@@ -290,6 +290,8 @@
     .map-dm-dim { fill: rgba(20,24,40,0.16); } .map-dm-dark { fill: rgba(10,12,25,0.38); } .map-dm-magic { fill: rgba(40,10,60,0.5); }
     .map-darkarea { fill: rgba(60,20,90,0.25); stroke: rgba(140,90,200,0.5); stroke-width: 1; }
     .map-lightsrc { fill: rgba(255,214,90,0.85); stroke: #8a6a10; stroke-width: 1.5; }
+    .map-darksrc { fill: rgba(40,20,70,0.9); stroke: #9a7ad0; stroke-width: 1.5; }
+    .map-darksrc + text { fill: #d8c8ff; }
     .map-token.sensed { opacity: 0.55; border-style: dashed; }
     .map-door.locked, .map-door[data-locked] { stroke: #8b1e1e; }
     .map-note { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: rgba(0,0,0,0.8); color: #fff; padding: 6px 14px; border-radius: 14px; z-index: 5; pointer-events: none; }
@@ -1508,6 +1510,8 @@ function passTime(list, seconds, longRest) {
     });
     let out = changed ? withOnEnd({...c, effects: kept}, endedFx) : c;
     if (longRest && c.castCounts) out = {...out, castCounts: {}};
+    if ((c.spellLights || []).length) { const kept = []; c.spellLights.forEach(l => { if (longRest && !l.forever) { ended.push([c.name, l.spell, 'It ends on a Long Rest']); return; } if (!(+l.left > 0)) { kept.push(l); return; } const left = +l.left - seconds; if (left <= 0) ended.push([c.name, l.spell, 'Its time ran out']); else kept.push({...l, left}); });
+      if (kept.length !== c.spellLights.length || kept.some((l, i) => l !== c.spellLights[i])) out = kept.length ? {...out, spellLights: kept} : (({spellLights, ...rest}) => rest)(out); }
     if (c.conc && (longRest || (+c.conc.left > 0 && +c.conc.left - seconds <= 0))) { const {conc, ...rest} = out; out = rest; ended.push([c.name, c.conc.name, longRest ? 'Concentration ends on a Long Rest' : 'Concentration: its time ran out']); }
     else if (c.conc && +c.conc.left > 0) out = {...out, conc: {...c.conc, left: +c.conc.left - seconds}};
     if ((c.made || []).some(b => +b.left > 0)) {
@@ -1879,6 +1883,7 @@ function cleanAction(a, i) {
   if (a.pool) { out.pool = String(a.pool).slice(0, 40); out.cost = Math.max(1, Math.min(999, Math.round(+a.cost) || 1)); }
   if (['miss','hit','saveSuccess','saveFail'].includes(a.refundOn)) out.refundOn = a.refundOn;
   if (a.spell) out.spell = true;
+  if (a.spell && a.light && typeof a.light === 'object') { const l = a.light, n = v => Math.max(0, Math.min(600, Math.round(+v) || 0)); out.light = {how: ['self', 'target', 'hit', 'point', 'near'].includes(l.how) ? l.how : 'point', bright: n(l.bright), dim: n(l.dim), dark: n(l.dark), magic: l.magic ? 1 : 0, count: Math.max(1, Math.min(8, Math.round(+l.count) || 1)), secs: Math.max(0, Math.min(864000, Math.round(+l.secs) || 0)), lvl: Math.max(0, Math.min(9, Math.round(+l.lvl) || 0)), dispels: Math.max(0, Math.min(9, Math.round(+l.dispels) || 0)), forever: !!l.forever, movable: !!l.movable}; } // a pack spell that lights or darkens
   if (+a.slot >= 1 && +a.slot <= 9) { out.slot = Math.round(+a.slot); bits.unshift(`Level ${out.slot} spell`); }
   else if (a.spell) bits.unshift('Cantrip');
   if (/^\d+d\d+$/.test(String(a.up || ''))) out.up = a.up;
@@ -2568,7 +2573,8 @@ function cleanMap(m, inner) { // what the session holds: no picture (that is kep
   const fogs = {}; Object.keys(m.fogs && typeof m.fogs === 'object' ? m.fogs : {}).slice(0, 6000).forEach(k => { if (/^\d{1,3},\d{1,3}$/.test(k)) fogs[k] = Math.round(n(m.fogs[k], 0, 300, 10)); }); // fog areas: how many feet anyone can see through them
   const walls = (Array.isArray(m.walls) ? m.walls : Object.values(m.walls && typeof m.walls === 'object' ? m.walls : {})).slice(0, 3000).filter(w => Array.isArray(w) || (w && typeof w === 'object'))
     .map(w => { const a = Object.values(w).map(Number); return a.slice(0, 4).every(Number.isFinite) ? [...a.slice(0, 4).map(v => Math.round(Math.max(-2000, Math.min(20000, v)) * 10) / 10), [0, 1, 2, 3].includes(a[4]) ? a[4] : 0] : null; }).filter(Boolean); // [x1, y1, x2, y2, kind]: 0 wall, 1 closed door, 2 open door, 3 locked door
-  const lights = (Array.isArray(m.lights) ? m.lights : Object.values(m.lights && typeof m.lights === 'object' ? m.lights : {})).slice(0, 300).map(l => { const a = Object.values(l || {}).map(Number); return a.slice(0, 4).every(Number.isFinite) ? [Math.round(a[0]), Math.round(a[1]), Math.max(0, Math.min(600, a[2])), Math.max(0, Math.min(600, a[3]))] : null; }).filter(Boolean); // [x, y, bright feet, dim feet beyond]
+  const lights = (Array.isArray(m.lights) ? m.lights : Object.values(m.lights && typeof m.lights === 'object' ? m.lights : {})).slice(0, 300).map(l => { const a = Object.values(l || {}), f = i => Math.max(0, Math.min(600, Math.round(+a[i]) || 0));
+    return a.slice(0, 4).map(Number).every(Number.isFinite) ? [Math.round(+a[0]), Math.round(+a[1]), f(2), f(3), f(4), a[5] ? 1 : 0, String(a[6] || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 30), String(a[7] || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 30)] : null; }).filter(Boolean); // [x, y, bright ft, dim ft beyond, darkness ft, magical, spell light id, owner]
   const darks = {}; Object.keys(m.darks && typeof m.darks === 'object' ? m.darks : {}).slice(0, 6000).forEach(k => { if (/^\d{1,3},\d{1,3}$/.test(k)) darks[k] = 1; }); // magical darkness
   const base = {id: String(m.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24) || 'map', name: String(m.name || '').slice(0, 60), fogOn: !!m.fogOn, share: !!m.share, light: ['bright', 'dim', 'dark'].includes(m.light) ? m.light : 'bright', lights, darks, seenReset: Math.round(n(m.seenReset, 0, 1e13, 0)), walls, fogs};
   const alt = !inner && m.alt ? cleanMap(m.alt, true) : null;
@@ -2616,16 +2622,38 @@ function segCross(ax, ay, bx, by, cx, cy, dx, dy) { // do the segments a-b and c
   return t > 1e-6 && t < 1 - 1e-6 && u >= -1e-6 && u <= 1 + 1e-6; }
 // Light, 2024 rules: Bright light, Dim light (lightly obscured) and Darkness (heavily obscured). A light source sheds bright light out to some
 // distance and dim light for some distance beyond; walls and closed doors stop it. Magical darkness is painted by the DM: darkvision does not see into it.
-const LIGHT_SOURCES = [['Candle', 5, 5], ['Torch', 20, 20], ['Lamp', 15, 30], ['Lantern', 30, 30], ['Light (cantrip)', 20, 20], ['Daylight (spell)', 60, 60], ['Continual Flame', 20, 20]];
+// [name, bright feet, dim feet beyond, darkness feet, magical darkness]. Dim-only sources have no bright light; darkness sources spread darkness instead.
+const LIGHT_SOURCES = [['Candle', 5, 5], ['Torch', 20, 20], ['Lamp', 15, 30], ['Lantern', 30, 30], ['Light (cantrip)', 20, 20], ['Continual Flame', 20, 20], ['Daylight (spell)', 60, 60],
+  ['Dancing light', 0, 10], ['Faerie Fire glow', 0, 10], ['Glowing fungus', 0, 10], ['Embers', 0, 5],
+  ['Dark candle', 0, 0, 10, 0], ['Shadow lantern', 0, 0, 30, 0], ['Darkness (spell)', 0, 0, 15, 1]];
+const lightOfPreset = n => { const L = LIGHT_SOURCES.find(x => x[0] === n); return L ? {name: L[0], bright: L[1], dim: L[2], dark: L[3] || 0, magic: L[4] ? 1 : 0} : null; };
+const lightLabel = l => [l.bright ? `${l.bright} ft bright` : '', l.dim ? `${l.dim} ft dim` : '', l.dark ? `${l.dark} ft ${l.magic ? 'magical ' : ''}darkness` : ''].filter(Boolean).join(', ');
+// Spells that light or darken places by themselves when they are cast (2024 rules). how: self (the caster carries it), target (the creature or object touched),
+// hit (each creature the spell affects), point (where it is aimed on the map), near (count lights by the caster, which it can move). lvl: the spell's level, for dispelling.
+const LIGHT_SPELLS = {
+  'Light': {how: 'target', bright: 20, dim: 20, secs: 3600, lvl: 0}, 'Continual Flame': {how: 'target', bright: 20, dim: 20, secs: 0, forever: true, lvl: 2},
+  'Produce Flame': {how: 'self', bright: 20, dim: 20, secs: 600, lvl: 0}, 'Faerie Fire': {how: 'hit', dim: 10, secs: 60, conc: true, lvl: 1},
+  'Dancing Lights': {how: 'near', dim: 10, count: 4, secs: 60, conc: true, lvl: 0, movable: true}, 'Daylight': {how: 'point', bright: 60, dim: 60, secs: 3600, lvl: 3, dispels: 3},
+  'Darkness': {how: 'point', dark: 15, magic: 1, secs: 600, conc: true, lvl: 2, dispels: 2}, 'Moonbeam': {how: 'point', dim: 5, secs: 60, conc: true, lvl: 2}};
+const cleanLight = l => { if (!l || typeof l !== 'object') return null; const n = v => Math.max(0, Math.min(600, Math.round(+v) || 0)); const o = {name: String(l.name || '').slice(0, 40), bright: n(l.bright), dim: n(l.dim), dark: n(l.dark), magic: l.magic ? 1 : 0};
+  return o.bright || o.dim || o.dark ? o : null; };
 function lightCells(G, map, carriers) { // cell -> 2 bright, 1 dim, 0 darkness, -1 magical darkness
   const base = map.light === 'dark' ? 0 : map.light === 'dim' ? 1 : 2, out = new Map(), walls = (map.walls || []).filter(w => w[4] !== 2);
   const blocked = (a, b) => walls.some(w => segCross(a[0], a[1], b[0], b[1], w[0], w[1], w[2], w[3]));
-  const srcs = [...(map.lights || []).map(l => ({px: [l[0], l[1]], cell: G.cellAt(l[0], l[1]), bright: l[2], dim: l[3]})),
-    ...carriers.filter(c => c.pos && c.light && (+c.light.bright || +c.light.dim)).map(c => { const px = G.toPx(...tokenMid(G, c)); return {px, cell: G.cellAt(...px), bright: +c.light.bright || 0, dim: +c.light.dim || 0}; })].filter(x => x.cell);
-  for (let x = 0; x < G.W; x++) for (let y = 0; y < G.H; y++) { const k = cellKey(x, y); if ((map.darks || {})[k]) { out.set(k, -1); continue; } let lv = base;
-    if (lv < 2) srcs.forEach(src => { if (lv >= 2) return; const d = G.dist(src.cell, {x, y}) * MAP_FT, got = d <= src.bright ? 2 : d <= src.bright + src.dim ? 1 : 0; if (got > lv && !blocked(src.px, G.center(x, y))) lv = got; });
+  const srcs = [...(map.lights || []).map(l => ({px: [l[0], l[1]], bright: l[2], dim: l[3], dark: l[4] || 0, magic: l[5]})),
+    ...carriers.flatMap(c => c.pos ? carriedLights(c, carriers).map(L => ({px: G.toPx(...tokenMid(G, c)), ...L})) : [])].map(x => ({...x, cell: G.cellAt(x.px[0], x.px[1])})).filter(x => x.cell);
+  const lit = srcs.filter(x => x.bright || x.dim), darkS = srcs.filter(x => x.dark), reach = (src, x, y, ft) => G.dist(src.cell, {x, y}) * MAP_FT <= ft && !blocked(src.px, G.center(x, y));
+  for (let x = 0; x < G.W; x++) for (let y = 0; y < G.H; y++) { const k = cellKey(x, y);
+    if ((map.darks || {})[k] || darkS.some(d => d.magic && reach(d, x, y, d.dark))) { out.set(k, -1); continue; } // magical darkness: no light gets in
+    let lv = darkS.some(d => !d.magic && reach(d, x, y, d.dark)) ? 0 : base; // ordinary darkness: a light can still push it back
+    if (lv < 2) lit.forEach(src => { if (lv >= 2) return; const d = G.dist(src.cell, {x, y}) * MAP_FT, got = d <= src.bright ? 2 : d <= src.bright + src.dim ? 1 : 0; if (got > lv && !blocked(src.px, G.center(x, y))) lv = got; });
     out.set(k, lv); }
   return out; }
+// The lights a creature carries: one it holds (set from its token menu), and any a spell put on it (kept on whoever cast the spell).
+function spellLightsLive(c) { return (c.spellLights || []).filter(l => !l.conc || (c.conc && c.conc.name === l.spell)); }
+function carriedLights(c, all) { const out = []; const own = cleanLight(c.light); if (own) out.push(own);
+  (c.effects || []).forEach(e => { const L = LIGHT_SPELLS[e && e.name]; if (L && L.how === 'hit') out.push({name: e.name, bright: L.bright || 0, dim: L.dim || 0, dark: L.dark || 0, magic: L.magic || 0}); });
+  (all || []).forEach(x => spellLightsLive(x).forEach(l => { if (l.on === c.id) out.push(l); })); return out; }
 // A creature's senses, from its stat block or sheet: "Darkvision 60 ft.", "Blindsight 30 ft.", "Truesight 120 ft.", "Tremorsense 60 ft.", Devil's Sight.
 function sensesOf(c) { const out = {dv: 0, bs: 0, ts: 0, trem: 0, devil: 0}; effectiveSenses(c).concat((c.features || []).map(f => typeof f === 'string' ? f : (f && f.n) || '')).forEach(t => { const x = String(t || '');
     [['dv', /darkvision\s*(\d+)/i], ['bs', /blindsight\s*(\d+)/i], ['ts', /truesight\s*(\d+)/i], ['trem', /tremorsense\s*(\d+)/i]].forEach(([k, re]) => { const m = re.exec(x); if (m) out[k] = Math.max(out[k], +m[1]); });
@@ -2745,7 +2773,7 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
   const [fogFt, setFogFt] = useState(10); // how far anyone sees through a fog area being painted
   const [seeAs, setSeeAs] = useState(''); // the DM looking through a player's eyes ('' = the DM's own view)
   const [lightKind, setLightKind] = useState('Torch'); // the light source being placed, or 'darkness' to paint magical darkness
-  const [lightCustom, setLightCustom] = useState([20, 20]);
+  const [lightCustom, setLightCustom] = useState([20, 20, 0, 0]); // bright, dim, darkness, magical
   const [doorMenu, setDoorMenu] = useState(null); // the DM's menu for one door {i, x, y}
   const [note, setNote] = useState(''); // a short message on the map ("It's locked.")
   const readLib = () => MAPLIB.all().then(a => setLibMaps(a)).catch(e => { setLibMaps([]); setLibMsg(String((e && e.message) || 'The map library could not be opened.')); });
@@ -2782,7 +2810,7 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
   const fogView = !!(map && G && map.fogOn && (!isDM || seeAs));
   const viewers = !fogView ? [] : list.filter(c => c.pos && (isDM ? (c.owner === seeAs || (map.share && c.type === 'player')) : (canControl(c) || (map.share && c.type === 'player'))));
   const viewSig = viewers.map(c => `${c.id}:${c.pos.x},${c.pos.y}:${c.size || ''}:${effectiveSenses(c).join(',')}`).join('|');
-  const carrySig = list.filter(c => c.pos && c.light).map(c => `${c.id}:${c.pos.x},${c.pos.y}:${c.light.bright},${c.light.dim}`).join('|');
+  const carrySig = list.filter(c => c.pos || (c.spellLights || []).length).map(c => `${c.id}:${c.pos ? c.pos.x + ',' + c.pos.y : ''}:${JSON.stringify(c.light || '')}:${JSON.stringify(spellLightsLive(c))}`).join('|');
   const lightMap = useMemo(() => map && G && map.fogOn ? lightCells(G, map, list) : null, [G, map && map.fogOn, map && map.light, map && JSON.stringify(map.lights), map && JSON.stringify(map.darks), map && JSON.stringify(map.walls), carrySig]);
   const sight = useMemo(() => fogView ? sightCells(G, map, viewers, lightMap) : null, [G, fogView, viewSig, lightMap, map && JSON.stringify(map.fogs)]);
   const seenStore = `${seenKey}-${map ? map.id : ''}`, seenReset = map ? map.seenReset || 0 : 0;
@@ -2879,9 +2907,11 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
       if (lightKind === 'darkness') { const p = cellAt(ev); if (!p) return; const d = {...(map.darks || {})}, k = cellKey(p.x, p.y); if (d[k]) delete d[k]; else d[k] = 1; setDrag({darkPaint: !!d[k]}); onSetMap({...map, darks: d}); return; }
       const ls = map.lights || [], hit = ls.findIndex(l => Math.hypot(l[0] - px, l[1] - py) < cs * 0.35);
       if (hit >= 0) { onSetMap({...map, lights: ls.filter((_, k) => k !== hit)}); return; }
-      const src = lightKind === 'custom' ? lightCustom : (LIGHT_SOURCES.find(x => x[0] === lightKind) || LIGHT_SOURCES[1]).slice(1); const c = G.cellAt(px, py); if (!c) return; const m = G.center(c.x, c.y);
-      onSetMap({...map, lights: [...ls, [Math.round(m[0]), Math.round(m[1]), src[0], src[1]]]}); return; }
+      const L = lightKind === 'custom' ? {bright: lightCustom[0], dim: lightCustom[1], dark: lightCustom[2] || 0, magic: lightCustom[3] ? 1 : 0} : lightOfPreset(lightKind) || lightOfPreset('Torch'); const c = G.cellAt(px, py); if (!c) return; const m = G.center(c.x, c.y);
+      onSetMap({...map, lights: [...ls, [Math.round(m[0]), Math.round(m[1]), L.bright, L.dim, L.dark, L.magic, '', '']]}); return; }
     if (tool === 'fog' && isDM) { const p = cellAt(ev); if (!p) return; const f = {...(map.fogs || {})}, k = cellKey(p.x, p.y); if (f[k] != null) delete f[k]; else f[k] = fogFt; setDrag({fogPaint: f[k] != null}); onSetMap({...map, fogs: f}); return; }
+    if (tool === 'move' && !pick && (map.lights || []).length) { const [px, py] = pxOf(ev), i = (map.lights || []).findIndex(l => Math.hypot(l[0] - px, l[1] - py) < cs * 0.3 && (isDM || (l[7] && l[7] === myId)));
+      if (i >= 0) { ev.stopPropagation(); setDrag({lightIdx: i, px, py}); return; } }
     if (tool === 'move' && !pick && walls.some(w => w[4])) { const [px, py] = pxOf(ev), i = wallAt(px, py, true); if (i >= 0 && toggleDoor(i, ev)) return; }
     if (tool === 'template') { const at = G.toPlane(...pxOf(ev)), c = G.cellAt(...pxOf(ev));
       if ((tpl.shape === 'cone' || tpl.shape === 'line') && !tplFrom) { if (c) setTplFrom(c); return; }
@@ -2897,6 +2927,7 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
     if (pick && pick.area) setHover(G.toPlane(...pxOf(ev)));
     if (!drag) return; const p = cellAt(ev);
     if (drag.wall) { const e = snapCorner(...pxOf(ev)); if (e[0] !== drag.end[0] || e[1] !== drag.end[1]) setDrag({...drag, end: e}); return; }
+    if (drag.lightIdx != null) { const [px, py] = pxOf(ev); setDrag({...drag, px, py}); return; }
     if (drag.darkPaint != null) { if (!p) return; const k = cellKey(p.x, p.y), d = map.darks || {}; if (!!d[k] !== drag.darkPaint) { const n = {...d}; if (drag.darkPaint) n[k] = 1; else delete n[k]; onSetMap({...map, darks: n}); } return; }
     if (drag.fogPaint != null) { if (!p) return; const k = cellKey(p.x, p.y), f = map.fogs || {}; if ((f[k] != null) !== drag.fogPaint) { const n = {...f}; if (drag.fogPaint) n[k] = fogFt; else delete n[k]; onSetMap({...map, fogs: n}); } return; }
     if (drag.paint != null) { if (!p) return; const k = cellKey(p.x, p.y); if (!!map.terrain[k] !== drag.paint) { const t = {...map.terrain}; if (drag.paint) t[k] = 1; else delete t[k]; onSetMap({...map, terrain: t}); } return; }
@@ -2905,9 +2936,10 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
   const boardUp = ev => { if (panRef.current) { panRef.current = null; return; }
     if (drag && drag.wall) { const a = drag.wall, e = drag.end; setDrag(null); if (a[0] !== e[0] || a[1] !== e[1]) onSetMap({...map, walls: [...walls, [a[0], a[1], e[0], e[1], wallKind === 'door' ? 1 : wallKind === 'locked' ? 3 : 0]]}); return; }
     if (drag && (drag.fogPaint != null || drag.darkPaint != null)) { setDrag(null); return; }
+    if (drag && drag.lightIdx != null) { const i = drag.lightIdx, c = G.cellAt(drag.px, drag.py); setDrag(null); if (!c) return; const m = G.center(c.x, c.y); onSetMap({...map, lights: (map.lights || []).map((l, k) => k === i ? [Math.round(m[0]), Math.round(m[1]), ...l.slice(2)] : l)}); return; }
     if (drag && drag.id) { const c = byId(drag.id); setDrag(null);
       if (c && drag.moved && drag.can) { if (map.snap) tryMove(c, cellAt(ev)); else tryMove(c, cellAt(ev), freeSpot(c, ev)); return; }
-      if (c && !drag.moved) { if (pick && !pick.area) pickToken(c); else if (!pick) setMenu({id: c.id, x: ev.clientX, y: ev.clientY}); } return; }
+      if (c && !drag.moved) { if (pick && !pick.area) pickToken(c); else if (pick && pick.area && !ask) placeArea(G.toPlane(...pxOf(ev))); else if (!pick) setMenu({id: c.id, x: ev.clientX, y: ev.clientY}); } return; } // an area can be put down on top of a creature too
     if (pick && pick.area && !ask && hover) placeArea(G.toPlane(...pxOf(ev)));
     if (drag && !drag.ruler) setDrag(null); };
   // ---- targeting ----
@@ -2931,7 +2963,8 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
     setAsk({ids, title: `You targeted ${names.join(', ')}.`, lines: [...far, ...Array.from(new Set(ids)).map(id => longNote(byId(id))).filter(Boolean)], flag: far.join(' ')}); };
   const placeArea = at => { const cells = areaCells(G, pick.area, caster, pick.area.shape === 'emanation' ? null : at), hits = inArea(cells), sh = pick.area.shape;
     let far = ''; if (at && rCells != null && !['cone', 'line', 'emanation'].includes(sh)) { const c = G.cellAt(...G.toPx(at[0], at[1])); if (c && caster) { const d = Math.min(...cellsOf(G, caster).map(([a, b]) => G.dist({x: a, y: b}, c))); if (d > rCells) far = `That point is ${d * MAP_FT} feet away; the range is ${rng.ft} feet.`; } }
-    setAsk({ids: hits.map(c => c.id), cells, title: hits.length ? `${pick.name} catches ${hits.map(c => c.name).join(', ')}.` : `There is no creature in the ${sh}.`, lines: [far, hits.length ? '' : 'Use it on the area anyway?'].filter(Boolean), flag: far, free: hits.length ? '' : `the ${sh} on the map`}); };
+    const ptPx = sh === 'emanation' ? (caster && caster.pos ? G.toPx(...tokenMid(G, caster)) : null) : at ? (c0 => c0 ? G.center(c0.x, c0.y) : G.toPx(at[0], at[1]))(G.cellAt(...G.toPx(at[0], at[1]))) : null;
+    setAsk({pt: ptPx ? [Math.round(ptPx[0]), Math.round(ptPx[1])] : null, ids: hits.map(c => c.id), cells, title: hits.length ? `${pick.name} catches ${hits.map(c => c.name).join(', ')}.` : `There is no creature in the ${sh}.`, lines: [far, hits.length ? '' : 'Use it on the area anyway?'].filter(Boolean), flag: far, free: hits.length ? '' : `the ${sh} on the map`}); };
   const shown = ask && ask.cells ? ask.cells : areaNow;
   const hitIds = ask && ask.cells ? ask.ids : hitNow.map(c => c.id);
   const verb = pick ? (pick.area ? (['cone', 'line'].includes(pick.area.shape) ? `Aim the ${pick.area.size}-foot ${pick.area.shape} of ${pick.name}` : pick.area.shape === 'emanation' ? `${pick.name} reaches everyone within ${pick.area.size} feet` : `Place the ${pick.area.size}-foot ${pick.area.shape} of ${pick.name}${rng && rng.ft ? ` within ${rng.ft} feet` : ''}`)
@@ -2988,11 +3021,13 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
       </div>}
       {tool === 'light' && isDM && <div className="map-row map-setup" data-testid="map-light-row">
         <select data-testid="map-light-kind" value={lightKind} onChange={e => setLightKind(e.target.value)}>
-          {LIGHT_SOURCES.map(([n, b, d]) => <option key={n} value={n}>{n}: {b} ft bright, {d} ft dim</option>)}
-          <option value="custom">Custom size</option><option value="darkness">Magical darkness (paint squares)</option></select>
-        {lightKind === 'custom' && <><label className="rule-label" style={{margin: 0}}>Bright <input type="number" min={0} max={600} step={5} value={lightCustom[0]} onChange={e => setLightCustom([Math.max(0, +e.target.value || 0), lightCustom[1]])} style={{width: 56}}/> ft</label>
-          <label className="rule-label" style={{margin: 0}}>then dim <input type="number" min={0} max={600} step={5} value={lightCustom[1]} onChange={e => setLightCustom([lightCustom[0], Math.max(0, +e.target.value || 0)])} style={{width: 56}}/> ft more</label></>}
-        <span className="pp-muted">{lightKind === 'darkness' ? 'Click or drag over squares to paint or clear magical darkness. Darkvision cannot see into it; Devil\'s Sight, Blindsight and Truesight can.' : 'Click a square to place the light, or click a light to take it away. Walls and closed doors stop light.'} {map.fogOn ? '' : 'Light only matters when fog of war is on (Map settings).'}</span>
+          {LIGHT_SOURCES.map(([n]) => <option key={n} value={n}>{n}: {lightLabel(lightOfPreset(n))}</option>)}
+          <option value="custom">Custom</option><option value="darkness">Magical darkness (paint squares)</option></select>
+        {lightKind === 'custom' && <><label className="rule-label" style={{margin: 0}}>Bright <input type="number" min={0} max={600} step={5} value={lightCustom[0]} onChange={e => setLightCustom([Math.max(0, +e.target.value || 0), lightCustom[1], lightCustom[2], lightCustom[3]])} style={{width: 56}}/> ft</label>
+          <label className="rule-label" style={{margin: 0}}>then dim <input type="number" min={0} max={600} step={5} value={lightCustom[1]} onChange={e => setLightCustom([lightCustom[0], Math.max(0, +e.target.value || 0), lightCustom[2], lightCustom[3]])} style={{width: 56}}/> ft more</label>
+          <label className="rule-label" style={{margin: 0}}>or darkness <input type="number" data-testid="map-light-dark" min={0} max={600} step={5} value={lightCustom[2]} onChange={e => setLightCustom([lightCustom[0], lightCustom[1], Math.max(0, +e.target.value || 0), lightCustom[3]])} style={{width: 56}}/> ft</label>
+          <label className="rule-label" style={{margin: 0}}><input type="checkbox" checked={!!lightCustom[3]} onChange={e => setLightCustom([lightCustom[0], lightCustom[1], lightCustom[2], e.target.checked ? 1 : 0])}/> magical (no light gets in)</label></>}
+        <span className="pp-muted">{lightKind === 'darkness' ? 'Click or drag over squares to paint or clear magical darkness. Darkvision cannot see into it; Devil\'s Sight, Blindsight and Truesight can.' : 'Click a square to place it, or click one to take it away. Drag one with Move tokens to move it. Walls and closed doors stop light and darkness. Ordinary darkness can be lit up; magical darkness cannot.'} {map.fogOn ? '' : 'Light only matters when fog of war is on (Map settings).'}</span>
         {((map.lights || []).length > 0 || Object.keys(map.darks || {}).length > 0) && <button className="btn btn-ghost btn-sm" onClick={() => onSetMap({...map, lights: [], darks: {}})}>Clear all light and darkness</button>}
       </div>}
       {tool === 'fog' && isDM && <div className="map-row map-setup" data-testid="map-fog-row">
@@ -3090,7 +3125,8 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
             {walls.map((w, i) => { if (!isDM && !w[4]) return null; const mid = G.cellAt((w[0] + w[2]) / 2, (w[1] + w[3]) / 2); if (!isDM && fogView && !(mid && sight.seen.has(cellKey(mid.x, mid.y)))) return null;
               return <line key={i} className={w[4] === 0 ? 'map-wall' : w[4] === 2 ? 'map-door open' : w[4] === 3 && isDM ? 'map-door locked' : 'map-door'} data-testid={w[4] ? 'map-door' : 'map-wall'} x1={w[0] * zoom} y1={w[1] * zoom} x2={w[2] * zoom} y2={w[3] * zoom}/>; })}
             {Object.keys(map.darks || {}).length > 0 && (isDM || !fogView) && <path className="map-darkarea" data-testid="map-darkarea" d={Object.keys(map.darks).map(k => k.split(',').map(Number)).filter(([x, y]) => G.inside(x, y)).map(([x, y]) => 'M' + G.corners(x, y).map(([a, b]) => `${a * zoom} ${b * zoom}`).join('L') + 'Z').join('')}/>}
-            {isDM && (map.lights || []).map((l, i) => <g key={'l' + i} data-testid="map-lightsrc"><circle className="map-lightsrc" cx={l[0] * zoom} cy={l[1] * zoom} r={Math.max(6, cs * 0.22 * zoom)}/><text x={l[0] * zoom} y={l[1] * zoom + 4} textAnchor="middle" fontSize={Math.max(9, cs * 0.25 * zoom)}>☀</text></g>)}
+            {(map.lights || []).map((l, i) => { if (!isDM && !(l[7] && l[7] === myId)) return null; const at = drag && drag.lightIdx === i ? [drag.px, drag.py] : [l[0], l[1]], dk = l[4] > 0 && !(l[2] || l[3]);
+              return <g key={'l' + i} data-testid={dk ? 'map-darksrc' : 'map-lightsrc'}><circle className={dk ? 'map-darksrc' : 'map-lightsrc'} cx={at[0] * zoom} cy={at[1] * zoom} r={Math.max(6, cs * 0.22 * zoom)}/><text x={at[0] * zoom} y={at[1] * zoom + 4} textAnchor="middle" fontSize={Math.max(9, cs * 0.25 * zoom)}>{dk ? '☾' : '☀'}</text></g>; })}
             {drag && drag.wall && <line className={wallKind === 'door' ? 'map-door' : 'map-wall'} style={{opacity: 0.6}} x1={drag.wall[0] * zoom} y1={drag.wall[1] * zoom} x2={drag.end[0] * zoom} y2={drag.end[1] * zoom}/>}
             {longOnly.length > 0 && <path className="map-long" data-testid="map-long" d={longOnly.map(([x, y]) => 'M' + G.corners(x, y).map(([a, b]) => `${a * zoom} ${b * zoom}`).join('L') + 'Z').join('')}/>}
             {outCells.length > 0 && <path className="map-out" data-testid="map-out" d={outCells.map(([x, y]) => 'M' + G.corners(x, y).map(([a, b]) => `${a * zoom} ${b * zoom}`).join('L') + 'Z').join('')}/>}
@@ -3136,8 +3172,9 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
             <button data-testid="map-menu-follow" onClick={() => { mine.forEach(o => onFollow(o, all ? '' : menuC.id)); setMenu(null); }}>{all ? `Stop following ${menuC.name}` : `My other tokens follow ${menuC.name}`}</button>
             <button data-testid="map-menu-rally" onClick={() => { onRally(menuC, mine.map(o => o.id)); setMenu(null); }}>Rally my other tokens here</button></>; })()}
           {(isDM || canControl(menuC)) && <div className="map-menu-grant"><div className="pp-muted" style={{fontSize: 12, padding: '4px 10px 0'}}>Carries a light</div>
-            <select data-testid="map-menu-light" style={{margin: '2px 10px 6px'}} value={menuC.light ? (LIGHT_SOURCES.find(x => x[1] === +menuC.light.bright && x[2] === +menuC.light.dim) || ['custom'])[0] : ''} onChange={e => { const L = LIGHT_SOURCES.find(x => x[0] === e.target.value); onLight(menuC, L ? {name: L[0], bright: L[1], dim: L[2]} : null); setMenu(null); }}>
-              <option value="">None</option>{LIGHT_SOURCES.map(([n]) => <option key={n} value={n}>{n}</option>)}{menuC.light && !LIGHT_SOURCES.some(x => x[1] === +menuC.light.bright && x[2] === +menuC.light.dim) && <option value="custom">Custom</option>}</select></div>}
+            <select data-testid="map-menu-light" style={{margin: '2px 10px 6px'}} value={menuC.light && lightOfPreset(menuC.light.name) ? menuC.light.name : menuC.light ? 'custom' : ''} onChange={e => { onLight(menuC, lightOfPreset(e.target.value)); setMenu(null); }}>
+              <option value="">None</option>{LIGHT_SOURCES.filter(x => !/\(spell\)|cantrip/.test(x[0])).map(([n]) => <option key={n} value={n}>{n} ({lightLabel(lightOfPreset(n))})</option>)}{menuC.light && !lightOfPreset(menuC.light.name) && <option value="custom">Custom</option>}</select>
+            {everyone.some(x => spellLightsLive(x).some(l => l.on === menuC.id)) && <div className="pp-muted" style={{fontSize: 12, padding: '0 10px 4px'}}>Also lit by: {everyone.flatMap(x => spellLightsLive(x).filter(l => l.on === menuC.id).map(l => l.spell)).join(', ')}</div>}</div>}
           {isDM && slots.b != null && (() => { const other = slot === 'a' ? 'b' : 'a', crew = [menuC.id, ...list.filter(o => o.follow === menuC.id).map(o => o.id)];
             return <button data-testid="map-menu-send" onClick={() => { onSend(crew, other); setMenu(null); }}>Send to Map {other === 'a' ? 1 : 2}{crew.length > 1 ? ` (with ${crew.length - 1} following)` : ''}</button>; })()}
           {isDM && menuC.pos && <button data-testid="map-menu-off" onClick={() => { onMove(menuC, null, 0, ''); setMenu(null); }}>Take it off the map</button>}
@@ -3156,7 +3193,7 @@ function MapView({map, img, set, isDM, myId, list, players, canControl, relOf, a
           <div className="modal-body">{ask.lines.map((x, i) => <div key={i} className="buff-note" style={{margin: '0 0 6px', color: ask.flag && ask.flag.includes(x) ? '#ff8a80' : undefined}}>{x}</div>)}
             {ask.flag && <div className="buff-note" style={{margin: '0 0 6px'}}>Going ahead flags it in the Combat Log.</div>}
             <div className="do-row" style={{justifyContent: 'center'}}>
-              <button className="btn btn-primary" data-testid="map-yes" autoFocus onClick={() => { const a = ask; setAsk(null); setChosen([]); pick.onDone(a.ids, a.flag, a.free); }}>Yes</button>
+              <button className="btn btn-primary" data-testid="map-yes" autoFocus onClick={() => { const a = ask; setAsk(null); setChosen([]); pick.onDone(a.ids, a.flag, a.free, a.pt); }}>Yes</button>
               <button className="btn btn-ghost" data-testid="map-rethink" onClick={() => setAsk(null)}>Let me rethink that</button>
             </div></div>
         </div></div>}
@@ -4161,6 +4198,47 @@ function App() {
   const putUpMap = (slot, rec) => { if (!rec) { putSlotMap(slot, null); return; } const m = {...cleanMap(rec.map || {}), id: rec.id, name: rec.name};
     if (slot === 'b' && !map) slot = 'a';
     putSlotMap(slot, m); putSlotImg(slot, rec.img || ''); if (slot === 'b') setDmSlot('b'); };
+  // ---- Spells that light or darken (Light, Dancing Lights, Daylight, Darkness...): cast, they go on the map; they end with the spell ----
+  const lightSpecOf = action => { const nm = String(action.name || '').replace(/ \(Level \d slot\)$/, ''), a = action.light && typeof action.light === 'object' ? action.light : null;
+    const sp = a ? {how: ['self', 'target', 'hit', 'point', 'near'].includes(a.how) ? a.how : 'point', bright: +a.bright || 0, dim: +a.dim || 0, dark: +a.dark || 0, magic: a.magic ? 1 : 0, count: Math.max(1, Math.min(8, +a.count || 1)), secs: +a.secs || 0, conc: !!action.conc, lvl: +a.lvl || +action.slot || 0, dispels: +a.dispels || 0, forever: !!a.forever, movable: !!a.movable} : LIGHT_SPELLS[nm];
+    return sp ? {...sp, name: nm} : null; };
+  const castLight = (action, caster) => { const L = lightSpecOf(action); if (!L || L.how === 'hit') return; // a glow on each creature it affects comes from the spell's own effect
+    const id = 'sl' + newId().slice(0, 12), conc = !!(L.conc || action.conc), left = conc ? 0 : L.forever ? 0 : L.secs || 0, base = {id, spell: L.name, conc, ...(left ? {left} : {}), ...(L.forever ? {forever: true} : {}), lvl: L.lvl || 0, bright: L.bright || 0, dim: L.dim || 0, dark: L.dark || 0, magic: L.magic || 0};
+    if (L.how === 'self' || L.how === 'target') { const on = L.how === 'self' ? caster.id : (targetIds[0] || caster.id); addSpellLight(caster.id, {...base, on}); const gone = dispelAround(L, caster, null, on);
+      if (gone.size) ['a', 'b'].forEach(k => { const m0 = k === 'b' ? mapB : mapA; if (m0 && (m0.lights || []).some(l => gone.has(l[6]))) putSlotMap(k, {...m0, lights: m0.lights.filter(l => !gone.has(l[6]))}); }); return; }
+    const slot = caster.mapSlot === 'b' && mapB ? 'b' : 'a', mp = slot === 'b' ? mapB : mapA;
+    if (!mp || !caster.pos) { setLog(prev => [...prev, stamp({type: 'roll', forId: caster.id, html: `<strong>${esc(caster.name)}</strong> · ${esc(L.name)}<div class="log-detail">${mp ? 'Put the caster on the map' : 'Put up a map'} to show its ${L.dark ? 'darkness' : 'light'} there; or place it with the Light tool.</div>`})]); return; }
+    const Gm = mapGeo(mp), mid = Gm.toPx(...tokenMid(Gm, caster)), recent = aimPointRef.current && Date.now() - aimPointRef.current.at < 120000 ? aimPointRef.current.pt : null; aimPointRef.current = null;
+    let spots = [];
+    if (L.how === 'point') { const c0 = Gm.cellAt(...(recent || mid)); spots = c0 ? [Gm.center(c0.x, c0.y)] : [mid]; }
+    else { const c0 = Gm.cellAt(...mid); spots = [mid]; if (c0) spots = Gm.neighbors(c0.x, c0.y).slice(0, L.count || 4).map(([x, y]) => Gm.center(x, y)); while (spots.length < (L.count || 1)) spots.push(mid); }
+    const owner = caster.owner || '', entries = spots.map(pt => [Math.round(pt[0]), Math.round(pt[1]), L.bright || 0, L.dim || 0, L.dark || 0, L.magic ? 1 : 0, id, L.movable ? owner : '']);
+    const gone = dispelAround(L, caster, {slot, pt: spots[0]}, null); // whatever it dispels leaves the map at once
+    putSlotMap(slot, {...mp, lights: [...(mp.lights || []).filter(l => !gone.has(l[6])), ...entries]});
+    addSpellLight(caster.id, {...base, placed: slot});
+    setLog(prev => [...prev, stamp({type: 'roll', forId: caster.id, html: `<strong>${esc(caster.name)}</strong> · ${esc(L.name)}<div class="log-detail">${L.dark ? 'Darkness' : 'Light'} is on the map${L.movable ? '; drag the lights with Move tokens to move them' : ''}.</div>`})]); };
+  const addSpellLight = (casterId, entry) => setCombatants(prev => prev.map(c => c.id !== casterId ? c : {...c, spellLights: [...(c.spellLights || []).filter(l => !(l.spell === entry.spell && recastEnds(entry.spell))), entry]}));
+  // 2024 rules: Daylight dispels Darkness of Level 3 or lower that it overlaps; Darkness dispels light from a spell of Level 2 or lower.
+  const dispelAround = (L, caster, at, onId) => { const none = new Set(); if (!L.dispels) return none; const wantDark = !L.dark, reachFt = (L.bright || 0) + (L.dim || 0) + (L.dark || 0);
+    const slot = at ? at.slot : (caster.mapSlot === 'b' ? 'b' : 'a'), mp = slot === 'b' ? mapB : mapA; if (!mp) return none; const Gm = mapGeo(mp);
+    const center = at ? at.pt : (() => { const on = combatants.find(c => c.id === onId); return on && on.pos ? Gm.toPx(...tokenMid(Gm, on)) : null; })(); if (!center) return none; const cc = Gm.cellAt(...center); if (!cc) return none;
+    const gone = new Set();
+    combatants.forEach(cst => (cst.spellLights || []).forEach(l => { if (l.lvl > L.dispels || !!l.dark !== wantDark || l.id === undefined) return; const r = (l.bright || 0) + (l.dim || 0) + (l.dark || 0);
+      let pts = []; if (l.placed === slot) pts = (mp.lights || []).filter(x => x[6] === l.id).map(x => [x[0], x[1]]); else if (l.on) { const on = combatants.find(c => c.id === l.on); if (on && on.pos && (on.mapSlot === 'b' ? 'b' : 'a') === slot) pts = [Gm.toPx(...tokenMid(Gm, on))]; }
+      if (pts.some(p => { const c2 = Gm.cellAt(...p); return c2 && Gm.dist(cc, c2) * MAP_FT <= reachFt + r; })) gone.add(l.id); }));
+    if (!gone.size) return gone;
+    setCombatants(prev => prev.map(c => (c.spellLights || []).some(l => gone.has(l.id)) ? {...c, spellLights: c.spellLights.filter(l => !gone.has(l.id))} : c));
+    setLog(prev => [...prev, stamp({type: 'roll', forId: caster.id, html: `<strong>${esc(L.name)}</strong> dispels ${gone.size === 1 ? 'a' : gone.size} ${wantDark ? 'Darkness' : 'light'} spell${gone.size === 1 ? '' : 's'} it overlaps.`})]); return gone; };
+  // The DM's table keeps the map tidy: a spell's light or darkness leaves the map when the spell ends (its time ran out, Concentration ended, it was dispelled).
+  const staleLights = useRef({}); const [lightTick, setLightTick] = useState(0);
+  useEffect(() => { if (!isDM) return; const live = new Set(combatants.flatMap(c => spellLightsLive(c).map(l => l.id)));
+    const stale = c => (c.spellLights || []).some(l => l.conc && !(c.conc && c.conc.name === l.spell));
+    if (combatants.some(stale)) setCombatants(prev => prev.map(c => stale(c) ? {...c, spellLights: spellLightsLive(c)} : c));
+    // a light whose spell has ended goes; one just cast may reach the map a moment before its caster does, so it gets a few seconds' grace
+    const now = Date.now(), seen = staleLights.current, gone = id => { if (!seen[id]) seen[id] = now; return now - seen[id] > 4000; }; Object.keys(seen).forEach(id => { if (live.has(id)) delete seen[id]; });
+    ['a', 'b'].forEach(slot => { const mp = slot === 'b' ? mapB : mapA; if (!mp) return; const drop = (mp.lights || []).filter(l => l[6] && !live.has(l[6]) && gone(l[6]));
+      if (drop.length) putSlotMap(slot, {...mp, lights: mp.lights.filter(l => !drop.includes(l))}); });
+    const t = Object.keys(seen).length ? setTimeout(() => setLightTick(x => x + 1), 4500) : null; return () => t && clearTimeout(t); }, [combatants, map, lightTick]);
   const putMapSet = m => { const c = cleanMapSet(m); setMapSet(c); if (room && db) db.ref('rooms/' + room + '/mapset').set(c).catch(() => {}); try { window.localStorage.setItem('hba-map-set', JSON.stringify({neutralAll: c.neutralAll, lock: c.lock})); } catch (e) {} }; // this computer remembers the DM's choices for new tables too
   const floatShow = id => mapOpen && !PHONE_LINK ? (floatsOn[id] === false ? 'hide' : 'float') : 'inline';
   const putFloats = o => { setFloatsOn(o); try { window.localStorage.setItem('hba-floats', JSON.stringify(o)); } catch (e) {} };
@@ -4823,6 +4901,7 @@ function App() {
       if (active.conc) endConcentration(active.id, `Started concentrating on ${cname}.`);
       setCombatants(prev => prev.map(c => c.id !== active.id ? c : {...c, conc: {name: cname, ...(action.concSecs ? {left: action.concSecs} : {})}}));
     }
+    if (action.spell && !re) castLight(action, active);
     { const nm1 = String(action.name || '').replace(/ \(Level \d slot\)$/, ''); // a spell that ends when cast again (Mage Hand, Light, Minor Illusion...): the earlier one goes
       if (action.spell && !re && recastEnds(nm1) && (combatants.some(c => (c.effects || []).some(e => e.name === nm1 && e.casterId === active.id)) || (active.made || []).some(b => b.src === nm1 && b.kind !== 'item'))) {
         setCombatants(prev => prev.map(c => ({...c, effects: (c.effects || []).filter(e => !(e.name === nm1 && e.casterId === active.id)), ...(c.id === active.id && c.made ? {made: c.made.filter(b => !(b.src === nm1 && b.kind !== 'item'))} : {})})));
@@ -7240,7 +7319,7 @@ function App() {
   // Who can be picked for the chosen action: yourself too when it allows that, and creatures at 0 Hit Points for things that help.
   const selfOk = !!(selAction && !selAction.self && (selAction.tgt ? selAction.tgt.self === 'may' : ['heal','apply'].includes(selAction.type)));
   // Targets picked on the map come back here, exactly as if they had been picked on the Initiative tracker
-  const mapTargets = (ids, flag, free) => {
+  const mapTargets = (ids, flag, free, pt) => { if (Array.isArray(pt) && pt.length === 2) aimPointRef.current = {pt: pt.map(Number), at: Date.now()};
     if (flag && viewed) setLog(prev => [...prev, stamp({type: 'roll', flag: String(flag).slice(0, 300), html: `<strong>${esc(viewed.name)}</strong> targets out of range with <span class="log-result">${esc(selAction ? selAction.name : '')}</span>`})]);
     if (free) { setTargetIds([]); setFreeT(free); } else { setFreeT(null); setTargetIds(ids); }
     if (ids.length && mapOpen) { setInfoId(ids[0]); setInfoAt(Date.now()); } // on the map, the target's card opens; roll from the bar at the bottom
@@ -7250,16 +7329,17 @@ function App() {
     onDone: mapTargets, onCancel: () => { setSelectedAction(null); endTargeting(); setMapPick(false); setMapOpen(false); }, onList: () => { setMapPick(false); setMapOpen(false); setLeftTab('order'); setPane('order'); }} : null;
   // A phone picks the action; the computer's map can pick the target. The phone says what it is waiting for, the computer answers.
   const aimRef = useRef(0);
+  const aimPointRef = useRef(null); // where the last area was put on the map, for a spell that lights or darkens that spot
   useEffect(() => { if (!PHONE_LINK || !room || !db) return; const ref = db.ref('rooms/' + room + '/aim/' + myId);
     if (targeting && selAction && viewed && !moveT && needsTarget) { aimRef.current = Date.now(); ref.set(plain({caster: viewed.id, name: selAction.name, range: actRange(selAction), area: actArea(selAction), max: selMax, multi: !!selAction.multi, selfOk: !!selfOk, at: aimRef.current})).catch(() => {}); }
     else if (aimRef.current) { aimRef.current = 0; ref.remove().catch(() => {}); } }, [targeting, selectedAction, viewed && viewed.id, moveT]);
   useEffect(() => { if (!PHONE_LINK || !aimRef.current) return; const a = aims[myId], pk = a && a.pick; if (!pk || +a.at !== aimRef.current) return;
     const ids = (Array.isArray(pk.ids) ? pk.ids : Object.values(pk.ids || {})).filter(id => inPlay.some(c => c.id === id)); aimRef.current = 0; if (room && db) db.ref('rooms/' + room + '/aim/' + myId).remove().catch(() => {});
-    mapTargets(ids, pk.flag || '', pk.free || ''); }, [aims]);
+    mapTargets(ids, pk.flag || '', pk.free || '', Array.isArray(pk.pt) ? pk.pt : Object.values(pk.pt || {}).length === 2 ? Object.values(pk.pt) : null); }, [aims]);
   const aimSend = (ids, flag, free) => { if (room && db) db.ref('rooms/' + room + '/aim/' + myId + '/pick').set(plain({ids, flag: flag || '', free: free || '', at: Date.now()})).catch(() => {}); setAimPick(''); };
   const phoneAim = !PHONE_LINK && aims[myId] && !aims[myId].pick && inPlay.some(c => c.id === aims[myId].caster) ? aims[myId] : null;
   const aimPickObj = phoneAim && aimPick === String(phoneAim.at) ? {key: 'aim:' + phoneAim.at, casterId: phoneAim.caster, name: phoneAim.name, range: phoneAim.range || null, area: phoneAim.area || null, max: +phoneAim.max || 1, multi: !!phoneAim.multi, selfOk: !!phoneAim.selfOk,
-    onDone: (ids, flag, free) => { if (room && db) db.ref('rooms/' + room + '/aim/' + myId + '/pick').set(plain({ids, flag: flag || '', free: free || '', at: Date.now()})).catch(() => {}); setAimPick(''); },
+    onDone: (ids, flag, free, pt) => { if (room && db) db.ref('rooms/' + room + '/aim/' + myId + '/pick').set(plain({ids, flag: flag || '', free: free || '', at: Date.now(), ...(pt ? {pt} : {})})).catch(() => {}); setAimPick(''); },
     onCancel: () => setAimPick('')} : null;
   const mapPickObj = localPick || aimPickObj;
   const pickTargets = inPlay.filter(c => viewed && !isAway(c) && (c.id !== viewed.id || selfOk) && (c.currentHP > 0 || (selAction && ['heal','apply'].includes(selAction.type))));

@@ -282,6 +282,11 @@ SPELLS AND ITEMS
   { "name": "Ashen Grasp", "level": 2, "school": "Necromancy", "classes": ["Warden", "Warlock"], "castingTime": "Action", "range": "60 feet", "duration": "1 minute", "concentration": true, "ritual": false, "components": "VSM", "material": "a pinch of ash worth 10+ GP, which the spell consumes", "text": "Full spell text, without the higher-level paragraph.", "higherLevels": "The Using a Higher-Level Spell Slot (or Cantrip Upgrade) paragraph, word for word, without its heading; empty if none." }
 ]
 components is the letters V (Verbal), S (Somatic) and M (Material) the spell needs, such as "V", "VS" or "VSM". material is the Material component exactly as the spell words it, including "worth 50+ GP" and "which the spell consumes" when it says so. The Combat Resolver reads these when the DM turns on spell components: a Verbal spell cannot be cast while Silenced, a Somatic or Material component needs a free hand, a Component Pouch or Spellcasting Focus stands in for any Material component that has no cost, and a component with a cost has to be owned (and is used up if the spell consumes it).
+A spell that sheds light or spreads darkness also gets "light", so the Combat Resolver puts it on the battle map when it is cast and takes it off when the spell ends:
+  "light": { "how": "point", "bright": 60, "dim": 60, "dark": 0, "magic": false, "count": 1, "secs": 3600, "lvl": 3, "dispels": 3, "forever": false, "movable": false }
+  how: "self" (the caster carries it), "target" (the creature or object it is cast on carries it), "hit" (each creature the spell affects glows; give the spell's effect the spell's own name), "point" (the spot it is aimed at), "near" (count separate lights next to the caster).
+  bright and dim: feet of Bright light, then feet of Dim light beyond it. dark: feet of Darkness instead, and "magic": true when it is magical darkness that darkvision and light cannot get into. Copy the numbers from the spell; leave out what it does not shed.
+  secs: how long it lasts in seconds when it is not Concentration (1 hour = 3600); "forever": true when it lasts until dispelled. lvl: the spell's level. dispels: when the spell says it dispels darkness (or light) from a spell of a level or lower, that level; else 0. movable: true when the caster can move the lights (Dancing Lights).
 Every spell also gets "summary": one line of at most 100 characters that says what it does in play, most useful numbers first (damage dice and type, the save and what failing or succeeding does, conditions, area, number of targets), such as "8d6 Fire in a 20-ft Sphere; DEX save, half on success". Give "summaryHigher" in at most 80 characters for its higher-level effect ("+1d6 damage per slot level above 3"), or leave it out. The character sheet and the Combat Resolver's Spells tab show these under the spell's name.
 Every ability and every feat whose rules text is longer than about 200 characters also gets "summary": a shortened version of at most 160 characters for the printed character sheet, keeping what a player needs at the table (action type, uses and when they come back, dice, DCs, range, duration), such as "Bonus Action: Dash and gain Temp HP equal to PROF; PROF uses, back on a Short or Long Rest". Leave it out when the text is already short. The sheet adds "Refer to" and the pack's name after it.
 level 0 is a cantrip. A spell a character casts in a fight needs a "record" (see SPELL RECORDS below) so the Combat Resolver can run it.
@@ -5265,6 +5270,27 @@ function consistencyCheck(pack, warnings) {
     if (u.pool && !pools.has(String(u.pool).toLowerCase())) warnings.push("Ability ".concat(a.name, ": it spends \"").concat(u.pool, "\", but no ability defines a pool with that exact name."));
   });
 }
+// A spell that lights or darkens a place or a creature (the Combat Resolver puts it on the battle map when it is cast).
+function lightOf(v) {
+  var l = pObj(v),
+    n = function n(x) {
+      return Math.max(0, Math.min(600, parseInt(x, 10) || 0));
+    };
+  if (!v || !(n(l.bright) || n(l.dim) || n(l.dark))) return null;
+  return {
+    how: ["self", "target", "hit", "point", "near"].includes(l.how) ? l.how : "point",
+    bright: n(l.bright),
+    dim: n(l.dim),
+    dark: n(l.dark),
+    magic: !!l.magic,
+    count: Math.max(1, Math.min(8, parseInt(l.count, 10) || 1)),
+    secs: Math.max(0, parseInt(l.secs, 10) || 0),
+    lvl: Math.max(0, Math.min(9, parseInt(l.lvl, 10) || 0)),
+    dispels: Math.max(0, Math.min(9, parseInt(l.dispels, 10) || 0)),
+    forever: !!l.forever,
+    movable: !!l.movable
+  };
+}
 function checkPack(raw) {
   var errors = [],
     warnings = [];
@@ -5565,7 +5591,9 @@ function checkPack(raw) {
   pArr(raw.spells).slice(0, 600).forEach(function (sp) {
     var name = pStr(pObj(sp).name, 60).trim();
     if (!name) return;
-    pack.spells.push({
+    pack.spells.push(_objectSpread(_objectSpread({}, lightOf(sp.light) ? {
+      light: lightOf(sp.light)
+    } : {}), {}, {
       name: name,
       level: Math.max(0, Math.min(9, parseInt(sp.level, 10) || 0)),
       school: pStr(sp.school, 20),
@@ -5587,7 +5615,7 @@ function checkPack(raw) {
       material: pStr(sp.material, 240),
       record: packRecord(sp.record, 12000),
       extras: packRecord(sp.extras, 12000)
-    });
+    }));
   });
   pArr(raw.slotTypes).slice(0, 10).forEach(function (t) {
     var name = pStr(pObj(t).name, 30).trim();
@@ -5930,7 +5958,9 @@ function mergePack(pack) {
     if (k >= 0) PACK_SPELLS[k] = sp;else PACK_SPELLS.push(sp);
   });
   pack.spells.forEach(function (sp) {
-    return registerSpell(_objectSpread(_objectSpread(_objectSpread(_objectSpread({}, sp.summary ? {
+    return registerSpell(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread({}, sp.light ? {
+      lt: sp.light
+    } : {}), sp.summary ? {
       su: sp.summary
     } : {}), sp.summaryHigher ? {
       su2: sp.summaryHigher
@@ -16441,6 +16471,7 @@ function spellAction(sp, ctx, opts) {
     if (out.type === "attack") out.missHalf = true;
   }
   if (opts && (opts.once || opts.cast)) castWay(out, opts); // cast without a slot: once a Long Rest, once a Short Rest, or at will
+  if (sp.lt) out.light = sp.lt; // the spell lights or darkens (it goes on the battle map when cast)
   else if (o.points && sp.l > 0) {
     out.pool = o.points.pool;
     out.pointCosts = o.points.costs;
@@ -16989,6 +17020,7 @@ function fullSpellAction(sp, ctx, opts) {
     if (out.type === "attack") out.missHalf = true;
   }
   if (opts && (opts.once || opts.cast)) castWay(out, opts); // cast without a slot: once a Long Rest, once a Short Rest, or at will
+  if (sp.lt) out.light = sp.lt; // the spell lights or darkens (it goes on the battle map when cast)
   else if (o.points && sp.l > 0) {
     out.pool = o.points.pool;
     out.pointCosts = o.points.costs;
