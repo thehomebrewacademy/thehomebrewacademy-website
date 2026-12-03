@@ -262,7 +262,7 @@
     .map-switch { display: flex; gap: 2px; padding: 6px 10px 0; border-bottom: 1px solid #2C3E50; background: #121a24; }
     .map-switch button { font-family: 'Cinzel', serif; font-size: 12px; letter-spacing: 1px; color: var(--text-muted); background: transparent; border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0; padding: 5px 16px; cursor: pointer; }
     .map-switch button.on { color: var(--gold); border-color: #2C3E50; background: #161f2b; }
-    .map-wrap { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 8px 10px; gap: 6px; }
+    .map-wrap { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 8px 10px; gap: 6px; }
     .map-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 13px; }
     .map-tool-group { display: inline-flex; gap: 4px; align-items: center; }
     .map-move-left { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; }
@@ -282,6 +282,12 @@
     .map-terrain { fill: rgba(184,134,11,0.3); stroke: none; }
     .map-fogarea { fill: rgba(200,205,215,0.35); stroke: none; }
     .map-zone { stroke-width: 1.5; stroke-dasharray: 5 3; }
+    .map-zone.sel { stroke-width: 3; stroke-dasharray: none; filter: drop-shadow(0 0 4px #fff); }
+    .map-zone-btns, .map-zone-btns > g { pointer-events: all; cursor: pointer; } .map-zone-btns .zb { fill: #2b2140; stroke: #fff; stroke-width: 1.5; } .map-zone-btns .zb.del { fill: #7a1f2b; } .map-zone-btns text { fill: #fff; font-size: 13px; pointer-events: none; }
+    .map-zone-look { position: absolute; top: 8px; right: 8px; z-index: 30; background: var(--panel, #1e1a2b); border: 1px solid var(--border, #4a3f66); border-radius: 10px; padding: 8px 10px; width: 236px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+    .map-zone-look .zl-tex { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+    .map-zone-look .zl-tex button { background: none; border: 1px solid transparent; border-radius: 6px; padding: 2px; cursor: pointer; color: inherit; display: flex; flex-direction: column; align-items: center; font-size: 10px; }
+    .map-zone-look .zl-tex button.on { border-color: #ffb74d; } .map-zone-look .zl-gear { display: flex; flex-direction: column; gap: 4px; font-size: 13px; border-top: 1px solid var(--border, #4a3f66); padding-top: 6px; }
     .map-zone-label { fill: #fff; font-size: 11px; paint-order: stroke; stroke: rgba(0,0,0,0.75); stroke-width: 3px; pointer-events: none; }
     .map-land-bar { background: rgba(60,30,90,0.9); border: 1px solid #b48cff; color: #fff; }
     .map-wall { stroke: #e0533d; stroke-width: 4; stroke-linecap: round; }
@@ -2582,10 +2588,30 @@ const GRID_TYPES = [['square', 'Square'], ['diamond', 'Diamond'], ['hex', 'Hex (
 // A spell's area that stays on the map while the spell lasts (Spike Growth, Fog Cloud, Spirit Guardians, Wall of Fire...).
 // at: its point (picture pixels); from: where a cone, line or wall starts; follow: the creature an Emanation moves with.
 const ZONE_SHAPES = ['sphere', 'cube', 'cylinder', 'emanation', 'cone', 'line', 'wall'];
+// How a spell area looks: a texture drawn over its color. Each spell gets one from what it does; a character can change it, and the change is kept for that spell.
+const ZONE_TEX = {solid: 'Solid', flames: 'Flames', frost: 'Frost', mist: 'Mist', sparkle: 'Sparkle', runes: 'Runes', cracked: 'Cracked', ripple: 'Ripple'};
+function zoneLookOf(name, dmgType, z0) { const n = String(name || ''), t = String(dmgType || '');
+  const tex = /water|tide|tsunami|sleet|wave|rain|storm/i.test(n) ? 'ripple' : t === 'Fire' || /fire|flame|burn/i.test(n) ? 'flames' : t === 'Cold' || /ice|frost|snow|sleet/i.test(n) ? 'frost'
+    : /growth|thorn|spike|entangle|stone|earth|tremor|quake/i.test(n) || ['Bludgeoning', 'Thunder', 'Piercing', 'Slashing'].includes(t) || (z0 && z0.difficult) ? 'cracked'
+    : t === 'Necrotic' || t === 'Psychic' || /glyph|ward|circle|sanctum|alarm|guard/i.test(n) ? 'runes' : ['Radiant', 'Force', 'Lightning'].includes(t) || /guardian|light|aura|sun|moon/i.test(n) ? 'sparkle'
+    : (z0 && z0.obscured) || ['Poison', 'Acid'].includes(t) || /cloud|fog|mist|smoke|darkness|stinking/i.test(n) ? 'mist' : 'solid';
+  return tex; }
+const hslHex = (h, s, l) => { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return '#' + [0, 8, 4].map(n => Math.round(f(n) * 255).toString(16).padStart(2, '0')).join(''); };
+const zoneColor = z => z.color || hslHex(z.hue == null ? 280 : z.hue, 70, 55);
+// the textures: white marks over the area's color, so any color works with any texture
+const ZONE_PATTERNS = <defs>
+  <pattern id="ztex-flames" width="26" height="30" patternUnits="userSpaceOnUse"><path d="M6 28c-4-6 2-9 1-15 4 4 5 8 3 11 3-2 3-6 2-9 5 5 6 10 2 13z M19 18c-2-4 1-6 1-10 3 3 3 6 2 8 2-1 2-3 1-5 3 3 3 6 0 8z" fill="#fff" opacity=".45"/></pattern>
+  <pattern id="ztex-frost" width="28" height="28" patternUnits="userSpaceOnUse"><g stroke="#fff" strokeWidth="1.3" opacity=".55" fill="none"><path d="M8 2v12M2 8h12M3.8 3.8l8.4 8.4M12.2 3.8l-8.4 8.4"/><path d="M21 15v10M16 20h10M17.5 16.5l7 7M24.5 16.5l-7 7"/></g></pattern>
+  <pattern id="ztex-mist" width="48" height="32" patternUnits="userSpaceOnUse"><g fill="#fff" opacity=".28"><ellipse cx="12" cy="9" rx="13" ry="5"/><ellipse cx="38" cy="24" rx="14" ry="5"/><ellipse cx="2" cy="27" rx="8" ry="3"/></g></pattern>
+  <pattern id="ztex-sparkle" width="30" height="30" patternUnits="userSpaceOnUse"><g fill="#fff" opacity=".7"><path d="M7 2l1.4 4.6L13 8l-4.6 1.4L7 14l-1.4-4.6L1 8l4.6-1.4z"/><circle cx="22" cy="20" r="1.6"/><circle cx="25" cy="6" r="1"/><circle cx="12" cy="25" r="1.2"/><path d="M22 13l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></g></pattern>
+  <pattern id="ztex-runes" width="36" height="36" patternUnits="userSpaceOnUse"><g stroke="#fff" strokeWidth="1.4" opacity=".5" fill="none"><circle cx="18" cy="18" r="12"/><path d="M18 9v18M12 13l12 10M24 13L12 23"/><path d="M2 2l4 6 4-6M30 30l3 4 3-4"/></g></pattern>
+  <pattern id="ztex-cracked" width="40" height="40" patternUnits="userSpaceOnUse"><g stroke="#fff" strokeWidth="1.2" opacity=".5" fill="none"><path d="M0 12l9 3 6-6 10 4 8-5 7 3M15 9l3 11-6 9 2 11M25 13l4 10 11 3M18 20l9 7 3 13M0 30l12-1"/></g></pattern>
+  <pattern id="ztex-ripple" width="40" height="20" patternUnits="userSpaceOnUse"><g stroke="#fff" strokeWidth="1.3" opacity=".5" fill="none"><path d="M0 6q5-4 10 0t10 0 10 0 10 0M0 16q5-4 10 0t10 0 10 0 10 0" transform="translate(0 0)"/></g></pattern>
+</defs>;
 function cleanZone(z) { if (!z || typeof z !== 'object' || !ZONE_SHAPES.includes(z.shape)) return null; const n = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(+v) || 0)), id = v => String(v || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 30);
   const pt = v => Array.isArray(v) || (v && typeof v === 'object') ? Object.values(v).slice(0, 2).map(x => n(x, -2000, 20000)) : null;
   return {sid: id(z.sid), spell: String(z.spell || '').slice(0, 60), shape: z.shape, size: n(z.size, 5, 600), width: n(z.width, 0, 120), ...(pt(z.at) ? {at: pt(z.at)} : {}), ...(pt(z.from) ? {from: pt(z.from)} : {}),
-    follow: id(z.follow), caster: id(z.caster), hidden: !!z.hidden, block: !!z.block, difficult: !!z.difficult, obscured: ['heavily', 'lightly'].includes(z.obscured) ? z.obscured : '', enter: !!z.enter, start: !!z.start, end: !!z.end, once: !!z.once, hue: n(z.hue, 0, 360), note: String(z.note || '').slice(0, 300)}; }
+    follow: id(z.follow), caster: id(z.caster), hidden: !!z.hidden, block: !!z.block, difficult: !!z.difficult, obscured: ['heavily', 'lightly'].includes(z.obscured) ? z.obscured : '', enter: !!z.enter, start: !!z.start, end: !!z.end, once: !!z.once, hue: n(z.hue, 0, 360), ...(ZONE_TEX[z.tex] ? {tex: z.tex} : {}), ...(/^#[0-9a-f]{6}$/i.test(z.color || '') ? {color: z.color.toLowerCase()} : {}), ...(z.noLabel ? {noLabel: true} : {}), note: String(z.note || '').slice(0, 300)}; }
 // Spells whose area stays on the map but whose own data has no "zone": what the map shows for them.
 // hidden: only the DM sees it (an illusion, a ward); block: it stops movement (Wall of Force, Forcecage); obscured heavily: it blocks sight (Wall of Stone).
 const MAP_ZONE_EXTRA = {
@@ -2789,13 +2815,14 @@ function Float({id, title, show, openKey, children}) {
       <div className="float-body">{children}</div>
     </div>);
 }
-function MapView({map, img, set, isDM, onTokSize, myId, list, players, canControl, relOf, activeId, combatStarted, speedOf, picOf, onSetMap, onSetImg, onSetSet, onMove, onView, onTarget, onShape, shrink, pick, floatsOn, onFloats, lib, monsters, onLibAdd, onLibSave, onPic, onFollow, onRally,
+function MapView({map, img, set, isDM, onTokSize, onZoneEnd = () => {}, onSaveLook = () => {}, myId, list, players, canControl, relOf, activeId, combatStarted, speedOf, picOf, onSetMap, onSetImg, onSetSet, onMove, onView, onTarget, onShape, shrink, pick, floatsOn, onFloats, lib, monsters, onLibAdd, onLibSave, onPic, onFollow, onRally,
   slot = 'a', slots = {a: null, b: null}, onSlot = () => {}, onSend = () => {}, onPutUp = () => {}, seenKey = 'hba-seen', everyone = [], onLight = () => {}, land = null, onLand = () => {}, onCancelLand = () => {}, round = 0, zoneHits = [], onZoneHit = () => {}}) {
   const [zoom, setZoom] = useState(() => { try { return +window.localStorage.getItem('hba-map-zoom') || 1; } catch (e) { return 1; } });
   const [tool, setTool] = useState('move'); // move, terrain, ruler
   const [drag, setDrag] = useState(null); // a token being moved {id, px, py, sx, sy, moved}, a ruler {ruler, x0, y0, x, y} or painting {paint}
   const [setup, setSetup] = useState(false);
   const [menu, setMenu] = useState(null); // a token's menu {id, x, y}
+  const [selZone, setSelZone] = useState(null), [zoneGear, setZoneGear] = useState(false); // a spell area picked to change how it looks, its settings, or remove it
   const [hover, setHover] = useState(null); // where the pointer is, in plane units (for placing an area)
   const [chosen, setChosen] = useState([]); // targets picked so far on the map
   const [ask, setAsk] = useState(null); // the question before the targets are sent {ids, text, lines, flag, free}
@@ -2964,6 +2991,9 @@ function MapView({map, img, set, isDM, onTokSize, myId, list, players, canContro
     if (tool === 'template') { const at = G.toPlane(...pxOf(ev)), c = G.cellAt(...pxOf(ev));
       if ((tpl.shape === 'cone' || tpl.shape === 'line') && !tplFrom) { if (c) setTplFrom(c); return; }
       const cells = tplCells(at); if (cells.length) setTplPut(prev => [...prev, {id: Date.now(), cells, label: `${tpl.size}-foot ${tpl.shape}`}]); setTplFrom(null); return; }
+    if (tool === 'move' && !pick) { const c0 = cellAt(ev), zs = map.zones || [];
+      const i = c0 ? zs.map((_, k) => k).reverse().find(k => (zoneMap.cells[k] || []).some(([x, y]) => x === c0.x && y === c0.y) && (isDM || (byId(zs[k].caster) && canControl(byId(zs[k].caster))))) : undefined;
+      if (i != null) { setSelZone(zs[i].sid || 'i' + i); setZoneGear(false); return; } if (selZone) { setSelZone(null); setZoneGear(false); } }
     if (tool === 'pan') { const sc = boxRef.current.parentElement; panRef.current = {x: ev.clientX, y: ev.clientY, l: sc.scrollLeft, t: sc.scrollTop}; return; }
     const p = cellAt(ev);
     if (pick && pick.area && !ask) return; // placing an area: the click is handled on release
@@ -3077,6 +3107,17 @@ function MapView({map, img, set, isDM, onTokSize, myId, list, players, canContro
       </div>
       {land && <div className="map-row map-pickbar map-land-bar" data-testid="map-land-bar"><strong>{landFrom ? landFrom.name : 'The creature'}: {land.name}.</strong> Click an unoccupied square within {land.feet} feet to land there.
         <button className="btn btn-ghost btn-sm" data-testid="map-land-cancel" onClick={onCancelLand}>Not now</button></div>}
+      {(() => { const zs = map.zones || [], i = zs.findIndex((z, k) => (z.sid || 'i' + k) === selZone); if (i < 0) return null; const z = zs[i], cst = byId(z.caster), mine = cst && canControl(cst);
+        const put = patch => { onSetMap({...map, zones: zs.map((x, k) => k === i ? {...x, ...patch} : x)}); if (mine && (patch.tex || patch.color)) onSaveLook(cst, z.spell, {tex: patch.tex || z.tex || 'solid', color: patch.color || z.color || zoneColor(z)}); };
+        return <div className="map-zone-look" data-testid="zone-look"><div className="pp-muted" style={{fontSize: 12}}><strong>{z.spell}</strong>{mine ? ` · ${cst.name} keeps this look for ${z.spell}` : ''}</div>
+          <div className="zl-row"><label title="Color">Color <input type="color" data-testid="zone-color" value={zoneColor(z)} onChange={e => put({color: e.target.value})}/></label></div>
+          <div className="zl-tex">{Object.entries(ZONE_TEX).map(([k, label]) => <button key={k} title={label} data-testid={'zone-tex-' + k} className={(z.tex || 'solid') === k ? 'on' : ''} onClick={() => put({tex: k})}><svg width="34" height="22">{ZONE_PATTERNS}<rect width="34" height="22" rx="4" fill={zoneColor(z)} fillOpacity=".55"/>{k !== 'solid' && <rect width="34" height="22" rx="4" fill={`url(#ztex-${k})`}/>}</svg><span>{label}</span></button>)}</div>
+          {zoneGear && <div className="zl-gear" data-testid="zone-settings">
+            <label><input type="checkbox" checked={!z.noLabel} onChange={e => put({noLabel: !e.target.checked})}/> Show its name</label>
+            {isDM && <label title="Only the DM sees it"><input type="checkbox" data-testid="zone-hidden" checked={!!z.hidden} onChange={e => put({hidden: e.target.checked})}/> Hidden from players</label>}
+            {isDM && <label>Size <input type="number" data-testid="zone-size" min="5" step="5" value={z.size} onChange={e => +e.target.value >= 5 && put({size: Math.min(600, Math.round(+e.target.value / 5) * 5)})} style={{width: 60}}/> ft.</label>}
+            {z.note && <div className="pp-muted">{z.note}</div>}</div>}
+          <button className="btn btn-ghost btn-sm" onClick={() => { setSelZone(null); setZoneGear(false); }}>Done</button></div>; })()}
       {zoneHits.length > 0 && <div className="map-row map-setup" data-testid="map-zone-hits">{zoneHits.slice(-4).map(h => <span key={h.id} className="map-tool-group"><span>{h.text}</span>
         {h.canRoll && <button className="btn btn-primary btn-sm" data-testid="zone-roll" onClick={() => onZoneHit(h, true)}>Roll it</button>}<button className="btn btn-ghost btn-sm" onClick={() => onZoneHit(h, false)}>OK</button></span>)}</div>}
       {tool === 'walls' && isDM && <div className="map-row map-setup" data-testid="map-walls-row">
@@ -3186,10 +3227,15 @@ function MapView({map, img, set, isDM, onTokSize, myId, list, players, canContro
           <svg className="map-grid" width={pxW * zoom} height={pxH * zoom}>
             {Object.keys(map.terrain).map(k => { const [x, y] = k.split(',').map(Number); return G.inside(x, y) ? <polygon key={k} points={poly(x, y)} className="map-terrain"/> : null; })}
             {Object.keys(map.fogs || {}).length > 0 && <path className="map-fogarea" data-testid="map-fogarea" d={Object.keys(map.fogs).map(k => k.split(',').map(Number)).filter(([x, y]) => G.inside(x, y) && (!fogView || sight.seen.has(cellKey(x, y)) || explored.has(cellKey(x, y)))).map(([x, y]) => 'M' + G.corners(x, y).map(([a, b]) => `${a * zoom} ${b * zoom}`).join('L') + 'Z').join('')}/>}
+            {ZONE_PATTERNS}
             {(map.zones || []).map((z, i) => { if (z.hidden && !isDM) return null; const cells = (zoneMap.cells[i] || []).filter(([x, y]) => !fogView || sight.seen.has(cellKey(x, y)) || explored.has(cellKey(x, y))); if (!cells.length) return null;
               const d = cells.map(([x, y]) => 'M' + G.corners(x, y).map(([a, b]) => `${a * zoom} ${b * zoom}`).join('L') + 'Z').join(''), mid = (pts => [pts.reduce((t, p) => t + p[0], 0) / pts.length, pts.reduce((t, p) => t + p[1], 0) / pts.length])(cells.map(([x, y]) => G.center(x, y)));
-              return <g key={'z' + i} data-testid="map-zone" data-spell={z.spell}><path className={`map-zone ${z.obscured === 'heavily' ? 'heavy' : ''}`} style={{fill: `hsla(${z.hue || 280}, 70%, 55%, ${z.obscured === 'heavily' ? 0.42 : 0.22})`, stroke: `hsla(${z.hue || 280}, 80%, 65%, 0.8)`}} d={d}/>
-                <text className="map-zone-label" x={mid[0] * zoom} y={mid[1] * zoom} textAnchor="middle">{z.spell}</text></g>; })}
+              const col = zoneColor(z), sel = selZone === (z.sid || 'i' + i), box = cells.reduce((b, [x, y]) => G.corners(x, y).reduce((bb, [a, c]) => [Math.min(bb[0], a), Math.min(bb[1], c), Math.max(bb[2], a), Math.max(bb[3], c)], b), [Infinity, Infinity, -Infinity, -Infinity]);
+              return <g key={'z' + i} data-testid="map-zone" data-spell={z.spell} data-tex={z.tex || 'solid'} data-color={col}><path className={`map-zone ${z.obscured === 'heavily' ? 'heavy' : ''} ${sel ? 'sel' : ''}`} style={{fill: col, fillOpacity: z.obscured === 'heavily' ? 0.45 : 0.25, stroke: col}} d={d}/>
+                {z.tex && z.tex !== 'solid' && <path d={d} fill={`url(#ztex-${z.tex})`} style={{pointerEvents: 'none'}}/>}
+                {!z.noLabel && <text className="map-zone-label" x={mid[0] * zoom} y={mid[1] * zoom} textAnchor="middle">{z.spell}</text>}
+                {sel && <g className="map-zone-btns"><g data-testid="zone-gear" transform={`translate(${box[2] * zoom - 30} ${box[1] * zoom - 14})`} onPointerDown={e => { e.stopPropagation(); setZoneGear(g => !g); }}><title>Settings</title><circle r="11" className="zb"/><text textAnchor="middle" dy="4.5">⚙</text></g>
+                  <g data-testid="zone-delete" transform={`translate(${box[2] * zoom - 4} ${box[1] * zoom - 14})`} onPointerDown={e => { e.stopPropagation(); onZoneEnd(z); setSelZone(null); }}><title>Remove it from the map</title><circle r="11" className="zb del"/><text textAnchor="middle" dy="4.5">✕</text></g></g>}</g>; })}
             <g transform={`scale(${zoom})`}><path d={gridPath} className="map-lines" style={{strokeOpacity: map.gridAlpha, strokeWidth: 1 / zoom}}/></g>
             {walls.map((w, i) => { if (!isDM && !w[4]) return null; const mid = G.cellAt((w[0] + w[2]) / 2, (w[1] + w[3]) / 2); if (!isDM && fogView && !(mid && sight.seen.has(cellKey(mid.x, mid.y)))) return null;
               return <line key={i} className={w[4] === 0 ? 'map-wall' : w[4] === 2 ? 'map-door open' : w[4] === 3 && isDM ? 'map-door locked' : 'map-door'} data-testid={w[4] ? 'map-door' : 'map-wall'} x1={w[0] * zoom} y1={w[1] * zoom} x2={w[2] * zoom} y2={w[3] * zoom}/>; })}
@@ -4315,7 +4361,7 @@ function App() {
     const Gm = mapGeo(mp), mid = Gm.toPx(...tokenMid(Gm, caster)), pt = aimPointRef.current && Date.now() - aimPointRef.current.at < 120000 ? aimPointRef.current.pt : null;
     const nm = String(action.name || '').replace(/ \(Level \d slot\)$/, ''), sid = 'sz' + newId().slice(0, 12), dmgType = ((action.dmgList || [])[0] || [])[1] || action.dmgType || '';
     const z = cleanZone({sid, spell: nm, shape: ar.shape, size: (+ar.size || 5) + (+action.areaUp || 0), width: +ar.width || 0, at: ar.shape === 'emanation' ? null : (pt || mid), from: ['cone', 'line', 'wall'].includes(ar.shape) ? mid : null,
-      follow: ar.shape === 'emanation' ? caster.id : '', caster: caster.id, hidden: !!z0.hidden, block: !!z0.block, difficult: z0.difficult, obscured: z0.obscured, enter: z0.enter, start: z0.start, end: z0.end, once: z0.once, hue: ZONE_HUES[dmgType] != null ? ZONE_HUES[dmgType] : z0.obscured ? 210 : 280, note: action.mapNote || ''});
+      follow: ar.shape === 'emanation' ? caster.id : '', caster: caster.id, hidden: !!z0.hidden, block: !!z0.block, difficult: z0.difficult, obscured: z0.obscured, enter: z0.enter, start: z0.start, end: z0.end, once: z0.once, hue: ZONE_HUES[dmgType] != null ? ZONE_HUES[dmgType] : z0.obscured ? 210 : 280, tex: ((caster.looks || {})[nm] || {}).tex || zoneLookOf(nm, dmgType, z0), color: ((caster.looks || {})[nm] || {}).color || '', note: action.mapNote || ''});
     if (!z) return;
     putSlotMap(slot, {...mp, zones: [...(mp.zones || []).filter(x => !(x.caster === caster.id && x.spell === nm)), z]});
     const conc = !!action.conc, left = conc ? 0 : Math.max(0, +z0.secs || +action.dur || +action.concSecs || 0);
@@ -8211,7 +8257,7 @@ function App() {
             <button className={mapOpen ? 'on' : ''} data-tut="map" data-testid="map-switch-map" onClick={() => setMapOpen(true)}>Map{map ? '' : isDM ? ' (set up)' : ''}</button>
           </div>}
           {mapOpen && !PHONE_LINK && (() => { const meC = inPlay.find(c => c.owner === myId && c.type === 'player'), slot = (isDM ? dmSlot : (meC && meC.mapSlot === 'b' ? 'b' : 'a')) === 'b' && mapB ? 'b' : 'a';
-            return <MapView map={slot === 'b' ? mapB : mapA} img={slot === 'b' ? altImg : mapImg} slot={slot} slots={{a: mapA ? mapA.name || '' : null, b: mapB ? mapB.name || '' : null}} onSlot={setDmSlot} onSend={sendToMap} onPutUp={putUpMap} land={land && ((combatants.find(c => c.id === land.casterId) || {}).mapSlot === 'b' ? 'b' : 'a') === slot ? land : null} onLand={doLand} onCancelLand={() => setLand(null)} round={round} zoneHits={isDM ? zoneHits : []} onZoneHit={onZoneHit} onTokSize={(c, z) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : z ? {...x, tokenSize: z} : (({tokenSize, ...rest}) => rest)(x)))} onLight={(c, L) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : L ? {...x, light: L} : (({light, ...rest}) => rest)(x)))}
+            return <MapView map={slot === 'b' ? mapB : mapA} img={slot === 'b' ? altImg : mapImg} slot={slot} slots={{a: mapA ? mapA.name || '' : null, b: mapB ? mapB.name || '' : null}} onSlot={setDmSlot} onSend={sendToMap} onPutUp={putUpMap} land={land && ((combatants.find(c => c.id === land.casterId) || {}).mapSlot === 'b' ? 'b' : 'a') === slot ? land : null} onLand={doLand} onCancelLand={() => setLand(null)} round={round} zoneHits={isDM ? zoneHits : []} onZoneHit={onZoneHit} onSaveLook={(c, spell, look) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, looks: {...(x.looks || {}), [spell]: look}}))} onZoneEnd={z => { putSlotMap(slot, {...(slot === 'b' ? mapB : mapA), zones: ((slot === 'b' ? mapB : mapA).zones || []).filter(x => x !== z && !(z.sid && x.sid === z.sid))}); if (z.sid) setCombatants(prev => prev.map(x => (x.spellLights || []).some(l => l.id === z.sid) ? {...x, spellLights: x.spellLights.filter(l => l.id !== z.sid)} : x)); setLog(prev => [...prev, stamp({type: 'roll', html: `<strong>${esc(z.spell)}</strong> is removed from the map`})]); }} onTokSize={(c, z) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : z ? {...x, tokenSize: z} : (({tokenSize, ...rest}) => rest)(x)))} onLight={(c, L) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : L ? {...x, light: L} : (({light, ...rest}) => rest)(x)))}
             seenKey={`hba-seen-${room || 'local'}-${myId}`} everyone={inPlay} set={mapSet} isDM={isDM} myId={myId} list={inPlay.filter(c => (c.mapSlot === 'b' ? 'b' : 'a') === slot)} players={Array.from(new Map(inPlay.filter(c => c.owner && c.type === 'player').map(c => [c.owner, {id: c.owner, name: c.name}])).values())}
             canControl={canControl} relOf={relOf} activeId={activeId} combatStarted={combatStarted} speedOf={effectiveSpeed} picOf={picOf} onSetMap={m => putSlotMap(slot, m)} onSetImg={src => putSlotImg(slot, src)} onSetSet={putMapSet} onMove={moveToken} shrink={shrinkImg}
             onView={c => { setInfoId(c.id); setInfoAt(Date.now()); if (floatsOn.info === false) putFloats({...floatsOn, info: true}); }} onTarget={c => { if (targeting) pickCard(c); else if (!viewed || c.id !== viewed.id) toggleTarget(c.id); }} onShape={shapeToken}
