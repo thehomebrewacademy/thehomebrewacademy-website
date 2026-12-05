@@ -1151,6 +1151,7 @@ const FB_READY = !db || !(window.firebase && firebase.auth) ? Promise.resolve() 
     firebase.auth().signInAnonymously().catch(e => { console.warn('Anonymous sign-in is not available, continuing without it', e && e.code); finish(); }); }
   catch (e) { finish(); }
 });
+const EMBEDDED = (() => { try { return window.parent !== window && window.parent.location.origin === window.location.origin; } catch (e) { return false; } })(); // inside the Proving Grounds page: its Combat Resolver and Map tabs choose the view
 const SHEET_ONLY = /(^|[#&])sheet(&|$)/.test(String(window.location.hash || '')); // the Character Builder's preview of the sheet: no session, only the sheet
 // The roster: the SRD monsters, then every monster from the Content Packs installed on this computer (their batches switched on), each marked with its pack
 // The stat blocks this computer knows: the SRD's and those of its Content Packs (patched, and only the packs switched on)
@@ -3730,6 +3731,7 @@ function App() {
   const [dmSlot, setDmSlotRaw] = useState(() => { try { return window.sessionStorage.getItem('hba-map-slot') === 'b' ? 'b' : 'a'; } catch (e) { return 'a'; } }); // which of the two maps the DM is looking at
   const setDmSlot = k => { setDmSlotRaw(k); try { window.sessionStorage.setItem('hba-map-slot', k); } catch (e) {} };
   const [mapOpen, setMapOpen] = useState(false);
+  useEffect(() => { if (EMBEDDED) try { window.parent.postMessage({type: 'hba-view-changed', view: mapOpen ? 'map' : 'sheet'}, window.location.origin); } catch (e) {} }, [mapOpen]); // keep the page's tabs in step when the resolver opens the map itself
   const [mapSet, setMapSet] = useState(() => { try { return cleanMapSet(JSON.parse(window.localStorage.getItem('hba-map-set') || 'null')); } catch (e) { return cleanMapSet(null); } }); // who moves what
   const [mapPick, setMapPick] = useState(false); // picking this screen's target on the map
   const [aims, setAims] = useState({}); // a phone waiting for a target: {player id: {caster, name, ...}}
@@ -6250,7 +6252,8 @@ function App() {
     const over = e => { if (hasFiles(e)) { e.preventDefault(); setDragging(true); } };
     const leave = e => { if (!e.relatedTarget) setDragging(false); };
     const drop = e => { if (!hasFiles(e)) return; e.preventDefault(); setDragging(false); readCharacterFile(e.dataTransfer.files[0]); };
-    const msg = e => { if (e.origin === window.location.origin && e.data && e.data.type === 'hba-character') loadCharacter(e.data.character, true); };
+    const msg = e => { if (e.origin !== window.location.origin || !e.data) return; if (e.data.type === 'hba-character') loadCharacter(e.data.character, true);
+      if (e.data.type === 'hba-view') setMapOpen(e.data.view === 'map'); }; // the page's Map and Combat Resolver tabs
     const storage = e => {
       if (e.key === CODE_KEY && e.newValue) setPlayerCode(cleanCode(e.newValue) || currentPlayerCode());
       if (e.key === 'hba-rest' && e.newValue && restRef.current) { try { restRef.current(JSON.parse(e.newValue)); } catch (err) {} } // a rest taken on the Character Builder tab
@@ -8257,7 +8260,7 @@ function App() {
 
         {/* ── CENTER: CHARACTER VIEW + ACTIONS ── */}
         <div className="center-panel" onTouchStart={onSwipeStart} onTouchEnd={onSwipeEnd}>
-          {!PHONE_LINK && <div className="map-switch" data-testid="map-switch">
+          {!PHONE_LINK && !EMBEDDED && <div className="map-switch" data-testid="map-switch">
             <button className={!mapOpen ? 'on' : ''} data-testid="map-switch-sheet" onClick={() => setMapOpen(false)}>Sheet</button>
             <button className={mapOpen ? 'on' : ''} data-tut="map" data-testid="map-switch-map" onClick={() => setMapOpen(true)}>Map{map ? '' : isDM ? ' (set up)' : ''}</button>
           </div>}
