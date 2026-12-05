@@ -262,6 +262,7 @@
     .map-switch { display: flex; gap: 2px; padding: 6px 10px 0; border-bottom: 1px solid #2C3E50; background: #121a24; }
     .map-switch button { font-family: 'Cinzel', serif; font-size: 12px; letter-spacing: 1px; color: var(--text-muted); background: transparent; border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0; padding: 5px 16px; cursor: pointer; }
     .map-switch button.on { color: var(--gold); border-color: #2C3E50; background: #161f2b; }
+    .map-switch.map-mode { padding: 0; border: 1px solid #2C3E50; border-radius: 8px; background: #121a24; overflow: hidden; } .map-switch.map-mode button { border-radius: 0; border: none; padding: 5px 14px; } .map-switch.map-mode button.on { background: var(--gold); color: #1a2535; }
     .map-wrap { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 8px 10px; gap: 6px; }
     .map-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 13px; }
     .map-tool-group { display: inline-flex; gap: 4px; align-items: center; }
@@ -2833,10 +2834,23 @@ function tokenLabels(list) {
 function MapView({map, img, set, isDM, onTokSize, onZoneEnd = () => {}, onSaveLook = () => {}, myId, list, players, canControl, relOf, activeId, combatStarted, speedOf, picOf, onSetMap, onSetImg, onSetSet, onMove, onView, onTarget, onShape, shrink, pick, floatsOn, onFloats, lib, monsters, onLibAdd, onLibSave, onPic, onFollow, onRally,
   slot = 'a', slots = {a: null, b: null}, onSlot = () => {}, onSend = () => {}, onPutUp = () => {}, seenKey = 'hba-seen', everyone = [], onLight = () => {}, land = null, onLand = () => {}, onCancelLand = () => {}, round = 0, zoneHits = [], onZoneHit = () => {}}) {
   const [zoom, setZoom] = useState(() => { try { return +window.localStorage.getItem('hba-map-zoom') || 1; } catch (e) { return 1; } });
-  const [tool, setTool] = useState('move'); // move, terrain, ruler
+  const [tool, setTool] = useState('move'); // move (left-click does things), ruler, and in Build: terrain, walls, light, fog
+  // Build sets the map up, Play runs the game. Only the DM switches; players are always in Play.
+  const [mode0, setMode0] = useState(() => { try { return window.localStorage.getItem('hba-map-mode') || 'build'; } catch (e) { return 'build'; } });
+  const mode = isDM ? (mode0 === 'play' ? 'play' : 'build') : 'play';
+  const setModeKeep = m => { setMode0(m); try { window.localStorage.setItem('hba-map-mode', m); } catch (e) {} if (m === 'play') { if (!['move', 'ruler'].includes(tool)) setTool('move'); setSetup(false); setLibOpen(false); } else if (tool === 'ruler') setTool('move'); };
   const [drag, setDrag] = useState(null); // a token being moved {id, px, py, sx, sy, moved}, a ruler {ruler, x0, y0, x, y} or painting {paint}
   const [setup, setSetup] = useState(false);
   const [menu, setMenu] = useState(null); // a token's menu {id, x, y}
+  // Escape puts down whatever tool is in hand
+  useEffect(() => { const k = e => { if (e.key === 'Escape' && !/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) { setTool('move'); setDrag(null); setSelZone(null); } }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
+  // the mouse wheel zooms, keeping the spot under the pointer in place
+  const zoomRef = useRef(1); useEffect(() => { zoomRef.current = zoom; });
+  useEffect(() => { const box = boxRef.current, sc = box && box.parentElement; if (!sc) return;
+    const wheel = e => { if (e.ctrlKey && !e.deltaY) return; e.preventDefault(); const z = zoomRef.current, z2 = Math.max(0.25, Math.min(3, +(z * (e.deltaY < 0 ? 1.15 : 1 / 1.15)).toFixed(2))); if (z2 === z) return;
+      const r = sc.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top, px = (sc.scrollLeft + ox) / z, py = (sc.scrollTop + oy) / z;
+      setZoom(z2); requestAnimationFrame(() => { sc.scrollLeft = px * z2 - ox; sc.scrollTop = py * z2 - oy; }); };
+    sc.addEventListener('wheel', wheel, {passive: false}); return () => sc.removeEventListener('wheel', wheel); }, [!!map, !!img]);
   const tokLabels = useMemo(() => tokenLabels(list || []), [(list || []).map(c => c.id + ':' + c.name).join('|')]);
   const [selZone, setSelZone] = useState(null), [zoneGear, setZoneGear] = useState(false), [lookOpen, setLookOpen] = useState(false); // a spell area picked to change how it looks, its settings, or remove it
   const [hover, setHover] = useState(null); // where the pointer is, in plane units (for placing an area)
@@ -2968,7 +2982,7 @@ function MapView({map, img, set, isDM, onTokSize, onZoneEnd = () => {}, onSaveLo
     onMove(c, free || cell, c.id === activeId ? ft : 0, issues.join(' '));
   };
   const freeSpot = (c, ev) => { const [u, v] = G.toPlane(...pxOf(ev)), n = G.hex ? 1 : tokenCells(c); return {x: Math.round((u - n / 2) * 100) / 100, y: Math.round((v - n / 2) * 100) / 100}; };
-  const tokenDown = (ev, c) => { if (tool !== 'move') return; /* with the hand tool, the map moves instead */ ev.stopPropagation(); ev.preventDefault(); const [px, py] = pxOf(ev);
+  const tokenDown = (ev, c) => { if (ev.button === 2 || ev.button === 1) return; /* right button: the map moves */ if (tool !== 'move') return; /* with the hand tool, the map moves instead */ ev.stopPropagation(); ev.preventDefault(); const [px, py] = pxOf(ev);
     setDrag({id: c.id, sx: ev.clientX, sy: ev.clientY, px, py, moved: false, can: !pick && mayMove(c)}); try { boxRef.current.setPointerCapture(ev.pointerId); } catch (e) {} };
   const tplCaster = cell => ({id: '_tpl', pos: cell, size: 'Medium', effects: []});
   const tplCells = at => { if (!at) return []; const c = G.cellAt(...G.toPx(at[0], at[1])); if (tpl.shape === 'emanation') return c ? areaCells(G, {shape: 'emanation', size: tpl.size}, tplCaster(c), null).concat([[c.x, c.y]]) : [];
@@ -2990,7 +3004,8 @@ function MapView({map, img, set, isDM, onTokSize, onZoneEnd = () => {}, onSaveLo
   const landFrom = land ? list.find(c => c.id === land.casterId) : null;
   const landOk = cell => { if (!land || !landFrom || !landFrom.pos || !cell) return false; const free = !list.some(o => o.id !== landFrom.id && o.pos && o.currentHP > 0 && cellsOf(G, o).some(([x, y]) => x === cell.x && y === cell.y));
     return free && G.dist(landFrom.pos, cell) * MAP_FT <= land.feet; };
-  const boardDown = ev => { setMenu(null);
+  const startPan = ev => { const sc = boxRef.current.parentElement; panRef.current = {x: ev.clientX, y: ev.clientY, l: sc.scrollLeft, t: sc.scrollTop}; try { ev.currentTarget.setPointerCapture(ev.pointerId); } catch (e) {} };
+  const boardDown = ev => { if (ev.button === 2 || ev.button === 1) { ev.preventDefault(); setMenu(null); startPan(ev); return; } setMenu(null);
     if (land) { const c = cellAt(ev); if (landOk(c)) onLand(landFrom, c); return; }
     if (tool === 'walls' && isDM) { const [px, py] = pxOf(ev); if (wallKind === 'erase') { const i = wallAt(px, py); if (i >= 0) onSetMap({...map, walls: walls.filter((_, k) => k !== i)}); return; }
       const a = snapCorner(px, py); setDrag({wall: a, end: a}); return; }
@@ -3100,23 +3115,24 @@ function MapView({map, img, set, isDM, onTokSize, onZoneEnd = () => {}, onSaveLo
         <button className="btn btn-ghost btn-sm" data-testid="map-pick-cancel" onClick={pick.onCancel}>Cancel</button>
       </div>}
       <div className="map-row map-tools">
+        {isDM && <span className="map-switch map-mode" data-testid="map-mode" title="Build: set up the map. Play: run the game.">
+          <button className={mode === 'build' ? 'on' : ''} data-testid="map-mode-build" onClick={() => setModeKeep('build')}>Build</button>
+          <button className={mode === 'play' ? 'on' : ''} data-testid="map-mode-play" onClick={() => setModeKeep('play')}>Play</button></span>}
         <span className="map-tool-group">
-          <button className={`btn btn-sm ${tool === 'move' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-move" title="Move tokens" onClick={() => setTool('move')}>{pick ? 'Pick' : 'Move tokens'}</button>
-          <button className={`btn btn-sm ${tool === 'pan' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-pan" title="Drag the map around" onClick={() => setTool('pan')}>✋ Move map</button>
-          <button className={`btn btn-sm ${tool === 'ruler' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-ruler" onClick={() => { setTool('ruler'); setDrag(null); }}>Measure</button>
-          <button className={`btn btn-sm ${tool === 'template' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-template" title="Lay out cones, lines, spheres and cubes to measure" onClick={() => { setTool('template'); setTplFrom(null); }}>Templates</button>
-          {isDM && <button className={`btn btn-sm ${tool === 'terrain' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-terrain" title="Click or drag over squares to mark or clear Difficult Terrain" onClick={() => setTool('terrain')}>Difficult Terrain</button>}
-          {isDM && <button className={`btn btn-sm ${tool === 'walls' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-walls" title="Draw walls and doors: they block sight when fog of war is on" onClick={() => { setTool('walls'); setDrag(null); }}>Walls & Doors</button>}
-          {isDM && <button className={`btn btn-sm ${tool === 'light' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-light" title="Place light sources and paint magical darkness" onClick={() => setTool('light')}>Light</button>}
-          {isDM && <button className={`btn btn-sm ${tool === 'fog' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-fog" title="Paint fog areas: anyone sees only so many feet through them" onClick={() => setTool('fog')}>Fog Areas</button>}
+          {mode === 'play' && <button className={`btn btn-sm ${tool === 'ruler' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-ruler" title="Measure: drag from one square to another" onClick={() => { setTool(tool === 'ruler' ? 'move' : 'ruler'); setDrag(null); }}>Measure</button>}
+          {mode === 'build' && <>
+          <button className={`btn btn-sm ${tool === 'terrain' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-terrain" title="Click or drag over squares to mark or clear Difficult Terrain" onClick={() => setTool(tool === 'terrain' ? 'move' : 'terrain')}>Difficult Terrain</button>
+          <button className={`btn btn-sm ${tool === 'walls' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-walls" title="Draw walls and doors: they block sight when fog of war is on" onClick={() => { setTool(tool === 'walls' ? 'move' : 'walls'); setDrag(null); }}>Walls & Doors</button>
+          <button className={`btn btn-sm ${tool === 'light' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-light" title="Place light sources and paint magical darkness" onClick={() => setTool(tool === 'light' ? 'move' : 'light')}>Light</button>
+          <button className={`btn btn-sm ${tool === 'fog' ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-tool-fog" title="Paint fog areas: anyone sees only so many feet through them" onClick={() => setTool(tool === 'fog' ? 'move' : 'fog')}>Fog Areas</button></>}
         </span>
         <span className="map-tool-group">
           <button className="btn btn-ghost btn-sm" aria-label="Zoom out" onClick={() => setZoom(z => Math.max(0.25, +(z - 0.25).toFixed(2)))}>−</button>
           <span className="pp-muted" style={{minWidth: 42, textAlign: 'center'}}>{Math.round(zoom * 100)}%</span>
           <button className="btn btn-ghost btn-sm" aria-label="Zoom in" onClick={() => setZoom(z => Math.min(3, +(z + 0.25).toFixed(2)))}>+</button>
         </span>
-        {isDM && <button className={`btn btn-sm ${setup ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-setup" onClick={() => setSetup(!setup)}>Map settings</button>}
-        {isDM && <button className={`btn btn-sm ${libOpen ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-lib" onClick={() => setLibOpen(!libOpen)}>Maps ▾</button>}
+        {isDM && mode === 'build' && <button className={`btn btn-sm ${setup ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-setup" onClick={() => setSetup(!setup)}>Map settings</button>}
+        {isDM && mode === 'build' && <button className={`btn btn-sm ${libOpen ? 'btn-primary' : 'btn-ghost'}`} data-testid="map-lib" onClick={() => setLibOpen(!libOpen)}>Maps ▾</button>}
         <span style={{position: 'relative'}}><button className="btn btn-ghost btn-sm" data-testid="map-panels" onClick={() => setPanels(!panels)}>Windows ▾</button>
           {panels && <div className="map-pop" data-testid="map-panels-list" onMouseLeave={() => setPanels(false)}>{FLOATS.map(([k, t]) => <label key={k} className="rule-label" style={{display: 'block', margin: '2px 0'}}><input type="checkbox" data-testid={`map-panel-${k}`} checked={floatsOn[k] !== false} onChange={e => onFloats({...floatsOn, [k]: e.target.checked})}/> {t}</label>)}</div>}</span>
         {active && active.pos && combatStarted && <span className="map-move-left" data-testid="map-move-left"><strong>{active.name}</strong>: {Math.max(0, budget(active) - used(active))} of {budget(active)} ft left</span>}
@@ -3239,7 +3255,7 @@ function MapView({map, img, set, isDM, onTokSize, onZoneEnd = () => {}, onSaveLo
       </div>}
       <div className="map-scroll">
         <div ref={boxRef} className={`map-board tool-${tool} ${pick && pick.area ? 'aiming' : ''}`} data-testid="map-board" style={{width: pxW * zoom, height: pxH * zoom}}
-          onPointerDown={boardDown} onPointerMove={boardMove} onPointerUp={boardUp} onPointerLeave={() => { if (drag && drag.paint != null) setDrag(null); if (!ask) setHover(null); }}
+          onPointerDown={boardDown} onContextMenu={e => e.preventDefault()} onPointerMove={boardMove} onPointerUp={boardUp} onPointerLeave={() => { if (drag && drag.paint != null) setDrag(null); if (!ask) setHover(null); }}
           onDragOver={ev => ev.preventDefault()} onDrop={ev => { ev.preventDefault(); const ln = ev.dataTransfer.getData('text/hba-lib'); if (ln) { const p = cellAt(ev); if (p) onLibAdd(ln, p); return; } const id = ev.dataTransfer.getData('text/hba-token'), c = byId(id); if (!c) return; if (map.snap) tryMove(c, cellAt(ev)); else tryMove(c, cellAt(ev), freeSpot(c, ev)); }}>
           {img ? <img className="map-img" src={img} alt="" draggable={false} style={{width: (map.w || pxW) * map.scale * zoom, height: (map.h || pxH) * map.scale * zoom}}/> : null}
           <svg className="map-grid" width={pxW * zoom} height={pxH * zoom}>
@@ -3291,7 +3307,7 @@ function MapView({map, img, set, isDM, onTokSize, onZoneEnd = () => {}, onSaveLo
           {drg && preview != null && (() => { const b = G.center(drag.cell.x, drag.cell.y); return <div className={`map-label ${drg.id === activeId && preview > budget(drg) - used(drg) ? 'over' : ''}`} style={{left: (b[0] + cs / 2) * zoom, top: (b[1] - cs / 2) * zoom}} data-testid="map-move-ft">{preview} ft</div>; })()}
         </div>
       </div>
-      <div className="map-row pp-muted" style={{fontSize: 12}}>Each {G.hex ? 'hex' : 'square'} is 5 feet{G.hex ? '' : '; diagonals count the same'}. Difficult Terrain and other creatures' spaces cost 5 extra feet. {combatStarted ? 'In combat, moving uses the creature\'s movement for its turn.' : 'Out of combat, movement is not counted.'} Click a token for its stat block or to target it.</div>
+      <div className="map-row pp-muted" style={{fontSize: 12}}>Each {G.hex ? 'hex' : 'square'} is 5 feet{G.hex ? '' : '; diagonals count the same'}. Difficult Terrain and other creatures' spaces cost 5 extra feet. {combatStarted ? 'In combat, moving uses the creature\'s movement for its turn.' : 'Out of combat, movement is not counted.'} Click a token for its stat block or to target it. Right-click and drag to move the map; the mouse wheel zooms.</div>
       {menuC && <div style={{position: 'fixed', inset: 0, zIndex: 69}} onClick={() => setMenu(null)}>
         <div className="card-menu" data-testid="map-menu" style={{left: menu.x, top: menu.y}} onClick={e => e.stopPropagation()}>
           <button data-testid="map-menu-view" onClick={() => { onView(menuC); setMenu(null); }}>View {menuC.name}</button>
