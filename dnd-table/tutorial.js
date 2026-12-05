@@ -52,19 +52,23 @@
       { id: 'r-end', sel: '[data-testid=end-panel]', text: 'The encounter is over: award Experience Points and clean up. Players keep their characters and their active effects.' },
       { id: 'r-explain', sel: '[data-testid=explain-box]', text: 'This is where that number comes from. Turn Explain off at the top to use things again.' },
       { id: 'r-shared', sel: '[data-testid=shared-panel]', text: 'Your DM shared homebrew. Install it to use it in your Character Builder. A pack marked Table version is used at this table either way.' },
-      { id: 'r-map', sel: '[data-testid=map-board]', text: 'Drag a token to move it. In combat the feet it costs come off that creature\u2019s movement, and Difficult Terrain costs double. Double-click a token to open its sheet.' },
+      { id: 'r-map', sel: '[data-testid=map-board]', text: 'The battle map. Left-click does things: drag a token to move it, click a token or a spell area to work with it. Right-click and drag moves the map, and the scroll wheel zooms (on a phone: two fingers move it, pinch to zoom). In combat the feet a move costs come off that creature\u2019s movement, and Difficult Terrain costs double.' },
+      { id: 'r-map-build', sel: '[data-testid=map-mode-build].on', text: 'Build: set the map up. Draw walls and doors, mark Difficult Terrain, fog areas and darkness, place lights, and change the map\u2019s settings. Players never see Build; switch to Play to run the game.' },
+      { id: 'r-map-play', sel: '[data-testid=map-mode-play].on', text: 'Play: the map as everyone uses it. Measure distances here, and switch back to Build any time to change the map.' },
+      { id: 'r-map-hand', sel: '[data-testid=map-brush]', text: 'You have something in hand. While you do, the scroll wheel changes its size instead of zooming. Press Escape to put it down.' },
+      { id: 'r-map-light', sel: '[data-testid=map-tool-light].btn-primary', text: 'Click to place a light. While it is in hand, the scroll wheel makes it bigger or smaller. Drag a light onto a token and it carries it. Escape puts the tool down.' },
       { id: 'r-phone', sel: '[data-testid=phone-modal]', text: 'Anyone with this QR code can play your characters, so do not post it anywhere public.' }
     ]
   };
   var ALL_TIPS = TIPS.builder.concat(TIPS.resolver).map(function (t) { return t.id; });
 
   // ---- drawing ----
-  var css = '.hbat-ring{position:fixed;z-index:2147483000;border:2px solid #D4A017;border-radius:8px;box-shadow:0 0 0 9999px rgba(10,16,24,.55),0 0 18px #D4A017;pointer-events:none;transition:all .2s}' +
-    '.hbat-card{position:fixed;z-index:2147483001;max-width:340px;background:#0F1923;color:#EDE4D3;border:1px solid #B8860B;border-radius:10px;padding:14px 16px;box-shadow:0 12px 36px rgba(0,0,0,.6);font:15px/1.45 "Crimson Text",Georgia,serif}' +
+  var css = '.hbat-ring{position:fixed;z-index:2147483000;border:2px solid #4FC3F7;border-radius:8px;box-shadow:0 0 0 9999px rgba(10,16,24,.55),0 0 18px #4FC3F7;pointer-events:none;transition:all .2s}' +
+    '.hbat-card{position:fixed;z-index:2147483001;max-width:340px;background:#0B2030;color:#EDE4D3;border:1px solid #2B8FBF;border-radius:10px;padding:14px 16px;box-shadow:0 12px 36px rgba(0,0,0,.6);font:15px/1.45 "Crimson Text",Georgia,serif}' +
     '.hbat-card h4{margin:0 0 6px;font:700 14px "Cinzel",Georgia,serif;letter-spacing:.5px;color:#C9A84C}' +
     '.hbat-card .hbat-row{display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:10px;flex-wrap:wrap}' +
-    '.hbat-card button{font:600 12px "Cinzel",Georgia,serif;border-radius:6px;padding:6px 12px;cursor:pointer;border:1px solid #B8860B;background:transparent;color:#D4A017}' +
-    '.hbat-card button.hbat-go{background:#B8860B;color:#1B2430}.hbat-card .hbat-n{margin-right:auto;font-size:12px;color:#9BAAB8}' +
+    '.hbat-card button{font:600 12px "Cinzel",Georgia,serif;border-radius:6px;padding:6px 12px;cursor:pointer;border:1px solid #2B8FBF;background:transparent;color:#4FC3F7}' +
+    '.hbat-card button.hbat-go{background:#2B8FBF;color:#1B2430}.hbat-card .hbat-n{margin-right:auto;font-size:12px;color:#9BAAB8}' +
     '.hbat-tip{position:fixed;right:16px;bottom:16px;z-index:2147483001}';
   function addCss(doc) { if (doc.getElementById('hbat-css')) return; var el = doc.createElement('style'); el.id = 'hbat-css'; el.textContent = css + '.hbat-pulse{outline:3px solid #D4A017 !important;box-shadow:0 0 16px #D4A017 !important}'; (doc.head || doc.documentElement).appendChild(el); }
   addCss(document);
