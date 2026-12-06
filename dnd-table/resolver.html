@@ -471,7 +471,7 @@
     .map-darkarea { fill: rgba(60,20,90,0.25); stroke: rgba(140,90,200,0.5); stroke-width: 1; }
     .map-lightsrc { fill: rgba(255,214,90,0.85); stroke: #8a6a10; stroke-width: 1.5; }
     .map-darksrc { fill: rgba(40,20,70,0.9); stroke: #9a7ad0; stroke-width: 1.5; }
-    .map-darksrc + text { fill: #d8c8ff; }
+    .map-darksrc + text { fill: #d8c8ff; } .map-glow-ft { fill: #ffd36b; font-size: 13px; font-weight: 700; paint-order: stroke; stroke: #000; stroke-width: 3px; }
     .map-token.sensed { opacity: 0.55; border-style: dashed; }
     .map-door.locked, .map-door[data-locked] { stroke: #8b1e1e; }
     .map-note { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: rgba(0,0,0,0.8); color: #fff; padding: 6px 14px; border-radius: 14px; z-index: 5; pointer-events: none; }
@@ -9554,8 +9554,18 @@ function MapView(_ref63) {
       size: tpl.size
     }, null, at);
   };
-  var lightRow = function lightRow(m, dir) {
-    var L = lightCustom;
+  var sizedLight = function sizedLight(ft) {
+    var L = _toConsumableArray(lightCustom),
+      t = Math.max(5, Math.round(ft / 5) * 5);
+    if (L[2] > 0 && !(L[0] || L[1])) L[2] = t;else if (L[0] > 0) {
+      var b = Math.max(5, Math.round(t * L[0] / (L[0] + L[1] || 1) / 5) * 5);
+      L[0] = Math.min(b, t);
+      L[1] = t - L[0];
+    } else L[1] = t;
+    return L;
+  }; // dragged out to a reach: bright and dim keep their share
+  var lightRow = function lightRow(m, dir, Lo) {
+    var L = Lo || lightCustom;
     return [Math.round(m[0]), Math.round(m[1]), +L[0] || 0, +L[1] || 0, +L[2] || 0, L[3] ? 1 : 0, '', '', dir, L[4] ? 1 : 0];
   }; // [x, y, bright, dim beyond, darkness, magical, spell light id, owner, cone direction (-1: all around), sunlight]
   // ---- walls and doors (the DM draws them; they stop sight when fog of war is on) ----
@@ -9743,6 +9753,9 @@ function MapView(_ref63) {
       var _c4 = G.cellAt(_px, _py);
       if (!_c4) return;
       var m = G.center(_c4.x, _c4.y);
+      try {
+        boxRef.current.setPointerCapture(ev.pointerId);
+      } catch (e) {} // the drag keeps going over windows and panels
       if (lightShape === 'cone') {
         setDrag({
           lightAim: [Math.round(m[0]), Math.round(m[1])],
@@ -9750,12 +9763,14 @@ function MapView(_ref63) {
           py: _py
         });
         return;
-      } // press where it starts, drag toward where it points
-      onSetMap(_objectSpread(_objectSpread({}, map), {}, {
-        lights: [].concat(_toConsumableArray(ls), [lightRow(m, -1)])
-      }));
+      } // press where it starts, drag toward where it points (and out as far as it reaches)
+      setDrag({
+        lightSize: [Math.round(m[0]), Math.round(m[1])],
+        px: _px,
+        py: _py
+      });
       return;
-    }
+    } // a click puts it down; press and drag out to set how far it reaches
     if (tool === 'fog' && isDM) {
       var _p = cellAt(ev);
       if (!_p) return;
@@ -9873,7 +9888,7 @@ function MapView(_ref63) {
     });
   };
   var boardMove = function boardMove(ev) {
-    if (drag && drag.lightAim) {
+    if (drag && drag.lightSize) {
       var _pxOf1 = pxOf(ev),
         _pxOf10 = _slicedToArray(_pxOf1, 2),
         px = _pxOf10[0],
@@ -9881,6 +9896,17 @@ function MapView(_ref63) {
       setDrag(_objectSpread(_objectSpread({}, drag), {}, {
         px: px,
         py: py
+      }));
+      return;
+    }
+    if (drag && drag.lightAim) {
+      var _pxOf11 = pxOf(ev),
+        _pxOf12 = _slicedToArray(_pxOf11, 2),
+        _px4 = _pxOf12[0],
+        _py4 = _pxOf12[1];
+      setDrag(_objectSpread(_objectSpread({}, drag), {}, {
+        px: _px4,
+        py: _py4
       }));
       return;
     }
@@ -9920,13 +9946,13 @@ function MapView(_ref63) {
       return;
     }
     if (drag.lightIdx != null) {
-      var _pxOf11 = pxOf(ev),
-        _pxOf12 = _slicedToArray(_pxOf11, 2),
-        _px4 = _pxOf12[0],
-        _py4 = _pxOf12[1];
+      var _pxOf13 = pxOf(ev),
+        _pxOf14 = _slicedToArray(_pxOf13, 2),
+        _px5 = _pxOf14[0],
+        _py5 = _pxOf14[1];
       setDrag(_objectSpread(_objectSpread({}, drag), {}, {
-        px: _px4,
-        py: _py4,
+        px: _px5,
+        py: _py5,
         ground: ev.shiftKey
       }));
       return;
@@ -9980,13 +10006,13 @@ function MapView(_ref63) {
       return;
     }
     if (drag.id) {
-      var _pxOf13 = pxOf(ev),
-        _pxOf14 = _slicedToArray(_pxOf13, 2),
-        _px5 = _pxOf14[0],
-        _py5 = _pxOf14[1];
+      var _pxOf15 = pxOf(ev),
+        _pxOf16 = _slicedToArray(_pxOf15, 2),
+        _px6 = _pxOf16[0],
+        _py6 = _pxOf16[1];
       if (drag.moved || Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) > 5) setDrag(_objectSpread(_objectSpread({}, drag), {}, {
-        px: _px5,
-        py: _py5,
+        px: _px6,
+        py: _py6,
         moved: true,
         cell: p
       }));
@@ -9997,25 +10023,39 @@ function MapView(_ref63) {
       panRef.current = null;
       return;
     }
-    if (drag && drag.lightAim) {
-      var a = drag.lightAim,
-        _pxOf15 = pxOf(ev),
-        _pxOf16 = _slicedToArray(_pxOf15, 2),
-        px = _pxOf16[0],
-        py = _pxOf16[1],
-        dir = Math.hypot(px - a[0], py - a[1]) < 4 ? 0 : Math.round((Math.atan2(py - a[1], px - a[0]) * 180 / Math.PI + 360) % 360);
+    if (drag && drag.lightSize) {
+      var a = drag.lightSize,
+        _pxOf17 = pxOf(ev),
+        _pxOf18 = _slicedToArray(_pxOf17, 2),
+        px = _pxOf18[0],
+        py = _pxOf18[1],
+        dist = Math.hypot(px - a[0], py - a[1]);
       setDrag(null);
       onSetMap(_objectSpread(_objectSpread({}, map), {}, {
-        lights: [].concat(_toConsumableArray(map.lights || []), [lightRow(a, dir)])
+        lights: [].concat(_toConsumableArray(map.lights || []), [lightRow(a, -1, dist < cs * 0.5 ? null : sizedLight(dist / cs * MAP_FT))])
+      }));
+      return;
+    }
+    if (drag && drag.lightAim) {
+      var _a2 = drag.lightAim,
+        _pxOf19 = pxOf(ev),
+        _pxOf20 = _slicedToArray(_pxOf19, 2),
+        _px7 = _pxOf20[0],
+        _py7 = _pxOf20[1],
+        _dist = Math.hypot(_px7 - _a2[0], _py7 - _a2[1]),
+        dir = _dist < 4 ? 0 : Math.round((Math.atan2(_py7 - _a2[1], _px7 - _a2[0]) * 180 / Math.PI + 360) % 360);
+      setDrag(null);
+      onSetMap(_objectSpread(_objectSpread({}, map), {}, {
+        lights: [].concat(_toConsumableArray(map.lights || []), [lightRow(_a2, dir, _dist < cs * 1.5 ? null : sizedLight(_dist / cs * MAP_FT))])
       }));
       return;
     }
     if (drag && drag.wall) {
-      var _a2 = drag.wall,
+      var _a3 = drag.wall,
         e = drag.end;
       setDrag(null);
-      if (_a2[0] !== e[0] || _a2[1] !== e[1]) onSetMap(_objectSpread(_objectSpread({}, map), {}, {
-        walls: [].concat(_toConsumableArray(walls), [[_a2[0], _a2[1], e[0], e[1], wallKind === 'door' ? 1 : wallKind === 'locked' ? 3 : 0]])
+      if (_a3[0] !== e[0] || _a3[1] !== e[1]) onSetMap(_objectSpread(_objectSpread({}, map), {}, {
+        walls: [].concat(_toConsumableArray(walls), [[_a3[0], _a3[1], e[0], e[1], wallKind === 'door' ? 1 : wallKind === 'locked' ? 3 : 0]])
       }));
       return;
     }
@@ -11780,8 +11820,159 @@ function MapView(_ref63) {
         return "".concat(a * zoom, " ").concat(b * zoom);
       }).join('L') + 'Z';
     }).join('')
-  }), (map.lights || []).map(function (l, i) {
-    if (!isDM && !(l[7] && l[7] === myId)) return null;
+  }), function () {
+    var ppf = cs * zoom / MAP_FT,
+      round = G.euc || G.hex,
+      half = cs * zoom / 2; // the light itself, fading at its edge: round when distances are measured straight, square under the grid rules
+    var srcs = [].concat(_toConsumableArray((map.lights || []).map(function (l, i) {
+      return {
+        k: 'm' + i,
+        at: drag && drag.lightIdx === i ? [drag.px, drag.py] : [l[0], l[1]],
+        b: l[2],
+        d: l[3],
+        dk: l[4] && !(l[2] || l[3]) ? l[4] : 0,
+        mg: l[5],
+        dir: l[8] != null && l[8] >= 0 ? l[8] : -1,
+        sun: l[9]
+      };
+    })), _toConsumableArray(list.filter(function (c) {
+      return c.pos && c.currentHP > 0;
+    }).flatMap(function (c) {
+      return carriedLights(c, list).map(function (L, j) {
+        return {
+          k: 'c' + c.id + j,
+          at: _callSpread(G.toPx, G, _toConsumableArray(tokenMid(G, c))),
+          b: +L.bright || 0,
+          d: +L.dim || 0,
+          dk: +L.dark && !(+L.bright || +L.dim) ? +L.dark : 0,
+          mg: L.magic,
+          dir: -1,
+          sun: L.sun
+        };
+      });
+    })));
+    if (drag && drag.lightSize) {
+      var a = drag.lightSize,
+        L = sizedLight(Math.hypot(drag.px - a[0], drag.py - a[1]) / cs * MAP_FT);
+      srcs.push({
+        k: 'drag',
+        at: a,
+        b: L[0],
+        d: L[1],
+        dk: L[2] && !(L[0] || L[1]) ? L[2] : 0,
+        mg: L[3],
+        dir: -1,
+        sun: L[4],
+        preview: true
+      });
+    }
+    if (!srcs.length) return null;
+    return /*#__PURE__*/React.createElement("g", {
+      className: "map-glow",
+      "data-testid": "map-glow",
+      style: {
+        pointerEvents: 'none'
+      }
+    }, /*#__PURE__*/React.createElement("defs", null, /*#__PURE__*/React.createElement("filter", {
+      id: "glow-soft",
+      x: "-30%",
+      y: "-30%",
+      width: "160%",
+      height: "160%"
+    }, /*#__PURE__*/React.createElement("feGaussianBlur", {
+      stdDeviation: Math.max(3, half * 0.6)
+    }))), srcs.map(function (s0) {
+      var R = (s0.dk || s0.b + s0.d) * ppf,
+        Rb = s0.b * ppf,
+        cx = s0.at[0] * zoom,
+        cy = s0.at[1] * zoom;
+      if (!(R > 0)) return null;
+      var col = s0.dk ? s0.mg ? '#0b0518' : '#120a22' : s0.sun ? '#fff1a8' : '#ffd36b',
+        id = 'lg-' + s0.k,
+        cid = 'lc-' + s0.k;
+      var cone = s0.dir >= 0 ? function () {
+        var a = s0.dir * Math.PI / 180,
+          w = 0.4636,
+          L = (R + half) / Math.cos(w);
+        return "M".concat(cx, " ").concat(cy, "L").concat(cx + Math.cos(a - w) * L, " ").concat(cy + Math.sin(a - w) * L, "L").concat(cx + Math.cos(a + w) * L, " ").concat(cy + Math.sin(a + w) * L, "Z");
+      }() : null;
+      var body = round ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("radialGradient", {
+        id: id,
+        cx: cx,
+        cy: cy,
+        r: R + half,
+        gradientUnits: "userSpaceOnUse"
+      }, /*#__PURE__*/React.createElement("stop", {
+        offset: "0",
+        stopColor: col,
+        stopOpacity: s0.dk ? 0.7 : 0.42
+      }), !s0.dk && Rb > 0 && /*#__PURE__*/React.createElement("stop", {
+        offset: Math.min(0.95, Rb / (R + half)),
+        stopColor: col,
+        stopOpacity: "0.3"
+      }), /*#__PURE__*/React.createElement("stop", {
+        offset: "1",
+        stopColor: col,
+        stopOpacity: "0"
+      })), /*#__PURE__*/React.createElement("circle", {
+        cx: cx,
+        cy: cy,
+        r: R + half,
+        fill: "url(#".concat(id, ")")
+      })) : /*#__PURE__*/React.createElement("g", {
+        filter: "url(#glow-soft)"
+      }, !s0.dk && /*#__PURE__*/React.createElement("rect", {
+        x: cx - R - half,
+        y: cy - R - half,
+        width: 2 * (R + half),
+        height: 2 * (R + half),
+        fill: col,
+        opacity: Rb > 0 ? 0.16 : 0.24
+      }), (s0.dk || Rb > 0) && /*#__PURE__*/React.createElement("rect", {
+        x: cx - (s0.dk ? R : Rb) - half,
+        y: cy - (s0.dk ? R : Rb) - half,
+        width: 2 * ((s0.dk ? R : Rb) + half),
+        height: 2 * ((s0.dk ? R : Rb) + half),
+        fill: col,
+        opacity: s0.dk ? 0.62 : 0.24
+      }));
+      return /*#__PURE__*/React.createElement("g", {
+        key: s0.k,
+        "data-testid": s0.dk ? 'map-dark-glow' : 'map-light-glow',
+        style: {
+          mixBlendMode: s0.dk ? 'multiply' : 'screen',
+          opacity: s0.preview ? 0.8 : 1
+        }
+      }, cone && /*#__PURE__*/React.createElement("clipPath", {
+        id: cid
+      }, /*#__PURE__*/React.createElement("path", {
+        d: cone
+      })), /*#__PURE__*/React.createElement("g", {
+        clipPath: cone ? "url(#".concat(cid, ")") : undefined
+      }, body), s0.preview && (round ? /*#__PURE__*/React.createElement("circle", {
+        cx: cx,
+        cy: cy,
+        r: R,
+        fill: "none",
+        stroke: "#ffb300",
+        strokeDasharray: "5 4"
+      }) : /*#__PURE__*/React.createElement("rect", {
+        x: cx - R - half,
+        y: cy - R - half,
+        width: 2 * (R + half),
+        height: 2 * (R + half),
+        fill: "none",
+        stroke: "#ffb300",
+        strokeDasharray: "5 4"
+      })), s0.preview && /*#__PURE__*/React.createElement("text", {
+        x: cx,
+        y: cy - R - half - 6,
+        textAnchor: "middle",
+        className: "map-glow-ft"
+      }, s0.dk || s0.b + s0.d, " ft"));
+    }));
+  }(), (map.lights || []).map(function (l, i) {
+    if (!(isDM && mode === 'build') && !(l[7] && l[7] === myId)) return null;
     var at = drag && drag.lightIdx === i ? [drag.px, drag.py] : [l[0], l[1]],
       dk = l[4] > 0 && !(l[2] || l[3]);
     var rr = Math.max(6, cs * 0.22 * zoom),
@@ -11813,7 +12004,8 @@ function MapView(_ref63) {
   }), drag && drag.lightAim && function () {
     var a = drag.lightAim,
       ang = Math.atan2(drag.py - a[1], drag.px - a[0]),
-      len = Math.max(cs, ((+lightCustom[0] || 0) + (+lightCustom[1] || 0) || +lightCustom[2] || 20) / MAP_FT * cs) * zoom;
+      dd = Math.hypot(drag.py - a[1], drag.px - a[0]),
+      len = (dd >= cs * 1.5 ? dd : Math.max(cs, ((+lightCustom[0] || 0) + (+lightCustom[1] || 0) || +lightCustom[2] || 20) / MAP_FT * cs)) * zoom;
     return /*#__PURE__*/React.createElement("path", {
       "data-testid": "map-cone-aim",
       d: "M".concat(a[0] * zoom, " ").concat(a[1] * zoom, "L").concat(a[0] * zoom + Math.cos(ang - 0.4636) * len / Math.cos(0.4636), " ").concat(a[1] * zoom + Math.sin(ang - 0.4636) * len / Math.cos(0.4636), "L").concat(a[0] * zoom + Math.cos(ang + 0.4636) * len / Math.cos(0.4636), " ").concat(a[1] * zoom + Math.sin(ang + 0.4636) * len / Math.cos(0.4636), "Z"),
@@ -17379,8 +17571,8 @@ function App() {
   // Grapple and Shove (options of an Unarmed Strike): the target can be no more than one size larger than you.
   var bestSave = function bestSave(t, list) {
     return Array.isArray(list) && list.length ? list.slice().sort(function (a, b) {
-      var _b2, _b3, _a3, _a4;
-      return ((_b2 = (t.saves || {})[b]) !== null && _b2 !== void 0 ? _b2 : mod((_b3 = (t.scores || {})[b]) !== null && _b3 !== void 0 ? _b3 : 10)) - ((_a3 = (t.saves || {})[a]) !== null && _a3 !== void 0 ? _a3 : mod((_a4 = (t.scores || {})[a]) !== null && _a4 !== void 0 ? _a4 : 10));
+      var _b2, _b3, _a4, _a5;
+      return ((_b2 = (t.saves || {})[b]) !== null && _b2 !== void 0 ? _b2 : mod((_b3 = (t.scores || {})[b]) !== null && _b3 !== void 0 ? _b3 : 10)) - ((_a4 = (t.saves || {})[a]) !== null && _a4 !== void 0 ? _a4 : mod((_a5 = (t.scores || {})[a]) !== null && _a5 !== void 0 ? _a5 : 10));
     })[0] : '';
   };
   var grabActions = function grabActions(c) {
@@ -18247,13 +18439,13 @@ function App() {
     }
     if (kind === 'spell') {
       var _si = spellInfoOf(arg);
-      var _a5 = buildActions(c).find(function (x) {
+      var _a6 = buildActions(c).find(function (x) {
         return x.spell && (x.spellName || x.name) === arg;
       });
       var extra = [];
-      if (_a5 && _a5.type === 'attack' && _a5.atk != null) extra.push(['Spell attack', signed(_a5.atk)]);
-      if (_a5 && _a5.dc) extra.push(['Save DC', "".concat(_a5.dc, " ").concat(_a5.saveAbility || '')]);
-      (_a5 && _a5.dmgList || []).forEach(function (d) {
+      if (_a6 && _a6.type === 'attack' && _a6.atk != null) extra.push(['Spell attack', signed(_a6.atk)]);
+      if (_a6 && _a6.dc) extra.push(['Save DC', "".concat(_a6.dc, " ").concat(_a6.saveAbility || '')]);
+      (_a6 && _a6.dmgList || []).forEach(function (d) {
         return extra.push(['Damage', "".concat(d[0], " ").concat(d[1] || '')]);
       });
       return _si ? {
@@ -18263,7 +18455,7 @@ function App() {
       } : {
         title: arg,
         lines: extra,
-        text: _a5 && _a5.desc || 'This spell is not in the SRD list; its card in the Spells tab shows what the Content Pack gave it.'
+        text: _a6 && _a6.desc || 'This spell is not in the SRD list; its card in the Spells tab shows what the Content Pack gave it.'
       };
     }
     if (kind === 'cond') return {
