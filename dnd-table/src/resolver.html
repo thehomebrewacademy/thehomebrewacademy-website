@@ -314,6 +314,7 @@
     .map-terrain { fill: rgba(184,134,11,0.3); stroke: none; }
     .map-fogarea { fill: rgba(200,205,215,0.35); stroke: none; }
     .map-zone { stroke-width: 1.5; stroke-dasharray: 5 3; }
+    .brush-shape { display: inline-flex; gap: 4px; } .brush-shape .zl-now { display: inline-flex; align-items: center; gap: 6px; background: none; border: 1px solid #4a3f66; border-radius: 8px; padding: 2px 8px 2px 2px; cursor: pointer; color: inherit; } .brush-shape .zl-now.on { border-color: #ffb74d; }
     .map-farmove { fill: rgba(0, 0, 0, 0.45); pointer-events: none; } .haz-list { margin: 4px 0 8px 18px; padding: 0; } .haz-list li { margin: 2px 0; color: #ffb74d; }
     .map-brush { fill: rgba(255, 183, 77, 0.2); stroke: #ffb74d; stroke-width: 3; stroke-dasharray: 8 4; pointer-events: none; }
     .map-zone.sel { stroke-width: 3; stroke-dasharray: none; filter: drop-shadow(0 0 4px #fff); }
@@ -2869,6 +2870,7 @@ const ItemIcon = ({kind, size = 26}) => <svg width={size} height={size} viewBox=
 const FLOATS = [['init', 'Initiative'], ['dice', 'Dice Tray'], ['effects', 'Active Effects'], ['log', 'Combat Log'], ['info', 'Creature Info']];
 const FLOAT_START = {init: [12, 10006, 300], effects: [12, 10042, 300], info: [12, 10078, 300], dice: [-330, 10006, 318], log: [-330, 10042, 318]}; // 10000 and up: that far below the top of the map itself, under its toolbar and trays // stacked in the top corners, opening downward, so reaching one never crosses another
 function floatSaved(id) { try { const o = JSON.parse(window.localStorage.getItem('hba-float2-' + id) || 'null'); if (o && typeof o === 'object') return o; } catch (e) {} const d = FLOAT_START[id] || [40, 120, 300]; return {x: d[0], y: d[1], w: d[2], mode: 'hover'}; }
+const BrushIcon = ({shape}) => <svg width="28" height="28" viewBox="0 0 28 28">{[-1, 0, 1].flatMap(dx => [-1, 0, 1].map(dy => (shape === 'round' && dx && dy) ? null : <rect key={dx + ',' + dy} x={10 + dx * 8} y={10 + dy * 8} width="7" height="7" rx="1" fill="#ffb74d"/>))}</svg>;
 const FARMOVE = {key: '', val: []}; // the squares beyond a creature's movement, kept until something changes
 let FLOAT_TOP = 62; // each click on a window puts it in front of the others
 function Float({id, title, show, openKey, children}) {
@@ -2910,7 +2912,7 @@ function tokenLabels(list) {
   const P = {}, out = {}; list.forEach(c => { P[c.id] = parts(c); });
   list.forEach(c => { const me = P[c.id], base = me.words.join(' ').toLowerCase();
     let k = 0; while (k < 4 && list.some(o => o.id !== c.id && P[o.id].words.join(' ').toLowerCase() !== base && cand(P[o.id], k) === cand(me, k))) k++;
-    const whole = me.words.join(' '); out[c.id] = whole.length <= 7 ? whole + (me.num ? ' ' + me.num : '') : cand(me, k) + me.num; });
+    const whole = me.words.join(' '); out[c.id] = (whole + (me.num ? ' ' + me.num : '')).length <= 8 ? whole + (me.num ? ' ' + me.num : '') : cand(me, k) + me.num; });
   return out; }
 function MapView({handBar = null, map, img, set, isDM, onTokSize, onZoneEnd = () => {}, onSaveLook = () => {}, myId, list, players, canControl, relOf, activeId, combatStarted, speedOf, picOf, onSetMap, onSetImg, onSetSet, onMove, onView, onTarget, onShape, shrink, pick, floatsOn, onFloats, lib, monsters, onLibAdd, onLibSave, onPic, onFollow, onRally,
   slot = 'a', slots = {a: null, b: null}, onSlot = () => {}, onSend = () => {}, onPutUp = () => {}, seenKey = 'hba-seen', everyone = [], onLight = () => {}, land = null, onLand = () => {}, onCancelLand = () => {}, round = 0, zoneHits = [], onZoneHit = () => {}}) {
@@ -2924,13 +2926,13 @@ function MapView({handBar = null, map, img, set, isDM, onTokSize, onZoneEnd = ()
   const [setup, setSetup] = useState(false);
   const [menu, setMenu] = useState(null); // a token's menu {id, x, y}
   // Escape puts down whatever tool is in hand
-  useEffect(() => { const k = e => { if (e.key === 'Escape' && !/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) { setTool('move'); setDrag(null); setSelZone(null); } }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
+  useEffect(() => { const k = e => { if (e.key === 'Escape' && !/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) { setTool('move'); setDrag(null); setSelZone(null); } }; window.addEventListener('keydown', k); const ku = e => { if (e.key === 'Alt') e.preventDefault(); /* letting go of Alt should not jump to the browser menu */ }; window.addEventListener('keyup', ku); return () => { window.removeEventListener('keydown', k); window.removeEventListener('keyup', ku); }; }, []);
   // the mouse wheel zooms, keeping the spot under the pointer in place
   const zoomRef = useRef(1); useEffect(() => { zoomRef.current = zoom; });
   useEffect(() => { const box = boxRef.current, sc = box && box.parentElement; if (!sc) return;
     const wheel = e => { if (e.ctrlKey && !e.deltaY) return; e.preventDefault(); const h = handRef.current, up = e.deltaY < 0;
-      if (h.painting) { setBrush(b => Math.max(0, Math.min(5, b + (up ? 1 : -1)))); return; }
-      if (h.light) { const L = h.lightKind === 'custom' ? h.lightCustom : (() => { const o = lightOfPreset(h.lightKind) || {bright: 20, dim: 20}; return [o.bright, o.dim, 0, o.magic ? 1 : 0]; })(); const b = Math.max(0, Math.min(120, (+L[0] || 0) + (up ? 5 : -5)));
+      if (e.altKey) {} /* Alt: the wheel zooms the map even with something in hand */ else if (h.painting) { setBrush(b => Math.max(0, Math.min(5, b + (up ? 1 : -1)))); return; }
+      if (h.light && !e.altKey) { const L = h.lightKind === 'custom' ? h.lightCustom : (() => { const o = lightOfPreset(h.lightKind) || {bright: 20, dim: 20}; return [o.bright, o.dim, 0, o.magic ? 1 : 0]; })(); const b = Math.max(0, Math.min(120, (+L[0] || 0) + (up ? 5 : -5)));
         setLightCustom([b, Math.max(+L[1] || 0, b ? b : 5), L[2] || 0, L[3] || 0]); setLightKind('custom'); return; } const z = zoomRef.current, z2 = Math.max(0.25, Math.min(3, +(z * (e.deltaY < 0 ? 1.15 : 1 / 1.15)).toFixed(2))); if (z2 === z) return;
       const r = sc.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top, px = (sc.scrollLeft + ox) / z, py = (sc.scrollTop + oy) / z;
       setZoom(z2); requestAnimationFrame(() => { sc.scrollLeft = px * z2 - ox; sc.scrollTop = py * z2 - oy; }); };
@@ -2967,10 +2969,12 @@ function MapView({handBar = null, map, img, set, isDM, onTokSize, onZoneEnd = ()
   const [lightKind, setLightKind] = useState('Torch'); // the light source being placed, or 'darkness' to paint magical darkness
   const [lightCustom, setLightCustom] = useState([20, 20, 0, 0]); // bright, dim, darkness, magical
   // What is in hand. A painting tool (Difficult Terrain, Fog Areas, magical darkness) paints a block of squares: the scroll wheel makes it bigger or smaller. The Light tool's light: the wheel changes its radius.
+  const [brushShape, setBrushShapeRaw] = useState(() => { try { return localStorage.getItem('hba-brush-shape') === 'round' ? 'round' : 'square'; } catch (e) { return 'square'; } }), [shapeOpen, setShapeOpen] = useState(false);
+  const setBrushShape = v => { setBrushShapeRaw(v); setShapeOpen(false); try { localStorage.setItem('hba-brush-shape', v); } catch (e) {} };
   const [brush, setBrush] = useState(1), [brushAt, setBrushAt] = useState(null); // brush: squares out from the middle (0 is one square); brushAt: the square under the pointer
   const painting = isDM && (tool === 'terrain' || tool === 'fog' || (tool === 'light' && lightKind === 'darkness'));
   const handRef = useRef({}); handRef.current = {painting, light: isDM && tool === 'light' && lightKind !== 'darkness', lightKind, lightCustom};
-  const brushKeys = p => { const out = []; for (let dx = -brush; dx <= brush; dx++) for (let dy = -brush; dy <= brush; dy++) { const x = p.x + dx, y = p.y + dy; if (G.inside(x, y)) out.push(cellKey(x, y)); } return out; };
+  const brushKeys = p => { const out = []; for (let dx = -brush; dx <= brush; dx++) for (let dy = -brush; dy <= brush; dy++) { if (brushShape === 'round' && dx * dx + dy * dy > brush * brush + brush * 0.5) continue; const x = p.x + dx, y = p.y + dy; if (G.inside(x, y)) out.push(cellKey(x, y)); } return out; };
   const [doorMenu, setDoorMenu] = useState(null); // the DM's menu for one door {i, x, y}
   const [note, setNote] = useState(''); // a short message on the map ("It's locked.")
   const readLib = () => MAPLIB.all().then(a => setLibMaps(a)).catch(e => { setLibMaps([]); setLibMsg(String((e && e.message) || 'The map library could not be opened.')); });
@@ -3083,7 +3087,7 @@ function MapView({handBar = null, map, img, set, isDM, onTokSize, onZoneEnd = ()
     onMove(c, free || cell, c.id === activeId ? ft : 0, issues.join(' '));
   };
   const freeSpot = (c, ev) => { const [u, v] = G.toPlane(...pxOf(ev)), n = G.hex ? 1 : tokenCells(c); return {x: Math.round((u - n / 2) * 100) / 100, y: Math.round((v - n / 2) * 100) / 100}; };
-  const tokenDown = (ev, c) => { if (ev.button === 2 || ev.button === 1) return; /* right button: the map moves */ if (tool !== 'move') return; /* with the hand tool, the map moves instead */ ev.stopPropagation(); ev.preventDefault(); const [px, py] = pxOf(ev);
+  const tokenDown = (ev, c) => { if (ev.button === 2 || ev.button === 1 || ev.altKey) return; /* right button: the map moves */ if (tool !== 'move') return; /* with the hand tool, the map moves instead */ ev.stopPropagation(); ev.preventDefault(); const [px, py] = pxOf(ev);
     setDrag({id: c.id, sx: ev.clientX, sy: ev.clientY, px, py, moved: false, can: !pick && mayMove(c)}); try { boxRef.current.setPointerCapture(ev.pointerId); } catch (e) {} };
   const tplCaster = cell => ({id: '_tpl', pos: cell, size: 'Medium', effects: []});
   const tplCells = at => { if (!at) return []; const c = G.cellAt(...G.toPx(at[0], at[1])); if (tpl.shape === 'emanation') return c ? areaCells(G, {shape: 'emanation', size: tpl.size}, tplCaster(c), null).concat([[c.x, c.y]]) : [];
@@ -3106,7 +3110,7 @@ function MapView({handBar = null, map, img, set, isDM, onTokSize, onZoneEnd = ()
   const landOk = cell => { if (!land || !landFrom || !landFrom.pos || !cell) return false; const free = !list.some(o => o.id !== landFrom.id && o.pos && o.currentHP > 0 && cellsOf(G, o).some(([x, y]) => x === cell.x && y === cell.y));
     return free && G.dist(landFrom.pos, cell) * MAP_FT <= land.feet; };
   const startPan = ev => { const sc = boxRef.current.parentElement; panRef.current = {x: ev.clientX, y: ev.clientY, l: sc.scrollLeft, t: sc.scrollTop}; try { ev.currentTarget.setPointerCapture(ev.pointerId); } catch (e) {} };
-  const boardDown = ev => { if (ev.button === 2 || ev.button === 1) { ev.preventDefault(); setMenu(null); startPan(ev); return; } setMenu(null);
+  const boardDown = ev => { if (ev.button === 2 || ev.button === 1 || (ev.altKey && ev.button === 0)) { /* Alt with the left button moves the map too */ ev.preventDefault(); setMenu(null); startPan(ev); return; } setMenu(null);
     if (land) { const c = cellAt(ev); if (landOk(c)) onLand(landFrom, c); return; }
     if (tool === 'walls' && isDM) { const [px, py] = pxOf(ev); if (wallKind === 'erase') { const i = wallAt(px, py); if (i >= 0) onSetMap({...map, walls: walls.filter((_, k) => k !== i)}); return; }
       const a = snapCorner(px, py); setDrag({wall: a, end: a}); return; }
@@ -3391,7 +3395,8 @@ function MapView({handBar = null, map, img, set, isDM, onTokSize, onZoneEnd = ()
             {Object.keys(map.terrain).map(k => { const [x, y] = k.split(',').map(Number); return G.inside(x, y) ? <polygon key={k} points={poly(x, y)} className="map-terrain"/> : null; })}
             {Object.keys(map.fogs || {}).length > 0 && <path className="map-fogarea" data-testid="map-fogarea" d={Object.keys(map.fogs).map(k => k.split(',').map(Number)).filter(([x, y]) => G.inside(x, y) && (!fogView || sight.seen.has(cellKey(x, y)) || explored.has(cellKey(x, y)))).map(([x, y]) => 'M' + G.corners(x, y).map(([a, b]) => `${a * zoom} ${b * zoom}`).join('L') + 'Z').join('')}/>}
             {painting && brushAt && (() => { const cs0 = G.corners(brushAt.x - brush, brushAt.y - brush), cs1 = G.corners(brushAt.x + brush, brushAt.y + brush), all = [...cs0, ...cs1], xs = all.map(q => q[0] * zoom), ys = all.map(q => q[1] * zoom);
-              return <g data-testid="map-brush" data-size={2 * brush + 1}><rect className="map-brush" x={Math.min(...xs)} y={Math.min(...ys)} width={Math.max(...xs) - Math.min(...xs)} height={Math.max(...ys) - Math.min(...ys)}/>
+              const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, hh = Math.max(...ys) - y0;
+              return <g data-testid="map-brush" data-size={2 * brush + 1} data-shape={brushShape}>{brushShape === 'round' ? <ellipse className="map-brush" cx={x0 + w / 2} cy={y0 + hh / 2} rx={w / 2} ry={hh / 2}/> : <rect className="map-brush" x={x0} y={y0} width={w} height={hh}/>}
                 <text className="map-zone-label" x={Math.min(...xs) + 4} y={Math.min(...ys) - 4}>{2 * brush + 1} × {2 * brush + 1} · scroll to resize</text></g>; })()}
             {(map.zones || []).map((z, i) => { if (z.hidden && !isDM) return null; const cells = (zoneMap.cells[i] || []).filter(([x, y]) => !fogView || sight.seen.has(cellKey(x, y)) || explored.has(cellKey(x, y))); if (!cells.length) return null;
               const d = cells.map(([x, y]) => 'M' + G.corners(x, y).map(([a, b]) => `${a * zoom} ${b * zoom}`).join('L') + 'Z').join(''), mid = (pts => [pts.reduce((t, p) => t + p[0], 0) / pts.length, pts.reduce((t, p) => t + p[1], 0) / pts.length])(cells.map(([x, y]) => G.center(x, y)));
@@ -3458,6 +3463,12 @@ function MapView({handBar = null, map, img, set, isDM, onTokSize, onZoneEnd = ()
         {pick.max > 1 && !pick.area && <><button className="btn btn-ghost btn-sm" disabled={!chosen.length} onClick={() => setChosen([])}>Clear</button><button className="btn btn-primary btn-sm" data-testid="map-pick-done" disabled={!chosen.length} onClick={doneMany}>Done</button></>}
         {pick.onList && <button className="btn btn-ghost btn-sm" data-testid="map-pick-list" onClick={pick.onList}>Pick from the list</button>}
         <button className="btn btn-ghost btn-sm" data-testid="map-pick-cancel" onClick={pick.onCancel}>Cancel</button>
+      </div>}
+      {isDM && (painting || (tool === 'light' && lightKind !== 'darkness')) && <div className="map-row map-pickbar map-hand-note" data-testid="map-alt-note">
+        {painting && <span className="brush-shape" data-testid="map-brush-shape">{!shapeOpen
+          ? <button className="zl-now" data-testid="map-brush-shape-now" title="Change the brush shape" onClick={() => setShapeOpen(true)}><BrushIcon shape={brushShape}/><span>{brushShape === 'round' ? 'Round' : 'Square'} ▾</span></button>
+          : ['square', 'round'].map(k => <button key={k} className={`zl-now ${brushShape === k ? 'on' : ''}`} data-testid={`map-brush-${k}`} onClick={() => setBrushShape(k)}><BrushIcon shape={k}/><span>{k === 'round' ? 'Round' : 'Square'}</span></button>)}</span>}
+        <span className="pp-muted">{painting ? 'The mouse wheel changes the brush size. ' : 'The mouse wheel changes how far the light reaches. '}Hold <strong>Alt</strong> to drag or scroll the map instead.</span>
       </div>}
       {land && <div className="map-row map-pickbar map-land-bar" data-testid="map-land-bar"><strong>{landFrom ? landFrom.name : 'The creature'}: {land.name}.</strong> Click an unoccupied square within {land.feet} feet to land there.
         <button className="btn btn-ghost btn-sm" data-testid="map-land-cancel" onClick={onCancelLand}>Not now</button></div>}
