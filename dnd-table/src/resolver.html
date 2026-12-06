@@ -41,6 +41,7 @@
     .head-sess { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-muted); }
     .head-sess-name { background: transparent; border: 1px solid transparent; border-bottom: 1px dashed #4a5a6c; color: var(--text, #e8dcc0); font-family: inherit; font-size: 12.5px; width: 150px; margin-right: 6px; padding: 1px 4px; } .head-sess-name:hover, .head-sess-name:focus { border-color: var(--brass, #c9a25a); outline: none; } .head-sess-name-t { margin-right: 4px; }
     .init-viewsw { display: flex; justify-content: center; gap: 0; margin: 6px auto 2px; } .init-viewsw button { background: #1d2a3a; border: 1px solid #34465c; color: var(--text-muted, #9aa); padding: 4px 16px; font-family: inherit; cursor: pointer; } .init-viewsw button:first-child { border-radius: 6px 0 0 6px; } .init-viewsw button:last-child { border-radius: 0 6px 6px 0; } .init-viewsw button.on { color: var(--brass, #c9a25a); border-color: var(--brass, #c9a25a); background: #24344a; }
+    .card-skip { background: #1d2a3a; border: 1px solid #34465c; color: var(--brass, #c9a25a); border-radius: 10px; font-size: 11px; padding: 0 7px; margin-right: 4px; cursor: pointer; font-family: inherit; } .card-skip:hover { border-color: var(--brass, #c9a25a); }
     .head-toggle { margin-left: auto; background: none; border: 1px solid #2C3E50; border-radius: 6px; color: var(--text-muted); font-size: 12px; padding: 3px 10px; cursor: pointer; white-space: nowrap; } .head-toggle:hover { color: var(--gold); border-color: var(--gold); }
     .header h1 { font-size: 1.4rem; color: var(--gold); letter-spacing: 2px; }
     .header .round-badge {
@@ -253,7 +254,7 @@
     .float-head > span:first-child { flex: 1; }
     .float-btns button { background: transparent; border: 1px solid transparent; color: var(--text-muted); border-radius: 4px; font-size: 12px; padding: 0 4px; cursor: pointer; }
     .float-btns button.on { color: var(--gold); border-color: var(--brass); }
-    .float-body { overflow: auto; min-height: 0; }
+    .float-body { overflow: auto; min-height: 0; } .hba-float:has(.char-skills) { height: auto !important; max-height: none; } .hba-float:has(.char-skills) .float-body { overflow: visible; } /* the skills open all the way */
     .hba-float.fmode-collapsed .float-body { display: none; }
     .hba-float.fmode-hover .float-body { display: none; }
     .hba-float.fmode-hover:hover .float-body { display: block; }
@@ -348,7 +349,7 @@
     .char-save b { font-size: 13px; } .char-save:hover:not(:disabled), .char-skill:hover:not(:disabled) { border-color: var(--brass, #c9a25a); }
     .char-econ { display: flex; flex-wrap: wrap; gap: 4px; } .char-econ .ce { border: 1px solid #3f6b4a; border-radius: 10px; padding: 1px 7px; font-size: 12px; } .char-econ .ce.used { opacity: .4; text-decoration: line-through; border-color: #555; }
     .char-more { background: none; border: none; color: var(--brass, #c9a25a); cursor: pointer; padding: 0; font-size: 12px; align-self: center; width: 40px; }
-    .char-skills { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; max-height: 260px; overflow-y: auto; }
+    .char-skills { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; } /* opens all the way: the window grows to fit */
     .char-skill { display: flex; justify-content: space-between; gap: 4px; background: #1a2535; border: 1px solid #2C3E50; border-radius: 5px; color: inherit; padding: 2px 6px; cursor: pointer; font-size: 12px; text-align: left; }
     .char-skill small { opacity: .6; } .char-skill.abil { border-color: #4a3f66; }
     .sum-win { padding: 6px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
@@ -5048,9 +5049,17 @@ function App() {
     setLog(prev => [...prev, stamp({type: 'roll', forId: caster.id, html: `<strong>${esc(caster.name)}</strong> · ${esc(nm)}<div class="log-detail">Its area is on the map${z.difficult ? ' (Difficult Terrain)' : ''}${z.obscured ? ` (${z.obscured} obscured)` : ''}${z.enter || z.start || z.end ? '; the map says when a creature is caught in it' : ''}.</div>`})]); };
   // Teleporting: choose the landing square on the map (Misty Step, Thunder Step, Dimension Door...)
   const [land, setLand] = useState(null);
+  const preLandRef = useRef(null); // a teleport whose landing square was picked before it was cast
   const castMove = (action, caster) => { const mv = action.mv; if (!mv || mv.kind !== 'teleport' || !(+mv.feet > 0) || !/self/.test(mv.who || 'self') || !caster.pos) return;
     const slot = caster.mapSlot === 'b' && mapB ? 'b' : 'a'; if (!(slot === 'b' ? mapB : mapA)) return;
+    const pre = preLandRef.current; preLandRef.current = null;
+    if (pre && pre.casterId === caster.id) { const nm = String(action.name || '').replace(/ \(Level \d slot\)$/, ''); setLand({casterId: caster.id, feet: Math.min(+mv.feet, 2000), name: nm, others: +mv.others || 0}); setTimeout(() => doLandRef.current && doLandRef.current(caster, pre.cell), 30); return; }
     setLand({casterId: caster.id, feet: Math.min(+mv.feet, 2000), name: String(action.name || '').replace(/ \(Level \d slot\)$/, ''), others: +mv.others || 0}); setMapOpen(true); };
+  const doLandRef = useRef(null); useEffect(() => { doLandRef.current = doLand; });
+  // Choosing a teleport (Misty Step...) on the map: first pick where to land, then say yes, and it is cast and done
+  const landOrCast = (c, cell) => { if (land && land.pre) { const a = buildActions(c).find(x => x.id === land.pre);
+      if (!window.confirm(`${c.name} teleports here with ${land.name}?`)) return; preLandRef.current = {casterId: c.id, cell}; setLand(null); setTimeout(() => goRef.current && goRef.current(), 30); return; }
+    doLand(c, cell); };
   const doLand = (c, cell) => { const L = land; setLand(null); setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, pos: {x: cell.x, y: cell.y}, movedAt: Date.now(), movedRound: round}));
     setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> teleports (${esc(L ? L.name : '')})${L && L.others ? `<div class="log-detail">It can bring ${L.others === 1 ? 'one willing creature' : L.others + ' willing creatures'} along: move ${L.others === 1 ? 'it' : 'them'} next to ${esc(c.name)}.</div>` : ''}`})]); };
   // A creature shoved by a spell slides straight away from (or toward) the caster, stopping at walls, other creatures and the map's edge
@@ -8131,6 +8140,7 @@ function App() {
     if (stepWanted && !isArmed && !armed && !softWhy && !cannotWhy && viewed && canControl(viewed) && !(dmgPop && dmgPop.kind === 'hit')) declareAttack();
     if (isArmed && armedQ && targetIds[0] && armedQ.targetId !== targetIds[0]) cancelArmed();
   }, [stepWanted, selAction && selAction.id, targetIds.join('|'), !!armed]);
+  const goRef = useRef(null); useEffect(() => { goRef.current = go; });
   const go = () => {
     if (!isArmed && softWhy && !(forced && forced.id === selAction.id)) { // it can't be done by the rules: ask, and flag it if they go ahead
       if (!window.confirm(`${softWhy}\n\n${selAction.spell ? 'Cast' : 'Use'} ${selAction.name} anyway? It will be flagged in the log.`)) return;
@@ -8279,7 +8289,9 @@ function App() {
     if (ask && ask.mode === 'anyway' && h.a) { if (ask.econ) econForce.current = h.a.id; else { forcedRef.current = ask.why; setForced({id: h.a.id, why: ask.why}); } }
     if (h.kind === 'toggle') { setSneakOn(!sneakOn); return; }
     if (!h.a) { if (h.kind === 'item') showInfo(c.id, {name: h.name}); return; }
-    setViewId(c.id); setSelectedAction(h.a.id); if (mapOpen) pickStay.current = true; if (mapOpen) setTimeout(() => { setMapPick(true); setMapOpen(true); }, 90); };
+    setViewId(c.id); setSelectedAction(h.a.id); if (mapOpen) pickStay.current = true;
+    const mv = h.a.mv; if (mapOpen && c.pos && mv && mv.kind === 'teleport' && +mv.feet > 0 && /self/.test(mv.who || 'self')) { setLand({casterId: c.id, feet: Math.min(+mv.feet, 2000), name: String(h.a.name || '').replace(/ \(Level \d slot\)$/, ''), others: +mv.others || 0, pre: h.a.id}); return; } // a teleport: where to, first
+    if (mapOpen) setTimeout(() => { setMapPick(true); setMapOpen(true); }, 90); };
   hotRef.current = {
     fire: k => { const c = charC; if (!c || !canControl(c)) return; const h = hotResolve(c, hotOf(c)[k]); if (!h) return; setHotAsk({cId: c.id, k, ...hotText(c, h)}); },
     set: (k, v) => { const c = (viewed && canControl(viewed) && viewed.type === 'player') ? viewed : charC; if (!c || !canControl(c)) return;
@@ -8596,7 +8608,7 @@ function App() {
           <div className="card-menu" data-testid="card-menu" style={{left: cardMenu.x, top: cardMenu.y}} onClick={e => e.stopPropagation()}>
             <button data-testid="menu-more" onClick={() => { setCardMore(cardMore.includes(c.id) ? cardMore.filter(x => x !== c.id) : [...cardMore, c.id]); close(); }}>{(cardMore.includes(c.id) ? !(cardsFull && !isPal(c)) : (cardsFull && !isPal(c))) ? 'Show less' : 'Show more'}</button>
             {ctl && <button data-testid="menu-view" onClick={() => { setViewId(c.id); setSelectedAction(null); setPane('sheet'); close(); }}>View {c.name}</button>}
-            {isDM && combatStarted && c.id !== activeId && !c.shareTurn && !c.pending && <button data-testid="menu-turn" onClick={() => { setTurnTo(c.id); close(); }}>Make it this creature's turn</button>}
+            {isDM && combatStarted && c.id !== activeId && !c.shareTurn && !c.pending && <button data-testid="menu-turn" onClick={() => { setTurnTo(c.id); close(); }}>Jump to this creature's turn (skips the ones before it)</button>}
             {isDM && <button data-testid="menu-round" onClick={() => { setRoundPick({id: c.id, what: 'atkDis', ability: 'Dexterity', until: 'startOwn'}); close(); }}>Add a round effect…</button>}
             {selAction && needsTarget && viewed && c.id !== viewed.id && <button data-testid="menu-target" onClick={() => { if (selMax > 1) toggleTarget(c.id); else setTargetIds([c.id]); endTargeting(); close(); }}>Target with {selAction.name}</button>}
             {fold && ctl && <button onClick={() => { setOpenDown(p => ({...p, [c.id]: !p[c.id]})); close(); }}>{openDown[c.id] ? 'Fold away' : 'Open up'}</button>}
@@ -8754,7 +8766,8 @@ function App() {
             infoRef.current.turnLine = <div className="turn-line" data-testid="turn-line">{!combatStarted || !act ? <span className="pp-muted">Not in combat</span> : <>
               <span>It's <strong>{act.name}</strong>'s turn</span>
               {secs != null && <span className={`turn-timer sm ${secs <= 0 ? 'out' : ''}`} data-testid="turn-line-timer">⏱ {secs <= 0 ? 'Time is up' : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`}</span>}
-              {secs != null && isDM && <button className="il-btn on" data-testid="turn-line-pause" aria-label={turnPaused ? 'Start the turn timer again' : 'Pause the turn timer'} onClick={() => setTurnPaused(!turnPaused)}>{turnPaused ? '▶' : '⏸'}</button>}</>}</div>;
+              {secs != null && isDM && <button className="il-btn on" data-testid="turn-line-pause" aria-label={turnPaused ? 'Start the turn timer again' : 'Pause the turn timer'} onClick={() => setTurnPaused(!turnPaused)}>{turnPaused ? '▶' : '⏸'}</button>}
+              {isDM && <button className="card-skip" data-testid="turn-line-skip" title={`Skip ${act.name}'s turn`} onClick={() => { setLog(prev => [...prev, stamp({type: 'roll', forId: act.id, sys: true, html: `<strong>${esc(act.name)}</strong>'s turn is skipped by the DM`})]); nextTurn(); }}>⏭ Skip</button>}</>}</div>;
             return null; })()}
           <Float id="init" title="Initiative" show={docked('init') ? 'dock' : floatShow('init')} side="left" min={!!dockMin.init} onMin={v => setDockMin('init', v)}
             mini={<div className="init-mini"><RoundTable list={inPlay.filter(c => c.currentHP > 0 || c.type === 'player')} activeId={combatStarted ? activeId : ''} picOf={picOf}/>{infoRef.current.turnLine}</div>}>
@@ -8836,6 +8849,7 @@ function App() {
                   </div>
                   {c.summonOf && c.currentHP > 0 && ctl && <button className="card-remove" style={{right: 30}} data-testid="fold-toggle" title={openDown[c.id] ? 'Fold this summoned creature away' : 'Open this summoned creature up'} onClick={e=>{e.stopPropagation(); setOpenDown(p => ({...p, [c.id]: !p[c.id]}));}}>{openDown[c.id] ? '▾' : '▸'}</button>}
                   {isDM && c.type==='monster' && c.currentHP<=0 && <button className="card-remove" style={{right: 30}} data-testid="down-toggle" title={openDown[c.id] ? 'Fold this defeated creature away' : 'Open this defeated creature up'} onClick={e=>{e.stopPropagation(); setOpenDown(p => ({...p, [c.id]: !p[c.id]}));}}>{openDown[c.id] ? '▾' : '▸'}</button>}
+                    {isDM && combatStarted && isActive && <button className="card-skip" data-testid="card-skip" title={`Skip ${c.name}'s turn: go on to the next creature`} aria-label={`Skip ${c.name}'s turn`} onClick={e => { e.stopPropagation(); setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, sys: true, html: `<strong>${esc(c.name)}</strong>'s turn is skipped by the DM`})]); nextTurn(); }}>⏭ Skip</button>}
                     <button className="card-more" data-testid="card-more" aria-label={`Menu for ${c.name}`} title="More: show more or less, and other options" onClick={e => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); setCardMenu({id: c.id, x: Math.min(r.left, window.innerWidth - 230), y: Math.min(r.bottom + 2, window.innerHeight - 260)}); }}>⋯</button>
                 <button className="card-fold" data-testid="card-fold" aria-expanded={!folded.includes(c.id)} title={folded.includes(c.id) ? 'Open this card' : 'Fold this card to one line'} onClick={e => { e.stopPropagation(); toggleFold(c.id); }}>{folded.includes(c.id) ? '▸' : '▾'}</button>
                   {folded.includes(c.id) && seeOf(c).hp && <span className="fold-hp">{c.currentHP}/{totalHP(c)}</span>}
@@ -9076,7 +9090,7 @@ function App() {
                 const {id, turn, pending, ...snap0} = c, snap = reset ? {...snap0, currentHP: totalHP(c), tempHP: 0, used: {}, poolUsed: {}, conditions: [], effects: [], conc: null, spellLights: [], sneakAt: '', itemCharges: {}} : snap0, p = picOf(c); removeCombatant(c.id); setLog(prev => [...prev, stamp({type: 'info', sys: true, dmOnly: true, html: `<strong>The DM</strong> puts ${esc(c.name)} into the Ready to Play box`})]);
                 return {...snap, ...(p && p.thumb ? {pic: p.thumb} : {})}; }}
               onReadyOut={(snaps, sl) => snaps.forEach(sn => { const {pic, ...rest} = sn, c = {...rest, id: newId(), initiative: rollD(20) + (+rest.initBonus || 0), conditions: rest.conditions || [], effects: rest.effects || [], ...(sl === 'b' ? {mapSlot: 'b'} : {})}; delete c.turn;
-                setCombatants(prev => placeByInitiative(prev, c)); if (pic) putPic(c.id, {big: pic, thumb: pic, show: false}); })} map={slot === 'b' ? mapB : mapA} img={slot === 'b' ? altImg : mapImg} slot={slot} slots={{a: mapA ? mapA.name || '' : null, b: mapB ? mapB.name || '' : null}} onSlot={setDmSlot} onSend={sendToMap} onPutUp={putUpMap} land={land && ((combatants.find(c => c.id === land.casterId) || {}).mapSlot === 'b' ? 'b' : 'a') === slot ? land : null} onLand={doLand} onCancelLand={() => setLand(null)} round={round} zoneHits={isDM ? zoneHits : []} onZoneHit={onZoneHit} onSaveLook={(c, spell, look) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, looks: {...(x.looks || {}), [spell]: look}}))} onZoneEnd={z => { putSlotMap(slot, {...(slot === 'b' ? mapB : mapA), zones: ((slot === 'b' ? mapB : mapA).zones || []).filter(x => x !== z && !(z.sid && x.sid === z.sid))}); if (z.sid) setCombatants(prev => prev.map(x => (x.spellLights || []).some(l => l.id === z.sid) ? {...x, spellLights: x.spellLights.filter(l => l.id !== z.sid)} : x)); setLog(prev => [...prev, stamp({type: 'roll', html: `<strong>${esc(z.spell)}</strong> is removed from the map`})]); }} onTokSize={(c, z) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : z ? {...x, tokenSize: z} : (({tokenSize, ...rest}) => rest)(x)))} onLight={(c, L) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : L ? {...x, light: L} : (({light, ...rest}) => rest)(x)))}
+                setCombatants(prev => placeByInitiative(prev, c)); if (pic) putPic(c.id, {big: pic, thumb: pic, show: false}); })} map={slot === 'b' ? mapB : mapA} img={slot === 'b' ? altImg : mapImg} slot={slot} slots={{a: mapA ? mapA.name || '' : null, b: mapB ? mapB.name || '' : null}} onSlot={setDmSlot} onSend={sendToMap} onPutUp={putUpMap} land={land && ((combatants.find(c => c.id === land.casterId) || {}).mapSlot === 'b' ? 'b' : 'a') === slot ? land : null} onLand={landOrCast} onCancelLand={() => { if (land && land.pre) { setSelectedAction(null); setMapPick(false); } setLand(null); }} round={round} zoneHits={isDM ? zoneHits : []} onZoneHit={onZoneHit} onSaveLook={(c, spell, look) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, looks: {...(x.looks || {}), [spell]: look}}))} onZoneEnd={z => { putSlotMap(slot, {...(slot === 'b' ? mapB : mapA), zones: ((slot === 'b' ? mapB : mapA).zones || []).filter(x => x !== z && !(z.sid && x.sid === z.sid))}); if (z.sid) setCombatants(prev => prev.map(x => (x.spellLights || []).some(l => l.id === z.sid) ? {...x, spellLights: x.spellLights.filter(l => l.id !== z.sid)} : x)); setLog(prev => [...prev, stamp({type: 'roll', html: `<strong>${esc(z.spell)}</strong> is removed from the map`})]); }} onTokSize={(c, z) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : z ? {...x, tokenSize: z} : (({tokenSize, ...rest}) => rest)(x)))} onLight={(c, L) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : L ? {...x, light: L} : (({light, ...rest}) => rest)(x)))}
             seenKey={`hba-seen-${room || 'local'}-${myId}`} everyone={inPlay} set={mapSet} isDM={isDM} myId={myId} list={inPlay.filter(c => (c.mapSlot === 'b' ? 'b' : 'a') === slot)} players={Array.from(new Map(inPlay.filter(c => c.owner && c.type === 'player').map(c => [c.owner, {id: c.owner, name: c.name}])).values())}
             canControl={canControl} relOf={relOf} activeId={activeId} combatStarted={combatStarted} speedOf={effectiveSpeed} picOf={picOf} onSetMap={m => putSlotMap(slot, m)} onSetImg={src => putSlotImg(slot, src)} onSetSet={putMapSet} onMove={moveToken} shrink={shrinkImg}
             onView={c => showInfo(c.id)} onTarget={c => { if (targeting) pickCard(c); else if (!viewed || c.id !== viewed.id) toggleTarget(c.id); }} onShape={shapeToken}
@@ -9597,7 +9611,7 @@ function App() {
           </RightDock>
           {/* ── HANDS: what your character holds, ready to use; shown at the bottom of the Character window ── */}
           {(() => { infoRef.current.hands = (() => { const meC = inPlay.find(c => c.owner === myId && c.type === 'player'), act0 = combatants.find(c => c.id === activeId), vw0 = [viewId, infoId].map(id => combatants.find(c => c.id === id)).find(c => c && c.type === 'player' && canControl(c));
-              const hb = isDM && room ? null : charC; // a DM running a table does not need one (alone, you run your own character) // whose turn it is if you run that character, else yours, else the one you are looking at, else the first on the map you run
+              const hb = charC; // the hands of whoever the Character window shows: a DM's own character has them too // a DM running a table does not need one (alone, you run your own character) // whose turn it is if you run that character, else yours, else the one you are looking at, else the first on the map you run
               if (!hb) return null;
               const acts = buildActions(hb), baseOf = n => String(n || '').replace(/ \((two hands|Light, extra attack)\)$/, ''), hd = handsOf(hb);
               const forItem = name => acts.find(a => a.weapon && baseOf(a.name) === name) || acts.find(a => a.item === name || a.itemName === name) || acts.find(a => a.name === name);
@@ -9801,7 +9815,7 @@ function App() {
           <div className="do-row"><button className="btn btn-primary btn-sm" data-testid="newer-yes" onClick={() => { updateFromSheet(newerAsk.id); setNewerAsk(null); }}>Yes</button>
             <button className="btn btn-ghost btn-sm" data-testid="newer-no" onClick={() => { newerNo.current.add(newerAsk.sig); setNewerAsk(null); }}>No</button></div></div></div></div>}
       {hotAsk && (() => { const c = combatants.find(x => x.id === hotAsk.cId); if (!c) return null; const h = hotResolve(c, hotOf(c)[hotAsk.k]), close = () => setHotAsk(null), m = h ? hotAsk.mode : 'ok';
-        return <div className="modal-overlay" onClick={close}><div className="modal" data-testid="hot-modal" onClick={e => e.stopPropagation()} style={{maxWidth: 420}}>
+        return <div className="modal-overlay" style={{zIndex: 9450}} onClick={close}><div className="modal" data-testid="hot-modal" onClick={e => e.stopPropagation()} style={{maxWidth: 420}}>
           <div className="modal-header">Hotkey {hotAsk.k + 1}: {h ? h.label : ''}</div>
           <div className="modal-body"><p data-testid="hot-ask" style={{marginTop: 0}}>{hotAsk.text}</p>
             <div className="do-row">{m === 'yes' && <button className="btn btn-primary btn-sm" autoFocus data-testid="hot-yes" onClick={() => { close(); hotGo(c, h, hotAsk); }}>Yes</button>}

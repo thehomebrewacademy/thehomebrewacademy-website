@@ -41,6 +41,7 @@
     .head-sess { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-muted); }
     .head-sess-name { background: transparent; border: 1px solid transparent; border-bottom: 1px dashed #4a5a6c; color: var(--text, #e8dcc0); font-family: inherit; font-size: 12.5px; width: 150px; margin-right: 6px; padding: 1px 4px; } .head-sess-name:hover, .head-sess-name:focus { border-color: var(--brass, #c9a25a); outline: none; } .head-sess-name-t { margin-right: 4px; }
     .init-viewsw { display: flex; justify-content: center; gap: 0; margin: 6px auto 2px; } .init-viewsw button { background: #1d2a3a; border: 1px solid #34465c; color: var(--text-muted, #9aa); padding: 4px 16px; font-family: inherit; cursor: pointer; } .init-viewsw button:first-child { border-radius: 6px 0 0 6px; } .init-viewsw button:last-child { border-radius: 0 6px 6px 0; } .init-viewsw button.on { color: var(--brass, #c9a25a); border-color: var(--brass, #c9a25a); background: #24344a; }
+    .card-skip { background: #1d2a3a; border: 1px solid #34465c; color: var(--brass, #c9a25a); border-radius: 10px; font-size: 11px; padding: 0 7px; margin-right: 4px; cursor: pointer; font-family: inherit; } .card-skip:hover { border-color: var(--brass, #c9a25a); }
     .head-toggle { margin-left: auto; background: none; border: 1px solid #2C3E50; border-radius: 6px; color: var(--text-muted); font-size: 12px; padding: 3px 10px; cursor: pointer; white-space: nowrap; } .head-toggle:hover { color: var(--gold); border-color: var(--gold); }
     .header h1 { font-size: 1.4rem; color: var(--gold); letter-spacing: 2px; }
     .header .round-badge {
@@ -253,7 +254,7 @@
     .float-head > span:first-child { flex: 1; }
     .float-btns button { background: transparent; border: 1px solid transparent; color: var(--text-muted); border-radius: 4px; font-size: 12px; padding: 0 4px; cursor: pointer; }
     .float-btns button.on { color: var(--gold); border-color: var(--brass); }
-    .float-body { overflow: auto; min-height: 0; }
+    .float-body { overflow: auto; min-height: 0; } .hba-float:has(.char-skills) { height: auto !important; max-height: none; } .hba-float:has(.char-skills) .float-body { overflow: visible; } /* the skills open all the way */
     .hba-float.fmode-collapsed .float-body { display: none; }
     .hba-float.fmode-hover .float-body { display: none; }
     .hba-float.fmode-hover:hover .float-body { display: block; }
@@ -348,7 +349,7 @@
     .char-save b { font-size: 13px; } .char-save:hover:not(:disabled), .char-skill:hover:not(:disabled) { border-color: var(--brass, #c9a25a); }
     .char-econ { display: flex; flex-wrap: wrap; gap: 4px; } .char-econ .ce { border: 1px solid #3f6b4a; border-radius: 10px; padding: 1px 7px; font-size: 12px; } .char-econ .ce.used { opacity: .4; text-decoration: line-through; border-color: #555; }
     .char-more { background: none; border: none; color: var(--brass, #c9a25a); cursor: pointer; padding: 0; font-size: 12px; align-self: center; width: 40px; }
-    .char-skills { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; max-height: 260px; overflow-y: auto; }
+    .char-skills { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; } /* opens all the way: the window grows to fit */
     .char-skill { display: flex; justify-content: space-between; gap: 4px; background: #1a2535; border: 1px solid #2C3E50; border-radius: 5px; color: inherit; padding: 2px 6px; cursor: pointer; font-size: 12px; text-align: left; }
     .char-skill small { opacity: .6; } .char-skill.abil { border-color: #4a3f66; }
     .sum-win { padding: 6px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
@@ -19567,11 +19568,27 @@ function App() {
     _useState630 = _slicedToArray(_useState629, 2),
     land = _useState630[0],
     setLand = _useState630[1];
+  var preLandRef = useRef(null); // a teleport whose landing square was picked before it was cast
   var castMove = function castMove(action, caster) {
     var mv = action.mv;
     if (!mv || mv.kind !== 'teleport' || !(+mv.feet > 0) || !/self/.test(mv.who || 'self') || !caster.pos) return;
     var slot = caster.mapSlot === 'b' && mapB ? 'b' : 'a';
     if (!(slot === 'b' ? mapB : mapA)) return;
+    var pre = preLandRef.current;
+    preLandRef.current = null;
+    if (pre && pre.casterId === caster.id) {
+      var nm = String(action.name || '').replace(/ \(Level \d slot\)$/, '');
+      setLand({
+        casterId: caster.id,
+        feet: Math.min(+mv.feet, 2000),
+        name: nm,
+        others: +mv.others || 0
+      });
+      setTimeout(function () {
+        return doLandRef.current && doLandRef.current(caster, pre.cell);
+      }, 30);
+      return;
+    }
     setLand({
       casterId: caster.id,
       feet: Math.min(+mv.feet, 2000),
@@ -19579,6 +19596,29 @@ function App() {
       others: +mv.others || 0
     });
     setMapOpen(true);
+  };
+  var doLandRef = useRef(null);
+  useEffect(function () {
+    doLandRef.current = doLand;
+  });
+  // Choosing a teleport (Misty Step...) on the map: first pick where to land, then say yes, and it is cast and done
+  var landOrCast = function landOrCast(c, cell) {
+    if (land && land.pre) {
+      var a = buildActions(c).find(function (x) {
+        return x.id === land.pre;
+      });
+      if (!window.confirm("".concat(c.name, " teleports here with ").concat(land.name, "?"))) return;
+      preLandRef.current = {
+        casterId: c.id,
+        cell: cell
+      };
+      setLand(null);
+      setTimeout(function () {
+        return goRef.current && goRef.current();
+      }, 30);
+      return;
+    }
+    doLand(c, cell);
   };
   var doLand = function doLand(c, cell) {
     var L = land;
@@ -34378,6 +34418,10 @@ function App() {
     if (stepWanted && !isArmed && !armed && !softWhy && !cannotWhy && viewed && canControl(viewed) && !(dmgPop && dmgPop.kind === 'hit')) declareAttack();
     if (isArmed && armedQ && targetIds[0] && armedQ.targetId !== targetIds[0]) cancelArmed();
   }, [stepWanted, selAction && selAction.id, targetIds.join('|'), !!armed]);
+  var goRef = useRef(null);
+  useEffect(function () {
+    goRef.current = go;
+  });
   var go = function go() {
     if (!isArmed && softWhy && !(forced && forced.id === selAction.id)) {
       // it can't be done by the rules: ask, and flag it if they go ahead
@@ -34931,6 +34975,17 @@ function App() {
     setViewId(c.id);
     setSelectedAction(h.a.id);
     if (mapOpen) pickStay.current = true;
+    var mv = h.a.mv;
+    if (mapOpen && c.pos && mv && mv.kind === 'teleport' && +mv.feet > 0 && /self/.test(mv.who || 'self')) {
+      setLand({
+        casterId: c.id,
+        feet: Math.min(+mv.feet, 2000),
+        name: String(h.a.name || '').replace(/ \(Level \d slot\)$/, ''),
+        others: +mv.others || 0,
+        pre: h.a.id
+      });
+      return;
+    } // a teleport: where to, first
     if (mapOpen) setTimeout(function () {
       setMapPick(true);
       setMapOpen(true);
@@ -36511,7 +36566,7 @@ function App() {
         setTurnTo(c.id);
         close();
       }
-    }, "Make it this creature's turn"), isDM && /*#__PURE__*/React.createElement("button", {
+    }, "Jump to this creature's turn (skips the ones before it)"), isDM && /*#__PURE__*/React.createElement("button", {
       "data-testid": "menu-round",
       onClick: function onClick() {
         setRoundPick({
@@ -37311,7 +37366,22 @@ function App() {
       onClick: function onClick() {
         return setTurnPaused(!turnPaused);
       }
-    }, turnPaused ? '▶' : '⏸')));
+    }, turnPaused ? '▶' : '⏸'), isDM && /*#__PURE__*/React.createElement("button", {
+      className: "card-skip",
+      "data-testid": "turn-line-skip",
+      title: "Skip ".concat(act.name, "'s turn"),
+      onClick: function onClick() {
+        setLog(function (prev) {
+          return [].concat(_toConsumableArray(prev), [stamp({
+            type: 'roll',
+            forId: act.id,
+            sys: true,
+            html: "<strong>".concat(esc(act.name), "</strong>'s turn is skipped by the DM")
+          })]);
+        });
+        nextTurn();
+      }
+    }, "\u23ED Skip")));
     return null;
   }(), /*#__PURE__*/React.createElement(Float, {
     id: "init",
@@ -37781,7 +37851,24 @@ function App() {
           return _objectSpread(_objectSpread({}, p), {}, _defineProperty({}, c.id, !p[c.id]));
         });
       }
-    }, openDown[c.id] ? '▾' : '▸'), /*#__PURE__*/React.createElement("button", {
+    }, openDown[c.id] ? '▾' : '▸'), isDM && combatStarted && isActive && /*#__PURE__*/React.createElement("button", {
+      className: "card-skip",
+      "data-testid": "card-skip",
+      title: "Skip ".concat(c.name, "'s turn: go on to the next creature"),
+      "aria-label": "Skip ".concat(c.name, "'s turn"),
+      onClick: function onClick(e) {
+        e.stopPropagation();
+        setLog(function (prev) {
+          return [].concat(_toConsumableArray(prev), [stamp({
+            type: 'roll',
+            forId: c.id,
+            sys: true,
+            html: "<strong>".concat(esc(c.name), "</strong>'s turn is skipped by the DM")
+          })]);
+        });
+        nextTurn();
+      }
+    }, "\u23ED Skip"), /*#__PURE__*/React.createElement("button", {
       className: "card-more",
       "data-testid": "card-more",
       "aria-label": "Menu for ".concat(c.name),
@@ -39010,9 +39097,13 @@ function App() {
       land: land && ((combatants.find(function (c) {
         return c.id === land.casterId;
       }) || {}).mapSlot === 'b' ? 'b' : 'a') === slot ? land : null,
-      onLand: doLand,
+      onLand: landOrCast,
       onCancelLand: function onCancelLand() {
-        return setLand(null);
+        if (land && land.pre) {
+          setSelectedAction(null);
+          setMapPick(false);
+        }
+        setLand(null);
       },
       round: round,
       zoneHits: isDM ? zoneHits : [],
@@ -41241,7 +41332,7 @@ function App() {
         }).find(function (c) {
           return c && c.type === 'player' && canControl(c);
         });
-      var hb = isDM && room ? null : charC; // a DM running a table does not need one (alone, you run your own character) // whose turn it is if you run that character, else yours, else the one you are looking at, else the first on the map you run
+      var hb = charC; // the hands of whoever the Character window shows: a DM's own character has them too // a DM running a table does not need one (alone, you run your own character) // whose turn it is if you run that character, else yours, else the one you are looking at, else the first on the map you run
       if (!hb) return null;
       var acts = buildActions(hb),
         baseOf = function baseOf(n) {
@@ -42383,6 +42474,9 @@ function App() {
       m = h ? hotAsk.mode : 'ok';
     return /*#__PURE__*/React.createElement("div", {
       className: "modal-overlay",
+      style: {
+        zIndex: 9450
+      },
       onClick: close
     }, /*#__PURE__*/React.createElement("div", {
       className: "modal",
