@@ -329,7 +329,7 @@
     .map-grid { position: absolute; left: 0; top: 0; pointer-events: none; }
     .map-terrain { fill: rgba(184,134,11,0.3); stroke: none; }
     .map-fogarea { fill: rgba(200,205,215,0.35); stroke: none; } .map-fogarea.light { fill: rgba(210,215,225,0.22); } .map-fogarea.heavy { fill: rgba(200,205,215,0.5); }
-    .map-token.fog-dim { opacity: .55; filter: blur(.6px) grayscale(.4); }
+    .map-token.fog-dim { opacity: .6; filter: blur(3.5px) grayscale(.5); }
     .map-zone { stroke-width: 1.5; stroke-dasharray: 5 3; }
     .char-win { padding: 6px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
     .char-name { font-weight: 600; color: var(--brass, #c9a25a); }
@@ -372,6 +372,7 @@
     .hot-held [data-hot] { cursor: copy; } .hot-held [data-hot]:hover { outline: 2px dashed #ffd54f; outline-offset: 1px; }
     .action-btn.spent { background: #222a33 !important; border-color: #3a4450 !important; color: #8a96a3; }
     .sheet-effects { margin: 14px 0 70px; border: 1px solid #2C3E50; border-radius: 8px; }
+    .log-ov.alter { position: relative; } .alter-pop { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; padding: 6px; border: 1px solid var(--brass, #c9a25a); border-radius: 6px; background: #141d28; } .alter-h { width: 100%; font-size: 11px; color: var(--brass, #c9a25a); text-transform: uppercase; letter-spacing: .5px; }
     .warn-stack { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 9600; display: flex; flex-direction: column; gap: 6px; width: min(520px, 92vw); }
     .warn-pop { background: #5c1414; border: 2px solid #ff5252; color: #ffe0e0; border-radius: 8px; padding: 8px 12px; box-shadow: 0 6px 20px rgba(0,0,0,.6); cursor: pointer; font-size: 14px; }
     .log-entry.flagged { background: rgba(229, 57, 53, .12); }
@@ -1560,6 +1561,8 @@ const BUFFS = [
   {name:'Bless', atk:'1d4', save:'1d4'},
   {name:'Bane', atk:'-1d4', save:'-1d4'},
   {name:'Shield of Faith', ac:2},
+  {name:'Half Cover', ac:2, saveAbil:'Dexterity', saveAbilMod:2, note:'Behind cover against everything: +2 to AC and Dexterity saving throws.'},
+  {name:'Three-Quarters Cover', ac:5, saveAbil:'Dexterity', saveAbilMod:5, note:'Behind cover against everything: +5 to AC and Dexterity saving throws.'},
   {name:'Haste', ac:2, speedMult:2, saveAdv:'Dexterity', note:'One extra action each turn (Attack for one attack, Dash, Disengage, Hide or Utilize). When it ends, the target is Incapacitated with Speed 0 until the end of its next turn.'},
   {name:'Slow', ac:-2, speedMult:0.5, saveAbil:'Dexterity', saveAbilMod:-2, note:"Can't take Reactions. On its turn it takes an action or a Bonus Action, not both, and makes only one attack."},
   {name:'Longstrider', speed:10},
@@ -2844,6 +2847,23 @@ function sensesOf(c) { const out = {dv: 0, bs: 0, ts: 0, trem: 0, devil: 0}; eff
   return out; }
 // What a group of creatures sees: seen squares, and which of them only in dim light (or darkness seen with darkvision).
 const fogOf = v => v == null ? null : typeof v === 'object' ? {h: v.h != null ? +v.h : null, l: v.l != null ? +v.l : null} : {h: +v, l: null}; // a fog square's two layers
+// Can creature a see creature b through fog (heavily obscured past a layer's distance)? Light layers do not change attack rolls.
+function fogSees(G, map, list, a, b) { if (!G || !map || !a.pos || !b.pos || !Object.keys(map.fogs || {}).length) return true;
+  const sv = sightCells(G, {fogs: map.fogs, walls: []}, [a], null); return cellsOf(G, b).some(([x, y]) => sv.seen.has(cellKey(x, y))); }
+// Cover from one attacker, worked out on the map (2024 rules): lines from the best corner of the attacker's space to the corners of the target's space.
+// Walls blocking some lines: half (+2); most: three-quarters (+5); all: total. A creature in the way gives half cover.
+function coverFrom(G, map, list, a, t) { if (!G || !map || !a.pos || !t.pos) return 0;
+  const walls = (map.walls || []).filter(w => w[4] !== 2), occ = new Set(); list.forEach(o => { if (o.id !== a.id && o.id !== t.id && o.pos && o.currentHP > 0) cellsOf(G, o).forEach(([x, y]) => occ.add(cellKey(x, y))); });
+  const pts = cs => { const out = []; cs.forEach(([x, y]) => G.corners(x, y).forEach(p => { if (!out.some(q => Math.abs(q[0] - p[0]) < 1 && Math.abs(q[1] - p[1]) < 1)) out.push(p); })); return out; };
+  const mine = new Set(cellsOf(G, a).concat(cellsOf(G, t)).map(([x, y]) => cellKey(x, y))), from = pts(cellsOf(G, a)), to = pts(cellsOf(G, t));
+  const shrink = (p, cs) => { const c = cs.reduce((m, q) => [m[0] + q[0] / cs.length, m[1] + q[1] / cs.length], [0, 0]); return [p[0] + (c[0] - p[0]) * 0.02, p[1] + (c[1] - p[1]) * 0.02]; };
+  let best = null;
+  from.forEach(f0 => { const f = shrink(f0, from); let bw = 0, bc = 0; to.forEach(t0 => { const q = shrink(t0, to);
+      if (walls.some(w => segCross(f[0], f[1], q[0], q[1], w[0], w[1], w[2], w[3]))) { bw++; return; }
+      const len = Math.hypot(q[0] - f[0], q[1] - f[1]), n = Math.max(2, Math.ceil(len / (G.s / 4)));
+      for (let i = 1; i < n; i++) { const c = G.cellAt(f[0] + (q[0] - f[0]) * i / n, f[1] + (q[1] - f[1]) * i / n); if (c && !mine.has(cellKey(c.x, c.y)) && occ.has(cellKey(c.x, c.y))) { bc++; return; } } });
+    const fw = bw / to.length, cv = fw === 0 ? (bc ? 2 : 0) : fw <= 0.5 ? 2 : fw < 1 ? 5 : 9; if (best == null || cv < best) best = cv; });
+  return best || 0; } // 9: total cover
 function sightCells(G, map, viewers, light) {
   const seen = new Set(), dim = new Set(), clear = new Set(); if (!G || !viewers.length) return {seen, dim};
   const walls = (map.walls || []).filter(w => w[4] !== 2), fogs = map.fogs || {}, foggy = Object.keys(fogs).length > 0, s = G.s;
@@ -4094,9 +4114,10 @@ function App() {
   const [infoItem, setInfoItem] = useState(null);
   // The right-hand panel shows the Combat Log, or Information about what was last clicked. Clicking something that has information shows it;
   // clicking anything else goes back to the log, unless the panel is kept on Information (▣) or the thing shown is pinned (📌).
-  const [rightTab, setRightTab] = useState('log'), [infoPin, setInfoPin] = useState(false);
+  const [rightTab, setRightTab] = useState('log'), [infoPin, setInfoPin] = useState(false), [alterOpen, setAlterOpen] = useState('');
   const [infoKeep, setInfoKeepRaw] = useState(() => { try { return localStorage.getItem('hba-info-keep') === '1'; } catch (e) { return false; } });
   const setInfoKeep = v => { setInfoKeepRaw(v); try { localStorage.setItem('hba-info-keep', v ? '1' : '0'); } catch (e) {} };
+  const [newerAsk, setNewerAsk] = useState(null), newerNo = useRef(new Set()), newerFirst = useRef(false);
   const infoRef = useRef({}), sheetSyncRef = useRef(null), logLenRef = useRef(0), econForce = useRef('');
   const showInfo = (id, extra) => { if (infoRef.current.pin || !id) return; const at = Date.now(); infoRef.current.shownAt = at; setInfoId(id); setInfoAt(at); setInfoItem(extra ? {id, ...extra, at} : null); setRightTab('info'); setDockMin('right', false); };
   useEffect(() => { const NO = /^(score|save|check|skill|passive|init|hp)(:|$)/; // these roll when clicked: the log is what you want to see then
@@ -4138,7 +4159,8 @@ function App() {
   const [explained, setExplained] = useState(null);  // {title, lines: [[label, value]], text} // which number's breakdown is open: 'ac', 'speed', 'init'     // picking from the Inventory tab what goes in a hand: {cId, i}
   const [holdText, setHoldText] = useState('');   // choosing what goes in a hand: {cId, i, want}
   const [handsOn, setHandsOn] = useState(false);
-  const [actTrack, setActTrack] = useState(true); // table rule: grey out what a character cannot use right now (spent action, no uses or slots left)   // table rule: track what each character holds
+  const [actTrack, setActTrack] = useState(true);
+  const coverOn = true, setCoverOn = () => {}; // cover from the map is always worked out; the result can be changed afterwards (Alter result) // table rule: grey out what a character cannot use right now (spent action, no uses or slots left)   // table rule: track what each character holds
   const [compMode, setCompMode] = useState('');    // table rule: spell components. '' off, 'simple', 'full'
   const [showPouch, setShowPouch] = useState(false);
   const [openSpells, setOpenSpells] = useState({});        // spell name -> its details are open
@@ -4242,6 +4264,7 @@ function App() {
   const [sheetBg, setSheetBg] = useState(() => { try { return window.localStorage.getItem('hba-sheet-bg') || ''; } catch (e) { return ''; } }); // an uploaded background image, on this computer
 
   logLenRef.current = log.length;
+  useEffect(() => { if (newerFirst.current || !combatants.some(c => c.main && c.owner === myId)) return; newerFirst.current = true; setTimeout(() => sheetSyncRef.current && sheetSyncRef.current(), 800); }, [combatants.length]);
   useEffect(() => { logEndRef.current?.scrollIntoView({behavior:'smooth'}); }, [log]);
   // An attack of mine that was waiting has been answered by the target or the DM.
   useEffect(() => { prompts.forEach(q => { if (q.kind === 'confirm' && q.answer && pendingRef.current[q.id]) finalizeRef.current(q.id); }); }, [prompts]);
@@ -4415,9 +4438,11 @@ function App() {
 
   // Re-reads this player's saved sheet and refreshes their character in the fight (level ups, new gear, and so on).
   // The Character Builder (another tab or frame) saved this player's sheet: what the character carries follows it at once. Everything else waits for "Update from my sheet".
-  sheetSyncRef.current = (key, d) => { if (key !== charKey(playerCode) || !d) return; const f = sheetToFields(d), fs = f.sheet || {};
-    setCombatants(prev => prev.map(c => c.main && c.owner === myId && c.type === 'player' && (!fs.charId || !c.sheet || !c.sheet.charId || c.sheet.charId === fs.charId)
-      ? {...c, sheet: {...(c.sheet || {}), items: fs.items || [], itemsFull: fs.itemsFull || [], equipment: fs.equipment || '', importantItems: fs.importantItems || []}} : c)); };
+  // When the Combat Resolver is opened and the Character Builder has a different version of my character, ask once whether to use it.
+  const sheetSig = f => JSON.stringify([f.name, f.level, f.maxHP, f.ac, f.speed, ((f.sheet || {}).items || []), (f.actions || []).map(a => a.name).sort(), Object.keys((f.sheet || {}).pools || {}).sort()]);
+  sheetSyncRef.current = () => { const d = readStoredCharacter(playerCode); if (!d) return; const f = sheetToFields(d), fs = f.sheet || {}, sig = sheetSig(f);
+    const c = combatants.find(x => x.main && x.owner === myId && x.type === 'player' && (!fs.charId || !x.sheet || !x.sheet.charId || x.sheet.charId === fs.charId) && x.name === f.name);
+    if (!c || sheetSig(c) === sig || newerNo.current.has(sig) || (newerAsk && newerAsk.sig === sig)) return; setNewerAsk({id: c.id, name: c.name, sig}); };
   const updateFromSheet = (id) => {
     const d = readStoredCharacter(playerCode);
     if (!d) { alert(`No character sheet is saved on this computer for player code ${playerCode}.`); return; }
@@ -5606,11 +5631,17 @@ function App() {
       if (advNow === 1) t.adv.push('chosen');
       if (advNow === -1) t.dis.push('chosen');
       if (!re && flanked) t.adv.push('flanking');
+      let mapCover = 0; // on the map: fog that hides one from the other, and cover from this attacker
+      if (target && active.pos && target.pos && (active.mapSlot === 'b') === (target.mapSlot === 'b')) { const mp = target.mapSlot === 'b' && mapB ? mapB : mapA, G0 = mp ? mapGeo(mp) : null;
+        if (G0) { if (!fogSees(G0, mp, inPlay, active, target) && !hasCond(active, 'Blinded')) t.dis.push(`${target.name} is heavily obscured from ${active.name}`);
+          if (!fogSees(G0, mp, inPlay, target, active) && !hasCond(target, 'Blinded')) t.adv.push(`${target.name} cannot see ${active.name} (heavily obscured)`);
+          if (coverOn && !(re && re.cover) && action.type === 'attack') mapCover = coverFrom(G0, mp, inPlay, active, target); } }
       const roll = re && re.roll && !stepInfo ? re.roll : (atkRef.current = 1, d20Spent(roll20(testMode(t)))); // a ruling keeps the roll everyone already saw
       let total = roll.total + action.atk + t.bonus;
       const acVsR = target && action.ranged ? (+((target.passives || {}).acVsRanged) || 0) + sumEff(target, 'acVsRanged') : 0;
       if (acVsR) featNotes.push(`${target.name} has ${signed(acVsR)} AC against ranged attacks`);
-      const coverAC = re && re.cover ? +re.cover : 0; if (coverAC) featNotes.push(`${coverAC === 5 ? 'Three-Quarters' : 'Half'} Cover: +${coverAC} Armor Class`);
+      const coverAC = re && re.cover ? +re.cover : mapCover === 9 ? 5 : mapCover; if (coverAC) featNotes.push(`${mapCover === 9 ? 'Total' : coverAC === 5 ? 'Three-Quarters' : 'Half'} Cover${mapCover ? ` from ${active.name}` : ''}: +${coverAC} Armor Class`);
+      if (mapCover === 9) flagSoon(`${target.name} had Total Cover from ${active.name}: by the rules it cannot be targeted`);
       const targetAC = target ? effectiveAC(target) + acVsR + coverAC : 10;
       const critOn = feat.criticalOn && (action.weapon || action.unarmed) ? feat.criticalOn : 20; // Improved Critical
       const nat20 = roll.total >= critOn, nat1 = roll.total === 1;
@@ -5634,7 +5665,7 @@ function App() {
       if (critWard) featNotes.push(`Critical Hit reduced: ${critWard === 'its armor' ? (target.passives.critImmuneFrom || 'an item') : critWard} turns it into a normal hit`);
       const isCrit = hit && (nat20 || !!autoCrit) && !critWard;
       if (!(re && re.dmgStep)) { trackerEvent(active.id, hit ? 'hit' : 'miss'); if (isCrit) trackerEvent(active.id, 'crit'); if (nat20) trackerEvent(active.id, 'nat20'); if (nat1) trackerEvent(active.id, 'nat1'); if (target) trackerEvent(target.id, hit ? 'hitBy' : 'missedBy'); }
-      if (!stepInfo) stepInfo = {hit, crit: hit && isCrit, total, roll, vs: targetAC, nat: nat20 ? 20 : nat1 ? 1 : 0, notes: featNotes.slice()};
+      if (!stepInfo) stepInfo = {hit, crit: hit && isCrit, total, roll, vs: targetAC, nat: nat20 ? 20 : nat1 ? 1 : 0, notes: featNotes.slice(), cover: coverAC || 0};
       if (hit && !action.ranged && (action.weapon || action.unarmed)) setCombatants(prev => prev.map(c => c.id === active.id ? {...c, turn: {...(c.turn || {}), meleeHit: true}} : c));
       // one-shot effects used up by this attack roll: Sap on the attacker, Vex on the target
       effs(active).filter(e => e.atkDis && e.name === 'Sap').forEach(e => removeEffect(active.id, e.id));
@@ -5821,7 +5852,7 @@ function App() {
       dealt = deltaOf(combatants, after).filter(d => d.hp < 0 && d.id !== active.id).reduce((t, d) => t - d.hp, 0);
       const i = entries.findIndex(e => ['hit', 'miss', 'crit'].includes(e.type));
       if (stepInfo && picked.length === 1 && i >= 0) entries[i] = {...entries[i], ov: plain({k: 'atk', r: round, hit: !!stepInfo.hit, d: deltaOf(combatants, after),
-        ctx: {actorId: active.id, action, castLvl, pickedIds: picked.map(x => x.id), adv: advNow, sneak: sneakNow, roll: stepInfo.roll}}), d20: {tot: stepInfo.total, vs: stepInfo.vs, nat: stepInfo.nat, k: 'atk', seq: turnSeq(), die: (stepInfo.roll || {}).total, who: active.id}};
+        ctx: {actorId: active.id, action, castLvl, pickedIds: picked.map(x => x.id), adv: advNow, sneak: sneakNow, roll: stepInfo.roll}}), d20: {...(stepInfo.cover ? {cover: stepInfo.cover} : {}), tot: stepInfo.total, vs: stepInfo.vs, nat: stepInfo.nat, k: 'atk', seq: turnSeq(), die: (stepInfo.roll || {}).total, who: active.id}};
       const gone = prompts.filter(q => q.kind === 'incoming' && q.by === myId).map(q => q.id); // the "is attacking" notice goes once the result is sent
       if (gone.length) { setPrompts(prev => prev.filter(q => !gone.includes(q.id))); if (room && db) setTimeout(() => gone.forEach(id => db.ref('rooms/' + room + '/prompts/' + id).remove()), 400); }
     }
@@ -6373,7 +6404,7 @@ function App() {
   };
 
   // ── LIVE SYNC ───────────────────────────────────────────────────────────────
-  const metaOf = () => ({round, combatStarted, activeId: activeId || '', dm: dmId || '', approval: !!approval, handsOn: !!handsOn, actTrack: actTrack !== false, compMode: compMode || '', reveal: reveal || 'full', revealAC: revealAC !== false, stepOn: stepOn !== false, allowUndo: allowUndo !== false, hideRolls: !!hideRolls, ammoOn: !!ammoOn, name: sessName || '', turnSecs: +turnSecs || 0, initCall: +initCall || 0, askInit: askInit !== false, ...(ended ? {ended} : {}), ...(world ? {world} : {}), ...(timeMute.length ? {timeMute} : {}), ...(rest ? {rest} : {}), ...(turnPaused ? {turnPaused: true} : {}), ...(restStd.short !== 3600 || restStd.long !== 28800 ? {restStd} : {}), ...(tableCoins.length ? {coins: tableCoins} : {}), ...(encTable ? {enc: encTable} : {})});
+  const metaOf = () => ({round, combatStarted, activeId: activeId || '', dm: dmId || '', approval: !!approval, handsOn: !!handsOn, actTrack: actTrack !== false, coverOn: coverOn !== false, compMode: compMode || '', reveal: reveal || 'full', revealAC: revealAC !== false, stepOn: stepOn !== false, allowUndo: allowUndo !== false, hideRolls: !!hideRolls, ammoOn: !!ammoOn, name: sessName || '', turnSecs: +turnSecs || 0, initCall: +initCall || 0, askInit: askInit !== false, ...(ended ? {ended} : {}), ...(world ? {world} : {}), ...(timeMute.length ? {timeMute} : {}), ...(rest ? {rest} : {}), ...(turnPaused ? {turnPaused: true} : {}), ...(restStd.short !== 3600 || restStd.long !== 28800 ? {restStd} : {}), ...(tableCoins.length ? {coins: tableCoins} : {}), ...(encTable ? {enc: encTable} : {})});
   const setHash = h => { try { (window.parent || window).history.replaceState(null, '', h); } catch (e) {} };
   const enterSession = code => { promptedRef.current = false; setRemoteSigs(null); setSyncMsg(''); setRoom(code); setRoomInput(''); setHash('#room=' + code); };
 
@@ -6477,7 +6508,7 @@ function App() {
       const logList = Object.values(v.log || {}).filter(e => e && e.id).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
       if (!firstSnap.current) { firstSnap.current = true; logList.forEach(e => preSeen.current.add(e.id)); } // what was already in the log when this page opened: never shown again as a pop-up
       const m = v.meta || {};
-      const meta = {round: m.round || 1, combatStarted: !!m.combatStarted, activeId: m.activeId || '', dm: m.dm || '', approval: !!m.approval, handsOn: !!m.handsOn, actTrack: m.actTrack !== false, compMode: ['simple','full'].includes(m.compMode) ? m.compMode : '', reveal: ['full','bar','conditions','none'].includes(m.reveal) ? m.reveal : 'full', revealAC: m.revealAC !== false, stepOn: m.stepOn !== false, allowUndo: m.allowUndo !== false, hideRolls: !!m.hideRolls, ammoOn: !!m.ammoOn, name: String(m.name || '').slice(0, 60), turnSecs: Math.max(0, Math.min(900, +m.turnSecs || 0)), initCall: +m.initCall || 0, askInit: m.askInit !== false, ...(m.ended && m.ended.at ? {ended: m.ended} : {}), world: cleanWorld(m.world), rest: cleanRest(m.rest), ...(m.turnPaused ? {turnPaused: true} : {}), ...(['off', 'on', 'variant'].includes(m.enc) ? {enc: m.enc} : {}), ...(m.coins && Object.values(m.coins).length ? {coins: Object.values(m.coins).map(x => String(x).slice(0, 24)).slice(0, 8)} : {}), ...(m.restStd ? {restStd: {short: Math.max(60, Math.min(86400 * 7, +m.restStd.short || 3600)), long: Math.max(60, Math.min(86400 * 7, +m.restStd.long || 28800))}} : {}), timeMute: Array.isArray(m.timeMute) ? m.timeMute.map(x => String(x).slice(0, 20)).slice(0, 10) : (m.timeMute && typeof m.timeMute === 'object' ? Object.values(m.timeMute).map(x => String(x).slice(0, 20)).slice(0, 10) : [])};
+      const meta = {round: m.round || 1, combatStarted: !!m.combatStarted, activeId: m.activeId || '', dm: m.dm || '', approval: !!m.approval, handsOn: !!m.handsOn, actTrack: m.actTrack !== false, coverOn: m.coverOn !== false, compMode: ['simple','full'].includes(m.compMode) ? m.compMode : '', reveal: ['full','bar','conditions','none'].includes(m.reveal) ? m.reveal : 'full', revealAC: m.revealAC !== false, stepOn: m.stepOn !== false, allowUndo: m.allowUndo !== false, hideRolls: !!m.hideRolls, ammoOn: !!m.ammoOn, name: String(m.name || '').slice(0, 60), turnSecs: Math.max(0, Math.min(900, +m.turnSecs || 0)), initCall: +m.initCall || 0, askInit: m.askInit !== false, ...(m.ended && m.ended.at ? {ended: m.ended} : {}), world: cleanWorld(m.world), rest: cleanRest(m.rest), ...(m.turnPaused ? {turnPaused: true} : {}), ...(['off', 'on', 'variant'].includes(m.enc) ? {enc: m.enc} : {}), ...(m.coins && Object.values(m.coins).length ? {coins: Object.values(m.coins).map(x => String(x).slice(0, 24)).slice(0, 8)} : {}), ...(m.restStd ? {restStd: {short: Math.max(60, Math.min(86400 * 7, +m.restStd.short || 3600)), long: Math.max(60, Math.min(86400 * 7, +m.restStd.long || 28800))}} : {}), timeMute: Array.isArray(m.timeMute) ? m.timeMute.map(x => String(x).slice(0, 20)).slice(0, 10) : (m.timeMute && typeof m.timeMute === 'object' ? Object.values(m.timeMute).map(x => String(x).slice(0, 20)).slice(0, 10) : [])};
       const promptList = Object.values(v.prompts || {}).filter(q => q && q.id && q.targetId).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
       const sigs = {combatants: {}, log: {}, prompts: {}, meta: stable(meta)};
       promptList.forEach(q => { sigs.prompts[q.id] = true; });
@@ -6491,7 +6522,7 @@ function App() {
       setActiveId(meta.activeId);
       setDmId(meta.dm);
       setApproval(meta.approval);
-      setHandsOn(meta.handsOn); setActTrack(meta.actTrack); setCompMode(meta.compMode); setReveal(meta.reveal); setRevealAC(meta.revealAC); setStepOn(meta.stepOn); setAllowUndo(meta.allowUndo); setHideRolls(meta.hideRolls); setAmmoOn(meta.ammoOn); setSessName(meta.name); setTurnSecs(meta.turnSecs); setInitCall(meta.initCall); setAskInit(meta.askInit); setEnded(prev => stable(prev) === stable(meta.ended || null) ? prev : (meta.ended || null)); setWorld(prev => stable(prev) === stable(meta.world || null) ? prev : (meta.world || null)); setTimeMute(prev => stable(prev) === stable(meta.timeMute) ? prev : meta.timeMute); setRest(prev => stable(prev) === stable(meta.rest) ? prev : meta.rest); setTurnPaused(!!meta.turnPaused); { const rs = meta.restStd || {short: 3600, long: 28800}; setRestStd(prev => stable(prev) === stable(rs) ? prev : rs); { const tc = meta.coins || []; setTableCoins(prev => stable(prev) === stable(tc) ? prev : tc); } if ((meta.enc || '') !== ENC_TABLE) setEncTable(meta.enc || ''); }
+      setHandsOn(meta.handsOn); setActTrack(meta.actTrack); setCoverOn(meta.coverOn); setCompMode(meta.compMode); setReveal(meta.reveal); setRevealAC(meta.revealAC); setStepOn(meta.stepOn); setAllowUndo(meta.allowUndo); setHideRolls(meta.hideRolls); setAmmoOn(meta.ammoOn); setSessName(meta.name); setTurnSecs(meta.turnSecs); setInitCall(meta.initCall); setAskInit(meta.askInit); setEnded(prev => stable(prev) === stable(meta.ended || null) ? prev : (meta.ended || null)); setWorld(prev => stable(prev) === stable(meta.world || null) ? prev : (meta.world || null)); setTimeMute(prev => stable(prev) === stable(meta.timeMute) ? prev : meta.timeMute); setRest(prev => stable(prev) === stable(meta.rest) ? prev : meta.rest); setTurnPaused(!!meta.turnPaused); { const rs = meta.restStd || {short: 3600, long: 28800}; setRestStd(prev => stable(prev) === stable(rs) ? prev : rs); { const tc = meta.coins || []; setTableCoins(prev => stable(prev) === stable(tc) ? prev : tc); } if ((meta.enc || '') !== ENC_TABLE) setEncTable(meta.enc || ''); }
       { const pv = v.pics && typeof v.pics === 'object' ? v.pics : {}; setPics(prev => { const sig = o => Object.keys(o).sort().map(k => k + ':' + ((o[k] && o[k].at) || 0) + (o[k] && o[k].show ? 's' : '')).join(','); return sig(prev) === sig(pv) ? prev : pv; }); }
       { const lv = v.looks && typeof v.looks === 'object' ? v.looks : {}; setSharedLooks(prev => { const sig = o => Object.keys(o).sort().map(k => k + ':' + ((o[k] && o[k].at) || 0)).join(','); return sig(prev) === sig(lv) ? prev : lv; }); }
       { const ms = cleanMapSet(v.mapset); setMapSet(prev => stable(prev) === stable(ms) ? prev : ms); const am = v.aim && typeof v.aim === 'object' ? v.aim : {}; setAims(prev => stable(prev) === stable(am) ? prev : am); }
@@ -6519,7 +6550,7 @@ function App() {
     if (stable(meta) !== remoteSigs.meta) updates['meta'] = meta;
     if (Object.keys(updates).length) updates['touched'] = firebase.database.ServerValue.TIMESTAMP; // last activity, for the 90-day cleanup
     if (Object.keys(updates).length) db.ref('rooms/' + room).update(updates).catch(err => { console.error('Session write failed', err); setSyncStatus('error'); setSyncMsg('Could not save'); });
-  }, [combatants, log, prompts, round, activeId, combatStarted, approval, handsOn, actTrack, compMode, reveal, revealAC, stepOn, allowUndo, hideRolls, ammoOn, ended, sessName, turnSecs, initCall, askInit, world, timeMute, rest, turnPaused, restStd, tableCoins, encTable, room, remoteSigs]);
+  }, [combatants, log, prompts, round, activeId, combatStarted, approval, handsOn, actTrack, coverOn, compMode, reveal, revealAC, stepOn, allowUndo, hideRolls, ammoOn, ended, sessName, turnSecs, initCall, askInit, world, timeMute, rest, turnPaused, restStd, tableCoins, encTable, room, remoteSigs]);
 
   // This browser keeps a list of the sessions it has been in.
   const sessKey = room && remoteSigs ? [room, sessName, dmId === myId ? 'dm' : 'player', combatants.filter(c => c.type !== 'monster' && !c.pending).map(c => c.name).join('|')].join('~') : '';
@@ -6681,10 +6712,9 @@ function App() {
     const leave = e => { if (!e.relatedTarget) setDragging(false); };
     const drop = e => { if (!hasFiles(e)) return; e.preventDefault(); setDragging(false); readCharacterFile(e.dataTransfer.files[0]); };
     const msg = e => { if (e.origin !== window.location.origin || !e.data) return; if (e.data.type === 'hba-character') loadCharacter(e.data.character, true);
-      if (e.data.type === 'hba-view') setMapOpen(e.data.view === 'map'); }; // the page's Map and Combat Resolver tabs
+      if (e.data.type === 'hba-view') { setMapOpen(e.data.view === 'map'); if (e.data.view !== 'builder') setTimeout(() => sheetSyncRef.current && sheetSyncRef.current(), 300); } }; // the page's Map and Combat Resolver tabs; opening them checks for a newer character sheet
     const storage = e => {
       if (e.key === CODE_KEY && e.newValue) setPlayerCode(cleanCode(e.newValue) || currentPlayerCode());
-      if (e.newValue && /^hba-char-/.test(e.key) && sheetSyncRef.current) { try { sheetSyncRef.current(e.key, JSON.parse(e.newValue)); } catch (err) {} } // the Character Builder saved: carry its inventory over
       if (e.key === 'hba-rest' && e.newValue && restRef.current) { try { restRef.current(JSON.parse(e.newValue)); } catch (err) {} } // a rest taken on the Character Builder tab
     };
     window.addEventListener('dragover', over);
@@ -6692,6 +6722,7 @@ function App() {
     window.addEventListener('drop', drop);
     window.addEventListener('message', msg);
     window.addEventListener('storage', storage);
+    const vis = () => { if (document.visibilityState === 'visible' && sheetSyncRef.current) sheetSyncRef.current(); }; document.addEventListener('visibilitychange', vis);
     const code = sessionFromHash();
     if (code && db) joinSession(code);
     sweepOldSessions(publicId(currentPlayerCode()), code);
@@ -9282,10 +9313,13 @@ function App() {
                     {entry.flag && <div className="log-flag-why" data-testid="log-flag-why">Error: {entry.flag}</div>}
                     {entry.void && <div className="log-detail" style={{color:'#fff176'}}>Overridden by the DM. See the new result below.</div>}
                     {entry.dmOnly && <div className="log-detail" style={{color:'#fff176'}}>Only you can see this roll.</div>}
-                    {canOverride(entry) && <div className="log-ov"><button className="btn btn-ghost btn-sm" data-testid="log-override" title="Undo what this did and resolve it the other way, with the same roll. Open for one round." onClick={() => overrideEntry(entry)}>
-                      Override: {(entry.ov.k === 'atk' ? entry.ov.hit : entry.ov.passed) ? 'cause to fail' : 'cause to succeed'}</button></div>}
-                    {(() => { const t = coverable(entry) ? coverTarget(entry) : null; if (!t || !canControl(t)) return null;
-                      return <div className="log-ov" data-testid="cover-late"><span>{t.name} had cover?</span><button className="btn btn-ghost btn-sm" data-testid="cover-late-half" onClick={() => applyCover(entry, 2)}>Half (+2)</button><button className="btn btn-ghost btn-sm" data-testid="cover-late-tq" onClick={() => applyCover(entry, 5)}>Three-Quarters (+5)</button></div>; })()}
+                    {(() => { const ct = coverable(entry) ? coverTarget(entry) : null, cov = !!ct && canControl(ct), ovOk = canOverride(entry); if (!cov && !ovOk) return null;
+                      const open = alterOpen === entry.id, pick = f => { setAlterOpen(''); f(); };
+                      return <div className="log-ov alter" data-testid="alter-wrap"><button className="btn btn-ghost btn-sm" data-testid="log-alter" aria-expanded={open} onClick={() => setAlterOpen(open ? '' : entry.id)}>Alter result ▾</button>
+                        {open && <div className="alter-pop" data-testid="alter-pop">
+                          {cov && <><div className="alter-h">{ct.name} had cover</div><button className="btn btn-ghost btn-sm" data-testid="cover-late-half" onClick={() => pick(() => applyCover(entry, 2))}>Half Cover (+2)</button><button className="btn btn-ghost btn-sm" data-testid="cover-late-tq" onClick={() => pick(() => applyCover(entry, 5))}>Three-Quarters Cover (+5)</button></>}
+                          {ovOk && <><div className="alter-h">The DM's ruling</div><button className="btn btn-ghost btn-sm" data-testid="log-override" title="Undo what this did and resolve it the other way, with the same roll. Open for one round." onClick={() => pick(() => overrideEntry(entry))}>{(entry.ov.k === 'atk' ? entry.ov.hit : entry.ov.passed) ? 'Cause it to fail' : 'Cause it to succeed'}</button></>}
+                        </div>}</div>; })()}
                     {canEndConc(entry) && <div className="log-ov"><button className="btn btn-ghost btn-sm" data-testid="conc-end" onClick={() => endConcentration(entry.concEnd.id, 'After a failed Constitution saving throw to maintain Concentration.')}>End Concentration on {entry.concEnd.name}</button></div>}
                     </>}
                   </div>
@@ -9489,6 +9523,11 @@ function App() {
           </div>
         </div>); })()}
       {warns.length > 0 && <div className="warn-stack" data-testid="warn-stack">{warns.map(w => <div key={w.id} className="warn-pop" data-testid="warn-pop" onClick={() => setWarns(prev => prev.filter(x => x.id !== w.id))}><strong>⚠ Against the rules:</strong> {w.text}</div>)}</div>}
+      {newerAsk && <div className="modal-overlay"><div className="modal" data-testid="newer-modal" style={{maxWidth: 420}}>
+        <div className="modal-header">A newer {newerAsk.name}</div>
+        <div className="modal-body"><p style={{marginTop: 0}}>There's a newer version of {newerAsk.name} in the Character Builder. Would you like to use this version?</p>
+          <div className="do-row"><button className="btn btn-primary btn-sm" data-testid="newer-yes" onClick={() => { updateFromSheet(newerAsk.id); setNewerAsk(null); }}>Yes</button>
+            <button className="btn btn-ghost btn-sm" data-testid="newer-no" onClick={() => { newerNo.current.add(newerAsk.sig); setNewerAsk(null); }}>No</button></div></div></div></div>}
       {hotAsk && (() => { const c = combatants.find(x => x.id === hotAsk.cId); if (!c) return null; const h = hotResolve(c, hotOf(c)[hotAsk.k]), close = () => setHotAsk(null), m = h ? hotAsk.mode : 'ok';
         return <div className="modal-overlay" onClick={close}><div className="modal" data-testid="hot-modal" onClick={e => e.stopPropagation()} style={{maxWidth: 420}}>
           <div className="modal-header">Hotkey {hotAsk.k + 1}: {h ? h.label : ''}</div>
