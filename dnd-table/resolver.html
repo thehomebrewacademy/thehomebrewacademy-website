@@ -373,6 +373,10 @@
     .action-btn.spent { background: #222a33 !important; border-color: #3a4450 !important; color: #8a96a3; }
     .sheet-effects { margin: 14px 0 70px; border: 1px solid #2C3E50; border-radius: 8px; }
     .log-ov.alter { position: relative; } .alter-pop { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; padding: 6px; border: 1px solid var(--brass, #c9a25a); border-radius: 6px; background: #141d28; } .alter-h { width: 100%; font-size: 11px; color: var(--brass, #c9a25a); text-transform: uppercase; letter-spacing: .5px; }
+    .map-scale { position: relative; align-self: flex-start; margin: 4px 0; font-size: 12px; color: var(--text-muted, #9aa); }
+    .map-scale .ms-short { display: inline-block; padding: 1px 8px; border: 1px solid #3a4656; border-radius: 10px; opacity: .6; }
+    .map-scale .ms-long { display: none; position: absolute; left: 0; bottom: 100%; width: min(560px, 80vw); background: #141d28; border: 1px solid var(--brass, #c9a25a); border-radius: 8px; padding: 8px 26px 8px 10px; z-index: 60; color: #e8dcc0; }
+    .map-scale:hover .ms-long, .map-scale:focus-within .ms-long { display: block; } .ms-x { position: absolute; top: 4px; right: 4px; background: none; border: none; color: #aaa; cursor: pointer; }
     .warn-stack { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 9600; display: flex; flex-direction: column; gap: 6px; width: min(520px, 92vw); }
     .warn-pop { background: #5c1414; border: 2px solid #ff5252; color: #ffe0e0; border-radius: 8px; padding: 8px 12px; box-shadow: 0 6px 20px rgba(0,0,0,.6); cursor: pointer; font-size: 14px; }
     .log-entry.flagged { background: rgba(229, 57, 53, .12); }
@@ -5455,8 +5459,8 @@ function rulesIndex(sharedPacks) {
 // and an enemy's space can't be crossed. Anything the rules say no to still happens if you say so, flagged in the log.
 // Targeting: when an action asks for a target, it can be picked here. Everything out of range is shaded, the range
 // has a dotted ring, an area follows the pointer and lights up who it would catch, and a question confirms the choice.
-var MAP_FT = 5,
-  SQ3 = Math.sqrt(3);
+var MAP_FT = 5;
+var SQ3 = Math.sqrt(3); // feet in a square or hex: 5 unless the map says otherwise (set whenever a map's geometry is worked out)
 // Tiny to Gargantuan: squares a side. The token menu can set a different size for the token alone (c.tokenSize); Enlarge, Reduce and the like still change it by one step.
 var tokenCells = function tokenCells(c) {
   var t = c && SIZES.indexOf(c.tokenSize);
@@ -5808,9 +5812,11 @@ function cleanMap(m, inner) {
     if (/^\d{1,3},\d{1,3}$/.test(k)) darks[k] = 1;
   }); // magical darkness
   var zones = (Array.isArray(m.zones) ? m.zones : Object.values(m.zones && _typeof(m.zones) === 'object' ? m.zones : {})).slice(0, 60).map(cleanZone).filter(Boolean);
-  var base = _objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread({
+  var base = _objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread({
     zones: zones
-  }, m.areaSnap === 'square' ? {
+  }, +m.ft > 0 && +m.ft !== 5 ? {
+    ft: Math.max(1, Math.min(100, Math.round(+m.ft)))
+  } : {}), m.areaSnap === 'square' ? {
     areaSnap: 'square'
   } : {}), ['euclid', 'alt'].includes(m.distRule) ? {
     distRule: m.distRule
@@ -5874,6 +5880,7 @@ function cleanMapSet(s) {
 }
 // The grid's geometry. "Plane" coordinates are in grid units: one unit is 5 feet, so distances there are feet / 5.
 function mapGeo(map) {
+  MAP_FT = Math.max(1, Math.min(100, +map.ft || 5));
   var g = map.grid,
     s = map.cell,
     ox = map.ox,
@@ -7928,45 +7935,55 @@ function MapView(_ref62) {
     });
     return f;
   };
-  var _useState51 = useState(10),
+  var _useState51 = useState(function () {
+      try {
+        return localStorage.getItem('hba-scale-off') === '1';
+      } catch (e) {
+        return false;
+      }
+    }),
     _useState52 = _slicedToArray(_useState51, 2),
-    fogFt = _useState52[0],
-    setFogFt = _useState52[1],
-    _useState53 = useState('l'),
+    scaleOff = _useState52[0],
+    setScaleOff = _useState52[1]; // the map's scale note: just "5 ft" once dismissed
+  var _useState53 = useState(10),
     _useState54 = _slicedToArray(_useState53, 2),
-    fogKind = _useState54[0],
-    setFogKind = _useState54[1],
-    _useState55 = useState(false),
+    fogFt = _useState54[0],
+    setFogFt = _useState54[1],
+    _useState55 = useState('l'),
     _useState56 = _slicedToArray(_useState55, 2),
-    fogErase = _useState56[0],
-    setFogErase = _useState56[1]; // fog being painted: how far anyone sees through it, light or heavy, or rubbing it out // how far anyone sees through a fog area being painted
-  var _useState57 = useState(''),
+    fogKind = _useState56[0],
+    setFogKind = _useState56[1],
+    _useState57 = useState(false),
     _useState58 = _slicedToArray(_useState57, 2),
-    seeAs = _useState58[0],
-    setSeeAs = _useState58[1]; // the DM looking through a player's eyes ('' = the DM's own view)
-  var _useState59 = useState('Torch'),
+    fogErase = _useState58[0],
+    setFogErase = _useState58[1]; // fog being painted: how far anyone sees through it, light or heavy, or rubbing it out // how far anyone sees through a fog area being painted
+  var _useState59 = useState(''),
     _useState60 = _slicedToArray(_useState59, 2),
-    lightKind = _useState60[0],
-    setLightKind = _useState60[1]; // the light source being placed, or 'darkness' to paint magical darkness
-  var _useState61 = useState([20, 20, 0, 0]),
+    seeAs = _useState60[0],
+    setSeeAs = _useState60[1]; // the DM looking through a player's eyes ('' = the DM's own view)
+  var _useState61 = useState('Torch'),
     _useState62 = _slicedToArray(_useState61, 2),
-    lightCustom = _useState62[0],
-    setLightCustom = _useState62[1]; // bright, dim, darkness, magical
+    lightKind = _useState62[0],
+    setLightKind = _useState62[1]; // the light source being placed, or 'darkness' to paint magical darkness
+  var _useState63 = useState([20, 20, 0, 0]),
+    _useState64 = _slicedToArray(_useState63, 2),
+    lightCustom = _useState64[0],
+    setLightCustom = _useState64[1]; // bright, dim, darkness, magical
   // What is in hand. A painting tool (Difficult Terrain, Fog Areas, magical darkness) paints a block of squares: the scroll wheel makes it bigger or smaller. The Light tool's light: the wheel changes its radius.
-  var _useState63 = useState(function () {
+  var _useState65 = useState(function () {
       try {
         return localStorage.getItem('hba-brush-shape') === 'round' ? 'round' : 'square';
       } catch (e) {
         return 'square';
       }
     }),
-    _useState64 = _slicedToArray(_useState63, 2),
-    brushShape = _useState64[0],
-    setBrushShapeRaw = _useState64[1],
-    _useState65 = useState(false),
     _useState66 = _slicedToArray(_useState65, 2),
-    shapeOpen = _useState66[0],
-    setShapeOpen = _useState66[1];
+    brushShape = _useState66[0],
+    setBrushShapeRaw = _useState66[1],
+    _useState67 = useState(false),
+    _useState68 = _slicedToArray(_useState67, 2),
+    shapeOpen = _useState68[0],
+    setShapeOpen = _useState68[1];
   var setBrushShape = function setBrushShape(v) {
     setBrushShapeRaw(v);
     setShapeOpen(false);
@@ -7974,14 +7991,14 @@ function MapView(_ref62) {
       localStorage.setItem('hba-brush-shape', v);
     } catch (e) {}
   };
-  var _useState67 = useState(1),
-    _useState68 = _slicedToArray(_useState67, 2),
-    brush = _useState68[0],
-    setBrush = _useState68[1],
-    _useState69 = useState(null),
+  var _useState69 = useState(1),
     _useState70 = _slicedToArray(_useState69, 2),
-    brushAt = _useState70[0],
-    setBrushAt = _useState70[1]; // brush: squares out from the middle (0 is one square); brushAt: the square under the pointer
+    brush = _useState70[0],
+    setBrush = _useState70[1],
+    _useState71 = useState(null),
+    _useState72 = _slicedToArray(_useState71, 2),
+    brushAt = _useState72[0],
+    setBrushAt = _useState72[1]; // brush: squares out from the middle (0 is one square); brushAt: the square under the pointer
   var painting = isDM && (tool === 'terrain' || tool === 'fog' || tool === 'light' && lightKind === 'darkness');
   var handRef = useRef({});
   handRef.current = {
@@ -8011,14 +8028,14 @@ function MapView(_ref62) {
     }
     return out;
   };
-  var _useState71 = useState(null),
-    _useState72 = _slicedToArray(_useState71, 2),
-    doorMenu = _useState72[0],
-    setDoorMenu = _useState72[1]; // the DM's menu for one door {i, x, y}
-  var _useState73 = useState(''),
+  var _useState73 = useState(null),
     _useState74 = _slicedToArray(_useState73, 2),
-    note = _useState74[0],
-    setNote = _useState74[1]; // a short message on the map ("It's locked.")
+    doorMenu = _useState74[0],
+    setDoorMenu = _useState74[1]; // the DM's menu for one door {i, x, y}
+  var _useState75 = useState(''),
+    _useState76 = _slicedToArray(_useState75, 2),
+    note = _useState76[0],
+    setNote = _useState76[1]; // a short message on the map ("It's locked.")
   var readLib = function readLib() {
     return MAPLIB.all().then(function (a) {
       return setLibMaps(a);
@@ -8050,14 +8067,14 @@ function MapView(_ref62) {
       return setLibMsg('That map could not be saved on this computer. The browser may be out of room.');
     });
   };
-  var _useState75 = useState(null),
-    _useState76 = _slicedToArray(_useState75, 2),
-    tplFrom = _useState76[0],
-    setTplFrom = _useState76[1]; // where a cone or line starts
-  var _useState77 = useState([]),
+  var _useState77 = useState(null),
     _useState78 = _slicedToArray(_useState77, 2),
-    tplPut = _useState78[0],
-    setTplPut = _useState78[1]; // templates placed on this screen
+    tplFrom = _useState78[0],
+    setTplFrom = _useState78[1]; // where a cone or line starts
+  var _useState79 = useState([]),
+    _useState80 = _slicedToArray(_useState79, 2),
+    tplPut = _useState80[0],
+    setTplPut = _useState80[1]; // templates placed on this screen
   var boxRef = useRef(null),
     fileRef = useRef(null);
   useEffect(function () {
@@ -8072,7 +8089,8 @@ function MapView(_ref62) {
   }, [pick && pick.key]);
   var G = useMemo(function () {
     return map ? mapGeo(map) : null;
-  }, [map && map.grid, map && map.cell, map && map.ox, map && map.oy, map && map.cols, map && map.rows]);
+  }, [map && map.grid, map && map.cell, map && map.ox, map && map.oy, map && map.cols, map && map.rows, map && map.ft]);
+  if (map) MAP_FT = Math.max(1, Math.min(100, +map.ft || 5)); // this map's feet per square, for everything worked out below
   var gridPath = useMemo(function () {
     if (!G) return '';
     var d = '';
@@ -8312,12 +8330,12 @@ function MapView(_ref62) {
   }, [G, fogSig, map && JSON.stringify(map.fogs), zoneMap]);
   var seenStore = "".concat(seenKey, "-").concat(map ? map.id : ''),
     seenReset = map ? map.seenReset || 0 : 0;
-  var _useState79 = useState(function () {
+  var _useState81 = useState(function () {
       return new Set();
     }),
-    _useState80 = _slicedToArray(_useState79, 2),
-    explored = _useState80[0],
-    setExplored = _useState80[1];
+    _useState82 = _slicedToArray(_useState81, 2),
+    explored = _useState82[0],
+    setExplored = _useState82[1];
   useEffect(function () {
     try {
       var o = JSON.parse(window.localStorage.getItem(seenStore) || 'null');
@@ -10391,7 +10409,27 @@ function MapView(_ref62) {
         hideHaz: e.target.checked
       });
     }
-  }), " Hide hazard details"), !G.hex && /*#__PURE__*/React.createElement("label", {
+  }), " Hide hazard details"), /*#__PURE__*/React.createElement("label", {
+    className: "rule-label",
+    style: {
+      margin: 0
+    },
+    title: "How many feet one square or hex stands for. A Medium creature still takes one space."
+  }, "Each ", G.hex ? 'hex' : 'square', " is ", /*#__PURE__*/React.createElement("input", {
+    type: "number",
+    "data-testid": "map-ft",
+    min: 1,
+    max: 100,
+    value: +map.ft || 5,
+    onChange: function onChange(e) {
+      return change({
+        ft: Math.max(1, Math.min(100, Math.round(+e.target.value || 5)))
+      });
+    },
+    style: {
+      width: 52
+    }
+  }), " ft"), !G.hex && /*#__PURE__*/React.createElement("label", {
     className: "rule-label",
     style: {
       margin: 0
@@ -11270,7 +11308,11 @@ function MapView(_ref62) {
     }) : /*#__PURE__*/React.createElement("span", {
       className: "map-name",
       style: {
-        fontSize: Math.max(9, Math.min(22, b.size / Math.max(2, (tokLabels[c.id] || '').length) * 1.25))
+        fontSize: function () {
+          var lb = tokLabels[c.id] || c.name || '',
+            caps = /^[A-Z0-9 ]+$/.test(lb);
+          return Math.max(5, Math.min(22, (b.size - 10) / (Math.max(2, lb.length) * (caps ? 0.78 : 0.6) + 0.15)));
+        }()
       }
     }, tokLabels[c.id] || c.name), pick && pick.multi && chosen.filter(function (x) {
       return x === c.id;
@@ -11554,11 +11596,24 @@ function MapView(_ref62) {
     className: "map-row map-pickbar",
     "data-testid": "map-light-hint"
   }, "Drop it on a token and that token carries it. Hold ", /*#__PURE__*/React.createElement("kbd", null, "Shift"), " to set it on the ground there instead."), /*#__PURE__*/React.createElement("div", {
-    className: "map-row pp-muted",
-    style: {
-      fontSize: 12
+    className: "map-scale",
+    "data-testid": "map-scale",
+    tabIndex: 0
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "ms-short"
+  }, MAP_FT, " ft"), !scaleOff && /*#__PURE__*/React.createElement("span", {
+    className: "ms-long"
+  }, "Each ", G.hex ? 'hex' : 'square', " is ", MAP_FT, " feet", G.hex ? '' : G.euc ? '; distances are measured straight' : G.alt ? '; every other diagonal costs double' : '; diagonals count the same', ". Difficult Terrain and other creatures' spaces cost extra. ", combatStarted ? 'In combat, moving uses the creature\'s movement for its turn.' : 'Out of combat, movement is not counted.', " Click a token for its stat block or to target it. ", TOUCH ? 'Two fingers move the map; pinch to zoom.' : 'Right-click and drag to move the map; the mouse wheel zooms.', /*#__PURE__*/React.createElement("button", {
+    className: "ms-x",
+    "data-testid": "map-scale-x",
+    "aria-label": "Stop showing this explanation",
+    onClick: function onClick() {
+      setScaleOff(true);
+      try {
+        localStorage.setItem('hba-scale-off', '1');
+      } catch (e) {}
     }
-  }, "Each ", G.hex ? 'hex' : 'square', " is 5 feet", G.hex ? '' : '; diagonals count the same', ". Difficult Terrain and other creatures' spaces cost 5 extra feet. ", combatStarted ? 'In combat, moving uses the creature\'s movement for its turn.' : 'Out of combat, movement is not counted.', " Click a token for its stat block or to target it. ", TOUCH ? 'Two fingers move the map; pinch to zoom.' : 'Right-click and drag to move the map; the mouse wheel zooms.'), menuC && /*#__PURE__*/React.createElement("div", {
+  }, "\u2715"))), menuC && /*#__PURE__*/React.createElement("div", {
     style: {
       position: 'fixed',
       inset: 0,
@@ -11804,18 +11859,18 @@ function GlossaryPanel(_ref196) {
     players = _ref196.players,
     onSend = _ref196.onSend,
     sharedPacks = _ref196.sharedPacks;
-  var _useState81 = useState(''),
-    _useState82 = _slicedToArray(_useState81, 2),
-    q = _useState82[0],
-    setQ = _useState82[1];
   var _useState83 = useState(''),
     _useState84 = _slicedToArray(_useState83, 2),
-    open = _useState84[0],
-    setOpen = _useState84[1];
-  var _useState85 = useState([]),
+    q = _useState84[0],
+    setQ = _useState84[1];
+  var _useState85 = useState(''),
     _useState86 = _slicedToArray(_useState85, 2),
-    to = _useState86[0],
-    setTo = _useState86[1];
+    open = _useState86[0],
+    setOpen = _useState86[1];
+  var _useState87 = useState([]),
+    _useState88 = _slicedToArray(_useState87, 2),
+    to = _useState88[0],
+    setTo = _useState88[1];
   var all = useMemo(function () {
     return rulesIndex(Object.values(sharedPacks || {}));
   }, [sharedPacks]);
@@ -11987,14 +12042,14 @@ function WorldPanel(_ref197) {
     trackers: [],
     timers: []
   });
-  var _useState87 = useState(null),
-    _useState88 = _slicedToArray(_useState87, 2),
-    calEd = _useState88[0],
-    setCalEd = _useState88[1]; // the calendar being set up: {rows: [{n, d, h}], weekLen, week, year, era}
   var _useState89 = useState(null),
     _useState90 = _slicedToArray(_useState89, 2),
-    datePick = _useState90[0],
-    setDatePick = _useState90[1]; // a date the DM is choosing, before confirming it
+    calEd = _useState90[0],
+    setCalEd = _useState90[1]; // the calendar being set up: {rows: [{n, d, h}], weekLen, week, year, era}
+  var _useState91 = useState(null),
+    _useState92 = _slicedToArray(_useState91, 2),
+    datePick = _useState92[0],
+    setDatePick = _useState92[1]; // a date the DM is choosing, before confirming it
   var calEdOf = function calEdOf(c) {
     return {
       rows: c.months.length ? c.months.map(function (m) {
@@ -12016,11 +12071,11 @@ function WorldPanel(_ref197) {
   var put = function put(patch) {
     return setWorld(_objectSpread(_objectSpread({}, w), patch));
   };
-  var _useState91 = useState(!!startOpen || !!(world && world.on)),
-    _useState92 = _slicedToArray(_useState91, 2),
-    open = _useState92[0],
-    setOpen = _useState92[1];
-  var _useState93 = useState({
+  var _useState93 = useState(!!startOpen || !!(world && world.on)),
+    _useState94 = _slicedToArray(_useState93, 2),
+    open = _useState94[0],
+    setOpen = _useState94[1];
+  var _useState95 = useState({
       name: '',
       kind: 'count',
       value: '',
@@ -12035,18 +12090,18 @@ function WorldPanel(_ref197) {
       at: '18',
       note: ''
     }),
-    _useState94 = _slicedToArray(_useState93, 2),
-    tn = _useState94[0],
-    setTn = _useState94[1];
-  var _useState95 = useState({
+    _useState96 = _slicedToArray(_useState95, 2),
+    tn = _useState96[0],
+    setTn = _useState96[1];
+  var _useState97 = useState({
       name: '',
       n: '7',
       unit: 'days',
       note: ''
     }),
-    _useState96 = _slicedToArray(_useState95, 2),
-    tm = _useState96[0],
-    setTm = _useState96[1];
+    _useState98 = _slicedToArray(_useState97, 2),
+    tm = _useState98[0],
+    setTm = _useState98[1];
   var day = Math.floor(w.t / DAY) + 1,
     sec = w.t % DAY;
   var setClock = function setClock(d, hh, mm) {
@@ -12947,12 +13002,12 @@ function addNoteTo(who, catName, title, text) {
 function NotesBody(_ref199) {
   var who = _ref199.who,
     version = _ref199.version;
-  var _useState97 = useState(function () {
+  var _useState99 = useState(function () {
       return loadNotes(who);
     }),
-    _useState98 = _slicedToArray(_useState97, 2),
-    v = _useState98[0],
-    setV = _useState98[1];
+    _useState100 = _slicedToArray(_useState99, 2),
+    v = _useState100[0],
+    setV = _useState100[1];
   useEffect(function () {
     setV(loadNotes(who));
   }, [who, version]);
@@ -12960,18 +13015,18 @@ function NotesBody(_ref199) {
     setV(nv);
     saveNotes(who, nv);
   };
-  var _useState99 = useState(''),
-    _useState100 = _slicedToArray(_useState99, 2),
-    tab = _useState100[0],
-    setTab = _useState100[1];
   var _useState101 = useState(''),
     _useState102 = _slicedToArray(_useState101, 2),
-    newCat = _useState102[0],
-    setNewCat = _useState102[1];
-  var _useState103 = useState(false),
+    tab = _useState102[0],
+    setTab = _useState102[1];
+  var _useState103 = useState(''),
     _useState104 = _slicedToArray(_useState103, 2),
-    adding = _useState104[0],
-    setAdding = _useState104[1];
+    newCat = _useState104[0],
+    setNewCat = _useState104[1];
+  var _useState105 = useState(false),
+    _useState106 = _slicedToArray(_useState105, 2),
+    adding = _useState106[0],
+    setAdding = _useState106[1];
   var cur = v.cats.find(function (c) {
       return c.id === tab;
     }) || v.cats[0] || null,
@@ -13195,10 +13250,10 @@ function NotesPanel(_ref201) {
 }
 function App() {
   var _viewed$sheet;
-  var _useState105 = useState([]),
-    _useState106 = _slicedToArray(_useState105, 2),
-    combatants = _useState106[0],
-    setCombatantsRaw = _useState106[1];
+  var _useState107 = useState([]),
+    _useState108 = _slicedToArray(_useState107, 2),
+    combatants = _useState108[0],
+    setCombatantsRaw = _useState108[1];
   var deferRef = useRef(null); // while an attack waits for the target's OK, the changes it would make are collected here
   var pendingRef = useRef({}); // attacks of mine that are waiting: prompt id -> what to apply
   var finalizeRef = useRef(function () {});
@@ -13206,14 +13261,14 @@ function App() {
   var setCombatants = function setCombatants(u) {
     if (deferRef.current) deferRef.current.push(['c', u]);else setCombatantsRaw(u);
   };
-  var _useState107 = useState(1),
-    _useState108 = _slicedToArray(_useState107, 2),
-    round = _useState108[0],
-    setRound = _useState108[1];
-  var _useState109 = useState(''),
+  var _useState109 = useState(1),
     _useState110 = _slicedToArray(_useState109, 2),
-    activeId = _useState110[0],
-    setActiveId = _useState110[1];
+    round = _useState110[0],
+    setRound = _useState110[1];
+  var _useState111 = useState(''),
+    _useState112 = _slicedToArray(_useState111, 2),
+    activeId = _useState112[0],
+    setActiveId = _useState112[1];
   var targetOverlay = useMemo(function () {
     try {
       return window.localStorage.getItem('hba-target-mode') !== 'list';
@@ -13221,113 +13276,113 @@ function App() {
       return true;
     }
   }, []); // targets are picked on the Initiative tracker
-  var _useState111 = useState(false),
-    _useState112 = _slicedToArray(_useState111, 2),
-    targeting = _useState112[0],
-    setTargeting = _useState112[1]; // picking a target: everything but the tracker fades
-  var _useState113 = useState(null),
+  var _useState113 = useState(false),
     _useState114 = _slicedToArray(_useState113, 2),
-    freeT = _useState114[0],
-    setFreeT = _useState114[1]; // a target that is not on the tracker: its name, or null
+    targeting = _useState114[0],
+    setTargeting = _useState114[1]; // picking a target: everything but the tracker fades
   var _useState115 = useState(null),
     _useState116 = _slicedToArray(_useState115, 2),
-    freeAsk = _useState116[0],
-    setFreeAsk = _useState116[1]; // typing that name
+    freeT = _useState116[0],
+    setFreeT = _useState116[1]; // a target that is not on the tracker: its name, or null
   var _useState117 = useState(null),
     _useState118 = _slicedToArray(_useState117, 2),
-    moveT = _useState118[0],
-    setMoveT = _useState118[1]; // moving an effect to another creature: {fromId, effId, name, casterId}
-  var _useState119 = useState(''),
+    freeAsk = _useState118[0],
+    setFreeAsk = _useState118[1]; // typing that name
+  var _useState119 = useState(null),
     _useState120 = _slicedToArray(_useState119, 2),
-    confirmT = _useState120[0],
-    setConfirmT = _useState120[1]; // the creature clicked, waiting for Yes or No
-  var _useState121 = useState(null),
+    moveT = _useState120[0],
+    setMoveT = _useState120[1]; // moving an effect to another creature: {fromId, effId, name, casterId}
+  var _useState121 = useState(''),
     _useState122 = _slicedToArray(_useState121, 2),
-    roundPick = _useState122[0],
-    setRoundPick = _useState122[1]; // the DM's round effect on a creature: what and until when
+    confirmT = _useState122[0],
+    setConfirmT = _useState122[1]; // the creature clicked, waiting for Yes or No
   var _useState123 = useState(null),
     _useState124 = _slicedToArray(_useState123, 2),
-    cardMenu = _useState124[0],
-    setCardMenu = _useState124[1]; // the right-click menu on a tracker card: {id, x, y}
-  var _useState125 = useState(function () {
+    roundPick = _useState124[0],
+    setRoundPick = _useState124[1]; // the DM's round effect on a creature: what and until when
+  var _useState125 = useState(null),
+    _useState126 = _slicedToArray(_useState125, 2),
+    cardMenu = _useState126[0],
+    setCardMenu = _useState126[1]; // the right-click menu on a tracker card: {id, x, y}
+  var _useState127 = useState(function () {
       try {
         return window.localStorage.getItem('hba-follow-turn') === 'on';
       } catch (e) {
         return false;
       }
     }),
-    _useState126 = _slicedToArray(_useState125, 2),
-    followTurn = _useState126[0],
-    setFollowTurn = _useState126[1]; // open each creature's sheet when its turn starts
-  var _useState127 = useState([]),
     _useState128 = _slicedToArray(_useState127, 2),
-    targetIds = _useState128[0],
-    setTargetIds = _useState128[1]; // creatures picked as targets, in the order they were picked
+    followTurn = _useState128[0],
+    setFollowTurn = _useState128[1]; // open each creature's sheet when its turn starts
+  var _useState129 = useState([]),
+    _useState130 = _slicedToArray(_useState129, 2),
+    targetIds = _useState130[0],
+    setTargetIds = _useState130[1]; // creatures picked as targets, in the order they were picked
   var targetId = targetIds[0] || null;
   var setTargetId = function setTargetId(id) {
     return setTargetIds(id ? [id] : []);
   };
-  var _useState129 = useState([]),
-    _useState130 = _slicedToArray(_useState129, 2),
-    csPick = _useState130[0],
-    setCsPick = _useState130[1]; // Cunning Strike effects chosen for the next Sneak Attack
-  var _useState131 = useState(true),
+  var _useState131 = useState([]),
     _useState132 = _slicedToArray(_useState131, 2),
-    sneakOn = _useState132[0],
-    setSneakOn = _useState132[1]; // add Sneak Attack to the next weapon hit
-  var _useState133 = useState(null),
+    csPick = _useState132[0],
+    setCsPick = _useState132[1]; // Cunning Strike effects chosen for the next Sneak Attack
+  var _useState133 = useState(true),
     _useState134 = _slicedToArray(_useState133, 2),
-    viewId = _useState134[0],
-    setViewId = _useState134[1];
+    sneakOn = _useState134[0],
+    setSneakOn = _useState134[1]; // add Sneak Attack to the next weapon hit
   var _useState135 = useState(null),
     _useState136 = _slicedToArray(_useState135, 2),
-    selectedAction = _useState136[0],
-    setSelectedAction = _useState136[1];
-  var _useState137 = useState(0),
+    viewId = _useState136[0],
+    setViewId = _useState136[1];
+  var _useState137 = useState(null),
     _useState138 = _slicedToArray(_useState137, 2),
-    advantage = _useState138[0],
-    setAdvantage = _useState138[1]; // -1 dis, 0 normal, 1 adv
-  var _useState139 = useState({}),
+    selectedAction = _useState138[0],
+    setSelectedAction = _useState138[1];
+  var _useState139 = useState(0),
     _useState140 = _slicedToArray(_useState139, 2),
-    promptMods = _useState140[0],
-    setPromptMods = _useState140[1]; // the buttons on each roll that was asked for: {key: {hi, lo, r1, low3}}
-  var _useState141 = useState({
+    advantage = _useState140[0],
+    setAdvantage = _useState140[1]; // -1 dis, 0 normal, 1 adv
+  var _useState141 = useState({}),
+    _useState142 = _slicedToArray(_useState141, 2),
+    promptMods = _useState142[0],
+    setPromptMods = _useState142[1]; // the buttons on each roll that was asked for: {key: {hi, lo, r1, low3}}
+  var _useState143 = useState({
       hi: false,
       lo: false,
       r1: false,
       low3: false
     }),
-    _useState142 = _slicedToArray(_useState141, 2),
-    rollMods = _useState142[0],
-    setRollMods = _useState142[1]; // the roll switch buttons that are lit
-  var _useState143 = useState([]),
     _useState144 = _slicedToArray(_useState143, 2),
-    log = _useState144[0],
-    setLogRaw = _useState144[1];
+    rollMods = _useState144[0],
+    setRollMods = _useState144[1]; // the roll switch buttons that are lit
+  var _useState145 = useState([]),
+    _useState146 = _slicedToArray(_useState145, 2),
+    log = _useState146[0],
+    setLogRaw = _useState146[1];
   var setLog = function setLog(u) {
     if (deferRef.current) deferRef.current.push(['l', u]);else setLogRaw(u);
   };
-  var _useState145 = useState(false),
-    _useState146 = _slicedToArray(_useState145, 2),
-    showAddModal = _useState146[0],
-    setShowAddModal = _useState146[1];
   var _useState147 = useState(false),
     _useState148 = _slicedToArray(_useState147, 2),
-    showRoster = _useState148[0],
-    setShowRoster = _useState148[1];
-  var _useState149 = useState(''),
+    showAddModal = _useState148[0],
+    setShowAddModal = _useState148[1];
+  var _useState149 = useState(false),
     _useState150 = _slicedToArray(_useState149, 2),
-    rosterSearch = _useState150[0],
-    setRosterSearch = _useState150[1];
-  var _useState151 = useState({
+    showRoster = _useState150[0],
+    setShowRoster = _useState150[1];
+  var _useState151 = useState(''),
+    _useState152 = _slicedToArray(_useState151, 2),
+    rosterSearch = _useState152[0],
+    setRosterSearch = _useState152[1];
+  var _useState153 = useState({
       act: 'action',
       text: '',
       dice: ''
     }),
-    _useState152 = _slicedToArray(_useState151, 2),
-    customAct = _useState152[0],
-    setCustomAct = _useState152[1]; // the DM's own action for a stat block
-  var _useState153 = useState({
+    _useState154 = _slicedToArray(_useState153, 2),
+    customAct = _useState154[0],
+    setCustomAct = _useState154[1]; // the DM's own action for a stat block
+  var _useState155 = useState({
       type: '',
       crMin: '',
       crMax: '',
@@ -13335,87 +13390,87 @@ function App() {
       src: ['SRD 5.2.1'],
       srcOpen: false
     }),
-    _useState154 = _slicedToArray(_useState153, 2),
-    rosterF = _useState154[0],
-    setRosterF = _useState154[1]; // Monster Roster filters
-  var _useState155 = useState(null),
     _useState156 = _slicedToArray(_useState155, 2),
-    rosterOpen = _useState156[0],
-    setRosterOpen = _useState156[1];
-  var _useState157 = useState(false),
+    rosterF = _useState156[0],
+    setRosterF = _useState156[1]; // Monster Roster filters
+  var _useState157 = useState(null),
     _useState158 = _slicedToArray(_useState157, 2),
-    combatStarted = _useState158[0],
-    setCombatStarted = _useState158[1];
+    rosterOpen = _useState158[0],
+    setRosterOpen = _useState158[1];
+  var _useState159 = useState(false),
+    _useState160 = _slicedToArray(_useState159, 2),
+    combatStarted = _useState160[0],
+    setCombatStarted = _useState160[1];
   var logEndRef = useRef(null);
 
   // ── SESSION / LIVE SYNC STATE ──
-  var _useState159 = useState(currentPlayerCode),
-    _useState160 = _slicedToArray(_useState159, 2),
-    playerCode = _useState160[0],
-    setPlayerCode = _useState160[1];
-  var _useState161 = useState(false),
+  var _useState161 = useState(currentPlayerCode),
     _useState162 = _slicedToArray(_useState161, 2),
-    phoneOk = _useState162[0],
-    setPhoneOk = _useState162[1]; // this phone's link checked out: it plays that player's characters
-  var _useState163 = useState(''),
+    playerCode = _useState162[0],
+    setPlayerCode = _useState162[1];
+  var _useState163 = useState(false),
     _useState164 = _slicedToArray(_useState163, 2),
-    phoneEnded = _useState164[0],
-    setPhoneEnded = _useState164[1]; // why this phone's link stopped working
-  var _useState165 = useState('mine'),
+    phoneOk = _useState164[0],
+    setPhoneOk = _useState164[1]; // this phone's link checked out: it plays that player's characters
+  var _useState165 = useState(''),
     _useState166 = _slicedToArray(_useState165, 2),
-    phoneView = _useState166[0],
-    setPhoneView = _useState166[1]; // on the phone: mine (just my characters) | table (the whole Combat Resolver)
-  var _useState167 = useState(null),
+    phoneEnded = _useState166[0],
+    setPhoneEnded = _useState166[1]; // why this phone's link stopped working
+  var _useState167 = useState('mine'),
     _useState168 = _slicedToArray(_useState167, 2),
-    phoneQR = _useState168[0],
-    setPhoneQR = _useState168[1]; // on the computer: {k, open} the current code
+    phoneView = _useState168[0],
+    setPhoneView = _useState168[1]; // on the phone: mine (just my characters) | table (the whole Combat Resolver)
+  var _useState169 = useState(null),
+    _useState170 = _slicedToArray(_useState169, 2),
+    phoneQR = _useState170[0],
+    setPhoneQR = _useState170[1]; // on the computer: {k, open} the current code
   var myId = useMemo(function () {
     return PHONE_LINK && phoneOk ? PHONE_LINK.as : publicId(playerCode);
   }, [playerCode, phoneOk]);
-  var _useState169 = useState(null),
-    _useState170 = _slicedToArray(_useState169, 2),
-    room = _useState170[0],
-    setRoom = _useState170[1]; // session code
-  var _useState171 = useState(''),
+  var _useState171 = useState(null),
     _useState172 = _slicedToArray(_useState171, 2),
-    roomInput = _useState172[0],
-    setRoomInput = _useState172[1];
-  var _useState173 = useState('offline'),
+    room = _useState172[0],
+    setRoom = _useState172[1]; // session code
+  var _useState173 = useState(''),
     _useState174 = _slicedToArray(_useState173, 2),
-    syncStatus = _useState174[0],
-    setSyncStatus = _useState174[1]; // offline | connecting | live | error
-  var _useState175 = useState(''),
+    roomInput = _useState174[0],
+    setRoomInput = _useState174[1];
+  var _useState175 = useState('offline'),
     _useState176 = _slicedToArray(_useState175, 2),
-    syncMsg = _useState176[0],
-    setSyncMsg = _useState176[1];
-  var _useState177 = useState(null),
+    syncStatus = _useState176[0],
+    setSyncStatus = _useState176[1]; // offline | connecting | live | error
+  var _useState177 = useState(''),
     _useState178 = _slicedToArray(_useState177, 2),
-    remoteSigs = _useState178[0],
-    setRemoteSigs = _useState178[1]; // what the session held when this screen last heard from it
-  var _useState179 = useState(''),
+    syncMsg = _useState178[0],
+    setSyncMsg = _useState178[1];
+  var _useState179 = useState(null),
     _useState180 = _slicedToArray(_useState179, 2),
-    dmId = _useState180[0],
-    setDmId = _useState180[1];
-  var _useState181 = useState(false),
+    remoteSigs = _useState180[0],
+    setRemoteSigs = _useState180[1]; // what the session held when this screen last heard from it
+  var _useState181 = useState(''),
     _useState182 = _slicedToArray(_useState181, 2),
-    approval = _useState182[0],
-    setApproval = _useState182[1]; // DM must accept new characters
+    dmId = _useState182[0],
+    setDmId = _useState182[1];
   var _useState183 = useState(false),
     _useState184 = _slicedToArray(_useState183, 2),
-    dragging = _useState184[0],
-    setDragging = _useState184[1];
+    approval = _useState184[0],
+    setApproval = _useState184[1]; // DM must accept new characters
   var _useState185 = useState(false),
     _useState186 = _slicedToArray(_useState185, 2),
-    copied = _useState186[0],
-    setCopied = _useState186[1];
+    dragging = _useState186[0],
+    setDragging = _useState186[1];
+  var _useState187 = useState(false),
+    _useState188 = _slicedToArray(_useState187, 2),
+    copied = _useState188[0],
+    setCopied = _useState188[1];
   var fileInputRef = useRef(null);
   var promptedRef = useRef(false);
 
   // ── BUFF + DICE STATE ──
-  var _useState187 = useState(BUFFS[0].name),
-    _useState188 = _slicedToArray(_useState187, 2),
-    buffName = _useState188[0],
-    setBuffName = _useState188[1];
+  var _useState189 = useState(BUFFS[0].name),
+    _useState190 = _slicedToArray(_useState189, 2),
+    buffName = _useState190[0],
+    setBuffName = _useState190[1];
   var emptyCustom = {
     name: '',
     ac: '',
@@ -13426,96 +13481,96 @@ function App() {
     sense: '',
     note: ''
   };
-  var _useState189 = useState(emptyCustom),
-    _useState190 = _slicedToArray(_useState189, 2),
-    buffCustom = _useState190[0],
-    setBuffCustom = _useState190[1];
-  var _useState191 = useState(''),
+  var _useState191 = useState(emptyCustom),
     _useState192 = _slicedToArray(_useState191, 2),
-    buffTarget = _useState192[0],
-    setBuffTarget = _useState192[1];
+    buffCustom = _useState192[0],
+    setBuffCustom = _useState192[1];
   var _useState193 = useState(''),
     _useState194 = _slicedToArray(_useState193, 2),
-    buffOpt = _useState194[0],
-    setBuffOpt = _useState194[1];
-  var _useState195 = useState(null),
+    buffTarget = _useState194[0],
+    setBuffTarget = _useState194[1];
+  var _useState195 = useState(''),
     _useState196 = _slicedToArray(_useState195, 2),
-    buffTime = _useState196[0],
-    setBuffTime = _useState196[1]; // how long the effect lasts; null = the preset's own duration
-  var _useState197 = useState({
+    buffOpt = _useState196[0],
+    setBuffOpt = _useState196[1];
+  var _useState197 = useState(null),
+    _useState198 = _slicedToArray(_useState197, 2),
+    buffTime = _useState198[0],
+    setBuffTime = _useState198[1]; // how long the effect lasts; null = the preset's own duration
+  var _useState199 = useState({
       n: '10',
       unit: 'minutes'
     }),
-    _useState198 = _slicedToArray(_useState197, 2),
-    lapse = _useState198[0],
-    setLapse = _useState198[1];
-  var _useState199 = useState([]),
     _useState200 = _slicedToArray(_useState199, 2),
-    prompts = _useState200[0],
-    setPromptsRaw = _useState200[1]; // rolls waiting for someone to press the button
+    lapse = _useState200[0],
+    setLapse = _useState200[1];
+  var _useState201 = useState([]),
+    _useState202 = _slicedToArray(_useState201, 2),
+    prompts = _useState202[0],
+    setPromptsRaw = _useState202[1]; // rolls waiting for someone to press the button
   var setPrompts = function setPrompts(u) {
     if (deferRef.current) deferRef.current.push(['p', u]);else setPromptsRaw(u);
   };
-  var _useState201 = useState(null),
-    _useState202 = _slicedToArray(_useState201, 2),
-    armed = _useState202[0],
-    setArmed = _useState202[1]; // an attack I have declared and not rolled yet: {actionId, promptId}
-  var _useState203 = useState(true),
+  var _useState203 = useState(null),
     _useState204 = _slicedToArray(_useState203, 2),
-    stepOn = _useState204[0],
-    setStepOn = _useState204[1]; // table rule: attacks are declared, rolled and confirmed one step at a time
+    armed = _useState204[0],
+    setArmed = _useState204[1]; // an attack I have declared and not rolled yet: {actionId, promptId}
   var _useState205 = useState(true),
     _useState206 = _slicedToArray(_useState205, 2),
-    allowUndo = _useState206[0],
-    setAllowUndo = _useState206[1]; // table rule: a player may take back the action they just took
-  var _useState207 = useState('order'),
+    stepOn = _useState206[0],
+    setStepOn = _useState206[1]; // table rule: attacks are declared, rolled and confirmed one step at a time
+  var _useState207 = useState(true),
     _useState208 = _slicedToArray(_useState207, 2),
-    leftTab = _useState208[0],
-    setLeftTab = _useState208[1]; // the DM's left panel: order | dm
-  var _useState209 = useState(function () {
+    allowUndo = _useState208[0],
+    setAllowUndo = _useState208[1]; // table rule: a player may take back the action they just took
+  var _useState209 = useState('order'),
+    _useState210 = _slicedToArray(_useState209, 2),
+    leftTab = _useState210[0],
+    setLeftTab = _useState210[1]; // the DM's left panel: order | dm
+  var _useState211 = useState(function () {
       try {
         return window.localStorage.getItem('hba-notices') !== 'off';
       } catch (e) {
         return true;
       }
     }),
-    _useState210 = _slicedToArray(_useState209, 2),
-    noticesPl = _useState210[0],
-    setNoticesPl = _useState210[1];
-  var _useState211 = useState(function () {
+    _useState212 = _slicedToArray(_useState211, 2),
+    noticesPl = _useState212[0],
+    setNoticesPl = _useState212[1];
+  var _useState213 = useState(function () {
       try {
         return window.localStorage.getItem('hba-notices-dm') === 'on';
       } catch (e) {
         return false;
       }
     }),
-    _useState212 = _slicedToArray(_useState211, 2),
-    noticesDm = _useState212[0],
-    setNoticesDm = _useState212[1]; // the DM's pop-ups start off
-  var _useState213 = useState(0),
     _useState214 = _slicedToArray(_useState213, 2),
-    undoTick = _useState214[0],
-    setUndoTick = _useState214[1];
-  var _useState215 = useState(null),
+    noticesDm = _useState214[0],
+    setNoticesDm = _useState214[1]; // the DM's pop-ups start off
+  var _useState215 = useState(0),
     _useState216 = _slicedToArray(_useState215, 2),
-    ended = _useState216[0],
-    setEnded = _useState216[1]; // the last fight that was ended: {at, rounds, rows, xp, stable, ammo}
-  var _useState217 = useState(false),
+    undoTick = _useState216[0],
+    setUndoTick = _useState216[1];
+  var _useState217 = useState(null),
     _useState218 = _slicedToArray(_useState217, 2),
-    showEnd = _useState218[0],
-    setShowEnd = _useState218[1]; // the end of combat panel
-  var _useState219 = useState('do'),
+    ended = _useState218[0],
+    setEnded = _useState218[1]; // the last fight that was ended: {at, rounds, rows, xp, stable, ammo}
+  var _useState219 = useState(false),
     _useState220 = _slicedToArray(_useState219, 2),
-    endTab = _useState220[0],
-    setEndTab = _useState220[1];
-  var _useState221 = useState([]),
+    showEnd = _useState220[0],
+    setShowEnd = _useState220[1]; // the end of combat panel
+  var _useState221 = useState('do'),
     _useState222 = _slicedToArray(_useState221, 2),
-    stars = _useState222[0],
-    setStars = _useState222[1]; // Combat Log entries this player starred: [{id, html, type}]
-  var _useState223 = useState(Date.now()),
+    endTab = _useState222[0],
+    setEndTab = _useState222[1];
+  var _useState223 = useState([]),
     _useState224 = _slicedToArray(_useState223, 2),
-    nowTick = _useState224[0],
-    setNowTick = _useState224[1];
+    stars = _useState224[0],
+    setStars = _useState224[1]; // Combat Log entries this player starred: [{id, html, type}]
+  var _useState225 = useState(Date.now()),
+    _useState226 = _slicedToArray(_useState225, 2),
+    nowTick = _useState226[0],
+    setNowTick = _useState226[1];
   useEffect(function () {
     if (!prompts.some(function (q) {
       return q.kind === 'incoming' || q.kind === 'confirm' || q.kind === 'offer';
@@ -13662,21 +13717,21 @@ function App() {
       })));
     });
   }, [combatants]);
-  var _useState225 = useState(null),
-    _useState226 = _slicedToArray(_useState225, 2),
-    rest = _useState226[0],
-    setRest = _useState226[1]; // the party's rest in progress, run by the DM: {kind, len, chars, paused}
-  var _useState227 = useState({
+  var _useState227 = useState(null),
+    _useState228 = _slicedToArray(_useState227, 2),
+    rest = _useState228[0],
+    setRest = _useState228[1]; // the party's rest in progress, run by the DM: {kind, len, chars, paused}
+  var _useState229 = useState({
       "short": 3600,
       "long": 8 * 3600
     }),
-    _useState228 = _slicedToArray(_useState227, 2),
-    restStd = _useState228[0],
-    setRestStd = _useState228[1]; // this table's rest lengths: 1 hour and 8 hours unless the DM changes them
-  var _useState229 = useState(false),
     _useState230 = _slicedToArray(_useState229, 2),
-    turnPaused = _useState230[0],
-    setTurnPaused = _useState230[1];
+    restStd = _useState230[0],
+    setRestStd = _useState230[1]; // this table's rest lengths: 1 hour and 8 hours unless the DM changes them
+  var _useState231 = useState(false),
+    _useState232 = _slicedToArray(_useState231, 2),
+    turnPaused = _useState232[0],
+    setTurnPaused = _useState232[1];
   var pauseEl = useRef(0); // the DM can pause the turn timer
   useEffect(function () {
     setTurnStart(Date.now());
@@ -13693,10 +13748,10 @@ function App() {
       return clearInterval(t);
     };
   }, [turnSecs, combatStarted, rest]);
-  var _useState231 = useState(null),
-    _useState232 = _slicedToArray(_useState231, 2),
-    timeUp = _useState232[0],
-    setTimeUp = _useState232[1]; // a pop-up for the DM and the player when the time for a turn runs out
+  var _useState233 = useState(null),
+    _useState234 = _slicedToArray(_useState233, 2),
+    timeUp = _useState234[0],
+    setTimeUp = _useState234[1]; // a pop-up for the DM and the player when the time for a turn runs out
   useEffect(function () {
     var a = combatants.find(function (c) {
       return c.id === activeId;
@@ -13723,28 +13778,28 @@ function App() {
       NEXT_D20 = 0;
     };
   }, []);
-  var _useState233 = useState(null),
-    _useState234 = _slicedToArray(_useState233, 2),
-    blockPick = _useState234[0],
-    setBlockPick = _useState234[1]; // choosing the creature for a form or a summon: {cId, kind, source, left, q}
-  var _useState235 = useState(false),
+  var _useState235 = useState(null),
     _useState236 = _slicedToArray(_useState235, 2),
-    showGlossary = _useState236[0],
-    setShowGlossary = _useState236[1];
+    blockPick = _useState236[0],
+    setBlockPick = _useState236[1]; // choosing the creature for a form or a summon: {cId, kind, source, left, q}
   var _useState237 = useState(false),
     _useState238 = _slicedToArray(_useState237, 2),
-    showNotes = _useState238[0],
-    setShowNotes = _useState238[1];
-  var _useState239 = useState(0),
+    showGlossary = _useState238[0],
+    setShowGlossary = _useState238[1];
+  var _useState239 = useState(false),
     _useState240 = _slicedToArray(_useState239, 2),
-    notesVer = _useState240[0],
-    setNotesVer = _useState240[1];
-  var _useState241 = useState(function () {
+    showNotes = _useState240[0],
+    setShowNotes = _useState240[1];
+  var _useState241 = useState(0),
+    _useState242 = _slicedToArray(_useState241, 2),
+    notesVer = _useState242[0],
+    setNotesVer = _useState242[1];
+  var _useState243 = useState(function () {
       return lsGet('hba-player-name') || '';
     }),
-    _useState242 = _slicedToArray(_useState241, 2),
-    playerName = _useState242[0],
-    setPlayerName = _useState242[1]; // the player's own name, shown to the DM
+    _useState244 = _slicedToArray(_useState243, 2),
+    playerName = _useState244[0],
+    setPlayerName = _useState244[1]; // the player's own name, shown to the DM
   var nameHint = useMemo(function () {
     var k = 'hba-name-sample',
       had = lsGet(k);
@@ -13754,83 +13809,83 @@ function App() {
     return n;
   }, []);
   var myName = (playerName.trim() || nameHint).slice(0, 40);
-  var _useState243 = useState([]),
-    _useState244 = _slicedToArray(_useState243, 2),
-    inbox = _useState244[0],
-    setInbox = _useState244[1],
-    _useState245 = useState(false),
+  var _useState245 = useState([]),
     _useState246 = _slicedToArray(_useState245, 2),
-    inboxOpen = _useState246[0],
-    setInboxOpen = _useState246[1],
-    _useState247 = useState(0),
+    inbox = _useState246[0],
+    setInbox = _useState246[1],
+    _useState247 = useState(false),
     _useState248 = _slicedToArray(_useState247, 2),
-    inboxSeen = _useState248[0],
-    setInboxSeen = _useState248[1],
-    _useState249 = useState(''),
+    inboxOpen = _useState248[0],
+    setInboxOpen = _useState248[1],
+    _useState249 = useState(0),
     _useState250 = _slicedToArray(_useState249, 2),
-    inboxGroup = _useState250[0],
-    setInboxGroup = _useState250[1]; // the DM's notification center
-  var combatKey = useRef(''); // the DM's Rules Glossary
-  var _useState251 = useState(null),
+    inboxSeen = _useState250[0],
+    setInboxSeen = _useState250[1],
+    _useState251 = useState(''),
     _useState252 = _slicedToArray(_useState251, 2),
-    restSummary = _useState252[0],
-    setRestSummary = _useState252[1]; // what a player's rest just gave back
-  var restRef = useRef(null);
-  var _useState253 = useState(0),
+    inboxGroup = _useState252[0],
+    setInboxGroup = _useState252[1]; // the DM's notification center
+  var combatKey = useRef(''); // the DM's Rules Glossary
+  var _useState253 = useState(null),
     _useState254 = _slicedToArray(_useState253, 2),
-    castLevel = _useState254[0],
-    setCastLevel = _useState254[1]; // spell slot level chosen for the selected spell (0 = lowest available)
-  var _useState255 = useState({
+    restSummary = _useState254[0],
+    setRestSummary = _useState254[1]; // what a player's rest just gave back
+  var restRef = useRef(null);
+  var _useState255 = useState(0),
+    _useState256 = _slicedToArray(_useState255, 2),
+    castLevel = _useState256[0],
+    setCastLevel = _useState256[1]; // spell slot level chosen for the selected spell (0 = lowest available)
+  var _useState257 = useState({
       n: '',
       unit: 'minutes',
       when: '',
       abil: 'Wisdom',
       dc: ''
     }),
-    _useState256 = _slicedToArray(_useState255, 2),
-    condOpts = _useState256[0],
-    setCondOpts = _useState256[1]; // how the next condition applied behaves
-  var _useState257 = useState('order'),
     _useState258 = _slicedToArray(_useState257, 2),
-    pane = _useState258[0],
-    setPane = _useState258[1]; // which panel shows on a phone: order | sheet | log
-  var _useState259 = useState(''),
+    condOpts = _useState258[0],
+    setCondOpts = _useState258[1]; // how the next condition applied behaves
+  var _useState259 = useState('order'),
     _useState260 = _slicedToArray(_useState259, 2),
-    diceExpr = _useState260[0],
-    setDiceExpr = _useState260[1];
-  var _useState261 = useState({
+    pane = _useState260[0],
+    setPane = _useState260[1]; // which panel shows on a phone: order | sheet | log
+  var _useState261 = useState(''),
+    _useState262 = _slicedToArray(_useState261, 2),
+    diceExpr = _useState262[0],
+    setDiceExpr = _useState262[1];
+  var _useState263 = useState({
       reroll: false,
       twice: ''
     }),
-    _useState262 = _slicedToArray(_useState261, 2),
-    diceOpts = _useState262[0],
-    setDiceOpts = _useState262[1]; // reroll 1s once; roll everything twice and keep the higher or lower total
-  var _useState263 = useState({}),
     _useState264 = _slicedToArray(_useState263, 2),
-    openDown = _useState264[0],
-    setOpenDown = _useState264[1]; // defeated monsters the DM has opened up again
-  var _useState265 = useState({
+    diceOpts = _useState264[0],
+    setDiceOpts = _useState264[1]; // reroll 1s once; roll everything twice and keep the higher or lower total
+  var _useState265 = useState({}),
+    _useState266 = _slicedToArray(_useState265, 2),
+    openDown = _useState266[0],
+    setOpenDown = _useState266[1]; // defeated monsters the DM has opened up again
+  var _useState267 = useState({
       off: {},
       extra: ''
     }),
-    _useState266 = _slicedToArray(_useState265, 2),
-    xpPick = _useState266[0],
-    setXpPick = _useState266[1]; // DM: creatures left out of the Experience Points pool, and extra points
-  var _useState267 = useState(null),
     _useState268 = _slicedToArray(_useState267, 2),
-    dmAsk = _useState268[0],
-    setDmAsk = _useState268[1]; // DM: roll, or choose the total. {kind:'attack'|'prompt', q, label, mod, total}
-  var _useState269 = useState(function () {
+    xpPick = _useState268[0],
+    setXpPick = _useState268[1]; // DM: creatures left out of the Experience Points pool, and extra points
+  var _useState269 = useState(null),
+    _useState270 = _slicedToArray(_useState269, 2),
+    dmAsk = _useState270[0],
+    setDmAsk = _useState270[1]; // DM: roll, or choose the total. {kind:'attack'|'prompt', q, label, mod, total}
+  var _useState271 = useState(function () {
       try {
         return window.localStorage.getItem('hba-dm-choose') !== 'off';
       } catch (e) {
         return true;
       }
     }),
-    _useState270 = _slicedToArray(_useState269, 2),
-    dmChoose = _useState270[0],
-    setDmChoose = _useState270[1];
-  var _useState271 = useState({
+    _useState272 = _slicedToArray(_useState271, 2),
+    dmChoose = _useState272[0],
+    setDmChoose = _useState272[1];
+  var _useState273 = useState({
       targetId: '',
       kind: 'save',
       ability: 'Constitution',
@@ -13838,64 +13893,64 @@ function App() {
       dc: '10',
       why: ''
     }),
-    _useState272 = _slicedToArray(_useState271, 2),
-    callRoll = _useState272[0],
-    setCallRoll = _useState272[1];
+    _useState274 = _slicedToArray(_useState273, 2),
+    callRoll = _useState274[0],
+    setCallRoll = _useState274[1];
   var actingRef = useRef('');
   var actionRef = useRef(null); // the action whose damage is being dealt                     // whose action is being resolved, for the fight summary
-  var _useState273 = useState(0),
-    _useState274 = _slicedToArray(_useState273, 2),
-    initCall = _useState274[0],
-    setInitCall = _useState274[1]; // the DM has called for Initiative: a number that marks this call, or 0
-  var _useState275 = useState(function () {
+  var _useState275 = useState(0),
+    _useState276 = _slicedToArray(_useState275, 2),
+    initCall = _useState276[0],
+    setInitCall = _useState276[1]; // the DM has called for Initiative: a number that marks this call, or 0
+  var _useState277 = useState(function () {
       try {
         return window.localStorage.getItem('hba-ask-init') !== 'off';
       } catch (e) {
         return true;
       }
     }),
-    _useState276 = _slicedToArray(_useState275, 2),
-    askInit = _useState276[0],
-    setAskInit = _useState276[1]; // table rule: everyone rolls Initiative when combat is called
-  var _useState277 = useState({}),
     _useState278 = _slicedToArray(_useState277, 2),
-    initType = _useState278[0],
-    setInitType = _useState278[1]; // typed Initiative totals, by creature
+    askInit = _useState278[0],
+    setAskInit = _useState278[1]; // table rule: everyone rolls Initiative when combat is called
   var _useState279 = useState({}),
     _useState280 = _slicedToArray(_useState279, 2),
-    picks = _useState280[0],
-    setPicks = _useState280[1]; // what the caster chose for a spell that asks: {actionId: [first, second]}
+    initType = _useState280[0],
+    setInitType = _useState280[1]; // typed Initiative totals, by creature
   var _useState281 = useState({}),
     _useState282 = _slicedToArray(_useState281, 2),
-    modePick = _useState282[0],
-    setModePick = _useState282[1]; // which version of a spell with several: {actionId: index}
-  var _useState283 = useState(null),
+    picks = _useState282[0],
+    setPicks = _useState282[1]; // what the caster chose for a spell that asks: {actionId: [first, second]}
+  var _useState283 = useState({}),
     _useState284 = _slicedToArray(_useState283, 2),
-    removePick = _useState284[0],
-    setRemovePick = _useState284[1]; // choosing what a spell ends on its target: {targetId, name, options, n}
-  var _useState285 = useState({}),
+    modePick = _useState284[0],
+    setModePick = _useState284[1]; // which version of a spell with several: {actionId: index}
+  var _useState285 = useState(null),
     _useState286 = _slicedToArray(_useState285, 2),
-    dmAnswer = _useState286[0],
-    setDmAnswer = _useState286[1];
+    removePick = _useState286[0],
+    setRemovePick = _useState286[1]; // choosing what a spell ends on its target: {targetId, name, options, n}
   var _useState287 = useState({}),
     _useState288 = _slicedToArray(_useState287, 2),
-    weaponPick = _useState288[0],
-    setWeaponPick = _useState288[1];
-  var _useState289 = useState(function () {
+    dmAnswer = _useState288[0],
+    setDmAnswer = _useState288[1];
+  var _useState289 = useState({}),
+    _useState290 = _slicedToArray(_useState289, 2),
+    weaponPick = _useState290[0],
+    setWeaponPick = _useState290[1];
+  var _useState291 = useState(function () {
       try {
         return window.localStorage.getItem('hba-turn-auto') !== 'off';
       } catch (e) {
         return true;
       }
     }),
-    _useState290 = _slicedToArray(_useState289, 2),
-    turnAuto = _useState290[0],
-    setTurnAuto = _useState290[1]; // the turn panel opens by itself on this player's turn
-  var _useState291 = useState(true),
     _useState292 = _slicedToArray(_useState291, 2),
-    turnOpen = _useState292[0],
-    setTurnOpen = _useState292[1];
-  var _useState293 = useState(function () {
+    turnAuto = _useState292[0],
+    setTurnAuto = _useState292[1]; // the turn panel opens by itself on this player's turn
+  var _useState293 = useState(true),
+    _useState294 = _slicedToArray(_useState293, 2),
+    turnOpen = _useState294[0],
+    setTurnOpen = _useState294[1];
+  var _useState295 = useState(function () {
       try {
         var v = JSON.parse(window.localStorage.getItem('hba-right-fold') || '{}');
         return v && _typeof(v) === 'object' ? v : {};
@@ -13903,9 +13958,9 @@ function App() {
         return {};
       }
     }),
-    _useState294 = _slicedToArray(_useState293, 2),
-    rightFold = _useState294[0],
-    setRightFold = _useState294[1]; // folded sections of the right-hand bar
+    _useState296 = _slicedToArray(_useState295, 2),
+    rightFold = _useState296[0],
+    setRightFold = _useState296[1]; // folded sections of the right-hand bar
   var foldRight = function foldRight(k) {
     return setRightFold(function (prev) {
       var n = _objectSpread(_objectSpread({}, prev), {}, _defineProperty({}, k, !prev[k]));
@@ -13915,51 +13970,51 @@ function App() {
       return n;
     });
   };
-  var _useState295 = useState(null),
-    _useState296 = _slicedToArray(_useState295, 2),
-    actOnly = _useState296[0],
-    setActOnly = _useState296[1]; // the sheet lists only what this part of the turn can do: 'action' | 'bonus' | 'reaction' | 'extra'
-  var _useState297 = useState(0),
+  var _useState297 = useState(null),
     _useState298 = _slicedToArray(_useState297, 2),
-    dmgTwice = _useState298[0],
-    setDmgTwice = _useState298[1]; // the next damage roll is rolled twice: 1 keeps the higher, -1 the lower
-  var _useState299 = useState({}),
+    actOnly = _useState298[0],
+    setActOnly = _useState298[1]; // the sheet lists only what this part of the turn can do: 'action' | 'bonus' | 'reaction' | 'extra'
+  var _useState299 = useState(0),
     _useState300 = _slicedToArray(_useState299, 2),
-    storePick = _useState300[0],
-    setStorePick = _useState300[1];
-  var _useState301 = useState(''),
+    dmgTwice = _useState300[0],
+    setDmgTwice = _useState300[1]; // the next damage roll is rolled twice: 1 keeps the higher, -1 the lower
+  var _useState301 = useState({}),
     _useState302 = _slicedToArray(_useState301, 2),
-    elemType = _useState302[0],
-    setElemType = _useState302[1]; // the damage type picked for this attack (Conjure Minor Elementals) // the spell put inside another spell: {actionId: stored action id}
-  var _useState303 = useState(null),
+    storePick = _useState302[0],
+    setStorePick = _useState302[1];
+  var _useState303 = useState(''),
     _useState304 = _slicedToArray(_useState303, 2),
-    forced = _useState304[0],
-    setForced = _useState304[1]; // an action used although something says it can't be: {id, why}
-  var forcedRef = useRef(null);
-  var _useState305 = useState({}),
+    elemType = _useState304[0],
+    setElemType = _useState304[1]; // the damage type picked for this attack (Conjure Minor Elementals) // the spell put inside another spell: {actionId: stored action id}
+  var _useState305 = useState(null),
     _useState306 = _slicedToArray(_useState305, 2),
-    openFlag = _useState306[0],
-    setOpenFlag = _useState306[1];
-  var _useState307 = useState(''),
+    forced = _useState306[0],
+    setForced = _useState306[1]; // an action used although something says it can't be: {id, why}
+  var forcedRef = useRef(null);
+  var _useState307 = useState({}),
     _useState308 = _slicedToArray(_useState307, 2),
-    castOn = _useState308[0],
-    setCastOn = _useState308[1]; // what or where a spell that works on objects or places is cast
+    openFlag = _useState308[0],
+    setOpenFlag = _useState308[1];
   var _useState309 = useState(''),
     _useState310 = _slicedToArray(_useState309, 2),
-    msgText = _useState310[0],
-    setMsgText = _useState310[1]; // the words sent by a spell that carries a message // the weapon a spell is cast through: {actionId: weapon action id}     // the DM's typed answers to spells that ask a question
+    castOn = _useState310[0],
+    setCastOn = _useState310[1]; // what or where a spell that works on objects or places is cast
   var _useState311 = useState(''),
     _useState312 = _slicedToArray(_useState311, 2),
-    askLater = _useState312[0],
-    setAskLater = _useState312[1]; // the set of asks this person chose to deal with later
-  var _useState313 = useState(0),
+    msgText = _useState312[0],
+    setMsgText = _useState312[1]; // the words sent by a spell that carries a message // the weapon a spell is cast through: {actionId: weapon action id}     // the DM's typed answers to spells that ask a question
+  var _useState313 = useState(''),
     _useState314 = _slicedToArray(_useState313, 2),
-    turnSecs = _useState314[0],
-    setTurnSecs = _useState314[1]; // table rule: seconds a player has for a turn (0 = no timer)
-  var _useState315 = useState(Date.now()),
+    askLater = _useState314[0],
+    setAskLater = _useState314[1]; // the set of asks this person chose to deal with later
+  var _useState315 = useState(0),
     _useState316 = _slicedToArray(_useState315, 2),
-    turnStart = _useState316[0],
-    setTurnStart = _useState316[1];
+    turnSecs = _useState316[0],
+    setTurnSecs = _useState316[1]; // table rule: seconds a player has for a turn (0 = no timer)
+  var _useState317 = useState(Date.now()),
+    _useState318 = _slicedToArray(_useState317, 2),
+    turnStart = _useState318[0],
+    setTurnStart = _useState318[1];
   useEffect(function () {
     if (turnPaused) pauseEl.current = Date.now() - turnStart;else if (pauseEl.current) {
       setTurnStart(Date.now() - pauseEl.current);
@@ -13969,89 +14024,89 @@ function App() {
   var turnUsed = function turnUsed() {
     return turnPaused ? pauseEl.current : clock - turnStart;
   };
-  var _useState317 = useState(false),
-    _useState318 = _slicedToArray(_useState317, 2),
-    hideTimer = _useState318[0],
-    setHideTimer = _useState318[1];
-  var _useState319 = useState(Date.now()),
+  var _useState319 = useState(false),
     _useState320 = _slicedToArray(_useState319, 2),
-    clock = _useState320[0],
-    setClock = _useState320[1];
-  var timeUpRef = useRef('');
-  var _useState321 = useState(''),
+    hideTimer = _useState320[0],
+    setHideTimer = _useState320[1];
+  var _useState321 = useState(Date.now()),
     _useState322 = _slicedToArray(_useState321, 2),
-    sessName = _useState322[0],
-    setSessName = _useState322[1];
-  var _useState323 = useState({
+    clock = _useState322[0],
+    setClock = _useState322[1];
+  var timeUpRef = useRef('');
+  var _useState323 = useState(''),
+    _useState324 = _slicedToArray(_useState323, 2),
+    sessName = _useState324[0],
+    setSessName = _useState324[1];
+  var _useState325 = useState({
       n: '',
       unit: 'minutes'
     }),
-    _useState324 = _slicedToArray(_useState323, 2),
-    restSet = _useState324[0],
-    setRestSet = _useState324[1];
-  var _useState325 = useState(false),
     _useState326 = _slicedToArray(_useState325, 2),
-    restCards = _useState326[0],
-    setRestCards = _useState326[1];
+    restSet = _useState326[0],
+    setRestSet = _useState326[1];
+  var _useState327 = useState(false),
+    _useState328 = _slicedToArray(_useState327, 2),
+    restCards = _useState328[0],
+    setRestCards = _useState328[1];
   var fight = combatStarted && !rest; // a rest pauses the fight: nobody waits for their turn until it is over
-  var _useState327 = useState({
+  var _useState329 = useState({
       what: '',
       n: '',
       unit: 'minutes'
     }),
-    _useState328 = _slicedToArray(_useState327, 2),
-    busy = _useState328[0],
-    setBusy = _useState328[1]; // a player doing something that takes time
-  var _useState329 = useState([]),
     _useState330 = _slicedToArray(_useState329, 2),
-    timeMute = _useState330[0],
-    setTimeMute = _useState330[1];
-  var _useState331 = useState({}),
+    busy = _useState330[0],
+    setBusy = _useState330[1]; // a player doing something that takes time
+  var _useState331 = useState([]),
     _useState332 = _slicedToArray(_useState331, 2),
-    shared = _useState332[0],
-    setShared = _useState332[1]; // homebrew Content Packs the DM shares with this session: {key: pack}
-  var _useState333 = useState(function () {
+    timeMute = _useState332[0],
+    setTimeMute = _useState332[1];
+  var _useState333 = useState({}),
+    _useState334 = _slicedToArray(_useState333, 2),
+    shared = _useState334[0],
+    setShared = _useState334[1]; // homebrew Content Packs the DM shares with this session: {key: pack}
+  var _useState335 = useState(function () {
       try {
         return cleanMap(JSON.parse(window.localStorage.getItem('hba-map') || 'null'));
       } catch (e) {
         return null;
       }
     }),
-    _useState334 = _slicedToArray(_useState333, 2),
-    map = _useState334[0],
-    setMap = _useState334[1]; // the battle map (its picture is kept apart)
-  var _useState335 = useState(function () {
+    _useState336 = _slicedToArray(_useState335, 2),
+    map = _useState336[0],
+    setMap = _useState336[1]; // the battle map (its picture is kept apart)
+  var _useState337 = useState(function () {
       try {
         return window.localStorage.getItem('hba-map-img') || '';
       } catch (e) {
         return '';
       }
     }),
-    _useState336 = _slicedToArray(_useState335, 2),
-    mapImg = _useState336[0],
-    setMapImg = _useState336[1];
-  var _useState337 = useState(function () {
+    _useState338 = _slicedToArray(_useState337, 2),
+    mapImg = _useState338[0],
+    setMapImg = _useState338[1];
+  var _useState339 = useState(function () {
       try {
         return window.sessionStorage.getItem('hba-map-slot') === 'b' ? 'b' : 'a';
       } catch (e) {
         return 'a';
       }
     }),
-    _useState338 = _slicedToArray(_useState337, 2),
-    dmSlot = _useState338[0],
-    setDmSlotRaw = _useState338[1]; // which of the two maps the DM is looking at
+    _useState340 = _slicedToArray(_useState339, 2),
+    dmSlot = _useState340[0],
+    setDmSlotRaw = _useState340[1]; // which of the two maps the DM is looking at
   var setDmSlot = function setDmSlot(k) {
     setDmSlotRaw(k);
     try {
       window.sessionStorage.setItem('hba-map-slot', k);
     } catch (e) {}
   };
-  var _useState339 = useState(false),
-    _useState340 = _slicedToArray(_useState339, 2),
-    mapOpen = _useState340[0],
-    setMapOpen = _useState340[1];
+  var _useState341 = useState(false),
+    _useState342 = _slicedToArray(_useState341, 2),
+    mapOpen = _useState342[0],
+    setMapOpen = _useState342[1];
   // the bar at the top: in a game it folds to one short line (round, session) with a button that says what is inside; open it any time
-  var _useState341 = useState(function () {
+  var _useState343 = useState(function () {
       try {
         var v = window.localStorage.getItem('hba-head-open');
         return v === '1' ? true : v === '0' ? false : null;
@@ -14059,19 +14114,19 @@ function App() {
         return null;
       }
     }),
-    _useState342 = _slicedToArray(_useState341, 2),
-    headPref = _useState342[0],
-    setHeadPref = _useState342[1];
+    _useState344 = _slicedToArray(_useState343, 2),
+    headPref = _useState344[0],
+    setHeadPref = _useState344[1];
   var setHeadOpen = function setHeadOpen(v) {
     setHeadPref(v);
     try {
       window.localStorage.setItem('hba-head-open', v ? '1' : '0');
     } catch (e) {}
   };
-  var _useState343 = useState(null),
-    _useState344 = _slicedToArray(_useState343, 2),
-    diceFx = _useState344[0],
-    setDiceFx = _useState344[1];
+  var _useState345 = useState(null),
+    _useState346 = _slicedToArray(_useState345, 2),
+    diceFx = _useState346[0],
+    setDiceFx = _useState346[1];
   useEffect(function () {
     if (!diceFx) return;
     var t = setTimeout(function () {
@@ -14081,10 +14136,10 @@ function App() {
       return clearTimeout(t);
     };
   }, [diceFx && diceFx.id]); // the spinning die
-  var _useState345 = useState(0),
-    _useState346 = _slicedToArray(_useState345, 2),
-    diceMod = _useState346[0],
-    setDiceMod = _useState346[1]; // the Dice Tray's modifier, added to a die clicked in its short row
+  var _useState347 = useState(0),
+    _useState348 = _slicedToArray(_useState347, 2),
+    diceMod = _useState348[0],
+    setDiceMod = _useState348[1]; // the Dice Tray's modifier, added to a die clicked in its short row
   useEffect(function () {
     if (EMBEDDED) try {
       window.parent.postMessage({
@@ -14093,122 +14148,122 @@ function App() {
       }, window.location.origin);
     } catch (e) {}
   }, [mapOpen]); // keep the page's tabs in step when the resolver opens the map itself
-  var _useState347 = useState(function () {
+  var _useState349 = useState(function () {
       try {
         return cleanMapSet(JSON.parse(window.localStorage.getItem('hba-map-set') || 'null'));
       } catch (e) {
         return cleanMapSet(null);
       }
     }),
-    _useState348 = _slicedToArray(_useState347, 2),
-    mapSet = _useState348[0],
-    setMapSet = _useState348[1]; // who moves what
-  var _useState349 = useState(false),
     _useState350 = _slicedToArray(_useState349, 2),
-    mapPick = _useState350[0],
-    setMapPick = _useState350[1]; // picking this screen's target on the map
-  var _useState351 = useState({}),
+    mapSet = _useState350[0],
+    setMapSet = _useState350[1]; // who moves what
+  var _useState351 = useState(false),
     _useState352 = _slicedToArray(_useState351, 2),
-    aims = _useState352[0],
-    setAims = _useState352[1]; // a phone waiting for a target: {player id: {caster, name, ...}}
-  var _useState353 = useState(''),
+    mapPick = _useState352[0],
+    setMapPick = _useState352[1]; // picking this screen's target on the map
+  var _useState353 = useState({}),
     _useState354 = _slicedToArray(_useState353, 2),
-    aimPick = _useState354[0],
-    setAimPick = _useState354[1]; // this computer is picking on the map for its phone
+    aims = _useState354[0],
+    setAims = _useState354[1]; // a phone waiting for a target: {player id: {caster, name, ...}}
   var _useState355 = useState(''),
     _useState356 = _slicedToArray(_useState355, 2),
-    infoId = _useState356[0],
-    setInfoId = _useState356[1]; // the creature in the Creature Info window
-  var _useState357 = useState(0),
+    aimPick = _useState356[0],
+    setAimPick = _useState356[1]; // this computer is picking on the map for its phone
+  var _useState357 = useState(''),
     _useState358 = _slicedToArray(_useState357, 2),
-    infoAt = _useState358[0],
-    setInfoAt = _useState358[1];
-  var _useState359 = useState(function () {
+    infoId = _useState358[0],
+    setInfoId = _useState358[1]; // the creature in the Creature Info window
+  var _useState359 = useState(0),
+    _useState360 = _slicedToArray(_useState359, 2),
+    infoAt = _useState360[0],
+    setInfoAt = _useState360[1];
+  var _useState361 = useState(function () {
       try {
         return localStorage.getItem('hba-char-skills') === '1';
       } catch (e) {
         return false;
       }
     }),
-    _useState360 = _slicedToArray(_useState359, 2),
-    charSkills = _useState360[0],
-    setCharSkillsRaw = _useState360[1];
+    _useState362 = _slicedToArray(_useState361, 2),
+    charSkills = _useState362[0],
+    setCharSkillsRaw = _useState362[1];
   var setCharSkills = function setCharSkills(v) {
     setCharSkillsRaw(v);
     try {
       localStorage.setItem('hba-char-skills', v ? '1' : '0');
     } catch (e) {}
   };
-  var _useState361 = useState(function () {
+  var _useState363 = useState(function () {
       try {
         return localStorage.getItem('hba-char-mode') === 'save' ? 'save' : 'abil';
       } catch (e) {
         return 'abil';
       }
     }),
-    _useState362 = _slicedToArray(_useState361, 2),
-    charMode = _useState362[0],
-    setCharModeRaw = _useState362[1];
+    _useState364 = _slicedToArray(_useState363, 2),
+    charMode = _useState364[0],
+    setCharModeRaw = _useState364[1];
   var setCharMode = function setCharMode(v) {
     setCharModeRaw(v);
     try {
       localStorage.setItem('hba-char-mode', v);
     } catch (e) {}
   };
-  var _useState363 = useState(function () {
+  var _useState365 = useState(function () {
       try {
         return localStorage.getItem('hba-hot-vert') === '1';
       } catch (e) {
         return false;
       }
     }),
-    _useState364 = _slicedToArray(_useState363, 2),
-    hotVert = _useState364[0],
-    setHotVertRaw = _useState364[1];
+    _useState366 = _slicedToArray(_useState365, 2),
+    hotVert = _useState366[0],
+    setHotVertRaw = _useState366[1];
   var setHotVert = function setHotVert(v) {
     setHotVertRaw(v);
     try {
       localStorage.setItem('hba-hot-vert', v ? '1' : '0');
     } catch (e) {}
   };
-  var _useState365 = useState(null),
-    _useState366 = _slicedToArray(_useState365, 2),
-    infoItem = _useState366[0],
-    setInfoItem = _useState366[1];
+  var _useState367 = useState(null),
+    _useState368 = _slicedToArray(_useState367, 2),
+    infoItem = _useState368[0],
+    setInfoItem = _useState368[1];
   // The right-hand panel shows the Combat Log, or Information about what was last clicked. Clicking something that has information shows it;
   // clicking anything else goes back to the log, unless the panel is kept on Information (▣) or the thing shown is pinned (📌).
-  var _useState367 = useState('log'),
-    _useState368 = _slicedToArray(_useState367, 2),
-    rightTab = _useState368[0],
-    setRightTab = _useState368[1],
-    _useState369 = useState(false),
+  var _useState369 = useState('log'),
     _useState370 = _slicedToArray(_useState369, 2),
-    infoPin = _useState370[0],
-    setInfoPin = _useState370[1],
-    _useState371 = useState(''),
+    rightTab = _useState370[0],
+    setRightTab = _useState370[1],
+    _useState371 = useState(false),
     _useState372 = _slicedToArray(_useState371, 2),
-    alterOpen = _useState372[0],
-    setAlterOpen = _useState372[1];
-  var _useState373 = useState(function () {
+    infoPin = _useState372[0],
+    setInfoPin = _useState372[1],
+    _useState373 = useState(''),
+    _useState374 = _slicedToArray(_useState373, 2),
+    alterOpen = _useState374[0],
+    setAlterOpen = _useState374[1];
+  var _useState375 = useState(function () {
       try {
         return localStorage.getItem('hba-info-keep') === '1';
       } catch (e) {
         return false;
       }
     }),
-    _useState374 = _slicedToArray(_useState373, 2),
-    infoKeep = _useState374[0],
-    setInfoKeepRaw = _useState374[1];
+    _useState376 = _slicedToArray(_useState375, 2),
+    infoKeep = _useState376[0],
+    setInfoKeepRaw = _useState376[1];
   var setInfoKeep = function setInfoKeep(v) {
     setInfoKeepRaw(v);
     try {
       localStorage.setItem('hba-info-keep', v ? '1' : '0');
     } catch (e) {}
   };
-  var _useState375 = useState(null),
-    _useState376 = _slicedToArray(_useState375, 2),
-    newerAsk = _useState376[0],
-    setNewerAsk = _useState376[1],
+  var _useState377 = useState(null),
+    _useState378 = _slicedToArray(_useState377, 2),
+    newerAsk = _useState378[0],
+    setNewerAsk = _useState378[1],
     newerNo = useRef(new Set()),
     newerFirst = useRef(false);
   var infoRef = useRef({}),
@@ -14259,88 +14314,88 @@ function App() {
       return document.removeEventListener('click', ck, true);
     };
   }, []);
-  var _useState377 = useState([]),
-    _useState378 = _slicedToArray(_useState377, 2),
-    sumSel = _useState378[0],
-    setSumSel = _useState378[1],
-    _useState379 = useState({}),
+  var _useState379 = useState([]),
     _useState380 = _slicedToArray(_useState379, 2),
-    sumOpen = _useState380[0],
-    setSumOpen = _useState380[1]; // Summons window: the creatures picked to act together; groups opened up
-  var _useState381 = useState(function () {
+    sumSel = _useState380[0],
+    setSumSel = _useState380[1],
+    _useState381 = useState({}),
+    _useState382 = _slicedToArray(_useState381, 2),
+    sumOpen = _useState382[0],
+    setSumOpen = _useState382[1]; // Summons window: the creatures picked to act together; groups opened up
+  var _useState383 = useState(function () {
       try {
         return localStorage.getItem('hba-sum-group') !== '0';
       } catch (e) {
         return true;
       }
     }),
-    _useState382 = _slicedToArray(_useState381, 2),
-    sumGroup = _useState382[0],
-    setSumGroupRaw = _useState382[1];
+    _useState384 = _slicedToArray(_useState383, 2),
+    sumGroup = _useState384[0],
+    setSumGroupRaw = _useState384[1];
   var setSumGroup = function setSumGroup(v) {
     setSumGroupRaw(v);
     try {
       localStorage.setItem('hba-sum-group', v ? '1' : '0');
     } catch (e) {}
   }; // {id, name, at}: an item shown in the Creature Info window instead of the creature
-  var _useState383 = useState(0),
-    _useState384 = _slicedToArray(_useState383, 2),
-    setPicVer = _useState384[1];
-  var _useState385 = useState(function () {
+  var _useState385 = useState(0),
+    _useState386 = _slicedToArray(_useState385, 2),
+    setPicVer = _useState386[1];
+  var _useState387 = useState(function () {
       try {
         return JSON.parse(window.localStorage.getItem('hba-floats') || 'null') || {};
       } catch (e) {
         return {};
       }
     }),
-    _useState386 = _slicedToArray(_useState385, 2),
-    floatsOn = _useState386[0],
-    setFloatsOn = _useState386[1];
+    _useState388 = _slicedToArray(_useState387, 2),
+    floatsOn = _useState388[0],
+    setFloatsOn = _useState388[1];
   var MONSTERS = useMemo(function () {
     return tableMonsters(BASE_MONSTERS, shared);
   }, [shared]);
-  var _useState387 = useState(0),
-    _useState388 = _slicedToArray(_useState387, 2),
-    packTick = _useState388[0],
-    setPackTick = _useState388[1]; // kinds of "move time forward?" reminders the DM has stopped
-  var _useState389 = useState(null),
+  var _useState389 = useState(0),
     _useState390 = _slicedToArray(_useState389, 2),
-    world = _useState390[0],
-    setWorld = _useState390[1]; // the DM's world tracker (time of day, weather, trackers, timers), shared with the session     // the name the DM gave this session
-  var _useState391 = useState(function () {
+    packTick = _useState390[0],
+    setPackTick = _useState390[1]; // kinds of "move time forward?" reminders the DM has stopped
+  var _useState391 = useState(null),
+    _useState392 = _slicedToArray(_useState391, 2),
+    world = _useState392[0],
+    setWorld = _useState392[1]; // the DM's world tracker (time of day, weather, trackers, timers), shared with the session     // the name the DM gave this session
+  var _useState393 = useState(function () {
       return mySessions();
     }),
-    _useState392 = _slicedToArray(_useState391, 2),
-    sessions = _useState392[0],
-    setSessions = _useState392[1];
-  var _useState393 = useState(true),
     _useState394 = _slicedToArray(_useState393, 2),
-    showSessions = _useState394[0],
-    setShowSessions = _useState394[1];
-  var _useState395 = useState(false),
+    sessions = _useState394[0],
+    setSessions = _useState394[1];
+  var _useState395 = useState(true),
     _useState396 = _slicedToArray(_useState395, 2),
-    hideRolls = _useState396[0],
-    setHideRolls = _useState396[1]; // DM: players see the result of the DM's rolls, not the numbers
+    showSessions = _useState396[0],
+    setShowSessions = _useState396[1];
   var _useState397 = useState(false),
     _useState398 = _slicedToArray(_useState397, 2),
-    ammoOn = _useState398[0],
-    setAmmoOn = _useState398[1]; // table rule: everyone counts ammunition (a player can also switch it on alone)
-  var _useState399 = useState(''),
+    hideRolls = _useState398[0],
+    setHideRolls = _useState398[1]; // DM: players see the result of the DM's rolls, not the numbers
+  var _useState399 = useState(false),
     _useState400 = _slicedToArray(_useState399, 2),
-    fudge = _useState400[0],
-    setFudge = _useState400[1]; // DM: what the next d20 shows
-  var _useState401 = useState(null),
+    ammoOn = _useState400[0],
+    setAmmoOn = _useState400[1]; // table rule: everyone counts ammunition (a player can also switch it on alone)
+  var _useState401 = useState(''),
     _useState402 = _slicedToArray(_useState401, 2),
-    handPick = _useState402[0],
-    setHandPick = _useState402[1];
+    fudge = _useState402[0],
+    setFudge = _useState402[1]; // DM: what the next d20 shows
   var _useState403 = useState(null),
     _useState404 = _slicedToArray(_useState403, 2),
-    hotAsk = _useState404[0],
-    setHotAsk = _useState404[1],
-    _useState405 = useState(0),
+    handPick = _useState404[0],
+    setHandPick = _useState404[1];
+  var _useState405 = useState(null),
     _useState406 = _slicedToArray(_useState405, 2),
-    hotHeld = _useState406[0],
-    setHotHeld = _useState406[1]; // the hotkey waiting for a yes; the number key being held to fill a slot
+    hotAsk = _useState406[0],
+    setHotAsk = _useState406[1],
+    _useState407 = useState(0),
+    _useState408 = _slicedToArray(_useState407, 2),
+    hotHeld = _useState408[0],
+    setHotHeld = _useState408[1]; // the hotkey waiting for a yes; the number key being held to fill a slot
   var pickStay = useRef(false); // a target pick started from the map (Hands, Hotkeys) goes back to the map when cancelled
   var hotRef = useRef({}),
     heldRef = useRef({
@@ -14400,77 +14455,77 @@ function App() {
       document.removeEventListener('click', ck, true);
     };
   }, []);
-  var _useState407 = useState(false),
-    _useState408 = _slicedToArray(_useState407, 2),
-    hotOpen = _useState408[0],
-    setHotOpen = _useState408[1],
-    _useState409 = useState(null),
+  var _useState409 = useState(false),
     _useState410 = _slicedToArray(_useState409, 2),
-    hotPick = _useState410[0],
-    setHotPick = _useState410[1]; // the map's hand bar: slots 1 to 9 open, and the slot being filled
-  var _useState411 = useState(null),
+    hotOpen = _useState410[0],
+    setHotOpen = _useState410[1],
+    _useState411 = useState(null),
     _useState412 = _slicedToArray(_useState411, 2),
-    holdFor = _useState412[0],
-    setHoldFor = _useState412[1];
+    hotPick = _useState412[0],
+    setHotPick = _useState412[1]; // the map's hand bar: slots 1 to 9 open, and the slot being filled
   var _useState413 = useState(null),
     _useState414 = _slicedToArray(_useState413, 2),
-    clearPick = _useState414[0],
-    setClearPick = _useState414[1]; // the DM choosing what to clear: {log, monsters, players, world, notes}
-  var _useState415 = useState(''),
+    holdFor = _useState414[0],
+    setHoldFor = _useState414[1];
+  var _useState415 = useState(null),
     _useState416 = _slicedToArray(_useState415, 2),
-    statWhy = _useState416[0],
-    setStatWhy = _useState416[1];
-  var _useState417 = useState(false),
+    clearPick = _useState416[0],
+    setClearPick = _useState416[1]; // the DM choosing what to clear: {log, monsters, players, world, notes}
+  var _useState417 = useState(''),
     _useState418 = _slicedToArray(_useState417, 2),
-    explainOn = _useState418[0],
-    setExplainOn = _useState418[1]; // Explain: a click shows where something comes from instead of doing it
-  var _useState419 = useState(null),
+    statWhy = _useState418[0],
+    setStatWhy = _useState418[1];
+  var _useState419 = useState(false),
     _useState420 = _slicedToArray(_useState419, 2),
-    explained = _useState420[0],
-    setExplained = _useState420[1]; // {title, lines: [[label, value]], text} // which number's breakdown is open: 'ac', 'speed', 'init'     // picking from the Inventory tab what goes in a hand: {cId, i}
-  var _useState421 = useState(''),
+    explainOn = _useState420[0],
+    setExplainOn = _useState420[1]; // Explain: a click shows where something comes from instead of doing it
+  var _useState421 = useState(null),
     _useState422 = _slicedToArray(_useState421, 2),
-    holdText = _useState422[0],
-    setHoldText = _useState422[1]; // choosing what goes in a hand: {cId, i, want}
-  var _useState423 = useState(false),
+    explained = _useState422[0],
+    setExplained = _useState422[1]; // {title, lines: [[label, value]], text} // which number's breakdown is open: 'ac', 'speed', 'init'     // picking from the Inventory tab what goes in a hand: {cId, i}
+  var _useState423 = useState(''),
     _useState424 = _slicedToArray(_useState423, 2),
-    handsOn = _useState424[0],
-    setHandsOn = _useState424[1];
-  var _useState425 = useState(true),
+    holdText = _useState424[0],
+    setHoldText = _useState424[1]; // choosing what goes in a hand: {cId, i, want}
+  var _useState425 = useState(false),
     _useState426 = _slicedToArray(_useState425, 2),
-    actTrack = _useState426[0],
-    setActTrack = _useState426[1];
+    handsOn = _useState426[0],
+    setHandsOn = _useState426[1];
+  var _useState427 = useState(true),
+    _useState428 = _slicedToArray(_useState427, 2),
+    actTrack = _useState428[0],
+    setActTrack = _useState428[1];
   var coverOn = true,
     setCoverOn = function setCoverOn() {}; // cover from the map is always worked out; the result can be changed afterwards (Alter result) // table rule: grey out what a character cannot use right now (spent action, no uses or slots left)   // table rule: track what each character holds
-  var _useState427 = useState(''),
-    _useState428 = _slicedToArray(_useState427, 2),
-    compMode = _useState428[0],
-    setCompMode = _useState428[1]; // table rule: spell components. '' off, 'simple', 'full'
-  var _useState429 = useState(false),
+  var _useState429 = useState(''),
     _useState430 = _slicedToArray(_useState429, 2),
-    showPouch = _useState430[0],
-    setShowPouch = _useState430[1];
-  var _useState431 = useState({}),
+    compMode = _useState430[0],
+    setCompMode = _useState430[1]; // table rule: spell components. '' off, 'simple', 'full'
+  var _useState431 = useState(false),
     _useState432 = _slicedToArray(_useState431, 2),
-    openSpells = _useState432[0],
-    setOpenSpells = _useState432[1]; // spell name -> its details are open
+    showPouch = _useState432[0],
+    setShowPouch = _useState432[1];
+  var _useState433 = useState({}),
+    _useState434 = _slicedToArray(_useState433, 2),
+    openSpells = _useState434[0],
+    setOpenSpells = _useState434[1]; // spell name -> its details are open
   var castWatch = useRef(null); // a spell I just cast: everything it causes is gathered into one pop-up
   var promptsRef = useRef([]);
-  var _useState433 = useState([]),
-    _useState434 = _slicedToArray(_useState433, 2),
-    notices = _useState434[0],
-    setNotices = _useState434[1];
   var _useState435 = useState([]),
     _useState436 = _slicedToArray(_useState435, 2),
-    warns = _useState436[0],
-    setWarns = _useState436[1]; // red pop-ups: something went against the rules (shown to the DM and to the player it is about)
+    notices = _useState436[0],
+    setNotices = _useState436[1];
+  var _useState437 = useState([]),
+    _useState438 = _slicedToArray(_useState437, 2),
+    warns = _useState438[0],
+    setWarns = _useState438[1]; // red pop-ups: something went against the rules (shown to the DM and to the player it is about)
   var loadedAt = useRef(Date.now()),
     firstSnap = useRef(false),
     preSeen = useRef(new Set());
-  var _useState437 = useState(0),
-    _useState438 = _slicedToArray(_useState437, 2),
-    noticeDone = _useState438[0],
-    setNoticeDone = _useState438[1]; // how many pop-ups of this run have been read, for "2 of 5"              // "this is what happened to you" pop-ups waiting to be read
+  var _useState439 = useState(0),
+    _useState440 = _slicedToArray(_useState439, 2),
+    noticeDone = _useState440[0],
+    setNoticeDone = _useState440[1]; // how many pop-ups of this run have been read, for "2 of 5"              // "this is what happened to you" pop-ups waiting to be read
   var seenLog = useRef(null);
   useEffect(function () {
     if (combatStarted && !combatKey.current) {
@@ -14495,18 +14550,18 @@ function App() {
       return setNoteSaved('');
     }, 1500);
   };
-  var _useState439 = useState(''),
-    _useState440 = _slicedToArray(_useState439, 2),
-    noteSaved = _useState440[0],
-    setNoteSaved = _useState440[1];
+  var _useState441 = useState(''),
+    _useState442 = _slicedToArray(_useState441, 2),
+    noteSaved = _useState442[0],
+    setNoteSaved = _useState442[1];
   var dmHist = useRef({});
   var lastSnap = useRef(null);
   var dmWorld = useRef({});
   var lastWorld = useRef(undefined);
-  var _useState441 = useState('combat'),
-    _useState442 = _slicedToArray(_useState441, 2),
-    logTab = _useState442[0],
-    setLogTab = _useState442[1];
+  var _useState443 = useState('combat'),
+    _useState444 = _slicedToArray(_useState443, 2),
+    logTab = _useState444[0],
+    setLogTab = _useState444[1];
   var worldLogged = useRef(undefined); // the World Tracker as last written in the System Log
   useEffect(function () {
     if (!isDM) return;
@@ -14566,30 +14621,30 @@ function App() {
       return clearTimeout(t);
     };
   }, [world]); // the DM's Combat Log or System Log
-  var _useState443 = useState(null),
-    _useState444 = _slicedToArray(_useState443, 2),
-    changePick = _useState444[0],
-    setChangePick = _useState444[1]; // the DM changing what an entry did: {entry, rows} // the DM can take the table back to just before any Combat Log entry
-  var _useState445 = useState('full'),
+  var _useState445 = useState(null),
     _useState446 = _slicedToArray(_useState445, 2),
-    reveal = _useState446[0],
-    setReveal = _useState446[1]; // table rule: what players see of creatures that are not theirs: full | bar | conditions | none
-  var _useState447 = useState(true),
+    changePick = _useState446[0],
+    setChangePick = _useState446[1]; // the DM changing what an entry did: {entry, rows} // the DM can take the table back to just before any Combat Log entry
+  var _useState447 = useState('full'),
     _useState448 = _slicedToArray(_useState447, 2),
-    revealAC = _useState448[0],
-    setRevealAC = _useState448[1];
-  var _useState449 = useState(''),
+    reveal = _useState448[0],
+    setReveal = _useState448[1]; // table rule: what players see of creatures that are not theirs: full | bar | conditions | none
+  var _useState449 = useState(true),
     _useState450 = _slicedToArray(_useState449, 2),
-    trackerDraft = _useState450[0],
-    setTrackerDraft = _useState450[1];
+    revealAC = _useState450[0],
+    setRevealAC = _useState450[1];
   var _useState451 = useState(''),
     _useState452 = _slicedToArray(_useState451, 2),
-    newTracker = _useState452[0],
-    setNewTracker = _useState452[1]; // a counter a creature keeps on its sheet
+    trackerDraft = _useState452[0],
+    setTrackerDraft = _useState452[1];
   var _useState453 = useState(''),
     _useState454 = _slicedToArray(_useState453, 2),
-    trkEdit = _useState454[0],
-    setTrkEdit = _useState454[1]; // the tracker whose automatic rules are open
+    newTracker = _useState454[0],
+    setNewTracker = _useState454[1]; // a counter a creature keeps on its sheet
+  var _useState455 = useState(''),
+    _useState456 = _slicedToArray(_useState455, 2),
+    trkEdit = _useState456[0],
+    setTrkEdit = _useState456[1]; // the tracker whose automatic rules are open
   var TRACKER_EVENTS = [['turnStart', 'Start of its turn'], ['turnEnd', 'End of its turn'], ['round', 'Each new round'], ['combatStart', 'Combat starts'], ['combatEnd', 'Combat ends'], ['hit', 'It hits with an attack'], ['miss', 'It misses with an attack'], ['crit', 'It scores a Critical Hit'], ['nat20', 'It rolls a 20 on an attack'], ['nat1', 'It rolls a 1 on an attack'], ['hitBy', 'An attack hits it'], ['missedBy', 'An attack misses it'], ['dealt', 'It deals damage'], ['damaged', 'It takes damage'], ['healed', 'It regains Hit Points'], ['kill', 'It drops a creature to 0'], ['down', 'It drops to 0 Hit Points'], ['spell', 'It casts a spell'], ['short', 'Short Rest'], ['long', 'Long Rest']];
   var TRACKER_OPS = [['add', 'add'], ['sub', 'subtract'], ['set', 'set to'], ['reset', 'reset to start'], ['addAmt', 'add the amount'], ['subAmt', 'subtract the amount']];
   var clampT = function clampT(t, v) {
@@ -14691,31 +14746,31 @@ function App() {
     });
     setNewTracker('');
   };
-  var _useState455 = useState(false),
-    _useState456 = _slicedToArray(_useState455, 2),
-    dmWide = _useState456[0],
-    setDmWide = _useState456[1]; // the DM controls widened to the right
-  var _useState457 = useState(''),
+  var _useState457 = useState(false),
     _useState458 = _slicedToArray(_useState457, 2),
-    trackPage = _useState458[0],
-    setTrackPage = _useState458[1]; // the DM's Trackers page: '' closed, 'open' full screen, 'min' folded to a bar
-  var _useState459 = useState({
+    dmWide = _useState458[0],
+    setDmWide = _useState458[1]; // the DM controls widened to the right
+  var _useState459 = useState(''),
+    _useState460 = _slicedToArray(_useState459, 2),
+    trackPage = _useState460[0],
+    setTrackPage = _useState460[1]; // the DM's Trackers page: '' closed, 'open' full screen, 'min' folded to a bar
+  var _useState461 = useState({
       name: '',
       val: '0',
       ids: []
     }),
-    _useState460 = _slicedToArray(_useState459, 2),
-    multiT = _useState460[0],
-    setMultiT = _useState460[1]; // one tracker added to several creatures
-  var _useState461 = useState(''),
     _useState462 = _slicedToArray(_useState461, 2),
-    encTable = _useState462[0],
-    setEncTableRaw = _useState462[1];
+    multiT = _useState462[0],
+    setMultiT = _useState462[1]; // one tracker added to several creatures
+  var _useState463 = useState(''),
+    _useState464 = _slicedToArray(_useState463, 2),
+    encTable = _useState464[0],
+    setEncTableRaw = _useState464[1];
   var setEncTable = function setEncTable(v) {
     ENC_TABLE = v || '';
     setEncTableRaw(v || '');
   };
-  var _useState463 = useState({
+  var _useState465 = useState({
       level: true,
       schools: [],
       comps: [],
@@ -14723,19 +14778,19 @@ function App() {
       sort: '',
       menu: ''
     }),
-    _useState464 = _slicedToArray(_useState463, 2),
-    spf = _useState464[0],
-    setSpf = _useState464[1]; // spell filters on the sheet
-  var _useState465 = useState([]),
     _useState466 = _slicedToArray(_useState465, 2),
-    lvlShut = _useState466[0],
-    setLvlShut = _useState466[1]; // spell levels folded on the sheet
+    spf = _useState466[0],
+    setSpf = _useState466[1]; // spell filters on the sheet
+  var _useState467 = useState([]),
+    _useState468 = _slicedToArray(_useState467, 2),
+    lvlShut = _useState468[0],
+    setLvlShut = _useState468[1]; // spell levels folded on the sheet
   var autoDmg = true,
     setAutoDmg = function setAutoDmg() {}; // a hit always rolls its damage at once // this player rolls damage in the same click as the attack
-  var _useState467 = useState(null),
-    _useState468 = _slicedToArray(_useState467, 2),
-    dmgPop = _useState468[0],
-    setDmgPop = _useState468[1]; // the attack's result card: a hit waits for its damage roll; a miss or the damage goes away by itself
+  var _useState469 = useState(null),
+    _useState470 = _slicedToArray(_useState469, 2),
+    dmgPop = _useState470[0],
+    setDmgPop = _useState470[1]; // the attack's result card: a hit waits for its damage roll; a miss or the damage goes away by itself
   useEffect(function () {
     if (!dmgPop || dmgPop.kind === 'hit') return;
     var t = setTimeout(function () {
@@ -14747,16 +14802,16 @@ function App() {
       return clearTimeout(t);
     };
   }, [dmgPop]);
-  var _useState469 = useState(function () {
+  var _useState471 = useState(function () {
       try {
         return JSON.parse(window.localStorage.getItem('hba-folded-cards') || '[]');
       } catch (e) {
         return [];
       }
     }),
-    _useState470 = _slicedToArray(_useState469, 2),
-    folded = _useState470[0],
-    setFolded = _useState470[1]; // turn-order cards folded to one line, on this computer
+    _useState472 = _slicedToArray(_useState471, 2),
+    folded = _useState472[0],
+    setFolded = _useState472[1]; // turn-order cards folded to one line, on this computer
   var toggleFold = function toggleFold(id) {
     return setFolded(function (prev) {
       var next = prev.includes(id) ? prev.filter(function (x) {
@@ -14771,10 +14826,10 @@ function App() {
   var hideKey = function hideKey() {
     return 'hba-hidden-log-' + (room || 'local');
   };
-  var _useState471 = useState([]),
-    _useState472 = _slicedToArray(_useState471, 2),
-    hiddenLog = _useState472[0],
-    setHiddenLog = _useState472[1]; // Combat Log entries taken off my own view
+  var _useState473 = useState([]),
+    _useState474 = _slicedToArray(_useState473, 2),
+    hiddenLog = _useState474[0],
+    setHiddenLog = _useState474[1]; // Combat Log entries taken off my own view
   useEffect(function () {
     try {
       setHiddenLog(JSON.parse(window.localStorage.getItem(hideKey()) || '[]'));
@@ -14791,78 +14846,78 @@ function App() {
       return next;
     });
   };
-  var _useState473 = useState([]),
-    _useState474 = _slicedToArray(_useState473, 2),
-    tableCoins = _useState474[0],
-    setTableCoins = _useState474[1]; // money kinds the DM adds for the whole table (crowns, ration chits)
-  var _useState475 = useState(true),
+  var _useState475 = useState([]),
     _useState476 = _slicedToArray(_useState475, 2),
-    moneyOpen = _useState476[0],
-    setMoneyOpen = _useState476[1];
-  var _useState477 = useState(''),
+    tableCoins = _useState476[0],
+    setTableCoins = _useState476[1]; // money kinds the DM adds for the whole table (crowns, ration chits)
+  var _useState477 = useState(true),
     _useState478 = _slicedToArray(_useState477, 2),
-    purseName = _useState478[0],
-    setPurseName = _useState478[1];
+    moneyOpen = _useState478[0],
+    setMoneyOpen = _useState478[1];
   var _useState479 = useState(''),
     _useState480 = _slicedToArray(_useState479, 2),
-    coinName = _useState480[0],
-    setCoinName = _useState480[1];
-  var _useState481 = useState('main'),
+    purseName = _useState480[0],
+    setPurseName = _useState480[1];
+  var _useState481 = useState(''),
     _useState482 = _slicedToArray(_useState481, 2),
-    fundTab = _useState482[0],
-    setFundTab = _useState482[1],
-    _useState483 = useState(null),
+    coinName = _useState482[0],
+    setCoinName = _useState482[1];
+  var _useState483 = useState('main'),
     _useState484 = _slicedToArray(_useState483, 2),
-    fundNew = _useState484[0],
-    setFundNew = _useState484[1],
-    _useState485 = useState(false),
+    fundTab = _useState484[0],
+    setFundTab = _useState484[1],
+    _useState485 = useState(null),
     _useState486 = _slicedToArray(_useState485, 2),
-    fundEdit = _useState486[0],
-    setFundEdit = _useState486[1],
-    _useState487 = useState(''),
+    fundNew = _useState486[0],
+    setFundNew = _useState486[1],
+    _useState487 = useState(false),
     _useState488 = _slicedToArray(_useState487, 2),
-    denomVal = _useState488[0],
-    setDenomVal = _useState488[1],
+    fundEdit = _useState488[0],
+    setFundEdit = _useState488[1],
     _useState489 = useState(''),
     _useState490 = _slicedToArray(_useState489, 2),
-    denomWt = _useState490[0],
-    setDenomWt = _useState490[1]; // the money tabs
-  var _useState491 = useState([]),
+    denomVal = _useState490[0],
+    setDenomVal = _useState490[1],
+    _useState491 = useState(''),
     _useState492 = _slicedToArray(_useState491, 2),
-    condTargets = _useState492[0],
-    setCondTargets = _useState492[1]; // creatures the DM is giving a condition to
-  var _useState493 = useState(false),
+    denomWt = _useState492[0],
+    setDenomWt = _useState492[1]; // the money tabs
+  var _useState493 = useState([]),
     _useState494 = _slicedToArray(_useState493, 2),
-    condPick = _useState494[0],
-    setCondPick = _useState494[1]; // clicking cards in the turn order adds or takes off condition targets
+    condTargets = _useState494[0],
+    setCondTargets = _useState494[1]; // creatures the DM is giving a condition to
   var _useState495 = useState(false),
     _useState496 = _slicedToArray(_useState495, 2),
-    condList = _useState496[0],
-    setCondList = _useState496[1];
-  var _useState497 = useState(null),
+    condPick = _useState496[0],
+    setCondPick = _useState496[1]; // clicking cards in the turn order adds or takes off condition targets
+  var _useState497 = useState(false),
     _useState498 = _slicedToArray(_useState497, 2),
-    giveSel = _useState498[0],
-    setGiveSel = _useState498[1]; // what the DM picked while typing in the Active box: {kind, name}
-  var _useState499 = useState({
+    condList = _useState498[0],
+    setCondList = _useState498[1];
+  var _useState499 = useState(null),
+    _useState500 = _slicedToArray(_useState499, 2),
+    giveSel = _useState500[0],
+    setGiveSel = _useState500[1]; // what the DM picked while typing in the Active box: {kind, name}
+  var _useState501 = useState({
       n: '',
       unit: 'minutes'
     }),
-    _useState500 = _slicedToArray(_useState499, 2),
-    giveDur = _useState500[0],
-    setGiveDur = _useState500[1];
-  var _useState501 = useState(''),
     _useState502 = _slicedToArray(_useState501, 2),
-    giveOpt = _useState502[0],
-    setGiveOpt = _useState502[1];
-  var _useState503 = useState(null),
+    giveDur = _useState502[0],
+    setGiveDur = _useState502[1];
+  var _useState503 = useState(''),
     _useState504 = _slicedToArray(_useState503, 2),
-    giveConc = _useState504[0],
-    setGiveConc = _useState504[1];
-  var _useState505 = useState(false),
+    giveOpt = _useState504[0],
+    setGiveOpt = _useState504[1];
+  var _useState505 = useState(null),
     _useState506 = _slicedToArray(_useState505, 2),
-    giveMore = _useState506[0],
-    setGiveMore = _useState506[1];
-  var _useState507 = useState({
+    giveConc = _useState506[0],
+    setGiveConc = _useState506[1];
+  var _useState507 = useState(false),
+    _useState508 = _slicedToArray(_useState507, 2),
+    giveMore = _useState508[0],
+    setGiveMore = _useState508[1];
+  var _useState509 = useState({
       name: '',
       ac: '',
       speed: '',
@@ -14872,62 +14927,62 @@ function App() {
       sense: '',
       note: ''
     }),
-    _useState508 = _slicedToArray(_useState507, 2),
-    giveCustom = _useState508[0],
-    setGiveCustom = _useState508[1];
-  var _useState509 = useState('main'),
     _useState510 = _slicedToArray(_useState509, 2),
-    sheetTab = _useState510[0],
-    setSheetTab = _useState510[1];
-  var _useState511 = useState(''),
+    giveCustom = _useState510[0],
+    setGiveCustom = _useState510[1];
+  var _useState511 = useState('main'),
     _useState512 = _slicedToArray(_useState511, 2),
-    invHi = _useState512[0],
-    setInvHi = _useState512[1]; // items picked out on the Inventory tab, as a name pattern
-  var _useState513 = useState({}),
+    sheetTab = _useState512[0],
+    setSheetTab = _useState512[1];
+  var _useState513 = useState(''),
     _useState514 = _slicedToArray(_useState513, 2),
-    invOpen = _useState514[0],
-    setInvOpen = _useState514[1];
-  var _useState515 = useState(null),
+    invHi = _useState514[0],
+    setInvHi = _useState514[1]; // items picked out on the Inventory tab, as a name pattern
+  var _useState515 = useState({}),
     _useState516 = _slicedToArray(_useState515, 2),
-    itemCard = _useState516[0],
-    setItemCard = _useState516[1]; // {cId, name}: the magic item card open on top of the page        // Main | Spells | Character | Features & Traits
-  var _useState517 = useState({}),
+    invOpen = _useState516[0],
+    setInvOpen = _useState516[1];
+  var _useState517 = useState(null),
     _useState518 = _slicedToArray(_useState517, 2),
-    actFilter = _useState518[0],
-    setActFilter = _useState518[1]; // which kinds of action the sheet lists; a kind set to false is hidden
-  var _useState519 = useState(null),
+    itemCard = _useState518[0],
+    setItemCard = _useState518[1]; // {cId, name}: the magic item card open on top of the page        // Main | Spells | Character | Features & Traits
+  var _useState519 = useState({}),
     _useState520 = _slicedToArray(_useState519, 2),
-    stdAct = _useState520[0],
-    setStdAct = _useState520[1]; // the standard action being asked about
-  var _useState521 = useState(false),
+    actFilter = _useState520[0],
+    setActFilter = _useState520[1]; // which kinds of action the sheet lists; a kind set to false is hidden
+  var _useState521 = useState(null),
     _useState522 = _slicedToArray(_useState521, 2),
-    showTheme = _useState522[0],
-    setShowTheme = _useState522[1];
-  var _useState523 = useState(function () {
+    stdAct = _useState522[0],
+    setStdAct = _useState522[1]; // the standard action being asked about
+  var _useState523 = useState(false),
+    _useState524 = _slicedToArray(_useState523, 2),
+    showTheme = _useState524[0],
+    setShowTheme = _useState524[1];
+  var _useState525 = useState(function () {
       try {
         return normLook(JSON.parse(window.localStorage.getItem('hba-sheet-theme') || 'null'));
       } catch (e) {
         return normLook(null);
       }
     }),
-    _useState524 = _slicedToArray(_useState523, 2),
-    sheetTheme = _useState524[0],
-    setSheetTheme = _useState524[1];
-  var _useState525 = useState(function () {
+    _useState526 = _slicedToArray(_useState525, 2),
+    sheetTheme = _useState526[0],
+    setSheetTheme = _useState526[1];
+  var _useState527 = useState(function () {
       try {
         return window.localStorage.getItem('hba-look-mine') === 'on';
       } catch (e) {
         return false;
       }
     }),
-    _useState526 = _slicedToArray(_useState525, 2),
-    lookMine = _useState526[0],
-    setLookMine = _useState526[1]; // show every sheet in this computer's own look
-  var _useState527 = useState({}),
     _useState528 = _slicedToArray(_useState527, 2),
-    sharedLooks = _useState528[0],
-    setSharedLooks = _useState528[1];
-  var _useState529 = useState(function () {
+    lookMine = _useState528[0],
+    setLookMine = _useState528[1]; // show every sheet in this computer's own look
+  var _useState529 = useState({}),
+    _useState530 = _slicedToArray(_useState529, 2),
+    sharedLooks = _useState530[0],
+    setSharedLooks = _useState530[1];
+  var _useState531 = useState(function () {
       try {
         var v = JSON.parse(window.localStorage.getItem('hba-roster-init') || 'null');
         return v && ['roll', 'avg', 'type'].includes(v.mode) ? {
@@ -14944,9 +14999,9 @@ function App() {
         };
       }
     }),
-    _useState530 = _slicedToArray(_useState529, 2),
-    rosterInit = _useState530[0],
-    setRosterInitRaw = _useState530[1]; // the Initiative a monster added from the roster gets
+    _useState532 = _slicedToArray(_useState531, 2),
+    rosterInit = _useState532[0],
+    setRosterInitRaw = _useState532[1]; // the Initiative a monster added from the roster gets
   var setRosterInit = function setRosterInit(v) {
     setRosterInitRaw(v);
     try {
@@ -14955,66 +15010,66 @@ function App() {
       }));
     } catch (e) {}
   };
-  var _useState531 = useState(''),
-    _useState532 = _slicedToArray(_useState531, 2),
-    toolOpen = _useState532[0],
-    setToolOpen = _useState532[1];
-  var _useState533 = useState([]),
+  var _useState533 = useState(''),
     _useState534 = _slicedToArray(_useState533, 2),
-    palHidden = _useState534[0],
-    setPalHidden = _useState534[1],
-    _useState535 = useState(null),
+    toolOpen = _useState534[0],
+    setToolOpen = _useState534[1];
+  var _useState535 = useState([]),
     _useState536 = _slicedToArray(_useState535, 2),
-    groupRun = _useState536[0],
-    setGroupRun = _useState536[1]; // companions taken off the list; one action done by several companions in turn
-  var _useState537 = useState('all'),
+    palHidden = _useState536[0],
+    setPalHidden = _useState536[1],
+    _useState537 = useState(null),
     _useState538 = _slicedToArray(_useState537, 2),
-    palTab = _useState538[0],
-    setPalTab = _useState538[1],
-    _useState539 = useState('name'),
+    groupRun = _useState538[0],
+    setGroupRun = _useState538[1]; // companions taken off the list; one action done by several companions in turn
+  var _useState539 = useState('all'),
     _useState540 = _slicedToArray(_useState539, 2),
-    palSort = _useState540[0],
-    setPalSort = _useState540[1],
-    _useState541 = useState([]),
+    palTab = _useState540[0],
+    setPalTab = _useState540[1],
+    _useState541 = useState('name'),
     _useState542 = _slicedToArray(_useState541, 2),
-    palSel = _useState542[0],
-    setPalSel = _useState542[1],
-    _useState543 = useState(''),
+    palSort = _useState542[0],
+    setPalSort = _useState542[1],
+    _useState543 = useState([]),
     _useState544 = _slicedToArray(_useState543, 2),
-    palAmt = _useState544[0],
-    setPalAmt = _useState544[1];
-  var _useState545 = useState(true),
+    palSel = _useState544[0],
+    setPalSel = _useState544[1],
+    _useState545 = useState(''),
     _useState546 = _slicedToArray(_useState545, 2),
-    palCombine = _useState546[0],
-    setPalCombine = _useState546[1],
-    _useState547 = useState({}),
+    palAmt = _useState546[0],
+    setPalAmt = _useState546[1];
+  var _useState547 = useState(true),
     _useState548 = _slicedToArray(_useState547, 2),
-    palView = _useState548[0],
-    setPalView = _useState548[1],
-    _useState549 = useState(true),
+    palCombine = _useState548[0],
+    setPalCombine = _useState548[1],
+    _useState549 = useState({}),
     _useState550 = _slicedToArray(_useState549, 2),
-    palOptsOpen = _useState550[0],
-    setPalOptsOpen = _useState550[1],
-    _useState551 = useState({}),
+    palView = _useState550[0],
+    setPalView = _useState550[1],
+    _useState551 = useState(true),
     _useState552 = _slicedToArray(_useState551, 2),
-    massPick = _useState552[0],
-    setMassPick = _useState552[1],
-    _useState553 = useState(null),
+    palOptsOpen = _useState552[0],
+    setPalOptsOpen = _useState552[1],
+    _useState553 = useState({}),
     _useState554 = _slicedToArray(_useState553, 2),
-    massRun = _useState554[0],
-    setMassRun = _useState554[1],
-    _useState555 = useState(false),
+    massPick = _useState554[0],
+    setMassPick = _useState554[1],
+    _useState555 = useState(null),
     _useState556 = _slicedToArray(_useState555, 2),
-    massOpen = _useState556[0],
-    setMassOpen = _useState556[1],
-    _useState557 = useState([]),
+    massRun = _useState556[0],
+    setMassRun = _useState556[1],
+    _useState557 = useState(false),
     _useState558 = _slicedToArray(_useState557, 2),
-    massSel = _useState558[0],
-    setMassSel = _useState558[1]; // the Companions tab // the tool opened on the sheet
-  var _useState559 = useState([]),
+    massOpen = _useState558[0],
+    setMassOpen = _useState558[1],
+    _useState559 = useState([]),
     _useState560 = _slicedToArray(_useState559, 2),
-    logOpen = _useState560[0],
-    setLogOpen = _useState560[1];
+    massSel = _useState560[0],
+    setMassSel = _useState560[1]; // the Companions tab // the tool opened on the sheet
+  var _useState561 = useState([]),
+    _useState562 = _slicedToArray(_useState561, 2),
+    logOpen = _useState562[0],
+    setLogOpen = _useState562[1];
   var toggleLogOpen = function toggleLogOpen(id) {
     return setLogOpen(function (prev) {
       return prev.includes(id) ? prev.filter(function (x) {
@@ -15022,37 +15077,37 @@ function App() {
       }) : [].concat(_toConsumableArray(prev), [id]).slice(-200);
     });
   }; // Combat Log entries opened to show all their details
-  var _useState561 = useState({}),
-    _useState562 = _slicedToArray(_useState561, 2),
-    pics = _useState562[0],
-    setPics = _useState562[1]; // pictures of creatures in this session: {creature id: {big, thumb, show, at}}
-  var _useState563 = useState(''),
+  var _useState563 = useState({}),
     _useState564 = _slicedToArray(_useState563, 2),
-    bigPic = _useState564[0],
-    setBigPic = _useState564[1]; // a picture opened full size
-  var _useState565 = useState(false),
+    pics = _useState564[0],
+    setPics = _useState564[1]; // pictures of creatures in this session: {creature id: {big, thumb, show, at}}
+  var _useState565 = useState(''),
     _useState566 = _slicedToArray(_useState565, 2),
-    board = _useState566[0],
-    setBoard = _useState566[1]; // the DM's board of every monster's stat block
-  var _useState567 = useState([]),
+    bigPic = _useState566[0],
+    setBigPic = _useState566[1]; // a picture opened full size
+  var _useState567 = useState(false),
     _useState568 = _slicedToArray(_useState567, 2),
-    boardOrder = _useState568[0],
-    setBoardOrder = _useState568[1];
+    board = _useState568[0],
+    setBoard = _useState568[1]; // the DM's board of every monster's stat block
   var _useState569 = useState([]),
     _useState570 = _slicedToArray(_useState569, 2),
-    boardFold = _useState570[0],
-    setBoardFold = _useState570[1];
+    boardOrder = _useState570[0],
+    setBoardOrder = _useState570[1];
+  var _useState571 = useState([]),
+    _useState572 = _slicedToArray(_useState571, 2),
+    boardFold = _useState572[0],
+    setBoardFold = _useState572[1];
   var dragRef = useRef(''); // looks players chose to share on their characters' sheets: {creature id: look}
-  var _useState571 = useState(function () {
+  var _useState573 = useState(function () {
       try {
         return window.localStorage.getItem('hba-sheet-bg') || '';
       } catch (e) {
         return '';
       }
     }),
-    _useState572 = _slicedToArray(_useState571, 2),
-    sheetBg = _useState572[0],
-    setSheetBg = _useState572[1]; // an uploaded background image, on this computer
+    _useState574 = _slicedToArray(_useState573, 2),
+    sheetBg = _useState574[0],
+    setSheetBg = _useState574[1]; // an uploaded background image, on this computer
 
   logLenRef.current = log.length;
   useEffect(function () {
@@ -15238,10 +15293,10 @@ function App() {
   var veil = function veil(c) {
     return !isDM && !canControl(c) && c.type !== 'player';
   }; // a creature whose numbers the DM may be hiding from this player
-  var _useState573 = useState(null),
-    _useState574 = _slicedToArray(_useState573, 2),
-    addAs = _useState574[0],
-    setAddAs = _useState574[1]; // the Monster Roster: a stat block named and set up before it is added
+  var _useState575 = useState(null),
+    _useState576 = _slicedToArray(_useState575, 2),
+    addAs = _useState576[0],
+    setAddAs = _useState576[1]; // the Monster Roster: a stat block named and set up before it is added
   var SEE_KEYS = [['cond', 'Conditions'], ['cr', 'CR and type'], ['bar', 'HP bar'], ['hp', 'HP numbers'], ['ac', 'AC']];
   // What a player sees of a creature: its own choice from the DM (it wins), or the table setting. Its name and size always show.
   var seeOfTable = function seeOfTable(k) {
@@ -15290,22 +15345,22 @@ function App() {
       });
     });
   });
-  var _useState575 = useState(function () {
+  var _useState577 = useState(function () {
       return lsGet('hba-cards') !== 'short';
     }),
-    _useState576 = _slicedToArray(_useState575, 2),
-    cardsFull = _useState576[0],
-    setCardsFull = _useState576[1],
-    _useState577 = useState([]),
     _useState578 = _slicedToArray(_useState577, 2),
-    cardMore = _useState578[0],
-    setCardMore = _useState578[1],
-    _useState579 = useState(function () {
+    cardsFull = _useState578[0],
+    setCardsFull = _useState578[1],
+    _useState579 = useState([]),
+    _useState580 = _slicedToArray(_useState579, 2),
+    cardMore = _useState580[0],
+    setCardMore = _useState580[1],
+    _useState581 = useState(function () {
       return lsGet('hba-hide-pals') === 'on';
     }),
-    _useState580 = _slicedToArray(_useState579, 2),
-    hidePals = _useState580[0],
-    setHidePals = _useState580[1]; // the tracker: short cards (name, picture, Hit Point bar) unless opened
+    _useState582 = _slicedToArray(_useState581, 2),
+    hidePals = _useState582[0],
+    setHidePals = _useState582[1]; // the tracker: short cards (name, picture, Hit Point bar) unless opened
   var isPal = function isPal(c) {
     return !!(c.palOf || c.summonOf || c.type === 'companion');
   };
@@ -15494,10 +15549,10 @@ function App() {
     atkType: '',
     size: 'Medium'
   };
-  var _useState581 = useState(emptyForm),
-    _useState582 = _slicedToArray(_useState581, 2),
-    form = _useState582[0],
-    setForm = _useState582[1];
+  var _useState583 = useState(emptyForm),
+    _useState584 = _slicedToArray(_useState583, 2),
+    form = _useState584[0],
+    setForm = _useState584[1];
   var openAdd = function openAdd() {
     setForm(_objectSpread(_objectSpread({}, emptyForm), {}, {
       type: isDM ? 'monster' : 'companion'
@@ -17628,10 +17683,10 @@ function App() {
     });
   };
   // Teleporting: choose the landing square on the map (Misty Step, Thunder Step, Dimension Door...)
-  var _useState583 = useState(null),
-    _useState584 = _slicedToArray(_useState583, 2),
-    land = _useState584[0],
-    setLand = _useState584[1];
+  var _useState585 = useState(null),
+    _useState586 = _slicedToArray(_useState585, 2),
+    land = _useState586[0],
+    setLand = _useState586[1];
   var castMove = function castMove(action, caster) {
     var mv = action.mv;
     if (!mv || mv.kind !== 'teleport' || !(+mv.feet > 0) || !/self/.test(mv.who || 'self') || !caster.pos) return;
@@ -17737,10 +17792,10 @@ function App() {
     });
   };
   // The DM's table watches the zones: who enters one, starts a turn in one, or ends a turn in one
-  var _useState585 = useState([]),
-    _useState586 = _slicedToArray(_useState585, 2),
-    zoneHits = _useState586[0],
-    setZoneHits = _useState586[1];
+  var _useState587 = useState([]),
+    _useState588 = _slicedToArray(_useState587, 2),
+    zoneHits = _useState588[0],
+    setZoneHits = _useState588[1];
   var zoneIn = function zoneIn(c) {
     var mp = c.mapSlot === 'b' ? mapB : mapA;
     if (!mp || !c.pos || !(mp.zones || []).length) return [];
@@ -17852,10 +17907,10 @@ function App() {
     }, 60);
   }; // the target goes in once the action is open
   var staleLights = useRef({});
-  var _useState587 = useState(0),
-    _useState588 = _slicedToArray(_useState587, 2),
-    lightTick = _useState588[0],
-    setLightTick = _useState588[1];
+  var _useState589 = useState(0),
+    _useState590 = _slicedToArray(_useState589, 2),
+    lightTick = _useState590[0],
+    setLightTick = _useState590[1];
   useEffect(function () {
     if (!isDM) return;
     var live = new Set(combatants.flatMap(function (c) {
@@ -17941,16 +17996,16 @@ function App() {
       }));
     } catch (e) {}
   }; // this computer remembers the DM's choices for new tables too
-  var _useState589 = useState(function () {
+  var _useState591 = useState(function () {
       try {
         return JSON.parse(localStorage.getItem('hba-dock-min') || '{}') || {};
       } catch (e) {
         return {};
       }
     }),
-    _useState590 = _slicedToArray(_useState589, 2),
-    dockMin = _useState590[0],
-    setDockMinRaw = _useState590[1];
+    _useState592 = _slicedToArray(_useState591, 2),
+    dockMin = _useState592[0],
+    setDockMinRaw = _useState592[1];
   var setDockMin = function setDockMin(id, v) {
     return setDockMinRaw(function (prev) {
       var n = _objectSpread(_objectSpread({}, prev), {}, _defineProperty({}, id, v));
@@ -25232,10 +25287,10 @@ function App() {
   };
 
   // "It's your turn": a player sees it when the turn of one of their creatures (or companions acting with it) begins; it goes when the turn moves on
-  var _useState591 = useState(null),
-    _useState592 = _slicedToArray(_useState591, 2),
-    turnPop = _useState592[0],
-    setTurnPop = _useState592[1];
+  var _useState593 = useState(null),
+    _useState594 = _slicedToArray(_useState593, 2),
+    turnPop = _useState594[0],
+    setTurnPop = _useState594[1];
   useEffect(function () {
     if (!combatStarted || isDM || !activeId) {
       setTurnPop(null);
@@ -25376,10 +25431,10 @@ function App() {
       })]);
     });
   };
-  var _useState593 = useState([]),
-    _useState594 = _slicedToArray(_useState593, 2),
-    pops = _useState594[0],
-    setPops = _useState594[1]; // the DM's short pop-up messages
+  var _useState595 = useState([]),
+    _useState596 = _slicedToArray(_useState595, 2),
+    pops = _useState596[0],
+    setPops = _useState596[1]; // the DM's short pop-up messages
   var addPop = function addPop(text) {
     var id = newId();
     setPops(function (p) {
@@ -26106,16 +26161,16 @@ function App() {
     r.readAsDataURL(file);
   };
   // The DM's token library: a stat block's picture is kept on this computer and used whenever that creature is added
-  var _useState595 = useState(function () {
+  var _useState597 = useState(function () {
       try {
         return JSON.parse(window.localStorage.getItem('hba-token-lib') || '{}') || {};
       } catch (e) {
         return {};
       }
     }),
-    _useState596 = _slicedToArray(_useState595, 2),
-    tokenLib = _useState596[0],
-    setTokenLib = _useState596[1];
+    _useState598 = _slicedToArray(_useState597, 2),
+    tokenLib = _useState598[0],
+    setTokenLib = _useState598[1];
   var saveTokenLib = function saveTokenLib(name, thumb, big) {
     return setTokenLib(function (prev) {
       var n = _objectSpread({}, prev);
@@ -26983,19 +27038,19 @@ function App() {
       })));
     }()));
   };
-  var _useState597 = useState(function () {
+  var _useState599 = useState(function () {
       return lsGet('hba-spell-sums') !== 'off';
     }),
-    _useState598 = _slicedToArray(_useState597, 2),
-    spSums = _useState598[0],
-    setSpSums = _useState598[1]; // the Spells tab: a short line under each spell
-  var _useState599 = useState({
+    _useState600 = _slicedToArray(_useState599, 2),
+    spSums = _useState600[0],
+    setSpSums = _useState600[1]; // the Spells tab: a short line under each spell
+  var _useState601 = useState({
       text: '',
       act: 'free'
     }),
-    _useState600 = _slicedToArray(_useState599, 2),
-    quickAct = _useState600[0],
-    setQuickAct = _useState600[1]; // something done on the spot, typed in on the sheet
+    _useState602 = _slicedToArray(_useState601, 2),
+    quickAct = _useState602[0],
+    setQuickAct = _useState602[1]; // something done on the spot, typed in on the sheet
   var doQuick = function doQuick(c) {
     var text = quickAct.text.trim().slice(0, 300);
     if (!c || !text) return;
@@ -27468,38 +27523,38 @@ function App() {
       })]);
     });
   };
-  var _useState601 = useState(null),
-    _useState602 = _slicedToArray(_useState601, 2),
-    hdPick = _useState602[0],
-    setHdPick = _useState602[1];
   var _useState603 = useState(null),
     _useState604 = _slicedToArray(_useState603, 2),
-    fatePick = _useState604[0],
-    setFatePick = _useState604[1]; // the Improve Fate window: {cId, entryId}
-  var _useState605 = useState('fate'),
+    hdPick = _useState604[0],
+    setHdPick = _useState604[1];
+  var _useState605 = useState(null),
     _useState606 = _slicedToArray(_useState605, 2),
-    rollWin = _useState606[0],
-    setRollWin = _useState606[1]; // the roll window is for Improve Fate or Heroic Inspiration
-  var _useState607 = useState(null),
+    fatePick = _useState606[0],
+    setFatePick = _useState606[1]; // the Improve Fate window: {cId, entryId}
+  var _useState607 = useState('fate'),
     _useState608 = _slicedToArray(_useState607, 2),
-    fateChoose = _useState608[0],
-    setFateChoose = _useState608[1]; // picking a roll in the Combat Log for Improve Fate: the character's id
-  var _useState609 = useState(false),
+    rollWin = _useState608[0],
+    setRollWin = _useState608[1]; // the roll window is for Improve Fate or Heroic Inspiration
+  var _useState609 = useState(null),
     _useState610 = _slicedToArray(_useState609, 2),
-    flanked = _useState610[0],
-    setFlanked = _useState610[1]; // Flanking (an optional rule): Advantage on this attack
-  var _useState611 = useState([]),
+    fateChoose = _useState610[0],
+    setFateChoose = _useState610[1]; // picking a roll in the Combat Log for Improve Fate: the character's id
+  var _useState611 = useState(false),
     _useState612 = _slicedToArray(_useState611, 2),
-    sculpt = _useState612[0],
-    setSculpt = _useState612[1]; // Sculpt Spells: creatures that automatically succeed
-  var _useState613 = useState({}),
+    flanked = _useState612[0],
+    setFlanked = _useState612[1]; // Flanking (an optional rule): Advantage on this attack
+  var _useState613 = useState([]),
     _useState614 = _slicedToArray(_useState613, 2),
-    coverSel = _useState614[0],
-    setCoverSel = _useState614[1]; // which recent attack the sheet's Cover line is set to
+    sculpt = _useState614[0],
+    setSculpt = _useState614[1]; // Sculpt Spells: creatures that automatically succeed
   var _useState615 = useState({}),
     _useState616 = _slicedToArray(_useState615, 2),
-    promptCover = _useState616[0],
-    setPromptCover = _useState616[1]; // cover the creature making a Dexterity save says it has, per prompt
+    coverSel = _useState616[0],
+    setCoverSel = _useState616[1]; // which recent attack the sheet's Cover line is set to
+  var _useState617 = useState({}),
+    _useState618 = _slicedToArray(_useState617, 2),
+    promptCover = _useState618[0],
+    setPromptCover = _useState618[1]; // cover the creature making a Dexterity save says it has, per prompt
   var withCover = function withCover(q) {
     return promptCover[q.id] && q.action ? _objectSpread(_objectSpread({}, q), {}, {
       action: _objectSpread(_objectSpread({}, q.action), {}, {
@@ -27507,18 +27562,18 @@ function App() {
       })
     }) : q;
   };
-  var _useState617 = useState([]),
-    _useState618 = _slicedToArray(_useState617, 2),
-    reminders = _useState618[0],
-    setReminders = _useState618[1]; // what a feature lets a creature do right after an action: [{id, texts}]
-  var _useState619 = useState(null),
+  var _useState619 = useState([]),
     _useState620 = _slicedToArray(_useState619, 2),
-    blink = _useState620[0],
-    setBlink = _useState620[1]; // Blink Steps after the Attack or Magic action: {id, feet, key}
-  var _useState621 = useState({}),
+    reminders = _useState620[0],
+    setReminders = _useState620[1]; // what a feature lets a creature do right after an action: [{id, texts}]
+  var _useState621 = useState(null),
     _useState622 = _slicedToArray(_useState621, 2),
-    swapTo = _useState622[0],
-    setSwapTo = _useState622[1]; // Alert's Initiative Swap: {characterId: allyId}
+    blink = _useState622[0],
+    setBlink = _useState622[1]; // Blink Steps after the Attack or Magic action: {id, feet, key}
+  var _useState623 = useState({}),
+    _useState624 = _slicedToArray(_useState623, 2),
+    swapTo = _useState624[0],
+    setSwapTo = _useState624[1]; // Alert's Initiative Swap: {characterId: allyId}
   var INCAP = ['Incapacitated', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious'];
   var turnSeq = function turnSeq() {
     return combatStarted ? round * 1000 + Math.max(0, inPlay.findIndex(function (c) {
