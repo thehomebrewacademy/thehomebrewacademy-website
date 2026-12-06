@@ -377,6 +377,13 @@
     .map-scale .ms-short { display: inline-block; padding: 1px 8px; border: 1px solid #3a4656; border-radius: 10px; opacity: .6; }
     .map-scale .ms-long { display: none; position: absolute; left: 0; bottom: 100%; width: min(560px, 80vw); background: #141d28; border: 1px solid var(--brass, #c9a25a); border-radius: 8px; padding: 8px 26px 8px 10px; z-index: 60; color: #e8dcc0; }
     .map-scale:hover .ms-long, .map-scale:focus-within .ms-long { display: block; } .ms-x { position: absolute; top: 4px; right: 4px; background: none; border: none; color: #aaa; cursor: pointer; }
+    .ready-wrap { position: relative; align-self: flex-end; margin-top: -58px; margin-right: 10px; z-index: 40; height: 0; }
+    .ready-box { position: absolute; right: 0; bottom: 4px; width: 46px; height: 46px; border-radius: 50%; background: #3d2a5c; border: 2px solid #8e6fc8; box-shadow: 0 4px 12px rgba(0,0,0,.5); cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+    .ready-box:hover { background: #4d3672; } .ready-box.flash { box-shadow: 0 0 0 6px #b39ddb88; }
+    .ready-n { position: absolute; top: -4px; right: -4px; background: #ffd54f; color: #222; border-radius: 9px; font-size: 11px; font-weight: 700; padding: 0 5px; }
+    .ready-pop { position: absolute; right: 0; bottom: 58px; width: min(380px, 80vw); max-height: 60vh; overflow-y: auto; background: #1b1530; border: 1px solid #8e6fc8; border-radius: 10px; padding: 10px; box-shadow: 0 8px 26px rgba(0,0,0,.6); display: flex; flex-direction: column; gap: 6px; }
+    .ready-h { font-family: 'Cinzel', serif; color: #d1c4e9; letter-spacing: 1px; position: relative; } .ready-sec { display: flex; justify-content: space-between; align-items: center; color: #b39ddb; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; margin-top: 4px; }
+    .ready-row { display: grid; grid-template-columns: 1fr auto auto auto; gap: 6px; align-items: center; font-size: 13px; }
     .warn-stack { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 9600; display: flex; flex-direction: column; gap: 6px; width: min(520px, 92vw); }
     .warn-pop { background: #5c1414; border: 2px solid #ff5252; color: #ffe0e0; border-radius: 8px; padding: 8px 12px; box-shadow: 0 6px 20px rgba(0,0,0,.6); cursor: pointer; font-size: 14px; }
     .log-entry.flagged { background: rgba(229, 57, 53, .12); }
@@ -3080,7 +3087,7 @@ function tokenLabels(list) {
     let k = 0; while (k < 4 && list.some(o => o.id !== c.id && P[o.id].words.join(' ').toLowerCase() !== base && cand(P[o.id], k) === cand(me, k))) k++;
     const whole = me.words.join(' '); out[c.id] = (whole + (me.num ? ' ' + me.num : '')).length <= 8 ? whole + (me.num ? ' ' + me.num : '') : cand(me, k) + me.num; });
   return out; }
-function MapView({hideHands = false, map, img, set, isDM, onTokSize, onZoneEnd = () => {}, onSaveLook = () => {}, myId, list, players, canControl, relOf, activeId, combatStarted, speedOf, picOf, onSetMap, onSetImg, onSetSet, onMove, onView, onTarget, onShape, shrink, pick, floatsOn, onFloats, lib, monsters, onLibAdd, onLibSave, onPic, onFollow, onRally,
+function MapView({hideHands = false, onReadyIn = () => false, onReadyOut = () => {}, map, img, set, isDM, onTokSize, onZoneEnd = () => {}, onSaveLook = () => {}, myId, list, players, canControl, relOf, activeId, combatStarted, speedOf, picOf, onSetMap, onSetImg, onSetSet, onMove, onView, onTarget, onShape, shrink, pick, floatsOn, onFloats, lib, monsters, onLibAdd, onLibSave, onPic, onFollow, onRally,
   slot = 'a', slots = {a: null, b: null}, onSlot = () => {}, onSend = () => {}, onPutUp = () => {}, seenKey = 'hba-seen', everyone = [], onLight = () => {}, land = null, onLand = () => {}, onCancelLand = () => {}, round = 0, zoneHits = [], onZoneHit = () => {}}) {
   const [zoom, setZoom] = useState(() => { try { return +window.localStorage.getItem('hba-map-zoom') || 1; } catch (e) { return 1; } });
   const [tool, setTool] = useState('move'); // move (left-click does things), ruler, and in Build: terrain, walls, light, fog
@@ -3131,6 +3138,19 @@ function MapView({hideHands = false, map, img, set, isDM, onTokSize, onZoneEnd =
   const [libMsg, setLibMsg] = useState('');
   const [wallKind, setWallKind] = useState('wall'); // wall, door or erase
   const fogBrush = (fogs0, ks) => { const f = {...(fogs0 || {})}; ks.forEach(k => { if (fogErase) { delete f[k]; return; } const o = fogOf(f[k]) || {h: null, l: null}; o[fogKind] = fogFt; const v = {}; if (o.h != null) v.h = o.h; if (o.l != null) v.l = o.l; f[k] = v; }); return f; };
+  // ---- The Ready to Play box: creatures and spell areas the DM set up for this map, waiting to come out. Kept on the DM's computer with the map
+  // (in its saved copy and in exported map files), never sent to players.
+  const readyKey = map ? 'hba-ready-' + map.id : '';
+  const [ready, setReadyRaw] = useState({creatures: [], zones: []}), [readyOpen, setReadyOpen] = useState(false), [readyFlash, setReadyFlash] = useState(false);
+  useEffect(() => { if (!readyKey) return; if (isDM && localStorage.getItem(readyKey) == null) MAPLIB.all().then(all => { const r = all.find(x => x.id === map.id); if (r && r.ready) setReady(r.ready); }).catch(() => {}); // from the saved copy, on a computer that has not opened it yet
+    try { const v = JSON.parse(localStorage.getItem(readyKey) || 'null'); setReadyRaw(v && typeof v === 'object' ? {creatures: v.creatures || [], zones: v.zones || []} : {creatures: [], zones: []}); } catch (e) { setReadyRaw({creatures: [], zones: []}); } }, [readyKey]);
+  const setReady = f => setReadyRaw(prev => { const n = typeof f === 'function' ? f(prev) : f; try { localStorage.setItem(readyKey, JSON.stringify(n)); } catch (e) {}
+    const id = map && map.id; if (id) MAPLIB.all().then(all => { const r = all.find(x => x.id === id); if (r) return MAPLIB.put({...r, ready: n}); }).catch(() => {}); return n; }); // the saved copy of the map keeps it too
+  const boxIn = c => { if (!isDM || !c) return; const snap = onReadyIn(c); if (!snap) return; setReady(r => ({...r, creatures: [...r.creatures, snap]})); setReadyFlash(true); setTimeout(() => setReadyFlash(false), 700); };
+  const boxOut = idxs => { const take = idxs.map(i => ready.creatures[i]).filter(Boolean); if (!take.length) return; onReadyOut(take, slot); setReady(r => ({...r, creatures: r.creatures.filter((_, i) => !idxs.includes(i))})); };
+  const boxZoneIn = z => { const {sid, caster, follow, ...rest} = z; setReady(r => ({...r, zones: [...r.zones, rest]})); onZoneEnd(z); setSelZone(null); setZoneGear(false); };
+  const boxZoneOut = idxs => { const take = idxs.map(i => ready.zones[i]).filter(Boolean); if (!take.length) return; onSetMap({...map, zones: [...(map.zones || []), ...take]}); setReady(r => ({...r, zones: r.zones.filter((_, i) => !idxs.includes(i))})); };
+  const importRef = useRef(null);
   const [scaleOff, setScaleOff] = useState(() => { try { return localStorage.getItem('hba-scale-off') === '1'; } catch (e) { return false; } }); // the map's scale note: just "5 ft" once dismissed
   const [fogFt, setFogFt] = useState(10), [fogKind, setFogKind] = useState('l'), [fogErase, setFogErase] = useState(false); // fog being painted: how far anyone sees through it, light or heavy, or rubbing it out // how far anyone sees through a fog area being painted
   const [seeAs, setSeeAs] = useState(''); // the DM looking through a player's eyes ('' = the DM's own view)
@@ -3148,7 +3168,7 @@ function MapView({hideHands = false, map, img, set, isDM, onTokSize, onZoneEnd =
   const [note, setNote] = useState(''); // a short message on the map ("It's locked.")
   const readLib = () => MAPLIB.all().then(a => setLibMaps(a)).catch(e => { setLibMaps([]); setLibMsg(String((e && e.message) || 'The map library could not be opened.')); });
   const saveToLib = (m, picture, name) => { if (!m) return Promise.resolve(); const nm = String(name || m.name || 'Untitled map').slice(0, 60); const {alt, ...plainMap} = m;
-    return (picture ? shrink(picture, 220, 0.7) : Promise.resolve('')).then(thumb => MAPLIB.put({id: m.id || newMapId(), name: nm, map: {...plainMap, name: nm}, img: picture || '', thumb: thumb || '', at: Date.now()}))
+    return (picture ? shrink(picture, 220, 0.7) : Promise.resolve('')).then(thumb => MAPLIB.put({id: m.id || newMapId(), name: nm, map: {...plainMap, name: nm}, img: picture || '', thumb: thumb || '', at: Date.now(), ready: (() => { try { return JSON.parse(localStorage.getItem('hba-ready-' + (m.id || '')) || 'null'); } catch (e) { return null; } })()}))
       .then(() => { setLibMsg(`Saved "${nm}" to your maps on this computer.`); return readLib(); }).catch(() => setLibMsg('That map could not be saved on this computer. The browser may be out of room.')); };
   const [tplFrom, setTplFrom] = useState(null); // where a cone or line starts
   const [tplPut, setTplPut] = useState([]); // templates placed on this screen
@@ -3200,7 +3220,7 @@ function MapView({hideHands = false, map, img, set, isDM, onTokSize, onZoneEnd =
   useEffect(() => { if (isDM && (libOpen || !map) && libMaps == null) readLib(); }, [isDM, libOpen, !map]);
   // A map that came from the library keeps its walls, doors, fog and grid there as the DM changes them
   const mapSig = map ? JSON.stringify((({alt, seenReset, ...rest}) => rest)(map)) : '';
-  useEffect(() => { if (!isDM || !map || !map.id) return; const t = setTimeout(() => { MAPLIB.all().then(all => { const r = all.find(x => x.id === map.id); if (r) { const {alt, ...m} = map; return MAPLIB.put({...r, map: {...m, name: r.name}}); } }).catch(() => {}); }, 1500); return () => clearTimeout(t); }, [mapSig]);
+  useEffect(() => { if (!isDM || !map || !map.id) return; const t = setTimeout(() => { MAPLIB.all().then(all => { const r = all.find(x => x.id === map.id); if (r) { const {alt, ...m} = map; let rd = r.ready; try { rd = JSON.parse(localStorage.getItem('hba-ready-' + map.id) || 'null') || rd; } catch (e) {} return MAPLIB.put({...r, map: {...m, name: r.name}, ready: rd || null}); } }).catch(() => {}); }, 1500); return () => clearTimeout(t); }, [mapSig]);
   const libList = (where) => libMaps == null ? <span className="pp-muted">Reading your saved maps...</span> : !libMaps.length ? <span className="pp-muted">No saved maps yet. Every map you upload is kept here.</span>
     : <div className="map-lib-list">{libMaps.map(r => <div key={r.id} className="map-lib-item" data-testid="map-lib-item" data-name={r.name}>
         {r.thumb ? <img src={r.thumb} alt=""/> : <div className="map-lib-blank">{GRID_TYPES.find(g => g[0] === (r.map || {}).grid) ? '#' : ''}</div>}
@@ -3330,6 +3350,7 @@ function MapView({hideHands = false, map, img, set, isDM, onTokSize, onZoneEnd =
       const on = !ev.shiftKey && lightOnto(c); // hold Shift to set it on the ground under a token
       if (on) { const l = (map.lights || [])[i]; onLight(on, {name: l[4] && !(l[2] || l[3]) ? 'Darkness' : 'Light', bright: l[2], dim: l[3], dark: l[4], magic: l[5] ? 1 : 0}); onSetMap({...map, lights: (map.lights || []).filter((_, k) => k !== i)}); return; } /* carried by that token now */ const m = G.center(c.x, c.y); onSetMap({...map, lights: (map.lights || []).map((l, k) => k === i ? [Math.round(m[0]), Math.round(m[1]), ...l.slice(2)] : l)}); return; }
     if (drag && drag.id) { const c = byId(drag.id); setDrag(null);
+      if (c && drag.moved && isDM && document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.ready-box')) { boxIn(c); return; } // dropped on the Ready to Play box
       if (c && drag.moved && drag.can) { if (map.snap) tryMove(c, cellAt(ev)); else tryMove(c, cellAt(ev), freeSpot(c, ev)); return; }
       if (c && !drag.moved) { if (pick && !pick.area) pickToken(c); else if (pick && pick.area && !ask) placeArea(snapAt(G.toPlane(...pxOf(ev)))); else if (!pick) { const el = document.querySelector(`[data-testid=map-token][data-id="${c.id}"]`), r = el ? el.getBoundingClientRect() : null; setMenu({id: c.id, x: r ? Math.min(window.innerWidth - 230, r.right + 14) : ev.clientX, y: r ? Math.max(8, r.top - 4) : ev.clientY}); } } return; } // an area can be put down on top of a creature too
     if (pick && pick.area && !ask && hover) placeArea(snapAt(G.toPlane(...pxOf(ev))));
@@ -3434,6 +3455,7 @@ function MapView({hideHands = false, map, img, set, isDM, onTokSize, onZoneEnd =
             {isDM && <label title="Only the DM sees it"><input type="checkbox" data-testid="zone-hidden" checked={!!z.hidden} onChange={e => put({hidden: e.target.checked})}/> Hidden from players</label>}
             {isDM && <label>Size <input type="number" data-testid="zone-size" min="5" step="5" value={z.size} onChange={e => +e.target.value >= 5 && put({size: Math.min(600, Math.round(+e.target.value / 5) * 5)})} style={{width: 60}}/> ft.</label>}
             {z.note && <div className="pp-muted">{z.note}</div>}</div>}
+          {isDM && <button className="btn btn-ghost btn-sm" data-testid="zone-to-box" title="Take it off the map and keep it in the Ready to Play box for later" onClick={() => boxZoneIn(z)}>Put in Ready to Play</button>}
           <button className="btn btn-ghost btn-sm" onClick={() => { setSelZone(null); setZoneGear(false); }}>Done</button></div>; })()}
       {/* the map's own controls sit above it, as usual; what happens over the map shows below it */}
       <div className="map-row map-tools">
@@ -3490,6 +3512,17 @@ function MapView({hideHands = false, map, img, set, isDM, onTokSize, onZoneEnd =
           <button className="btn btn-ghost btn-sm" data-testid="map-lib-add" onClick={() => libFileRef.current && libFileRef.current.click()}>Add a map picture</button>
           <input ref={libFileRef} type="file" accept="image/*" style={{display: 'none'}} data-testid="map-lib-file" onChange={addToLib}/>
           <button className="btn btn-ghost btn-sm" data-testid="map-lib-save" onClick={() => { const n = window.prompt('Save this map to your maps on this computer as:', map.name || 'Untitled map'); if (n && n.trim()) { onSetMap({...map, name: n.trim().slice(0, 60)}); saveToLib({...map, name: n.trim()}, img, n.trim()); } }}>Save this map</button>
+          <button className="btn btn-ghost btn-sm" data-testid="map-export" title="Save this map as a file you can keep, share or open on another computer (with its picture and its Ready to Play box)" onClick={() => {
+            const {alt, ...plain} = map, data = {format: 'hba-map', version: 1, name: map.name || 'Untitled map', map: plain, img: img || '', ready};
+            const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], {type: 'application/json'})); a.download = (String(map.name || 'map').replace(/[^\w\- ]+/g, '').trim() || 'map') + '.hbamap.json'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); setLibMsg('Exported this map as a file.'); }}>Export map file</button>
+          <button className="btn btn-ghost btn-sm" data-testid="map-import" onClick={() => importRef.current && importRef.current.click()}>Import map file</button>
+          <input ref={importRef} type="file" accept=".json,.hbamap,application/json" style={{display: 'none'}} data-testid="map-import-file" onChange={e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return; const rd = new FileReader();
+            rd.onload = () => { try { const d = JSON.parse(rd.result); if (!d || d.format !== 'hba-map' || !d.map) throw new Error('bad');
+                const id = newMapId(), m = {...cleanMap({...d.map, id}), id, name: String(d.name || d.map.name || 'Imported map').slice(0, 60)}, rdy = d.ready && typeof d.ready === 'object' ? {creatures: Array.isArray(d.ready.creatures) ? d.ready.creatures.slice(0, 200) : [], zones: Array.isArray(d.ready.zones) ? d.ready.zones.slice(0, 200) : []} : {creatures: [], zones: []};
+                try { localStorage.setItem('hba-ready-' + id, JSON.stringify(rdy)); } catch (er) {}
+                const pic = typeof d.img === 'string' && /^data:image\//.test(d.img) ? d.img : '';
+                saveToLib(m, pic, m.name).then(() => setLibMsg(`Imported "${m.name}" into your maps. Put it up from the list below.`)); } catch (er) { setLibMsg('That file is not a map file from The Proving Grounds.'); } };
+            rd.readAsText(f); }}/>
           {libMsg && <span className="pp-muted" data-testid="map-lib-msg">{libMsg}</span>}
         </div>
         {slots.b != null && <div className="map-row" data-testid="map-who"><span className="pp-muted">Who is on which map:</span>
@@ -3657,6 +3690,25 @@ function MapView({hideHands = false, map, img, set, isDM, onTokSize, onZoneEnd =
         {h.canRoll && <button className="btn btn-primary btn-sm" data-testid="zone-roll" onClick={() => onZoneHit(h, true)}>Roll it</button>}<button className="btn btn-ghost btn-sm" onClick={() => onZoneHit(h, false)}>OK</button></span>)}</div>}
       {firstUp && !pick && <div className="map-row map-first" data-testid="map-first"><strong>Place {firstUp.name}:</strong> drag it from the tray onto the map. <button className="btn btn-ghost btn-sm" data-testid="map-skip" onClick={() => { const n = [...skipped, firstUp.id]; setSkipped(n); try { window.sessionStorage.setItem('hba-map-skip', JSON.stringify(n)); } catch (e) {} }}>Skip</button></div>}
       {drag && drag.lightIdx != null && <div className="map-row map-pickbar" data-testid="map-light-hint">Drop it on a token and that token carries it. Hold <kbd>Shift</kbd> to set it on the ground there instead.</div>}
+      {isDM && map && <div className="ready-wrap">
+        <button className={`ready-box ${readyFlash ? 'flash' : ''}`} data-testid="ready-box" aria-label="Ready to Play" title="Ready to Play" onClick={() => setReadyOpen(!readyOpen)}>
+          <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M3 9l9-4 9 4-9 4z M3 9v8l9 4 9-4V9 M12 13v8" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinejoin="round"/><path d="M3 9l-1.5 3.5 9 4L12 13 M21 9l1.5 3.5-9 4L12 13" fill="none" stroke="#fff" strokeWidth="1.3" strokeLinejoin="round"/></svg>
+          {(ready.creatures.length + ready.zones.length) > 0 && <span className="ready-n">{ready.creatures.length + ready.zones.length}</span>}</button>
+        {readyOpen && <div className="ready-pop" data-testid="ready-pop">
+          <div className="ready-h">Ready to Play <button className="ms-x" aria-label="Close" onClick={() => setReadyOpen(false)}>✕</button></div>
+          <div className="pp-muted" style={{fontSize: 12}}>What you set up for this map, waiting to come out. Drag a creature's token onto the box to put it away. It is kept with the map on your computer and in exported map files; players never see it.</div>
+          <div className="ready-sec">Creatures {ready.creatures.length > 0 && <button className="btn btn-primary btn-sm" data-testid="ready-all" onClick={() => boxOut(ready.creatures.map((_, i) => i))}>Put them all on the map</button>}</div>
+          {ready.creatures.length === 0 ? <div className="pp-muted" data-testid="ready-empty">None yet.</div> : ready.creatures.map((c, i) => <div key={i} className="ready-row" data-testid="ready-creature">
+            <span>{c.name}{c.pos ? '' : <small className="pp-muted"> (no spot yet)</small>}</span><span className="pp-muted">{c.currentHP}/{c.maxHP} HP</span>
+            <button className="btn btn-ghost btn-sm" data-testid="ready-out" onClick={() => boxOut([i])}>Put out</button>
+            <button className="btn btn-ghost btn-sm" aria-label={`Throw ${c.name} away`} onClick={() => { if (window.confirm(`Throw ${c.name} out of the box for good?`)) setReady(r => ({...r, creatures: r.creatures.filter((_, k) => k !== i)})); }}>✕</button></div>)}
+          <div className="ready-sec">Spells and effects {ready.zones.length > 0 && <button className="btn btn-ghost btn-sm" data-testid="ready-zones-all" onClick={() => boxZoneOut(ready.zones.map((_, i) => i))}>Put them all on the map</button>}</div>
+          {ready.zones.length === 0 ? <div className="pp-muted">None yet. A spell area's ⚙ has "Put in Ready to Play".</div> : ready.zones.map((z, i) => <div key={i} className="ready-row" data-testid="ready-zone">
+            <span>{z.spell}</span><span className="pp-muted">{z.size}-ft {z.shape}</span>
+            <button className="btn btn-ghost btn-sm" onClick={() => boxZoneOut([i])}>Put out</button>
+            <button className="btn btn-ghost btn-sm" aria-label={`Throw ${z.spell} away`} onClick={() => setReady(r => ({...r, zones: r.zones.filter((_, k) => k !== i)}))}>✕</button></div>)}
+          <div className="ready-sec">Triggers</div><div className="pp-muted">Traps and triggers come with the Build trays (Phase 2).</div>
+        </div>}</div>}
       <div className="map-scale" data-testid="map-scale" tabIndex={0}><span className="ms-short">{MAP_FT} ft</span>
         {!scaleOff && <span className="ms-long">Each {G.hex ? 'hex' : 'square'} is {MAP_FT} feet{G.hex ? '' : G.euc ? '; distances are measured straight' : G.alt ? '; every other diagonal costs double' : '; diagonals count the same'}. Difficult Terrain and other creatures' spaces cost extra. {combatStarted ? 'In combat, moving uses the creature\'s movement for its turn.' : 'Out of combat, movement is not counted.'} Click a token for its stat block or to target it. {TOUCH ? 'Two fingers move the map; pinch to zoom.' : 'Right-click and drag to move the map; the mouse wheel zooms.'}
           <button className="ms-x" data-testid="map-scale-x" aria-label="Stop showing this explanation" onClick={() => { setScaleOff(true); try { localStorage.setItem('hba-scale-off', '1'); } catch (e) {} }}>✕</button></span>}</div>
@@ -8828,7 +8880,11 @@ function App() {
           </div>}
           {mapOpen && !PHONE_LINK && (() => { const meC = inPlay.find(c => c.owner === myId && c.type === 'player');
             const slot = (isDM ? dmSlot : (meC && meC.mapSlot === 'b' ? 'b' : 'a')) === 'b' && mapB ? 'b' : 'a';
-            return <MapView hideHands={!!room} map={slot === 'b' ? mapB : mapA} img={slot === 'b' ? altImg : mapImg} slot={slot} slots={{a: mapA ? mapA.name || '' : null, b: mapB ? mapB.name || '' : null}} onSlot={setDmSlot} onSend={sendToMap} onPutUp={putUpMap} land={land && ((combatants.find(c => c.id === land.casterId) || {}).mapSlot === 'b' ? 'b' : 'a') === slot ? land : null} onLand={doLand} onCancelLand={() => setLand(null)} round={round} zoneHits={isDM ? zoneHits : []} onZoneHit={onZoneHit} onSaveLook={(c, spell, look) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, looks: {...(x.looks || {}), [spell]: look}}))} onZoneEnd={z => { putSlotMap(slot, {...(slot === 'b' ? mapB : mapA), zones: ((slot === 'b' ? mapB : mapA).zones || []).filter(x => x !== z && !(z.sid && x.sid === z.sid))}); if (z.sid) setCombatants(prev => prev.map(x => (x.spellLights || []).some(l => l.id === z.sid) ? {...x, spellLights: x.spellLights.filter(l => l.id !== z.sid)} : x)); setLog(prev => [...prev, stamp({type: 'roll', html: `<strong>${esc(z.spell)}</strong> is removed from the map`})]); }} onTokSize={(c, z) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : z ? {...x, tokenSize: z} : (({tokenSize, ...rest}) => rest)(x)))} onLight={(c, L) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : L ? {...x, light: L} : (({light, ...rest}) => rest)(x)))}
+            return <MapView hideHands={!!room} onReadyIn={c => { if (c.type === 'player') { window.alert(`${c.name} is a player's character: only the DM's creatures go in the Ready to Play box.`); return false; }
+                const {id, turn, pending, ...snap} = c, p = picOf(c); removeCombatant(c.id); setLog(prev => [...prev, stamp({type: 'info', sys: true, dmOnly: true, html: `<strong>The DM</strong> puts ${esc(c.name)} into the Ready to Play box`})]);
+                return {...snap, ...(p && p.thumb ? {pic: p.thumb} : {})}; }}
+              onReadyOut={(snaps, sl) => snaps.forEach(sn => { const {pic, ...rest} = sn, c = {...rest, id: newId(), initiative: rollD(20) + (+rest.initBonus || 0), conditions: rest.conditions || [], effects: rest.effects || [], ...(sl === 'b' ? {mapSlot: 'b'} : {})}; delete c.turn;
+                setCombatants(prev => placeByInitiative(prev, c)); if (pic) putPic(c.id, {big: pic, thumb: pic, show: false}); })} map={slot === 'b' ? mapB : mapA} img={slot === 'b' ? altImg : mapImg} slot={slot} slots={{a: mapA ? mapA.name || '' : null, b: mapB ? mapB.name || '' : null}} onSlot={setDmSlot} onSend={sendToMap} onPutUp={putUpMap} land={land && ((combatants.find(c => c.id === land.casterId) || {}).mapSlot === 'b' ? 'b' : 'a') === slot ? land : null} onLand={doLand} onCancelLand={() => setLand(null)} round={round} zoneHits={isDM ? zoneHits : []} onZoneHit={onZoneHit} onSaveLook={(c, spell, look) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, looks: {...(x.looks || {}), [spell]: look}}))} onZoneEnd={z => { putSlotMap(slot, {...(slot === 'b' ? mapB : mapA), zones: ((slot === 'b' ? mapB : mapA).zones || []).filter(x => x !== z && !(z.sid && x.sid === z.sid))}); if (z.sid) setCombatants(prev => prev.map(x => (x.spellLights || []).some(l => l.id === z.sid) ? {...x, spellLights: x.spellLights.filter(l => l.id !== z.sid)} : x)); setLog(prev => [...prev, stamp({type: 'roll', html: `<strong>${esc(z.spell)}</strong> is removed from the map`})]); }} onTokSize={(c, z) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : z ? {...x, tokenSize: z} : (({tokenSize, ...rest}) => rest)(x)))} onLight={(c, L) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : L ? {...x, light: L} : (({light, ...rest}) => rest)(x)))}
             seenKey={`hba-seen-${room || 'local'}-${myId}`} everyone={inPlay} set={mapSet} isDM={isDM} myId={myId} list={inPlay.filter(c => (c.mapSlot === 'b' ? 'b' : 'a') === slot)} players={Array.from(new Map(inPlay.filter(c => c.owner && c.type === 'player').map(c => [c.owner, {id: c.owner, name: c.name}])).values())}
             canControl={canControl} relOf={relOf} activeId={activeId} combatStarted={combatStarted} speedOf={effectiveSpeed} picOf={picOf} onSetMap={m => putSlotMap(slot, m)} onSetImg={src => putSlotImg(slot, src)} onSetSet={putMapSet} onMove={moveToken} shrink={shrinkImg}
             onView={c => showInfo(c.id)} onTarget={c => { if (targeting) pickCard(c); else if (!viewed || c.id !== viewed.id) toggleTarget(c.id); }} onShape={shapeToken}
