@@ -2900,6 +2900,7 @@ function CharacterSheet() {
   const [portraitThumb, setPortraitThumb] = useState(""); // a small copy for the menu and the Initiative tracker
   const [showRoster, setShowRoster] = useState(false);
   const [spellClass, setSpellClass] = useState(""); // the class whose spells the Spellcasting tab shows, when multiclassing
+  const [itemsCost, setItemsCost] = useState(() => { try { return localStorage.getItem("hba-items-cost") === "1"; } catch (e) { return false; } }); // adding an item takes its price from your gold
   const [money, setMoneyRaw] = useState({ coins: {}, moneyX: [], funds: [] }); // coins other than gold, your own kinds of money, purses and accounts
   const setMoney = (m) => { if (m.gold != null && m.gold !== gold) setGold(m.gold); const { gold: g0, ...rest } = m; setMoneyRaw({ coins: rest.coins || {}, moneyX: rest.moneyX || [], funds: rest.funds || [] }); setMoneyAt(Date.now()); };
   const [moneyAt, setMoneyAt] = useState(0);
@@ -3549,8 +3550,13 @@ function CharacterSheet() {
     has: (it) => characterItems.some(sameItem(it)),
     important: (it) => pinnedItems.some(sameItem(it)),
     add: (it, important) => {
+      if (characterItems.some(sameItem(it))) return;
+      if (itemsCost) { const gp = costInGp(it.cost); // "Items cost money": adding an item pays for it out of the gold
+        if (gp > 0) { const have = +gold || 0; if (have >= gp) setGold(Math.round((have - gp) * 100) / 100);
+          else if (!window.confirm(`${it.name} costs ${it.cost}, and you have ${have} gp. Add it without paying?`)) return; } }
       setCharacterItems(prev => prev.some(sameItem(it)) ? prev : [...prev, it]);
     },
+    costOn: itemsCost, setCostOn: v => { setItemsCost(v); try { localStorage.setItem("hba-items-cost", v ? "1" : "0"); } catch (e) {} },
     setImportant: (it, on) => {
       if (on) { setPinnedItems(prev => prev.some(sameItem(it)) ? prev : [...prev, it]); return; }
       setPinnedItems(prev => prev.filter(p => p.name !== it.name));
@@ -5958,6 +5964,8 @@ function inventoryGroup(item) {
   if (cat === "Your own item") return "Your Own Items";
   return "Gear";
 }
+// "15 gp", "2 sp", "1,500 gp" -> gold pieces
+function costInGp(cost) { const m = String(cost || "").replace(/,/g, "").match(/([\d.]+)\s*(cp|sp|ep|gp|pp)/i); if (!m) return 0; return (+m[1] || 0) * ({ cp: 0.01, sp: 0.1, ep: 0.5, gp: 1, pp: 10 })[m[2].toLowerCase()]; }
 let inventoryFolded = false, inventoryOnlyProf = false; // stay as you left them while the page is open
 function InventoryTab({ inv, prof, magic, mundane, components, setComponents, spellMats, colors, fontDisplay }) {
   const isCaster = (item) => /component pouch|arcane focus|druidic focus|holy symbol/i.test(item.name);
@@ -6057,6 +6065,8 @@ function InventoryTab({ inv, prof, magic, mundane, components, setComponents, sp
       <Section title="Add Items" colors={colors} fontDisplay={fontDisplay}>
         <div style={{ marginBottom: 14, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
           <div>{sw("mundane", "Mundane Items")}{sw("magic", "Magic Items")}</div>
+          <label data-testid="items-cost-label" title="On: adding an item takes its price out of your gold" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, cursor: "pointer" }}>
+            <input type="checkbox" data-testid="items-cost" checked={!!inv.costOn} onChange={e => inv.setCostOn(e.target.checked)} /> Items cost money</label>
           {prof && prof.any && <label data-testid="only-proficient-label" title="Hides armor, weapons and tools you are not proficient with. Everything else still shows." style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: 13, border: `1px solid ${colors.brass}`, borderRadius: 14, padding: "4px 12px", background: onlyProf ? colors.brass : "transparent", color: onlyProf ? colors.ink : colors.parchment }}>
             <input type="checkbox" data-testid="only-proficient" checked={onlyProf} onChange={e => setOnlyProf(e.target.checked)} /> Proficient only</label>}
         </div>
