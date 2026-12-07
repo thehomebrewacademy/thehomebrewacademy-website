@@ -18,7 +18,8 @@ window.HBA_CHANGELOG = [
     'A newer version of a character in the Character Builder is offered when you come back to the Combat Resolver.',
     'Name your session beside the session code; players on a phone can see the turn order as a list or a table.',
     'Saved maps remember who stands on them, and the DM\'s last maps open again in a new session.',
-    'A Begin combat button under "Not in combat", on the round table and in the Initiative panel.']},
+    'A Begin combat button under "Not in combat", on the round table and in the Initiative panel.',
+    'Light by the 2024 rules: Sunlight as a map light level and a light, Sunlight Sensitivity gives Disadvantage on attacks in sunlight, and spells that need "a creature you can see" warn when the caster cannot see the target.']},
   {v: '5.4', date: 'December 5, 2026', title: 'Map windows', items: [
     'Hands window: what each creature holds, with pictures; click to use, swap weapons with each attack, pick things up from your items.',
     'Character window with HP, AC, speed, saves, ability checks and what is left of your turn.',

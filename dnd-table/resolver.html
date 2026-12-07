@@ -6239,6 +6239,7 @@ function lightCells(G, map, carriers) {
   // cell -> 2 bright, 1 dim, 0 darkness, -1 magical darkness
   var base = map.light === 'dark' ? 0 : map.light === 'dim' ? 1 : 2,
     out = new Map(),
+    sun = new Set(),
     walls = (map.walls || []).filter(function (w) {
       return w[4] !== 2;
     });
@@ -6255,7 +6256,8 @@ function lightCells(G, map, carriers) {
       dark: l[4] || 0,
       magic: l[5],
       dir: l[8] != null && l[8] >= 0 ? l[8] : -1,
-      sq: l[8] === -2
+      sq: l[8] === -2,
+      sun: !!l[9]
     };
   })), _toConsumableArray(carriers.flatMap(function (c) {
     return c.pos ? carriedLights(c, carriers).map(function (L) {
@@ -6314,6 +6316,9 @@ function lightCells(G, map, carriers) {
           got = d <= src.bright ? 2 : d <= src.bright + src.dim ? 1 : 0;
         if (got > lv && inCone(src, x, y) && !blocked(src.px, G.center(x, y))) lv = got;
       });
+      if (lv > 0 && (map.light === 'sun' && lv === base || lit.some(function (src) {
+        return src.sun && reach(src, x, y, src.bright + src.dim);
+      }))) sun.add(k); // sunlight: the sun itself, or a light that is sunlight (Daylight)
       out.set(k, lv);
     };
     for (var y = 0; y < G.H; y++) {
@@ -6323,7 +6328,31 @@ function lightCells(G, map, carriers) {
   for (var x = 0; x < G.W; x++) {
     _loop2(x);
   }
+  out.sun = sun;
   return out;
+}
+// In sunlight? (for Sunlight Sensitivity)
+function inSunlight(G, map, list, c) {
+  if (!G || !map || !c || !c.pos) return false;
+  if (map.light !== 'sun' && !(map.lights || []).some(function (l) {
+    return l[9];
+  })) return false;
+  var L = lightCells(G, map, list || []);
+  return cellsOf(G, c).some(function (_ref21) {
+    var _ref22 = _slicedToArray(_ref21, 2),
+      x = _ref22[0],
+      y = _ref22[1];
+    return L.sun.has(cellKey(x, y));
+  });
+}
+function hasSunSens(c) {
+  return (c.features || []).concat((c.info || []).flatMap(function (sec) {
+    return (sec.items || []).map(function (it) {
+      return Array.isArray(it) ? it[0] : typeof it === 'string' ? it : it && it.n || '';
+    });
+  })).some(function (f) {
+    return /sunlight sensitivity/i.test(typeof f === 'string' ? f : f && f.n || '');
+  });
 }
 // The lights a creature carries: one it holds (set from its token menu), and any a spell put on it (kept on whoever cast the spell).
 function spellLightsLive(c) {
@@ -6365,10 +6394,10 @@ function sensesOf(c) {
     return typeof f === 'string' ? f : f && f.n || '';
   })).forEach(function (t) {
     var x = String(t || '');
-    [['dv', /darkvision\s*(\d+)/i], ['bs', /blindsight\s*(\d+)/i], ['ts', /truesight\s*(\d+)/i], ['trem', /tremorsense\s*(\d+)/i]].forEach(function (_ref21) {
-      var _ref22 = _slicedToArray(_ref21, 2),
-        k = _ref22[0],
-        re = _ref22[1];
+    [['dv', /darkvision\s*(\d+)/i], ['bs', /blindsight\s*(\d+)/i], ['ts', /truesight\s*(\d+)/i], ['trem', /tremorsense\s*(\d+)/i]].forEach(function (_ref23) {
+      var _ref24 = _slicedToArray(_ref23, 2),
+        k = _ref24[0],
+        re = _ref24[1];
       var m = re.exec(x);
       if (m) out[k] = Math.max(out[k], +m[1]);
     });
@@ -6399,10 +6428,10 @@ function fogSees(G, map, list, a, b) {
     fogs: map.fogs || {},
     walls: []
   }, [a], lit ? lightCells(G, map, list || []) : null);
-  return cellsOf(G, b).some(function (_ref23) {
-    var _ref24 = _slicedToArray(_ref23, 2),
-      x = _ref24[0],
-      y = _ref24[1];
+  return cellsOf(G, b).some(function (_ref25) {
+    var _ref26 = _slicedToArray(_ref25, 2),
+      x = _ref26[0],
+      y = _ref26[1];
     return sv.seen.has(cellKey(x, y));
   });
 }
@@ -6415,19 +6444,19 @@ function coverFrom(G, map, list, a, t) {
     }),
     occ = new Set();
   list.forEach(function (o) {
-    if (o.id !== a.id && o.id !== t.id && o.pos && o.currentHP > 0) cellsOf(G, o).forEach(function (_ref25) {
-      var _ref26 = _slicedToArray(_ref25, 2),
-        x = _ref26[0],
-        y = _ref26[1];
+    if (o.id !== a.id && o.id !== t.id && o.pos && o.currentHP > 0) cellsOf(G, o).forEach(function (_ref27) {
+      var _ref28 = _slicedToArray(_ref27, 2),
+        x = _ref28[0],
+        y = _ref28[1];
       return occ.add(cellKey(x, y));
     });
   });
   var pts = function pts(cs) {
     var out = [];
-    cs.forEach(function (_ref27) {
-      var _ref28 = _slicedToArray(_ref27, 2),
-        x = _ref28[0],
-        y = _ref28[1];
+    cs.forEach(function (_ref29) {
+      var _ref30 = _slicedToArray(_ref29, 2),
+        x = _ref30[0],
+        y = _ref30[1];
       return G.corners(x, y).forEach(function (p) {
         if (!out.some(function (q) {
           return Math.abs(q[0] - p[0]) < 1 && Math.abs(q[1] - p[1]) < 1;
@@ -6436,10 +6465,10 @@ function coverFrom(G, map, list, a, t) {
     });
     return out;
   };
-  var mine = new Set(cellsOf(G, a).concat(cellsOf(G, t)).map(function (_ref29) {
-      var _ref30 = _slicedToArray(_ref29, 2),
-        x = _ref30[0],
-        y = _ref30[1];
+  var mine = new Set(cellsOf(G, a).concat(cellsOf(G, t)).map(function (_ref31) {
+      var _ref32 = _slicedToArray(_ref31, 2),
+        x = _ref32[0],
+        y = _ref32[1];
       return cellKey(x, y);
     })),
     from = pts(cellsOf(G, a)),
@@ -6528,10 +6557,10 @@ function sightCells(G, map, viewers, light) {
       sn = sensesOf(v),
       mine = cellsOf(G, v),
       blind = hasCond(v, 'Blinded');
-    mine.forEach(function (_ref31) {
-      var _ref32 = _slicedToArray(_ref31, 2),
-        x = _ref32[0],
-        y = _ref32[1];
+    mine.forEach(function (_ref33) {
+      var _ref34 = _slicedToArray(_ref33, 2),
+        x = _ref34[0],
+        y = _ref34[1];
       seen.add(cellKey(x, y));
       clear.add(cellKey(x, y));
     });
@@ -6539,10 +6568,10 @@ function sightCells(G, map, viewers, light) {
       var _loop5 = function _loop5(y) {
           var k = cellKey(x, y);
           if (clear.has(k)) return 0; // continue
-          var ft = _callSpread(Math.min, Math, _toConsumableArray(mine.map(function (_ref33) {
-              var _ref34 = _slicedToArray(_ref33, 2),
-                a = _ref34[0],
-                b = _ref34[1];
+          var ft = _callSpread(Math.min, Math, _toConsumableArray(mine.map(function (_ref35) {
+              var _ref36 = _slicedToArray(_ref35, 2),
+                a = _ref36[0],
+                b = _ref36[1];
               return G.dist({
                 x: a,
                 y: b
@@ -6564,10 +6593,10 @@ function sightCells(G, map, viewers, light) {
             ok = function ok(q) {
               return !blocked(o, q) && (sense || fogOk(o, q, fd));
             };
-          if (!ok(c) && !G.corners(x, y).some(function (_ref35) {
-            var _ref36 = _slicedToArray(_ref35, 2),
-              px = _ref36[0],
-              py = _ref36[1];
+          if (!ok(c) && !G.corners(x, y).some(function (_ref37) {
+            var _ref38 = _slicedToArray(_ref37, 2),
+              px = _ref38[0],
+              py = _ref38[1];
             return ok([c[0] + (px - c[0]) * 0.8, c[1] + (py - c[1]) * 0.8]);
           })) return 0; // continue
           // Darkvision: Dim light counts as Bright, Darkness as Dim. Devil's Sight: sees normally in Dim light and any Darkness.
@@ -6671,14 +6700,14 @@ var cellsOf = function cellsOf(G, c) {
 };
 var gapCells = function gapCells(G, a, b) {
   var best = 1e9;
-  cellsOf(G, a).forEach(function (_ref37) {
-    var _ref38 = _slicedToArray(_ref37, 2),
-      x1 = _ref38[0],
-      y1 = _ref38[1];
-    return cellsOf(G, b).forEach(function (_ref39) {
-      var _ref40 = _slicedToArray(_ref39, 2),
-        x2 = _ref40[0],
-        y2 = _ref40[1];
+  cellsOf(G, a).forEach(function (_ref39) {
+    var _ref40 = _slicedToArray(_ref39, 2),
+      x1 = _ref40[0],
+      y1 = _ref40[1];
+    return cellsOf(G, b).forEach(function (_ref41) {
+      var _ref42 = _slicedToArray(_ref41, 2),
+        x2 = _ref42[0],
+        y2 = _ref42[1];
       best = Math.min(best, G.dist({
         x: x1,
         y: y1
@@ -6790,10 +6819,10 @@ function areaCells(G, area, caster, at) {
     var c = _callSpread(G.cellAt, G, _toConsumableArray(G.toPx(p[0], p[1])));
     return c ? G.plane(c.x, c.y) : p;
   }() : [mid(p[0]), mid(p[1])];
-  var mine = caster && caster.pos ? cellsOf(G, caster).map(function (_ref41) {
-    var _ref42 = _slicedToArray(_ref41, 2),
-      x = _ref42[0],
-      y = _ref42[1];
+  var mine = caster && caster.pos ? cellsOf(G, caster).map(function (_ref43) {
+    var _ref44 = _slicedToArray(_ref43, 2),
+      x = _ref44[0],
+      y = _ref44[1];
     return cellKey(x, y);
   }) : [];
   var _loop6 = function _loop6(x) {
@@ -6807,10 +6836,10 @@ function areaCells(G, area, caster, at) {
         var ev = Math.round(L) % 2 === 0,
           c = G.hex ? p : ev ? [Math.round(p[0]), Math.round(p[1])] : [Math.floor(p[0]) + 0.5, Math.floor(p[1]) + 0.5]; /* an even Cube lines up with the grid lines, an odd one with a square */
         hit = Math.abs(u - c[0]) <= L / 2 + 0.01 && Math.abs(v - c[1]) <= L / 2 + 0.01;
-      } else if (area.shape === 'emanation') hit = caster && caster.pos && !mine.includes(cellKey(x, y)) && _callSpread(Math.min, Math, _toConsumableArray(cellsOf(G, caster).map(function (_ref43) {
-        var _ref44 = _slicedToArray(_ref43, 2),
-          a = _ref44[0],
-          b = _ref44[1];
+      } else if (area.shape === 'emanation') hit = caster && caster.pos && !mine.includes(cellKey(x, y)) && _callSpread(Math.min, Math, _toConsumableArray(cellsOf(G, caster).map(function (_ref45) {
+        var _ref46 = _slicedToArray(_ref45, 2),
+          a = _ref46[0],
+          b = _ref46[1];
         return G.dist({
           x: a,
           y: b
@@ -6863,10 +6892,10 @@ function moveField(map, G, mover, others, from, to, avoid) {
   var occ = {};
   others.forEach(function (o) {
     if (!o.pos || o.id === mover.id || o.currentHP <= 0) return;
-    cellsOf(G, o).forEach(function (_ref45) {
-      var _ref46 = _slicedToArray(_ref45, 2),
-        x = _ref46[0],
-        y = _ref46[1];
+    cellsOf(G, o).forEach(function (_ref47) {
+      var _ref48 = _slicedToArray(_ref47, 2),
+        x = _ref48[0],
+        y = _ref48[1];
       occ[cellKey(x, y)] = foe(o) && Math.abs(sizeIndex(o) - sizeIndex(mover)) < 2 ? 'block' : 'slow';
     });
   });
@@ -6916,11 +6945,11 @@ function moveField(map, G, mover, others, from, to, avoid) {
       };
       if (d > ((_seen$get = seen.get(key(x, y) * 2 + par)) !== null && _seen$get !== void 0 ? _seen$get : INF)) return 0; // continue
       if (d % HAZ > 600) return 0; // continue
-      G.neighbors(x, y).forEach(function (_ref47) {
+      G.neighbors(x, y).forEach(function (_ref49) {
         var _seen$get2;
-        var _ref48 = _slicedToArray(_ref47, 2),
-          nx = _ref48[0],
-          ny = _ref48[1];
+        var _ref50 = _slicedToArray(_ref49, 2),
+          nx = _ref50[0],
+          ny = _ref50[1];
         var sc = stepCost(nx, ny);
         if (sc >= INF) return;
         var diag = !G.hex && nx !== x && ny !== y;
@@ -6957,8 +6986,8 @@ var DIE_SHAPES = {
   20: '50,3 92,27 92,73 50,97 8,73 8,27',
   100: '50,4 92,40 50,96 8,40'
 };
-function DiceFx(_ref49) {
-  var fx = _ref49.fx;
+function DiceFx(_ref51) {
+  var fx = _ref51.fx;
   if (!fx) return null;
   var sides = DIE_SHAPES[fx.sides] ? fx.sides : 20;
   return /*#__PURE__*/React.createElement("div", {
@@ -7022,10 +7051,10 @@ var KIND_ICON = {
   gem: 'M6 9l3-5h6l3 5-6 11zM6 9h12M10 4l-1 5 3 11M14 4l1 5-3 11',
   gear: 'M5 8h14v11H5zM9 8V5h6v3M5 12h14'
 };
-var ItemIcon = function ItemIcon(_ref50) {
-  var kind = _ref50.kind,
-    _ref50$size = _ref50.size,
-    size = _ref50$size === void 0 ? 26 : _ref50$size;
+var ItemIcon = function ItemIcon(_ref52) {
+  var kind = _ref52.kind,
+    _ref52$size = _ref52.size,
+    size = _ref52$size === void 0 ? 26 : _ref52$size;
   return /*#__PURE__*/React.createElement("svg", {
     width: size,
     height: size,
@@ -7069,9 +7098,9 @@ function floatSaved(id) {
     mode: id === 'place' ? 'full' : 'hover'
   };
 }
-var BrushIcon = function BrushIcon(_ref51) {
-  var shape = _ref51.shape,
-    hex = _ref51.hex;
+var BrushIcon = function BrushIcon(_ref53) {
+  var shape = _ref53.shape,
+    hex = _ref53.hex;
   return hex && shape === 'round' ? /*#__PURE__*/React.createElement("svg", {
     width: "28",
     height: "28",
@@ -7098,10 +7127,10 @@ var BrushIcon = function BrushIcon(_ref51) {
   }));
 };
 // a small symbol for each school of magic, for spells on the Hotkeys window
-var SchoolIcon = function SchoolIcon(_ref52) {
-  var school = _ref52.school,
-    _ref52$size = _ref52.size,
-    size = _ref52$size === void 0 ? 26 : _ref52$size;
+var SchoolIcon = function SchoolIcon(_ref54) {
+  var school = _ref54.school,
+    _ref54$size = _ref54.size,
+    size = _ref54$size === void 0 ? 26 : _ref54$size;
   var k = String(school || '').toLowerCase(),
     P = {
       width: size,
@@ -7155,10 +7184,10 @@ function spiralSpots(map, G, list, mem, at) {
     occ = new Set(),
     blocked = map && map.blocked || {};
   list.forEach(function (o) {
-    if (o.pos && o.currentHP > 0 && !ids.has(o.id)) cellsOf(G, o).forEach(function (_ref53) {
-      var _ref54 = _slicedToArray(_ref53, 2),
-        x = _ref54[0],
-        y = _ref54[1];
+    if (o.pos && o.currentHP > 0 && !ids.has(o.id)) cellsOf(G, o).forEach(function (_ref55) {
+      var _ref56 = _slicedToArray(_ref55, 2),
+        x = _ref56[0],
+        y = _ref56[1];
       return occ.add(x + ',' + y);
     });
   });
@@ -7217,10 +7246,10 @@ var DOCK = {
 // On the map, the Dice Tray and the Information / Combat Log panel share one column down the right side, which folds to a strip.
 // The Initiative panel folded small: a bird's-eye view of the table. Everyone sits around it in initiative order, the one whose turn it is ringed
 // like their token; the DM's creatures have a DM screen in front of them, characters a sheet of paper; the battle map lies in the middle.
-function RoundTable(_ref55) {
-  var list = _ref55.list,
-    activeId = _ref55.activeId,
-    picOf = _ref55.picOf;
+function RoundTable(_ref57) {
+  var list = _ref57.list,
+    activeId = _ref57.activeId,
+    picOf = _ref57.picOf;
   // Everyone sits around the table in turn order (the DM's creatures behind a DM screen); a crowded table stretches into an oval.
   var n = Math.max(1, list.length),
     W = 184,
@@ -7262,11 +7291,11 @@ function RoundTable(_ref55) {
     rx: "2",
     fill: "#c8b48a",
     stroke: "#8a7650"
-  }), [[-11, -6, '#c0504d'], [4, -4, '#4f81bd'], [10, 6, '#9bbb59'], [-5, 7, '#4f81bd']].map(function (_ref56, i) {
-    var _ref57 = _slicedToArray(_ref56, 3),
-      x = _ref57[0],
-      y = _ref57[1],
-      f = _ref57[2];
+  }), [[-11, -6, '#c0504d'], [4, -4, '#4f81bd'], [10, 6, '#9bbb59'], [-5, 7, '#4f81bd']].map(function (_ref58, i) {
+    var _ref59 = _slicedToArray(_ref58, 3),
+      x = _ref59[0],
+      y = _ref59[1],
+      f = _ref59[2];
     return /*#__PURE__*/React.createElement("circle", {
       key: i,
       cx: C + x,
@@ -7379,9 +7408,9 @@ var lightName = function lightName(k) {
 }; // in Phase 2 the rest fill in, in this order: static items, structures, dynamic items, terrain, lights, weather, spells, triggers, uploads
 var BT_ROW = 92; // one row of tray boxes
 // the little pictures on the tray's boxes
-function TrayIcon(_ref58) {
-  var kind = _ref58.kind,
-    light = _ref58.light;
+function TrayIcon(_ref60) {
+  var kind = _ref60.kind,
+    light = _ref60.light;
   var W = 44;
   var fog = function fog(o, n) {
     return Array.from({
@@ -7679,11 +7708,11 @@ var dockTop = function dockTop() {
   var el = document.querySelector('.map-scroll') || document.querySelector('.center-panel');
   return el ? Math.max(0, el.getBoundingClientRect().top) : 100;
 }; // side panels start at the top of the map itself, under its toolbar
-function RightDock(_ref59) {
-  var on = _ref59.on,
-    min = _ref59.min,
-    onMin = _ref59.onMin,
-    children = _ref59.children;
+function RightDock(_ref61) {
+  var on = _ref61.on,
+    min = _ref61.min,
+    onMin = _ref61.onMin,
+    children = _ref61.children;
   var _useState = useState(0),
     _useState2 = _slicedToArray(_useState, 2),
     tick = _useState2[1];
@@ -7722,16 +7751,16 @@ function RightDock(_ref59) {
     } : undefined
   }, children));
 }
-function Float(_ref60) {
-  var id = _ref60.id,
-    title = _ref60.title,
-    show = _ref60.show,
-    openKey = _ref60.openKey,
-    children = _ref60.children,
-    side = _ref60.side,
-    min = _ref60.min,
-    onMin = _ref60.onMin,
-    mini = _ref60.mini;
+function Float(_ref62) {
+  var id = _ref62.id,
+    title = _ref62.title,
+    show = _ref62.show,
+    openKey = _ref62.openKey,
+    children = _ref62.children,
+    side = _ref62.side,
+    min = _ref62.min,
+    onMin = _ref62.onMin,
+    mini = _ref62.mini;
   var zRef = useRef(0); // set straight on the window, so a click is not lost to a redraw
   var _useState3 = useState(function () {
       return floatSaved(id);
@@ -7926,10 +7955,10 @@ function Float(_ref60) {
     title: "Drag to move"
   }, /*#__PURE__*/React.createElement("span", null, title), /*#__PURE__*/React.createElement("span", {
     className: "float-btns"
-  }, modes.map(function (_ref61) {
-    var _ref62 = _slicedToArray(_ref61, 2),
-      k = _ref62[0],
-      t = _ref62[1];
+  }, modes.map(function (_ref63) {
+    var _ref64 = _slicedToArray(_ref63, 2),
+      k = _ref64[0],
+      t = _ref64[1];
     return /*#__PURE__*/React.createElement("button", {
       key: k,
       className: st.mode === k ? 'on' : '',
@@ -7991,100 +8020,100 @@ function tokenLabels(list) {
   });
   return out;
 }
-function MapView(_ref63) {
-  var _ref63$pickColor = _ref63.pickColor,
-    pickColor = _ref63$pickColor === void 0 ? '#b8860b' : _ref63$pickColor,
-    _ref63$seeKeys = _ref63.seeKeys,
-    seeKeys = _ref63$seeKeys === void 0 ? [] : _ref63$seeKeys,
-    _ref63$onAddCreature = _ref63.onAddCreature,
-    onAddCreature = _ref63$onAddCreature === void 0 ? function () {
+function MapView(_ref65) {
+  var _ref65$pickColor = _ref65.pickColor,
+    pickColor = _ref65$pickColor === void 0 ? '#b8860b' : _ref65$pickColor,
+    _ref65$seeKeys = _ref65.seeKeys,
+    seeKeys = _ref65$seeKeys === void 0 ? [] : _ref65$seeKeys,
+    _ref65$onAddCreature = _ref65.onAddCreature,
+    onAddCreature = _ref65$onAddCreature === void 0 ? function () {
       return null;
-    } : _ref63$onAddCreature,
-    _ref63$spellsHere = _ref63.spellsHere,
-    spellsHere = _ref63$spellsHere === void 0 ? function () {
+    } : _ref65$onAddCreature,
+    _ref65$spellsHere = _ref65.spellsHere,
+    spellsHere = _ref65$spellsHere === void 0 ? function () {
       return [];
-    } : _ref63$spellsHere,
-    _ref63$castersOf = _ref63.castersOf,
-    castersOf = _ref63$castersOf === void 0 ? function () {
+    } : _ref65$spellsHere,
+    _ref65$castersOf = _ref65.castersOf,
+    castersOf = _ref65$castersOf === void 0 ? function () {
       return [];
-    } : _ref63$castersOf,
-    _ref63$onCastAs = _ref63.onCastAs,
-    onCastAs = _ref63$onCastAs === void 0 ? function () {} : _ref63$onCastAs,
-    _ref63$hideHands = _ref63.hideHands,
-    hideHands = _ref63$hideHands === void 0 ? false : _ref63$hideHands,
-    _ref63$onReadyIn = _ref63.onReadyIn,
-    onReadyIn = _ref63$onReadyIn === void 0 ? function () {
+    } : _ref65$castersOf,
+    _ref65$onCastAs = _ref65.onCastAs,
+    onCastAs = _ref65$onCastAs === void 0 ? function () {} : _ref65$onCastAs,
+    _ref65$hideHands = _ref65.hideHands,
+    hideHands = _ref65$hideHands === void 0 ? false : _ref65$hideHands,
+    _ref65$onReadyIn = _ref65.onReadyIn,
+    onReadyIn = _ref65$onReadyIn === void 0 ? function () {
       return false;
-    } : _ref63$onReadyIn,
-    _ref63$onReadyOut = _ref63.onReadyOut,
-    onReadyOut = _ref63$onReadyOut === void 0 ? function () {} : _ref63$onReadyOut,
-    map = _ref63.map,
-    img = _ref63.img,
-    set = _ref63.set,
-    isDM = _ref63.isDM,
-    onTokSize = _ref63.onTokSize,
-    _ref63$onZoneEnd = _ref63.onZoneEnd,
-    onZoneEnd = _ref63$onZoneEnd === void 0 ? function () {} : _ref63$onZoneEnd,
-    _ref63$onSaveLook = _ref63.onSaveLook,
-    onSaveLook = _ref63$onSaveLook === void 0 ? function () {} : _ref63$onSaveLook,
-    myId = _ref63.myId,
-    list = _ref63.list,
-    players = _ref63.players,
-    canControl = _ref63.canControl,
-    relOf = _ref63.relOf,
-    activeId = _ref63.activeId,
-    combatStarted = _ref63.combatStarted,
-    speedOf = _ref63.speedOf,
-    picOf = _ref63.picOf,
-    onSetMap = _ref63.onSetMap,
-    onSetImg = _ref63.onSetImg,
-    onSetSet = _ref63.onSetSet,
-    onMove = _ref63.onMove,
-    onView = _ref63.onView,
-    onTarget = _ref63.onTarget,
-    onShape = _ref63.onShape,
-    shrink = _ref63.shrink,
-    pick = _ref63.pick,
-    floatsOn = _ref63.floatsOn,
-    onFloats = _ref63.onFloats,
-    lib = _ref63.lib,
-    monsters = _ref63.monsters,
-    onLibAdd = _ref63.onLibAdd,
-    onLibSave = _ref63.onLibSave,
-    onPic = _ref63.onPic,
-    onFollow = _ref63.onFollow,
-    onRally = _ref63.onRally,
-    _ref63$slot = _ref63.slot,
-    slot = _ref63$slot === void 0 ? 'a' : _ref63$slot,
-    _ref63$slots = _ref63.slots,
-    slots = _ref63$slots === void 0 ? {
+    } : _ref65$onReadyIn,
+    _ref65$onReadyOut = _ref65.onReadyOut,
+    onReadyOut = _ref65$onReadyOut === void 0 ? function () {} : _ref65$onReadyOut,
+    map = _ref65.map,
+    img = _ref65.img,
+    set = _ref65.set,
+    isDM = _ref65.isDM,
+    onTokSize = _ref65.onTokSize,
+    _ref65$onZoneEnd = _ref65.onZoneEnd,
+    onZoneEnd = _ref65$onZoneEnd === void 0 ? function () {} : _ref65$onZoneEnd,
+    _ref65$onSaveLook = _ref65.onSaveLook,
+    onSaveLook = _ref65$onSaveLook === void 0 ? function () {} : _ref65$onSaveLook,
+    myId = _ref65.myId,
+    list = _ref65.list,
+    players = _ref65.players,
+    canControl = _ref65.canControl,
+    relOf = _ref65.relOf,
+    activeId = _ref65.activeId,
+    combatStarted = _ref65.combatStarted,
+    speedOf = _ref65.speedOf,
+    picOf = _ref65.picOf,
+    onSetMap = _ref65.onSetMap,
+    onSetImg = _ref65.onSetImg,
+    onSetSet = _ref65.onSetSet,
+    onMove = _ref65.onMove,
+    onView = _ref65.onView,
+    onTarget = _ref65.onTarget,
+    onShape = _ref65.onShape,
+    shrink = _ref65.shrink,
+    pick = _ref65.pick,
+    floatsOn = _ref65.floatsOn,
+    onFloats = _ref65.onFloats,
+    lib = _ref65.lib,
+    monsters = _ref65.monsters,
+    onLibAdd = _ref65.onLibAdd,
+    onLibSave = _ref65.onLibSave,
+    onPic = _ref65.onPic,
+    onFollow = _ref65.onFollow,
+    onRally = _ref65.onRally,
+    _ref65$slot = _ref65.slot,
+    slot = _ref65$slot === void 0 ? 'a' : _ref65$slot,
+    _ref65$slots = _ref65.slots,
+    slots = _ref65$slots === void 0 ? {
       a: null,
       b: null
-    } : _ref63$slots,
-    _ref63$onSlot = _ref63.onSlot,
-    onSlot = _ref63$onSlot === void 0 ? function () {} : _ref63$onSlot,
-    _ref63$onSend = _ref63.onSend,
-    onSend = _ref63$onSend === void 0 ? function () {} : _ref63$onSend,
-    _ref63$onPutUp = _ref63.onPutUp,
-    onPutUp = _ref63$onPutUp === void 0 ? function () {} : _ref63$onPutUp,
-    _ref63$seenKey = _ref63.seenKey,
-    seenKey = _ref63$seenKey === void 0 ? 'hba-seen' : _ref63$seenKey,
-    _ref63$everyone = _ref63.everyone,
-    everyone = _ref63$everyone === void 0 ? [] : _ref63$everyone,
-    _ref63$onLight = _ref63.onLight,
-    onLight = _ref63$onLight === void 0 ? function () {} : _ref63$onLight,
-    _ref63$land = _ref63.land,
-    land = _ref63$land === void 0 ? null : _ref63$land,
-    _ref63$onLand = _ref63.onLand,
-    onLand = _ref63$onLand === void 0 ? function () {} : _ref63$onLand,
-    _ref63$onCancelLand = _ref63.onCancelLand,
-    onCancelLand = _ref63$onCancelLand === void 0 ? function () {} : _ref63$onCancelLand,
-    _ref63$round = _ref63.round,
-    round = _ref63$round === void 0 ? 0 : _ref63$round,
-    _ref63$zoneHits = _ref63.zoneHits,
-    zoneHits = _ref63$zoneHits === void 0 ? [] : _ref63$zoneHits,
-    _ref63$onZoneHit = _ref63.onZoneHit,
-    onZoneHit = _ref63$onZoneHit === void 0 ? function () {} : _ref63$onZoneHit;
+    } : _ref65$slots,
+    _ref65$onSlot = _ref65.onSlot,
+    onSlot = _ref65$onSlot === void 0 ? function () {} : _ref65$onSlot,
+    _ref65$onSend = _ref65.onSend,
+    onSend = _ref65$onSend === void 0 ? function () {} : _ref65$onSend,
+    _ref65$onPutUp = _ref65.onPutUp,
+    onPutUp = _ref65$onPutUp === void 0 ? function () {} : _ref65$onPutUp,
+    _ref65$seenKey = _ref65.seenKey,
+    seenKey = _ref65$seenKey === void 0 ? 'hba-seen' : _ref65$seenKey,
+    _ref65$everyone = _ref65.everyone,
+    everyone = _ref65$everyone === void 0 ? [] : _ref65$everyone,
+    _ref65$onLight = _ref65.onLight,
+    onLight = _ref65$onLight === void 0 ? function () {} : _ref65$onLight,
+    _ref65$land = _ref65.land,
+    land = _ref65$land === void 0 ? null : _ref65$land,
+    _ref65$onLand = _ref65.onLand,
+    onLand = _ref65$onLand === void 0 ? function () {} : _ref65$onLand,
+    _ref65$onCancelLand = _ref65.onCancelLand,
+    onCancelLand = _ref65$onCancelLand === void 0 ? function () {} : _ref65$onCancelLand,
+    _ref65$round = _ref65.round,
+    round = _ref65$round === void 0 ? 0 : _ref65$round,
+    _ref65$zoneHits = _ref65.zoneHits,
+    zoneHits = _ref65$zoneHits === void 0 ? [] : _ref65$zoneHits,
+    _ref65$onZoneHit = _ref65.onZoneHit,
+    onZoneHit = _ref65$onZoneHit === void 0 ? function () {} : _ref65$onZoneHit;
   var _useState9 = useState(function () {
       try {
         return +window.localStorage.getItem('hba-map-zoom') || 1;
@@ -8278,10 +8307,10 @@ function MapView(_ref63) {
   }, [!!menu]); // a click anywhere else closes a token's menu; its handles stay clickable
   var lightOnto = function lightOnto(cell) {
     return cell && list.find(function (o) {
-      return o.pos && (o.mapSlot === 'b' ? 'b' : 'a') === slot && cellsOf(G, o).some(function (_ref64) {
-        var _ref65 = _slicedToArray(_ref64, 2),
-          x = _ref65[0],
-          y = _ref65[1];
+      return o.pos && (o.mapSlot === 'b' ? 'b' : 'a') === slot && cellsOf(G, o).some(function (_ref66) {
+        var _ref67 = _slicedToArray(_ref66, 2),
+          x = _ref67[0],
+          y = _ref67[1];
         return x === cell.x && y === cell.y;
       }) && (isDM || canControl(o));
     });
@@ -8955,10 +8984,10 @@ function MapView(_ref63) {
     }
     for (var x = 0; x < G.W; x++) for (var y = 0; y < G.H; y++) {
       var k = G.corners(x, y);
-      d += 'M' + k.map(function (_ref66) {
-        var _ref67 = _slicedToArray(_ref66, 2),
-          a = _ref67[0],
-          b = _ref67[1];
+      d += 'M' + k.map(function (_ref68) {
+        var _ref69 = _slicedToArray(_ref68, 2),
+          a = _ref69[0],
+          b = _ref69[1];
         return f(a) + ' ' + f(b);
       }).join('L') + 'Z';
     }
@@ -9119,10 +9148,10 @@ function MapView(_ref63) {
     (map.zones || []).forEach(function (z) {
       var cells = zoneCells(G, z, list);
       out.cells.push(cells);
-      cells.forEach(function (_ref70) {
-        var _ref71 = _slicedToArray(_ref70, 2),
-          x = _ref71[0],
-          y = _ref71[1];
+      cells.forEach(function (_ref72) {
+        var _ref73 = _slicedToArray(_ref72, 2),
+          x = _ref73[0],
+          y = _ref73[1];
         var k = cellKey(x, y);
         if (z.difficult) out.difficult[k] = 1;
         if (z.obscured === 'heavily') out.heavy[k] = 0;
@@ -9201,10 +9230,10 @@ function MapView(_ref63) {
     if (isDM && (libOpen || !map) && libMaps == null) readLib();
   }, [isDM, libOpen, !map]);
   // A map that came from the library keeps its walls, doors, fog and grid there as the DM changes them
-  var mapSig = map ? JSON.stringify(function (_ref72) {
-    var alt = _ref72.alt,
-      seenReset = _ref72.seenReset,
-      rest = _objectWithoutProperties(_ref72, _excluded6);
+  var mapSig = map ? JSON.stringify(function (_ref74) {
+    var alt = _ref74.alt,
+      seenReset = _ref74.seenReset,
+      rest = _objectWithoutProperties(_ref74, _excluded6);
     return rest;
   }(map)) : '';
   useEffect(function () {
@@ -9388,10 +9417,10 @@ function MapView(_ref63) {
     return c.movedAt && (combatStarted ? (+c.movedRound || 0) >= round - 1 : Date.now() - +c.movedAt < 30000);
   }; // Tremorsense feels a creature that moves
   var sensed = function sensed(c) {
-    return fogView && !(!isDM && canControl(c)) && !cellsOf(G, c).some(function (_ref73) {
-      var _ref74 = _slicedToArray(_ref73, 2),
-        x = _ref74[0],
-        y = _ref74[1];
+    return fogView && !(!isDM && canControl(c)) && !cellsOf(G, c).some(function (_ref75) {
+      var _ref76 = _slicedToArray(_ref75, 2),
+        x = _ref76[0],
+        y = _ref76[1];
       return sight.seen.has(cellKey(x, y));
     }) && near(c, 'trem') && stirred(c);
   }; // felt through the ground, not seen
@@ -9399,31 +9428,31 @@ function MapView(_ref63) {
     var sv = fogView ? sight : fogSight;
     if (!sv || !isDM && canControl(c)) return false;
     var cs = cellsOf(G, c);
-    return cs.length > 0 && cs.every(function (_ref75) {
-      var _ref76 = _slicedToArray(_ref75, 2),
-        x = _ref76[0],
-        y = _ref76[1];
-      return !sv.seen.has(cellKey(x, y)) || sv.dim.has(cellKey(x, y));
-    }) && cs.some(function (_ref77) {
+    return cs.length > 0 && cs.every(function (_ref77) {
       var _ref78 = _slicedToArray(_ref77, 2),
         x = _ref78[0],
         y = _ref78[1];
+      return !sv.seen.has(cellKey(x, y)) || sv.dim.has(cellKey(x, y));
+    }) && cs.some(function (_ref79) {
+      var _ref80 = _slicedToArray(_ref79, 2),
+        x = _ref80[0],
+        y = _ref80[1];
       return sv.dim.has(cellKey(x, y));
     });
   };
   var canSee = function canSee(c) {
-    if (fogSight && !(!isDM && canControl(c)) && !cellsOf(G, c).some(function (_ref79) {
-      var _ref80 = _slicedToArray(_ref79, 2),
-        x = _ref80[0],
-        y = _ref80[1];
+    if (fogSight && !(!isDM && canControl(c)) && !cellsOf(G, c).some(function (_ref81) {
+      var _ref82 = _slicedToArray(_ref81, 2),
+        x = _ref82[0],
+        y = _ref82[1];
       return fogSight.seen.has(cellKey(x, y));
     })) return false; // heavily obscured by fog
     if (!fogView || !isDM && canControl(c)) return true;
     if (sensed(c)) return true;
-    if (!cellsOf(G, c).some(function (_ref81) {
-      var _ref82 = _slicedToArray(_ref81, 2),
-        x = _ref82[0],
-        y = _ref82[1];
+    if (!cellsOf(G, c).some(function (_ref83) {
+      var _ref84 = _slicedToArray(_ref83, 2),
+        x = _ref84[0],
+        y = _ref84[1];
       return sight.seen.has(cellKey(x, y));
     })) return false;
     return !hasCond(c, 'Invisible') || effs(c).some(function (e) {
@@ -9439,16 +9468,16 @@ function MapView(_ref63) {
     return c.type === 'player' ? 'players' : c.type === 'monster' ? 'monsters' : 'others';
   };
   var trays = isDM ? [['players', 'Players'], ['monsters', 'Monsters'], ['others', 'Others'], ['library', 'Token Library']] : [['mine', 'My creatures']];
-  var placeTabs = isDM ? [['players', 'Players'], ['monsters', 'Monsters'], ['others', 'Others']].filter(function (_ref83) {
-    var _ref84 = _slicedToArray(_ref83, 1),
-      k = _ref84[0];
+  var placeTabs = isDM ? [['players', 'Players'], ['monsters', 'Monsters'], ['others', 'Others']].filter(function (_ref85) {
+    var _ref86 = _slicedToArray(_ref85, 1),
+      k = _ref86[0];
     return unplaced.some(function (c) {
       return kindOfT(c) === k;
     });
   }) : [['mine', 'My creatures']];
-  var trayNow = placeTabs.some(function (_ref85) {
-    var _ref86 = _slicedToArray(_ref85, 1),
-      k = _ref86[0];
+  var trayNow = placeTabs.some(function (_ref87) {
+    var _ref88 = _slicedToArray(_ref87, 1),
+      k = _ref88[0];
     return k === tray;
   }) ? tray : (placeTabs[0] || ['mine'])[0];
   var inTray = trayNow === 'mine' ? unplaced : unplaced.filter(function (c) {
@@ -9456,9 +9485,9 @@ function MapView(_ref63) {
   });
   // the trays along the bottom: To place whenever creatures wait to be put on the map (it opens itself), the build trays for the DM in Build mode
   var trayTabs = [].concat(_toConsumableArray(unplaced.length ? [['place', 'To place']] : []), _toConsumableArray(isDM && mode === 'build' ? BUILD_TRAYS : []));
-  var tabNow = trayTabs.some(function (_ref87) {
-    var _ref88 = _slicedToArray(_ref87, 1),
-      k = _ref88[0];
+  var tabNow = trayTabs.some(function (_ref89) {
+    var _ref90 = _slicedToArray(_ref89, 1),
+      k = _ref90[0];
     return k === btTab;
   }) ? btTab : (trayTabs[0] || [''])[0];
   var trayOpen = btMode === 'full' || btHover || btPeek;
@@ -9483,10 +9512,10 @@ function MapView(_ref63) {
     if (!to) return;
     var fits = (G.hex ? [[to.x, to.y]] : cellsOf(G, _objectSpread(_objectSpread({}, c), {}, {
       pos: to
-    }))).every(function (_ref89) {
-      var _ref90 = _slicedToArray(_ref89, 2),
-        x = _ref90[0],
-        y = _ref90[1];
+    }))).every(function (_ref91) {
+      var _ref92 = _slicedToArray(_ref91, 2),
+        x = _ref92[0],
+        y = _ref92[1];
       return G.inside(x, y);
     });
     if (!fits) return;
@@ -9498,16 +9527,16 @@ function MapView(_ref63) {
     var issues = [];
     var ft = 0;
     var over = list.some(function (o) {
-      return o.id !== c.id && o.pos && o.currentHP > 0 && cellsOf(G, o).some(function (_ref91) {
-        var _ref92 = _slicedToArray(_ref91, 2),
-          x = _ref92[0],
-          y = _ref92[1];
+      return o.id !== c.id && o.pos && o.currentHP > 0 && cellsOf(G, o).some(function (_ref93) {
+        var _ref94 = _slicedToArray(_ref93, 2),
+          x = _ref94[0],
+          y = _ref94[1];
         return cellsOf(G, _objectSpread(_objectSpread({}, c), {}, {
           pos: cell
-        })).some(function (_ref93) {
-          var _ref94 = _slicedToArray(_ref93, 2),
-            a = _ref94[0],
-            b = _ref94[1];
+        })).some(function (_ref95) {
+          var _ref96 = _slicedToArray(_ref95, 2),
+            a = _ref96[0],
+            b = _ref96[1];
           return a === x && b === y;
         });
       });
@@ -9608,14 +9637,14 @@ function MapView(_ref63) {
     if (!c) return [Math.round(px), Math.round(py)];
     var best = null,
       bd = 1e18;
-    [[c.x, c.y]].concat(_toConsumableArray(G.neighbors(c.x, c.y))).forEach(function (_ref95) {
-      var _ref96 = _slicedToArray(_ref95, 2),
-        x = _ref96[0],
-        y = _ref96[1];
-      return G.corners(x, y).forEach(function (_ref97) {
-        var _ref98 = _slicedToArray(_ref97, 2),
-          a = _ref98[0],
-          b = _ref98[1];
+    [[c.x, c.y]].concat(_toConsumableArray(G.neighbors(c.x, c.y))).forEach(function (_ref97) {
+      var _ref98 = _slicedToArray(_ref97, 2),
+        x = _ref98[0],
+        y = _ref98[1];
+      return G.corners(x, y).forEach(function (_ref99) {
+        var _ref100 = _slicedToArray(_ref99, 2),
+          a = _ref100[0],
+          b = _ref100[1];
         var d = Math.pow(a - px, 2) + Math.pow(b - py, 2);
         if (d < bd) {
           bd = d;
@@ -9687,10 +9716,10 @@ function MapView(_ref63) {
   var landOk = function landOk(cell) {
     if (!land || !landFrom || !landFrom.pos || !cell) return false;
     var free = !list.some(function (o) {
-      return o.id !== landFrom.id && o.pos && o.currentHP > 0 && cellsOf(G, o).some(function (_ref99) {
-        var _ref100 = _slicedToArray(_ref99, 2),
-          x = _ref100[0],
-          y = _ref100[1];
+      return o.id !== landFrom.id && o.pos && o.currentHP > 0 && cellsOf(G, o).some(function (_ref101) {
+        var _ref102 = _slicedToArray(_ref101, 2),
+          x = _ref102[0],
+          y = _ref102[1];
         return x === cell.x && y === cell.y;
       });
     });
@@ -9867,10 +9896,10 @@ function MapView(_ref63) {
       var _i3 = c0 ? zs.map(function (_, k) {
         return k;
       }).reverse().find(function (k) {
-        return (zoneMap.cells[k] || []).some(function (_ref101) {
-          var _ref102 = _slicedToArray(_ref101, 2),
-            x = _ref102[0],
-            y = _ref102[1];
+        return (zoneMap.cells[k] || []).some(function (_ref103) {
+          var _ref104 = _slicedToArray(_ref103, 2),
+            x = _ref104[0],
+            y = _ref104[1];
           return x === c0.x && y === c0.y;
         }) && (isDM || byId(zs[k].caster) && canControl(byId(zs[k].caster)));
       }) : undefined;
@@ -10191,7 +10220,7 @@ function MapView(_ref63) {
     FARMOVE.val = out;
     return out;
   }();
-  var _ref103 = function () {
+  var _ref105 = function () {
       if (rCells == null || pick.area && ['cone', 'line', 'emanation'].includes(pick.area.shape)) return [[], []];
       var out = [],
         lng = [],
@@ -10199,10 +10228,10 @@ function MapView(_ref63) {
         lim = Math.max(rCells, longCells);
       var _loop9 = function _loop9(x) {
         var _loop0 = function _loop0(y) {
-          var d = _callSpread(Math.min, Math, _toConsumableArray(mine.map(function (_ref105) {
-            var _ref106 = _slicedToArray(_ref105, 2),
-              a = _ref106[0],
-              b = _ref106[1];
+          var d = _callSpread(Math.min, Math, _toConsumableArray(mine.map(function (_ref107) {
+            var _ref108 = _slicedToArray(_ref107, 2),
+              a = _ref108[0],
+              b = _ref108[1];
             return G.dist({
               x: a,
               y: b
@@ -10222,9 +10251,9 @@ function MapView(_ref63) {
       }
       return [out, lng];
     }(),
-    _ref104 = _slicedToArray(_ref103, 2),
-    outCells = _ref104[0],
-    longOnly = _ref104[1]; // out of range, and long range only (Disadvantage)
+    _ref106 = _slicedToArray(_ref105, 2),
+    outCells = _ref106[0],
+    longOnly = _ref106[1]; // out of range, and long range only (Disadvantage)
   // A Cube "originating from you" (range Self, as Thunderwave): it sits against the caster, on the side the pointer is, and does not include the caster
   var selfCube = pick && pick.area && pick.area.shape === 'cube' && rng && !(+rng.ft > 0) && caster && caster.pos;
   var cubeAt = function cubeAt(at) {
@@ -10242,14 +10271,14 @@ function MapView(_ref63) {
   var areaNow = pick && pick.area ? areaCells(G, pick.area, caster, pick.area.shape === 'emanation' ? null : cubeAt(hover)) : [];
   var inArea = function inArea(cells) {
     return list.filter(function (c) {
-      return c.pos && c.currentHP > 0 && cellsOf(G, c).some(function (_ref107) {
-        var _ref108 = _slicedToArray(_ref107, 2),
-          x = _ref108[0],
-          y = _ref108[1];
-        return cells.some(function (_ref109) {
-          var _ref110 = _slicedToArray(_ref109, 2),
-            a = _ref110[0],
-            b = _ref110[1];
+      return c.pos && c.currentHP > 0 && cellsOf(G, c).some(function (_ref109) {
+        var _ref110 = _slicedToArray(_ref109, 2),
+          x = _ref110[0],
+          y = _ref110[1];
+        return cells.some(function (_ref111) {
+          var _ref112 = _slicedToArray(_ref111, 2),
+            a = _ref112[0],
+            b = _ref112[1];
           return a === x && b === y;
         });
       }) && !(pick.area.shape === 'emanation' && c.id === pick.casterId);
@@ -10313,21 +10342,21 @@ function MapView(_ref63) {
             }
           }),
           mine = cellsOf(G, at);
-        if (!mine.every(function (_ref111) {
-          var _ref112 = _slicedToArray(_ref111, 2),
-            a = _ref112[0],
-            b = _ref112[1];
+        if (!mine.every(function (_ref113) {
+          var _ref114 = _slicedToArray(_ref113, 2),
+            a = _ref114[0],
+            b = _ref114[1];
           return G.inside(a, b);
         })) return;
         if (list.some(function (o) {
-          return o.id !== caster.id && o.pos && o.currentHP > 0 && cellsOf(G, o).some(function (_ref113) {
-            var _ref114 = _slicedToArray(_ref113, 2),
-              p = _ref114[0],
-              q = _ref114[1];
-            return mine.some(function (_ref115) {
-              var _ref116 = _slicedToArray(_ref115, 2),
-                a = _ref116[0],
-                b = _ref116[1];
+          return o.id !== caster.id && o.pos && o.currentHP > 0 && cellsOf(G, o).some(function (_ref115) {
+            var _ref116 = _slicedToArray(_ref115, 2),
+              p = _ref116[0],
+              q = _ref116[1];
+            return mine.some(function (_ref117) {
+              var _ref118 = _slicedToArray(_ref117, 2),
+                a = _ref118[0],
+                b = _ref118[1];
               return a === p && b === q;
             });
           });
@@ -10452,10 +10481,10 @@ function MapView(_ref63) {
     if (at && rCells != null && !selfCube && !['cone', 'line', 'emanation'].includes(sh)) {
       var c = _callSpread(G.cellAt, G, _toConsumableArray(G.toPx(at[0], at[1])));
       if (c && caster) {
-        var d = _callSpread(Math.min, Math, _toConsumableArray(cellsOf(G, caster).map(function (_ref117) {
-          var _ref118 = _slicedToArray(_ref117, 2),
-            a = _ref118[0],
-            b = _ref118[1];
+        var d = _callSpread(Math.min, Math, _toConsumableArray(cellsOf(G, caster).map(function (_ref119) {
+          var _ref120 = _slicedToArray(_ref119, 2),
+            a = _ref120[0],
+            b = _ref120[1];
           return G.dist({
             x: a,
             y: b
@@ -10500,10 +10529,10 @@ function MapView(_ref63) {
   var verb = pick ? pick.area ? ['cone', 'line'].includes(pick.area.shape) ? "Aim the ".concat(pick.area.size, "-foot ").concat(pick.area.shape, " of ").concat(pick.name) : pick.area.shape === 'emanation' ? "".concat(pick.name, " reaches everyone within ").concat(pick.area.size, " feet") : "Place the ".concat(pick.area.size, "-foot ").concat(pick.area.shape, " of ").concat(pick.name).concat(rng && rng.ft ? " within ".concat(rng.ft, " feet") : '') : pick.max > 1 ? "Choose ".concat(pick.max < 99 ? "up to ".concat(pick.max) : 'your', " targets for ").concat(pick.name).concat(rng && rng.ft ? " (".concat(rng.touch ? 'touch' : rng.ft + (rng["long"] ? '/' + rng["long"] : '') + ' feet', ")") : '') : "Choose 1 target for ".concat(pick.name).concat(rng && rng.ft ? " (".concat(rng.touch ? 'touch' : rng.ft + (rng["long"] ? '/' + rng["long"] : '') + ' feet', ")") : '') : '';
   // ---- drawing helpers ----
   var poly = function poly(x, y) {
-    return G.corners(x, y).map(function (_ref119) {
-      var _ref120 = _slicedToArray(_ref119, 2),
-        a = _ref120[0],
-        b = _ref120[1];
+    return G.corners(x, y).map(function (_ref121) {
+      var _ref122 = _slicedToArray(_ref121, 2),
+        a = _ref122[0],
+        b = _ref122[1];
       return "".concat(a * zoom, ",").concat(b * zoom);
     }).join(' ');
   };
@@ -10625,10 +10654,10 @@ function MapView(_ref63) {
         }
       }, "\u25B4")), /*#__PURE__*/React.createElement("div", {
         className: "zl-tex"
-      }, Object.entries(ZONE_TEX).map(function (_ref121) {
-        var _ref122 = _slicedToArray(_ref121, 2),
-          k = _ref122[0],
-          label = _ref122[1];
+      }, Object.entries(ZONE_TEX).map(function (_ref123) {
+        var _ref124 = _slicedToArray(_ref123, 2),
+          k = _ref124[0],
+          label = _ref124[1];
         return /*#__PURE__*/React.createElement("button", {
           key: k,
           title: label,
@@ -10825,14 +10854,14 @@ function MapView(_ref63) {
     onMouseLeave: function onMouseLeave() {
       return setPanels(false);
     }
-  }, FLOATS.filter(function (_ref123) {
-    var _ref124 = _slicedToArray(_ref123, 1),
-      k = _ref124[0];
+  }, FLOATS.filter(function (_ref125) {
+    var _ref126 = _slicedToArray(_ref125, 1),
+      k = _ref126[0];
     return !(isDM && hideHands && k === 'hands');
-  }).map(function (_ref125) {
-    var _ref126 = _slicedToArray(_ref125, 2),
-      k = _ref126[0],
-      t = _ref126[1];
+  }).map(function (_ref127) {
+    var _ref128 = _slicedToArray(_ref127, 2),
+      k = _ref128[0],
+      t = _ref128[1];
     return /*#__PURE__*/React.createElement("label", {
       key: k,
       className: "rule-label",
@@ -11109,10 +11138,10 @@ function MapView(_ref63) {
         grid: e.target.value
       });
     }
-  }, GRID_TYPES.map(function (_ref127) {
-    var _ref128 = _slicedToArray(_ref127, 2),
-      k = _ref128[0],
-      t = _ref128[1];
+  }, GRID_TYPES.map(function (_ref129) {
+    var _ref130 = _slicedToArray(_ref129, 2),
+      k = _ref130[0],
+      t = _ref130[1];
     return /*#__PURE__*/React.createElement("option", {
       key: k,
       value: k
@@ -11295,10 +11324,10 @@ function MapView(_ref63) {
     oy: map.oy - 1
   }], ['↓', {
     oy: map.oy + 1
-  }]].map(function (_ref129) {
-    var _ref130 = _slicedToArray(_ref129, 2),
-      t = _ref130[0],
-      p = _ref130[1];
+  }]].map(function (_ref131) {
+    var _ref132 = _slicedToArray(_ref131, 2),
+      t = _ref132[0],
+      p = _ref132[1];
     return /*#__PURE__*/React.createElement("button", {
       key: t,
       className: "btn btn-ghost btn-sm",
@@ -11448,6 +11477,8 @@ function MapView(_ref63) {
       });
     }
   }, /*#__PURE__*/React.createElement("option", {
+    value: "sun"
+  }, "Sunlight (outdoors by day)"), /*#__PURE__*/React.createElement("option", {
     value: "bright"
   }, "Bright light"), /*#__PURE__*/React.createElement("option", {
     value: "dim"
@@ -11646,19 +11677,19 @@ function MapView(_ref63) {
       "data-kind": kind,
       d: ks.map(function (k) {
         return k.split(',').map(Number);
-      }).filter(function (_ref131) {
-        var _ref132 = _slicedToArray(_ref131, 2),
-          x = _ref132[0],
-          y = _ref132[1];
-        return G.inside(x, y) && !clearFor(cellKey(x, y)) && (!fogView || sight.seen.has(cellKey(x, y)) || explored.has(cellKey(x, y)));
-      }).map(function (_ref133) {
+      }).filter(function (_ref133) {
         var _ref134 = _slicedToArray(_ref133, 2),
           x = _ref134[0],
           y = _ref134[1];
-        return 'M' + G.corners(x, y).map(function (_ref135) {
-          var _ref136 = _slicedToArray(_ref135, 2),
-            a = _ref136[0],
-            b = _ref136[1];
+        return G.inside(x, y) && !clearFor(cellKey(x, y)) && (!fogView || sight.seen.has(cellKey(x, y)) || explored.has(cellKey(x, y)));
+      }).map(function (_ref135) {
+        var _ref136 = _slicedToArray(_ref135, 2),
+          x = _ref136[0],
+          y = _ref136[1];
+        return 'M' + G.corners(x, y).map(function (_ref137) {
+          var _ref138 = _slicedToArray(_ref137, 2),
+            a = _ref138[0],
+            b = _ref138[1];
           return "".concat(a * zoom, " ").concat(b * zoom);
         }).join('L') + 'Z';
       }).join('')
@@ -11688,10 +11719,10 @@ function MapView(_ref63) {
           _k$split$map4 = _slicedToArray(_k$split$map3, 2),
           x = _k$split$map4[0],
           y = _k$split$map4[1];
-        return 'M' + G.corners(x, y).map(function (_ref137) {
-          var _ref138 = _slicedToArray(_ref137, 2),
-            a = _ref138[0],
-            b = _ref138[1];
+        return 'M' + G.corners(x, y).map(function (_ref139) {
+          var _ref140 = _slicedToArray(_ref139, 2),
+            a = _ref140[0],
+            b = _ref140[1];
           return "".concat(a * zoom, " ").concat(b * zoom);
         }).join('L') + 'Z';
       }).join('')
@@ -11714,21 +11745,21 @@ function MapView(_ref63) {
     }, 2 * brush + 1, " \xD7 ", 2 * brush + 1, " \xB7 scroll to resize"));
   }(), (map.zones || []).map(function (z, i) {
     if (z.hidden && !isDM) return null;
-    var cells = (zoneMap.cells[i] || []).filter(function (_ref139) {
-      var _ref140 = _slicedToArray(_ref139, 2),
-        x = _ref140[0],
-        y = _ref140[1];
+    var cells = (zoneMap.cells[i] || []).filter(function (_ref141) {
+      var _ref142 = _slicedToArray(_ref141, 2),
+        x = _ref142[0],
+        y = _ref142[1];
       return !fogView || sight.seen.has(cellKey(x, y)) || explored.has(cellKey(x, y));
     });
     if (!cells.length) return null;
-    var d = cells.map(function (_ref141) {
-        var _ref142 = _slicedToArray(_ref141, 2),
-          x = _ref142[0],
-          y = _ref142[1];
-        return 'M' + G.corners(x, y).map(function (_ref143) {
-          var _ref144 = _slicedToArray(_ref143, 2),
-            a = _ref144[0],
-            b = _ref144[1];
+    var d = cells.map(function (_ref143) {
+        var _ref144 = _slicedToArray(_ref143, 2),
+          x = _ref144[0],
+          y = _ref144[1];
+        return 'M' + G.corners(x, y).map(function (_ref145) {
+          var _ref146 = _slicedToArray(_ref145, 2),
+            a = _ref146[0],
+            b = _ref146[1];
           return "".concat(a * zoom, " ").concat(b * zoom);
         }).join('L') + 'Z';
       }).join(''),
@@ -11738,22 +11769,22 @@ function MapView(_ref63) {
         }, 0) / pts.length, pts.reduce(function (t, p) {
           return t + p[1];
         }, 0) / pts.length];
-      }(cells.map(function (_ref145) {
-        var _ref146 = _slicedToArray(_ref145, 2),
-          x = _ref146[0],
-          y = _ref146[1];
+      }(cells.map(function (_ref147) {
+        var _ref148 = _slicedToArray(_ref147, 2),
+          x = _ref148[0],
+          y = _ref148[1];
         return G.center(x, y);
       }));
     var col = zoneColor(z),
       sel = selZone === (z.sid || 'i' + i),
-      box = cells.reduce(function (b, _ref147) {
-        var _ref148 = _slicedToArray(_ref147, 2),
-          x = _ref148[0],
-          y = _ref148[1];
-        return G.corners(x, y).reduce(function (bb, _ref149) {
-          var _ref150 = _slicedToArray(_ref149, 2),
-            a = _ref150[0],
-            c = _ref150[1];
+      box = cells.reduce(function (b, _ref149) {
+        var _ref150 = _slicedToArray(_ref149, 2),
+          x = _ref150[0],
+          y = _ref150[1];
+        return G.corners(x, y).reduce(function (bb, _ref151) {
+          var _ref152 = _slicedToArray(_ref151, 2),
+            a = _ref152[0],
+            c = _ref152[1];
           return [Math.min(bb[0], a), Math.min(bb[1], c), Math.max(bb[2], a), Math.max(bb[3], c)];
         }, b);
       }, [Infinity, Infinity, -Infinity, -Infinity]);
@@ -11841,19 +11872,19 @@ function MapView(_ref63) {
     "data-testid": "map-darkarea",
     d: Object.keys(map.darks).map(function (k) {
       return k.split(',').map(Number);
-    }).filter(function (_ref151) {
-      var _ref152 = _slicedToArray(_ref151, 2),
-        x = _ref152[0],
-        y = _ref152[1];
-      return G.inside(x, y);
-    }).map(function (_ref153) {
+    }).filter(function (_ref153) {
       var _ref154 = _slicedToArray(_ref153, 2),
         x = _ref154[0],
         y = _ref154[1];
-      return 'M' + G.corners(x, y).map(function (_ref155) {
-        var _ref156 = _slicedToArray(_ref155, 2),
-          a = _ref156[0],
-          b = _ref156[1];
+      return G.inside(x, y);
+    }).map(function (_ref155) {
+      var _ref156 = _slicedToArray(_ref155, 2),
+        x = _ref156[0],
+        y = _ref156[1];
+      return 'M' + G.corners(x, y).map(function (_ref157) {
+        var _ref158 = _slicedToArray(_ref157, 2),
+          a = _ref158[0],
+          b = _ref158[1];
         return "".concat(a * zoom, " ").concat(b * zoom);
       }).join('L') + 'Z';
     }).join('')
@@ -12109,25 +12140,25 @@ function MapView(_ref63) {
       "in": "b",
       mode: "matrix",
       values: "1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -11"
-    }))), Object.entries(by).map(function (_ref157) {
-      var _ref158 = _slicedToArray(_ref157, 2),
-        lv = _ref158[0],
-        cells = _ref158[1];
+    }))), Object.entries(by).map(function (_ref159) {
+      var _ref160 = _slicedToArray(_ref159, 2),
+        lv = _ref160[0],
+        cells = _ref160[1];
       return cells.length ? /*#__PURE__*/React.createElement("g", {
         key: lv,
         opacity: fill[lv][1]
       }, /*#__PURE__*/React.createElement("g", {
         filter: "url(#lit-round)"
-      }, cells.map(function (_ref159) {
-        var _ref160 = _slicedToArray(_ref159, 2),
-          x = _ref160[0],
-          y = _ref160[1];
+      }, cells.map(function (_ref161) {
+        var _ref162 = _slicedToArray(_ref161, 2),
+          x = _ref162[0],
+          y = _ref162[1];
         return G.hex ? /*#__PURE__*/React.createElement("path", {
           key: x + ',' + y,
-          d: 'M' + G.corners(x, y).map(function (_ref161) {
-            var _ref162 = _slicedToArray(_ref161, 2),
-              a = _ref162[0],
-              b = _ref162[1];
+          d: 'M' + G.corners(x, y).map(function (_ref163) {
+            var _ref164 = _slicedToArray(_ref163, 2),
+              a = _ref164[0],
+              b = _ref164[1];
             return "".concat(a * zoom, " ").concat(b * zoom);
           }).join('L') + 'Z',
           fill: fill[lv][0]
@@ -12199,52 +12230,52 @@ function MapView(_ref63) {
   }), longOnly.length > 0 && /*#__PURE__*/React.createElement("path", {
     className: "map-long",
     "data-testid": "map-long",
-    d: longOnly.map(function (_ref163) {
-      var _ref164 = _slicedToArray(_ref163, 2),
-        x = _ref164[0],
-        y = _ref164[1];
-      return 'M' + G.corners(x, y).map(function (_ref165) {
-        var _ref166 = _slicedToArray(_ref165, 2),
-          a = _ref166[0],
-          b = _ref166[1];
+    d: longOnly.map(function (_ref165) {
+      var _ref166 = _slicedToArray(_ref165, 2),
+        x = _ref166[0],
+        y = _ref166[1];
+      return 'M' + G.corners(x, y).map(function (_ref167) {
+        var _ref168 = _slicedToArray(_ref167, 2),
+          a = _ref168[0],
+          b = _ref168[1];
         return "".concat(a * zoom, " ").concat(b * zoom);
       }).join('L') + 'Z';
     }).join('')
   }), farMove.length > 0 && /*#__PURE__*/React.createElement("path", {
     className: "map-farmove",
     "data-testid": "map-farmove",
-    d: farMove.map(function (_ref167) {
-      var _ref168 = _slicedToArray(_ref167, 2),
-        x = _ref168[0],
-        y = _ref168[1];
-      return 'M' + G.corners(x, y).map(function (_ref169) {
-        var _ref170 = _slicedToArray(_ref169, 2),
-          a = _ref170[0],
-          b = _ref170[1];
+    d: farMove.map(function (_ref169) {
+      var _ref170 = _slicedToArray(_ref169, 2),
+        x = _ref170[0],
+        y = _ref170[1];
+      return 'M' + G.corners(x, y).map(function (_ref171) {
+        var _ref172 = _slicedToArray(_ref171, 2),
+          a = _ref172[0],
+          b = _ref172[1];
         return "".concat(a * zoom, " ").concat(b * zoom);
       }).join('L') + 'Z';
     }).join('')
   }), outCells.length > 0 && /*#__PURE__*/React.createElement("path", {
     className: "map-out",
     "data-testid": "map-out",
-    d: outCells.map(function (_ref171) {
-      var _ref172 = _slicedToArray(_ref171, 2),
-        x = _ref172[0],
-        y = _ref172[1];
-      return 'M' + G.corners(x, y).map(function (_ref173) {
-        var _ref174 = _slicedToArray(_ref173, 2),
-          a = _ref174[0],
-          b = _ref174[1];
+    d: outCells.map(function (_ref173) {
+      var _ref174 = _slicedToArray(_ref173, 2),
+        x = _ref174[0],
+        y = _ref174[1];
+      return 'M' + G.corners(x, y).map(function (_ref175) {
+        var _ref176 = _slicedToArray(_ref175, 2),
+          a = _ref176[0],
+          b = _ref176[1];
         return "".concat(a * zoom, " ").concat(b * zoom);
       }).join('L') + 'Z';
     }).join('')
   }), [[ringR, '', 'map-ring'], [ringL, ' long', '']].filter(function (r) {
     return r[0] > 0;
-  }).map(function (_ref175) {
-    var _ref176 = _slicedToArray(_ref175, 3),
-      r = _ref176[0],
-      k = _ref176[1],
-      t = _ref176[2];
+  }).map(function (_ref177) {
+    var _ref178 = _slicedToArray(_ref177, 3),
+      r = _ref178[0],
+      k = _ref178[1],
+      t = _ref178[2];
     return G.hex ? /*#__PURE__*/React.createElement("circle", {
       key: k || 'n',
       className: 'map-range' + k,
@@ -12267,14 +12298,14 @@ function MapView(_ref63) {
       key: t.id,
       className: "map-tpl",
       "data-testid": "map-tpl",
-      d: t.cells.map(function (_ref177) {
-        var _ref178 = _slicedToArray(_ref177, 2),
-          x = _ref178[0],
-          y = _ref178[1];
-        return 'M' + G.corners(x, y).map(function (_ref179) {
-          var _ref180 = _slicedToArray(_ref179, 2),
-            a = _ref180[0],
-            b = _ref180[1];
+      d: t.cells.map(function (_ref179) {
+        var _ref180 = _slicedToArray(_ref179, 2),
+          x = _ref180[0],
+          y = _ref180[1];
+        return 'M' + G.corners(x, y).map(function (_ref181) {
+          var _ref182 = _slicedToArray(_ref181, 2),
+            a = _ref182[0],
+            b = _ref182[1];
           return "".concat(a * zoom, " ").concat(b * zoom);
         }).join('L') + 'Z';
       }).join('')
@@ -12284,14 +12315,14 @@ function MapView(_ref63) {
     return cells.length ? /*#__PURE__*/React.createElement("path", {
       className: "map-area",
       "data-testid": "map-tpl-preview",
-      d: cells.map(function (_ref181) {
-        var _ref182 = _slicedToArray(_ref181, 2),
-          x = _ref182[0],
-          y = _ref182[1];
-        return 'M' + G.corners(x, y).map(function (_ref183) {
-          var _ref184 = _slicedToArray(_ref183, 2),
-            a = _ref184[0],
-            b = _ref184[1];
+      d: cells.map(function (_ref183) {
+        var _ref184 = _slicedToArray(_ref183, 2),
+          x = _ref184[0],
+          y = _ref184[1];
+        return 'M' + G.corners(x, y).map(function (_ref185) {
+          var _ref186 = _slicedToArray(_ref185, 2),
+            a = _ref186[0],
+            b = _ref186[1];
           return "".concat(a * zoom, " ").concat(b * zoom);
         }).join('L') + 'Z';
       }).join('')
@@ -12302,14 +12333,14 @@ function MapView(_ref63) {
   }), shown.length > 0 && /*#__PURE__*/React.createElement("path", {
     className: "map-area",
     "data-testid": "map-area",
-    d: shown.map(function (_ref185) {
-      var _ref186 = _slicedToArray(_ref185, 2),
-        x = _ref186[0],
-        y = _ref186[1];
-      return 'M' + G.corners(x, y).map(function (_ref187) {
-        var _ref188 = _slicedToArray(_ref187, 2),
-          a = _ref188[0],
-          b = _ref188[1];
+    d: shown.map(function (_ref187) {
+      var _ref188 = _slicedToArray(_ref187, 2),
+        x = _ref188[0],
+        y = _ref188[1];
+      return 'M' + G.corners(x, y).map(function (_ref189) {
+        var _ref190 = _slicedToArray(_ref189, 2),
+          a = _ref190[0],
+          b = _ref190[1];
         return "".concat(a * zoom, " ").concat(b * zoom);
       }).join('L') + 'Z';
     }).join('')
@@ -12325,15 +12356,15 @@ function MapView(_ref63) {
     });
   }(), drg && drag.cell && (G.hex ? [[drag.cell.x, drag.cell.y]] : cellsOf(G, _objectSpread(_objectSpread({}, drg), {}, {
     pos: drag.cell
-  }))).filter(function (_ref189) {
-    var _ref190 = _slicedToArray(_ref189, 2),
-      x = _ref190[0],
-      y = _ref190[1];
-    return G.inside(x, y);
-  }).map(function (_ref191) {
+  }))).filter(function (_ref191) {
     var _ref192 = _slicedToArray(_ref191, 2),
       x = _ref192[0],
       y = _ref192[1];
+    return G.inside(x, y);
+  }).map(function (_ref193) {
+    var _ref194 = _slicedToArray(_ref193, 2),
+      x = _ref194[0],
+      y = _ref194[1];
     return /*#__PURE__*/React.createElement("polygon", {
       key: x + ',' + y,
       className: "map-ghost",
@@ -12469,10 +12500,10 @@ function MapView(_ref63) {
     for (var x = 0; x < G.W; x++) for (var y = 0; y < G.H; y++) {
       var k = cellKey(x, y);
       if (sight.seen.has(k)) continue;
-      var d = 'M' + G.corners(x, y).map(function (_ref193) {
-        var _ref194 = _slicedToArray(_ref193, 2),
-          a = _ref194[0],
-          b = _ref194[1];
+      var d = 'M' + G.corners(x, y).map(function (_ref195) {
+        var _ref196 = _slicedToArray(_ref195, 2),
+          a = _ref196[0],
+          b = _ref196[1];
         return "".concat(Math.round(a * zoom * 10) / 10, " ").concat(Math.round(b * zoom * 10) / 10);
       }).join('L') + 'Z';
       if (!isDM && explored.has(k)) dim += d;else dark += d;
@@ -12483,10 +12514,10 @@ function MapView(_ref63) {
         _k$split$map8 = _slicedToArray(_k$split$map7, 2),
         x = _k$split$map8[0],
         y = _k$split$map8[1];
-      lit += 'M' + G.corners(x, y).map(function (_ref195) {
-        var _ref196 = _slicedToArray(_ref195, 2),
-          a = _ref196[0],
-          b = _ref196[1];
+      lit += 'M' + G.corners(x, y).map(function (_ref197) {
+        var _ref198 = _slicedToArray(_ref197, 2),
+          a = _ref198[0],
+          b = _ref198[1];
         return "".concat(Math.round(a * zoom * 10) / 10, " ").concat(Math.round(b * zoom * 10) / 10);
       }).join('L') + 'Z';
     });
@@ -12520,10 +12551,10 @@ function MapView(_ref63) {
         _k$split$map0 = _slicedToArray(_k$split$map9, 2),
         x = _k$split$map0[0],
         y = _k$split$map0[1];
-      by[lv] += 'M' + G.corners(x, y).map(function (_ref197) {
-        var _ref198 = _slicedToArray(_ref197, 2),
-          a = _ref198[0],
-          b = _ref198[1];
+      by[lv] += 'M' + G.corners(x, y).map(function (_ref199) {
+        var _ref200 = _slicedToArray(_ref199, 2),
+          a = _ref200[0],
+          b = _ref200[1];
         return "".concat(Math.round(a * zoom * 10) / 10, " ").concat(Math.round(b * zoom * 10) / 10);
       }).join('L') + 'Z';
     });
@@ -12753,10 +12784,10 @@ function MapView(_ref63) {
         className: "place-win"
       }, /*#__PURE__*/React.createElement("div", {
         className: "map-trays"
-      }, placeTabs.map(function (_ref199) {
-        var _ref200 = _slicedToArray(_ref199, 2),
-          k = _ref200[0],
-          t = _ref200[1];
+      }, placeTabs.map(function (_ref201) {
+        var _ref202 = _slicedToArray(_ref201, 2),
+          k = _ref202[0],
+          t = _ref202[1];
         return /*#__PURE__*/React.createElement("button", {
           key: k,
           className: trayNow === k ? 'on' : '',
@@ -12771,10 +12802,10 @@ function MapView(_ref63) {
       hint = 'Drag a box onto the map to put that creature there.';
     }
     if (tabNow === 'structures') {
-      tiles = [['wall', 'Wall'], ['door', 'Door'], ['locked', 'Locked door'], ['erase', 'Erase walls']].map(function (_ref201) {
-        var _ref202 = _slicedToArray(_ref201, 2),
-          k = _ref202[0],
-          t = _ref202[1];
+      tiles = [['wall', 'Wall'], ['door', 'Door'], ['locked', 'Locked door'], ['erase', 'Erase walls']].map(function (_ref203) {
+        var _ref204 = _slicedToArray(_ref203, 2),
+          k = _ref204[0],
+          t = _ref204[1];
         return T(k, t, /*#__PURE__*/React.createElement(TrayIcon, {
           kind: k
         }), tool === 'walls' && wallKind === k, function () {
@@ -12835,11 +12866,11 @@ function MapView(_ref63) {
         setLightCustom([].concat(_toConsumableArray(v), [0, 0, 0, 0, 0]).slice(0, 5));
         setLightShape(shape || 'round');
       };
-      tiles = [].concat(_toConsumableArray(LIGHT_BOXES.map(function (_ref203) {
-        var _ref204 = _slicedToArray(_ref203, 3),
-          k = _ref204[0],
-          t = _ref204[1],
-          v = _ref204[2];
+      tiles = [].concat(_toConsumableArray(LIGHT_BOXES.map(function (_ref205) {
+        var _ref206 = _slicedToArray(_ref205, 3),
+          k = _ref206[0],
+          t = _ref206[1],
+          v = _ref206[2];
         return T(k, t, /*#__PURE__*/React.createElement(TrayIcon, {
           kind: k === 'dark' ? 'dark' : 'light',
           light: {
@@ -12899,10 +12930,10 @@ function MapView(_ref63) {
         className: "bt-seg",
         role: "group",
         "aria-label": "Shape"
-      }, [['round', 'Round'], ['square', 'Square'], ['cone', 'Cone']].map(function (_ref205) {
-        var _ref206 = _slicedToArray(_ref205, 2),
-          k = _ref206[0],
-          t = _ref206[1];
+      }, [['round', 'Round'], ['square', 'Square'], ['cone', 'Cone']].map(function (_ref207) {
+        var _ref208 = _slicedToArray(_ref207, 2),
+          k = _ref208[0],
+          t = _ref208[1];
         return /*#__PURE__*/React.createElement("button", {
           key: k,
           className: lightShape === k ? 'on' : '',
@@ -13016,10 +13047,10 @@ function MapView(_ref63) {
         className: "bt-seg",
         role: "group",
         "aria-label": "What the eraser takes"
-      }, [['both', 'Both fogs'], ['l', 'Light fog only'], ['h', 'Heavy fog only']].map(function (_ref207) {
-        var _ref208 = _slicedToArray(_ref207, 2),
-          k = _ref208[0],
-          t = _ref208[1];
+      }, [['both', 'Both fogs'], ['l', 'Light fog only'], ['h', 'Heavy fog only']].map(function (_ref209) {
+        var _ref210 = _slicedToArray(_ref209, 2),
+          k = _ref210[0],
+          t = _ref210[1];
         return /*#__PURE__*/React.createElement("button", {
           key: k,
           className: eraseLayer === k ? 'on' : '',
@@ -13085,10 +13116,10 @@ function MapView(_ref63) {
         onClick: function onClick() {
           if (window.confirm('Clear all the light fog (keep the heavy fog)?')) {
             var f = {};
-            Object.entries(map.fogs || {}).forEach(function (_ref209) {
-              var _ref210 = _slicedToArray(_ref209, 2),
-                k = _ref210[0],
-                v = _ref210[1];
+            Object.entries(map.fogs || {}).forEach(function (_ref211) {
+              var _ref212 = _slicedToArray(_ref211, 2),
+                k = _ref212[0],
+                v = _ref212[1];
               var o = fogOf(v);
               if (o && o.h != null) f[k] = {
                 h: o.h
@@ -13105,10 +13136,10 @@ function MapView(_ref63) {
         onClick: function onClick() {
           if (window.confirm('Clear all the heavy fog (keep the light fog)?')) {
             var f = {};
-            Object.entries(map.fogs || {}).forEach(function (_ref211) {
-              var _ref212 = _slicedToArray(_ref211, 2),
-                k = _ref212[0],
-                v = _ref212[1];
+            Object.entries(map.fogs || {}).forEach(function (_ref213) {
+              var _ref214 = _slicedToArray(_ref213, 2),
+                k = _ref214[0],
+                v = _ref214[1];
               var o = fogOf(v);
               if (o && o.l != null) f[k] = {
                 l: o.l
@@ -13162,10 +13193,10 @@ function MapView(_ref63) {
       "data-testid": "bt-ctl"
     }, ctl), /*#__PURE__*/React.createElement("div", {
       className: "bt-tab"
-    }, trayOpen ? /*#__PURE__*/React.createElement(React.Fragment, null, trayTabs.map(function (_ref213) {
-      var _ref214 = _slicedToArray(_ref213, 2),
-        k = _ref214[0],
-        t = _ref214[1];
+    }, trayOpen ? /*#__PURE__*/React.createElement(React.Fragment, null, trayTabs.map(function (_ref215) {
+      var _ref216 = _slicedToArray(_ref215, 2),
+        k = _ref216[0],
+        t = _ref216[1];
       return /*#__PURE__*/React.createElement("button", {
         key: k,
         className: tabNow === k ? 'on' : '',
@@ -13195,11 +13226,11 @@ function MapView(_ref63) {
       }
     }, "+")), /*#__PURE__*/React.createElement("span", {
       className: "bt-modes"
-    }, [['full', '▣', 'Keep it open'], ['hover', '◈', 'Open when the pointer is over it'], ['closed', '▾', 'Fold it all away']].map(function (_ref215) {
-      var _ref216 = _slicedToArray(_ref215, 3),
-        k = _ref216[0],
-        ic = _ref216[1],
-        t = _ref216[2];
+    }, [['full', '▣', 'Keep it open'], ['hover', '◈', 'Open when the pointer is over it'], ['closed', '▾', 'Fold it all away']].map(function (_ref217) {
+      var _ref218 = _slicedToArray(_ref217, 3),
+        k = _ref218[0],
+        ic = _ref218[1],
+        t = _ref218[2];
       return /*#__PURE__*/React.createElement("button", {
         key: k,
         className: btMode === k ? 'on' : '',
@@ -13630,11 +13661,11 @@ function MapView(_ref63) {
       }
     }, "Pick one, then click the map, or drop it on a token to have that creature carry it. In Phase 2 these become real objects too."), /*#__PURE__*/React.createElement("div", {
       className: "add-tiles"
-    }, LIGHT_OBJECTS.map(function (_ref217) {
-      var _ref218 = _slicedToArray(_ref217, 3),
-        n = _ref218[0],
-        v = _ref218[1],
-        shape = _ref218[2];
+    }, LIGHT_OBJECTS.map(function (_ref219) {
+      var _ref220 = _slicedToArray(_ref219, 3),
+        n = _ref220[0],
+        v = _ref220[1],
+        shape = _ref220[2];
       return /*#__PURE__*/React.createElement("button", {
         key: n,
         className: "bt-tile",
@@ -13727,10 +13758,10 @@ function MapView(_ref63) {
               see: null
             }));
           }
-        }, "Table setting"), seeKeys.map(function (_ref219) {
-          var _ref220 = _slicedToArray(_ref219, 2),
-            k = _ref220[0],
-            t = _ref220[1];
+        }, "Table setting"), seeKeys.map(function (_ref221) {
+          var _ref222 = _slicedToArray(_ref221, 2),
+            k = _ref222[0],
+            t = _ref222[1];
           var cur = see || [];
           return /*#__PURE__*/React.createElement("label", {
             key: k,
@@ -14083,10 +14114,10 @@ function MapView(_ref63) {
     }
   }, "Who can move it"), [['', 'Its owner and the DM'], ['all', 'Everyone']].concat(_toConsumableArray(players.map(function (p) {
     return [p.id, p.name];
-  }))).map(function (_ref221) {
-    var _ref222 = _slicedToArray(_ref221, 2),
-      k = _ref222[0],
-      t = _ref222[1];
+  }))).map(function (_ref223) {
+    var _ref224 = _slicedToArray(_ref223, 2),
+      k = _ref224[0],
+      t = _ref224[1];
     var g = set.grant[menuC.id],
       on = k === '' ? !g : k === 'all' ? g === 'all' : Array.isArray(g) && g.includes(k);
     return /*#__PURE__*/React.createElement("button", {
@@ -14283,11 +14314,11 @@ function MapView(_ref63) {
     }
   }, "Let me rethink that"))))));
 }
-function GlossaryPanel(_ref223) {
-  var onClose = _ref223.onClose,
-    players = _ref223.players,
-    onSend = _ref223.onSend,
-    sharedPacks = _ref223.sharedPacks;
+function GlossaryPanel(_ref225) {
+  var onClose = _ref225.onClose,
+    players = _ref225.players,
+    onSend = _ref225.onSend,
+    sharedPacks = _ref225.sharedPacks;
   var _useState131 = useState(''),
     _useState132 = _slicedToArray(_useState131, 2),
     q = _useState132[0],
@@ -14445,11 +14476,11 @@ function GlossaryPanel(_ref223) {
 }
 
 // The DM's world tracker: time of day, weather, counters that change with time, timers. Pass Time moves all of it.
-function WorldPanel(_ref224) {
-  var world = _ref224.world,
-    setWorld = _ref224.setWorld,
-    log = _ref224.log,
-    startOpen = _ref224.startOpen;
+function WorldPanel(_ref226) {
+  var world = _ref226.world,
+    setWorld = _ref226.setWorld,
+    log = _ref226.log,
+    startOpen = _ref226.startOpen;
   var w = _objectSpread({
     cal: {
       on: false,
@@ -14730,9 +14761,9 @@ function WorldPanel(_ref224) {
       disabled: !i,
       onClick: function onClick() {
         var a = calEd.rows.slice();
-        var _ref225 = [a[i], a[i - 1]];
-        a[i - 1] = _ref225[0];
-        a[i] = _ref225[1];
+        var _ref227 = [a[i], a[i - 1]];
+        a[i - 1] = _ref227[0];
+        a[i] = _ref227[1];
         setCalEd(_objectSpread(_objectSpread({}, calEd), {}, {
           rows: a
         }));
@@ -15428,9 +15459,9 @@ function addNoteTo(who, catName, title, text) {
   return v;
 }
 // Notes: one tab per category; each note folds to its title, and stays open or closed as you left it
-function NotesBody(_ref226) {
-  var who = _ref226.who,
-    version = _ref226.version;
+function NotesBody(_ref228) {
+  var who = _ref228.who,
+    version = _ref228.version;
   var _useState147 = useState(function () {
       return loadNotes(who);
     }),
@@ -15558,9 +15589,9 @@ function NotesBody(_ref226) {
     disabled: ci <= 0,
     onClick: function onClick() {
       var a = v.cats.slice();
-      var _ref227 = [a[ci], a[ci - 1]];
-      a[ci - 1] = _ref227[0];
-      a[ci] = _ref227[1];
+      var _ref229 = [a[ci], a[ci - 1]];
+      a[ci - 1] = _ref229[0];
+      a[ci] = _ref229[1];
       put(_objectSpread(_objectSpread({}, v), {}, {
         cats: a
       }));
@@ -15649,10 +15680,10 @@ function NotesBody(_ref226) {
     }
   }, "+ New note")));
 }
-function NotesPanel(_ref228) {
-  var who = _ref228.who,
-    onClose = _ref228.onClose,
-    version = _ref228.version;
+function NotesPanel(_ref230) {
+  var who = _ref230.who,
+    onClose = _ref230.onClose,
+    version = _ref230.version;
   return /*#__PURE__*/React.createElement("div", {
     className: "modal-overlay",
     onClick: onClose,
@@ -16102,9 +16133,9 @@ function App() {
           })
         }) : over.some(function (m) {
           return m.id === c.id;
-        }) ? function (_ref229) {
-          var conc = _ref229.conc,
-            rest = _objectWithoutProperties(_ref229, _excluded9);
+        }) ? function (_ref231) {
+          var conc = _ref231.conc,
+            rest = _objectWithoutProperties(_ref231, _excluded9);
           return rest;
         }(c) : c;
       });
@@ -17780,9 +17811,9 @@ function App() {
     };
     if (Array.isArray(c.see)) {
       var o = {};
-      SEE_KEYS.forEach(function (_ref230) {
-        var _ref231 = _slicedToArray(_ref230, 1),
-          k = _ref231[0];
+      SEE_KEYS.forEach(function (_ref232) {
+        var _ref233 = _slicedToArray(_ref232, 1),
+          k = _ref233[0];
         o[k] = c.see.includes(k);
       });
       return o;
@@ -18073,10 +18104,10 @@ function App() {
       };
       var pb = profBonus(+form.level || 1);
       var saves = {};
-      ABILITY_KEYS.forEach(function (_ref232) {
-        var _ref233 = _slicedToArray(_ref232, 2),
-          k = _ref233[0],
-          full = _ref233[1];
+      ABILITY_KEYS.forEach(function (_ref234) {
+        var _ref235 = _slicedToArray(_ref234, 2),
+          k = _ref235[0],
+          full = _ref235[1];
         saves[full] = mod(scores[full]) + (type === 'player' ? pb : 0);
       });
       newC = {
@@ -18288,10 +18319,10 @@ function App() {
   var monsterToCombatant = function monsterToCombatant(m) {
     var scores = {};
     var saves = {};
-    ABILITY_KEYS.forEach(function (_ref234, i) {
-      var _ref235 = _slicedToArray(_ref234, 2),
-        k = _ref235[0],
-        full = _ref235[1];
+    ABILITY_KEYS.forEach(function (_ref236, i) {
+      var _ref237 = _slicedToArray(_ref236, 2),
+        k = _ref237[0],
+        full = _ref237[1];
       scores[full] = m.s[i];
       saves[full] = m.sv && m.sv[full] != null ? m.sv[full] : mod(m.s[i]);
     });
@@ -18518,24 +18549,24 @@ function App() {
       row = function row(k, v) {
         return v || v === 0 ? "<div class=\"log-detail\"><strong>".concat(esc(k), "</strong> ").concat(esc(String(v)), "</div>") : '';
       };
-    var html = "<strong>".concat(esc(c.name), "</strong>").concat(to ? " \xB7 shown to ".concat(esc(to.name)) : '').concat(row('', c.sub)).concat(row('Armor Class', c.ac)).concat(row('Hit Points', totalHP(c))).concat(row('Speed', speedText(c))) + "<div class=\"log-detail\">".concat(ABILITY_KEYS.map(function (_ref236) {
+    var html = "<strong>".concat(esc(c.name), "</strong>").concat(to ? " \xB7 shown to ".concat(esc(to.name)) : '').concat(row('', c.sub)).concat(row('Armor Class', c.ac)).concat(row('Hit Points', totalHP(c))).concat(row('Speed', speedText(c))) + "<div class=\"log-detail\">".concat(ABILITY_KEYS.map(function (_ref238) {
       var _sc$full, _sc$full2;
-      var _ref237 = _slicedToArray(_ref236, 2),
-        k = _ref237[0],
-        full = _ref237[1];
-      return "".concat(k.toUpperCase(), " ").concat((_sc$full = sc[full]) !== null && _sc$full !== void 0 ? _sc$full : 10, " (").concat(modStr((_sc$full2 = sc[full]) !== null && _sc$full2 !== void 0 ? _sc$full2 : 10), ")");
-    }).join(' · '), "</div>") + [['Resistances', c.res], ['Immunities', c.imm], ['Vulnerabilities', c.vul], ['Condition Immunities', c.ci], ['Senses', (c.senses || []).join(', ')]].map(function (_ref238) {
       var _ref239 = _slicedToArray(_ref238, 2),
         k = _ref239[0],
-        v = _ref239[1];
+        full = _ref239[1];
+      return "".concat(k.toUpperCase(), " ").concat((_sc$full = sc[full]) !== null && _sc$full !== void 0 ? _sc$full : 10, " (").concat(modStr((_sc$full2 = sc[full]) !== null && _sc$full2 !== void 0 ? _sc$full2 : 10), ")");
+    }).join(' · '), "</div>") + [['Resistances', c.res], ['Immunities', c.imm], ['Vulnerabilities', c.vul], ['Condition Immunities', c.ci], ['Senses', (c.senses || []).join(', ')]].map(function (_ref240) {
+      var _ref241 = _slicedToArray(_ref240, 2),
+        k = _ref241[0],
+        v = _ref241[1];
       return row(k, v);
     }).join('') + (c.actions || []).map(function (a) {
       return row(a.name, a.detail || a.desc || '');
     }).join('') + (c.info || []).flatMap(function (sec) {
-      return (sec.items || []).map(function (_ref240) {
-        var _ref241 = _slicedToArray(_ref240, 2),
-          k = _ref241[0],
-          v = _ref241[1];
+      return (sec.items || []).map(function (_ref242) {
+        var _ref243 = _slicedToArray(_ref242, 2),
+          k = _ref243[0],
+          v = _ref243[1];
         return row(k, v);
       });
     }).join('');
@@ -18609,10 +18640,10 @@ function App() {
         dexM = mod(sc('Dexterity')),
         lightA = opt && /(^|\b)(Padded|Leather|Studded)/i.test(opt.name || '');
       var fall = opt && opt.name ? [[opt.name, opt.ac - (sh.shield ? 2 : 0) - (lightA ? dexM : 0)]].concat(_toConsumableArray(lightA ? [['Dexterity modifier', signed(dexM)]] : [])) : [['Unarmored', 10], ['Dexterity modifier', signed(dexM)]];
-      var parts = why('ac').length ? why('ac').map(function (_ref242, i) {
-        var _ref243 = _slicedToArray(_ref242, 2),
-          n = _ref243[0],
-          v = _ref243[1];
+      var parts = why('ac').length ? why('ac').map(function (_ref244, i) {
+        var _ref245 = _slicedToArray(_ref244, 2),
+          n = _ref245[0],
+          v = _ref245[1];
         return [n, i ? signed(v) : v];
       }) : [].concat(_toConsumableArray(fall), _toConsumableArray(sh.shield && !shieldOff(c) ? [['Shield', '+2']] : []));
       return {
@@ -18623,20 +18654,20 @@ function App() {
     }
     if (kind === 'speed') return {
       title: "Speed ".concat(effectiveSpeed(c), " ft."),
-      lines: [].concat(_toConsumableArray(why('speed').length ? why('speed').map(function (_ref244, i) {
-        var _ref245 = _slicedToArray(_ref244, 2),
-          n = _ref245[0],
-          v = _ref245[1];
+      lines: [].concat(_toConsumableArray(why('speed').length ? why('speed').map(function (_ref246, i) {
+        var _ref247 = _slicedToArray(_ref246, 2),
+          n = _ref247[0],
+          v = _ref247[1];
         return [n, i ? signed(v) : v];
       }) : [['From the character sheet', c.speed]]), _toConsumableArray(live('speed')), [['All speeds', speedText(c)]]),
       text: glossRaw('Speed')
     };
     if (kind === 'init') return {
       title: "Initiative ".concat(signed(effectiveInitBonus(c))),
-      lines: [].concat(_toConsumableArray(why('initiative').length ? why('initiative').map(function (_ref246) {
-        var _ref247 = _slicedToArray(_ref246, 2),
-          n = _ref247[0],
-          v = _ref247[1];
+      lines: [].concat(_toConsumableArray(why('initiative').length ? why('initiative').map(function (_ref248) {
+        var _ref249 = _slicedToArray(_ref248, 2),
+          n = _ref249[0],
+          v = _ref249[1];
         return [n, signed(v)];
       }) : [['From the character sheet', signed(+c.initBonus || 0)]]), _toConsumableArray(live('init')), _toConsumableArray((c.passives || {}).initiativeAdvantage ? [['Advantage', 'a feature']] : [])),
       text: glossRaw('Initiative')
@@ -18665,10 +18696,10 @@ function App() {
         }, 0);
       return {
         title: "".concat(arg, " saving throw ").concat(signed(sv)),
-        lines: [["".concat(arg, " modifier"), modStr(sc(arg))]].concat(_toConsumableArray(pb ? [['Proficiency', signed(pb)]] : []), _toConsumableArray(why('saves').map(function (_ref248) {
-          var _ref249 = _slicedToArray(_ref248, 2),
-            n = _ref249[0],
-            v = _ref249[1];
+        lines: [["".concat(arg, " modifier"), modStr(sc(arg))]].concat(_toConsumableArray(pb ? [['Proficiency', signed(pb)]] : []), _toConsumableArray(why('saves').map(function (_ref250) {
+          var _ref251 = _slicedToArray(_ref250, 2),
+            n = _ref251[0],
+            v = _ref251[1];
           return [n, signed(v)];
         })), _toConsumableArray(test('save', {
           ability: arg
@@ -18707,10 +18738,10 @@ function App() {
     };
     if (kind === 'hp') return {
       title: "Hit Points ".concat(c.currentHP, " of ").concat(totalHP(c)),
-      lines: [['Hit Point maximum', c.maxHP]].concat(_toConsumableArray(why('hp').map(function (_ref250) {
-        var _ref251 = _slicedToArray(_ref250, 2),
-          n = _ref251[0],
-          v = _ref251[1];
+      lines: [['Hit Point maximum', c.maxHP]].concat(_toConsumableArray(why('hp').map(function (_ref252) {
+        var _ref253 = _slicedToArray(_ref252, 2),
+          n = _ref253[0],
+          v = _ref253[1];
         return [n, signed(v)];
       })), _toConsumableArray(live('hp')), _toConsumableArray(+c.tempHP ? [['Temporary Hit Points', c.tempHP]] : [])),
       text: glossRaw('Hit Points') + (+c.tempHP ? '\n\n' + glossRaw('Temporary Hit Points') : '')
@@ -18758,10 +18789,10 @@ function App() {
           name: arg
         },
         _ii = itemInfo(it.name, it.d),
-        ip = Object.entries(sh.pools || {}).find(function (_ref252) {
-          var _ref253 = _slicedToArray(_ref252, 2),
-            n = _ref253[0],
-            q = _ref253[1];
+        ip = Object.entries(sh.pools || {}).find(function (_ref254) {
+          var _ref255 = _slicedToArray(_ref254, 2),
+            n = _ref255[0],
+            q = _ref255[1];
           return q.item === it.name || n === it.name;
         }) || null;
       return {
@@ -18838,10 +18869,10 @@ function App() {
         var d = defensesOf(c);
         return {
           title: c.name,
-          lines: d.length ? d.map(function (_ref254) {
-            var _ref255 = _slicedToArray(_ref254, 2),
-              k = _ref255[0],
-              v = _ref255[1];
+          lines: d.length ? d.map(function (_ref256) {
+            var _ref257 = _slicedToArray(_ref256, 2),
+              k = _ref257[0],
+              v = _ref257[1];
             return [{
               res: 'Resistance',
               imm: 'Immunity',
@@ -18868,10 +18899,10 @@ function App() {
           return ['Condition', k];
         })), _toConsumableArray(effs(c).map(function (e) {
           return ['Effect', "".concat(e.name).concat(+e.left > 0 ? " (".concat(timeText(e.left), " left)") : '')];
-        }))) : []), _toConsumableArray(vis ? defensesOf(c).map(function (_ref256) {
-          var _ref257 = _slicedToArray(_ref256, 2),
-            k = _ref257[0],
-            v = _ref257[1];
+        }))) : []), _toConsumableArray(vis ? defensesOf(c).map(function (_ref258) {
+          var _ref259 = _slicedToArray(_ref258, 2),
+            k = _ref259[0],
+            v = _ref259[1];
           return [{
             res: 'Resistance',
             imm: 'Immunity',
@@ -18879,10 +18910,10 @@ function App() {
             ci: 'Condition Immunity'
           }[k], v];
         }) : [])),
-        text: [_sv.cr ? c.sub || '' : '', veil(c) && _sv.block && c.type === 'monster' && c.scores ? [ABILITY_KEYS.map(function (_ref258) {
-          var _ref259 = _slicedToArray(_ref258, 2),
-            k = _ref259[0],
-            full = _ref259[1];
+        text: [_sv.cr ? c.sub || '' : '', veil(c) && _sv.block && c.type === 'monster' && c.scores ? [ABILITY_KEYS.map(function (_ref260) {
+          var _ref261 = _slicedToArray(_ref260, 2),
+            k = _ref261[0],
+            full = _ref261[1];
           return "".concat(k.toUpperCase(), " ").concat(c.scores[full], " (").concat(modStr(c.scores[full]), ")");
         }).join(' · ')].concat(_toConsumableArray((c.info || []).map(function (sec) {
           return "".concat(sec.h, ": ") + (sec.items || []).map(function (it) {
@@ -18908,10 +18939,10 @@ function App() {
         _pz = c.passives || {},
         _n2 = String(f.n || '').replace(/^Feat: /, '');
       var PASSIVE_LINES = [['Alert', _pz.initiativeSwap, [['Initiative', "+".concat(c.pb || 2, " Proficiency Bonus (in the Initiative breakdown)")], ['Initiative Swap', 'Offered in round 1 of a fight']]], ['Defense', true, [['Armor Class', '+1 while wearing armor (in the Armor Class breakdown)']]], ['Archery', _pz.archery, [['Ranged weapon attacks', "".concat(signed(+_pz.archery || 2), " (already in To Hit)")]]], ['Great Weapon Fighting', _pz.gwf, [['Damage', 'A 1 or 2 on a damage die counts as 3 with a Melee weapon held in two hands']]], ['Two-Weapon Fighting', true, [['Light extra attack', 'Adds your ability modifier to its damage']]], ['Savage Attacker', _pz.savage, [['Weapon damage', 'Once per turn on a hit, rolled twice and the higher is used']]], ['Grappler', _pz.grappler, [['Attack rolls', 'Advantage against a creature you are grappling'], ['Punch and Grab', 'Once per turn, an Unarmed Strike hit also makes the target save against your Grapple']]], ['Boon of Combat Prowess', _pz.prowess, [['Peerless Aim', c.prowessUsed ? 'Used, back at the start of your next turn' : 'Ready: a miss can become a hit']]], ['Boon of Dimensional Travel', _pz.blinkSteps, [['Blink Steps', "Teleport up to ".concat(_pz.blinkSteps, " feet after the Attack or Magic action")]]], ['Boon of Fate', _pz.improveFate, [['Improve Fate', c.fateUsed ? 'Used, back on Initiative or a rest' : 'Ready (button in the Epic Boon box)']]], ['Boon of Irresistible Offense', _pz.irresistible, [['Overcome Defenses', 'Your Bludgeoning, Piercing and Slashing damage ignores Resistance'], ['Overwhelming Strike', "+".concat(_pz.irresistible, " damage on a 20")]]], ['Boon of Spell Recall', _pz.freeCasting, [['Free Casting', "A d4 when you cast with a Level 1 to ".concat(_pz.freeCasting, " slot; on its level the slot is not spent")]]], ['Boon of Truesight', true, [['Senses', 'Truesight 60 ft.']]]];
-      var hit = PASSIVE_LINES.find(function (_ref260) {
-        var _ref261 = _slicedToArray(_ref260, 2),
-          k = _ref261[0],
-          on = _ref261[1];
+      var hit = PASSIVE_LINES.find(function (_ref262) {
+        var _ref263 = _slicedToArray(_ref262, 2),
+          k = _ref263[0],
+          on = _ref263[1];
         return on && _n2.startsWith(k);
       });
       return {
@@ -19746,19 +19777,19 @@ function App() {
       } catch (e) {}
     }
   };
-  var mapA = map ? function (_ref262) {
-      var alt = _ref262.alt,
-        rest = _objectWithoutProperties(_ref262, _excluded0);
+  var mapA = map ? function (_ref264) {
+      var alt = _ref264.alt,
+        rest = _objectWithoutProperties(_ref264, _excluded0);
       return rest;
     }(map) : null,
     mapB = map && map.alt ? map.alt : null;
   var backToA = function backToA(keepPos) {
     return setCombatants(function (prev) {
       return prev.map(function (x) {
-        return x.mapSlot !== 'b' ? x : function (_ref263) {
-          var mapSlot = _ref263.mapSlot,
-            pos = _ref263.pos,
-            rest = _objectWithoutProperties(_ref263, _excluded1);
+        return x.mapSlot !== 'b' ? x : function (_ref265) {
+          var mapSlot = _ref265.mapSlot,
+            pos = _ref265.pos,
+            rest = _objectWithoutProperties(_ref265, _excluded1);
           return keepPos && pos ? _objectSpread(_objectSpread({}, rest), {}, {
             pos: pos
           }) : rest;
@@ -19770,9 +19801,9 @@ function App() {
     if (slot === 'b') {
       if (!map) return;
       if (m) putMap(_objectSpread(_objectSpread({}, map), {}, {
-        alt: function (_ref264) {
-          var alt = _ref264.alt,
-            rest = _objectWithoutProperties(_ref264, _excluded10);
+        alt: function (_ref266) {
+          var alt = _ref266.alt,
+            rest = _objectWithoutProperties(_ref266, _excluded10);
           return rest;
         }(m)
       }));else {
@@ -19783,9 +19814,9 @@ function App() {
       return;
     }
     if (m) {
-      putMap(_objectSpread(_objectSpread({}, function (_ref265) {
-        var alt = _ref265.alt,
-          rest = _objectWithoutProperties(_ref265, _excluded11);
+      putMap(_objectSpread(_objectSpread({}, function (_ref267) {
+        var alt = _ref267.alt,
+          rest = _objectWithoutProperties(_ref267, _excluded11);
         return rest;
       }(m)), mapB ? {
         alt: mapB
@@ -19805,11 +19836,11 @@ function App() {
   var sendToMap = function sendToMap(ids, slot) {
     return setCombatants(function (prev) {
       return prev.map(function (x) {
-        return !ids.includes(x.id) ? x : function (_ref266) {
-          var pos = _ref266.pos,
-            mapSlot = _ref266.mapSlot,
-            follow = _ref266.follow,
-            rest = _objectWithoutProperties(_ref266, _excluded12);
+        return !ids.includes(x.id) ? x : function (_ref268) {
+          var pos = _ref268.pos,
+            mapSlot = _ref268.mapSlot,
+            follow = _ref268.follow,
+            rest = _objectWithoutProperties(_ref268, _excluded12);
           return slot === 'b' ? _objectSpread(_objectSpread(_objectSpread({}, rest), follow && ids.includes(follow) ? {
             follow: follow
           } : {}), {}, {
@@ -19833,10 +19864,10 @@ function App() {
         name: c.name,
         owner: c.owner,
         pos: c.pos
-      } : function (_ref267) {
-        var turn = _ref267.turn,
-          pending = _ref267.pending,
-          snap = _objectWithoutProperties(_ref267, _excluded13);
+      } : function (_ref269) {
+        var turn = _ref269.turn,
+          pending = _ref269.pending,
+          snap = _objectWithoutProperties(_ref269, _excluded13);
         return {
           id: c.id,
           name: c.name,
@@ -20084,10 +20115,10 @@ function App() {
     } else {
       var _c7 = Gm.cellAt.apply(Gm, _toConsumableArray(mid));
       spots = [mid];
-      if (_c7) spots = Gm.neighbors(_c7.x, _c7.y).slice(0, L.count || 4).map(function (_ref268) {
-        var _ref269 = _slicedToArray(_ref268, 2),
-          x = _ref269[0],
-          y = _ref269[1];
+      if (_c7) spots = Gm.neighbors(_c7.x, _c7.y).slice(0, L.count || 4).map(function (_ref270) {
+        var _ref271 = _slicedToArray(_ref270, 2),
+          x = _ref271[0],
+          y = _ref271[1];
         return Gm.center(x, y);
       });
       while (spots.length < (L.count || 1)) spots.push(mid);
@@ -20440,10 +20471,10 @@ function App() {
           return segCross(tx + ux * Gm.s * (i - 1), ty + uy * Gm.s * (i - 1), nx, ny, w[0], w[1], w[2], w[3]);
         })) return 0; // break
         if (combatants.some(function (o) {
-          return o.id !== t.id && o.pos && o.currentHP > 0 && o.mapSlot === 'b' === (t.mapSlot === 'b') && cellsOf(Gm, o).some(function (_ref270) {
-            var _ref271 = _slicedToArray(_ref270, 2),
-              x = _ref271[0],
-              y = _ref271[1];
+          return o.id !== t.id && o.pos && o.currentHP > 0 && o.mapSlot === 'b' === (t.mapSlot === 'b') && cellsOf(Gm, o).some(function (_ref272) {
+            var _ref273 = _slicedToArray(_ref272, 2),
+              x = _ref273[0],
+              y = _ref273[1];
             return x === c2.x && y === c2.y;
           });
         })) return 0; // break
@@ -20478,17 +20509,17 @@ function App() {
     var mp = c.mapSlot === 'b' ? mapB : mapA;
     if (!mp || !c.pos || !(mp.zones || []).length) return [];
     var Gm = mapGeo(mp),
-      mine = cellsOf(Gm, c).map(function (_ref272) {
-        var _ref273 = _slicedToArray(_ref272, 2),
-          x = _ref273[0],
-          y = _ref273[1];
-        return cellKey(x, y);
-      });
-    return (mp.zones || []).filter(function (z) {
-      return z.follow !== c.id && zoneCells(Gm, z, combatants).some(function (_ref274) {
+      mine = cellsOf(Gm, c).map(function (_ref274) {
         var _ref275 = _slicedToArray(_ref274, 2),
           x = _ref275[0],
           y = _ref275[1];
+        return cellKey(x, y);
+      });
+    return (mp.zones || []).filter(function (z) {
+      return z.follow !== c.id && zoneCells(Gm, z, combatants).some(function (_ref276) {
+        var _ref277 = _slicedToArray(_ref276, 2),
+          x = _ref277[0],
+          y = _ref277[1];
         return mine.includes(cellKey(x, y));
       });
     });
@@ -20735,9 +20766,9 @@ function App() {
       return prev.map(function (x) {
         return x.id !== c.id ? x : leaderId ? _objectSpread(_objectSpread({}, x), {}, {
           follow: leaderId
-        }) : function (_ref276) {
-          var follow = _ref276.follow,
-            rest = _objectWithoutProperties(_ref276, _excluded14);
+        }) : function (_ref278) {
+          var follow = _ref278.follow,
+            rest = _objectWithoutProperties(_ref278, _excluded14);
           return rest;
         }(x);
       });
@@ -20789,9 +20820,9 @@ function App() {
     if (!to) {
       setCombatants(function (prev) {
         return prev.map(function (x) {
-          return x.id !== c.id ? x : function (_ref277) {
-            var pos = _ref277.pos,
-              rest = _objectWithoutProperties(_ref277, _excluded15);
+          return x.id !== c.id ? x : function (_ref279) {
+            var pos = _ref279.pos,
+              rest = _objectWithoutProperties(_ref279, _excluded15);
             return rest;
           }(x);
         });
@@ -20986,10 +21017,10 @@ function App() {
   };
   var rollDamageOnce = function rollDamageOnce(action, crit, lowAs3) {
     var list = action.dmgList && action.dmgList.length ? action.dmgList : [[action.dmg, action.dmgType]];
-    return list.map(function (_ref278) {
-      var _ref279 = _slicedToArray(_ref278, 2),
-        expr = _ref279[0],
-        type = _ref279[1];
+    return list.map(function (_ref280) {
+      var _ref281 = _slicedToArray(_ref280, 2),
+        expr = _ref281[0],
+        type = _ref281[1];
       var e = String(expr || '0');
       if (crit) e = e.replace(/(\d+)d(\d+)/g, function (_, c, s) {
         return "".concat(c * 2, "d").concat(s);
@@ -21454,10 +21485,10 @@ function App() {
           });
         });
       });
-      notes.push(Object.entries(outcome.setScores).map(function (_ref280) {
-        var _ref281 = _slicedToArray(_ref280, 2),
-          k = _ref281[0],
-          v = _ref281[1];
+      notes.push(Object.entries(outcome.setScores).map(function (_ref282) {
+        var _ref283 = _slicedToArray(_ref282, 2),
+          k = _ref283[0],
+          v = _ref283[1];
         return "".concat(k, " becomes ").concat(v);
       }).join(', '));
     }
@@ -21639,16 +21670,16 @@ function App() {
       deferRef.current = null;
     }
     var after = combatants;
-    ops.forEach(function (_ref282) {
-      var _ref283 = _slicedToArray(_ref282, 2),
-        k = _ref283[0],
-        u = _ref283[1];
-      if (k === 'c') after = typeof u === 'function' ? u(after) : u;
-    });
     ops.forEach(function (_ref284) {
       var _ref285 = _slicedToArray(_ref284, 2),
         k = _ref285[0],
         u = _ref285[1];
+      if (k === 'c') after = typeof u === 'function' ? u(after) : u;
+    });
+    ops.forEach(function (_ref286) {
+      var _ref287 = _slicedToArray(_ref286, 2),
+        k = _ref287[0],
+        u = _ref287[1];
       return k === 'c' ? setCombatantsRaw(u) : k === 'p' ? setPromptsRaw(u) : setLogRaw(u);
     });
     return {
@@ -22691,9 +22722,9 @@ function App() {
     if (!caster || !caster.conc) return;
     setCombatants(function (prev) {
       return reorder(prev.map(function (c) {
-        var out = c.id === casterId ? function (_ref286) {
-          var conc = _ref286.conc,
-            rest = _objectWithoutProperties(_ref286, _excluded19);
+        var out = c.id === casterId ? function (_ref288) {
+          var conc = _ref288.conc,
+            rest = _objectWithoutProperties(_ref288, _excluded19);
           return _objectSpread(_objectSpread(_objectSpread({}, rest), rest.blocks ? {
             blocks: rest.blocks.filter(function (b) {
               return b.conc !== caster.conc.name;
@@ -23188,9 +23219,9 @@ function App() {
       return prev.map(function (x) {
         return x.id !== c.id ? x : _objectSpread(_objectSpread({}, x), {}, {
           effects: (x.effects || []).map(function (y) {
-            return y.id !== e.id ? y : function (_ref287) {
-              var off = _ref287.off,
-                r = _objectWithoutProperties(_ref287, _excluded23);
+            return y.id !== e.id ? y : function (_ref289) {
+              var off = _ref289.off,
+                r = _objectWithoutProperties(_ref289, _excluded23);
               return e.off ? r : _objectSpread(_objectSpread({}, r), {}, {
                 off: true
               });
@@ -23836,9 +23867,9 @@ function App() {
                     });
                     ['onHit', 'onFail', 'onSuccess', 'onUse'].forEach(function (k) {
                       if (o[k] && o[k].effs) o[k] = _objectSpread(_objectSpread({}, o[k]), {}, {
-                        effs: o[k].effs.map(function (_ref288) {
-                          var conc = _ref288.conc,
-                            e = _objectWithoutProperties(_ref288, _excluded26);
+                        effs: o[k].effs.map(function (_ref290) {
+                          var conc = _ref290.conc,
+                            e = _objectWithoutProperties(_ref290, _excluded26);
                           return e;
                         })
                       });
@@ -24051,11 +24082,11 @@ function App() {
           return [t, i, av];
         });
       });
-      runs.forEach(function (_ref289) {
-        var _ref290 = _slicedToArray(_ref289, 3),
-          target = _ref290[0],
-          ti = _ref290[1],
-          actionV = _ref290[2];
+      runs.forEach(function (_ref291) {
+        var _ref292 = _slicedToArray(_ref291, 3),
+          target = _ref292[0],
+          ti = _ref292[1],
+          actionV = _ref292[2];
         var action = actionV;
         var firstEntry = entries.length;
         var targetName = esc((target === null || target === void 0 ? void 0 : target.name) || '???');
@@ -24167,6 +24198,7 @@ function App() {
             if (G0) {
               if (!fogSees(G0, mp, inPlay, active, target) && !hasCond(active, 'Blinded')) t.dis.push("".concat(active.name, " cannot see ").concat(target.name, " (heavily obscured or in darkness)"));
               if (!fogSees(G0, mp, inPlay, target, active) && !hasCond(target, 'Blinded')) t.adv.push("".concat(target.name, " cannot see ").concat(active.name, " (heavily obscured or in darkness)"));
+              if (hasSunSens(active) && inSunlight(G0, mp, inPlay, active)) t.dis.push("".concat(active.name, " is in sunlight (Sunlight Sensitivity)"));
               if (coverOn && !(re && re.cover) && action.type === 'attack') mapCover = coverFrom(G0, mp, inPlay, active, target);
             }
           }
@@ -25039,16 +25071,16 @@ function App() {
       if (step) {
         // applied at once; the DM can reverse it from the Combat Log for a round
         var after = combatants;
-        stepHold.forEach(function (_ref291) {
-          var _ref292 = _slicedToArray(_ref291, 2),
-            k = _ref292[0],
-            u = _ref292[1];
-          if (k === 'c') after = typeof u === 'function' ? u(after) : u;
-        });
         stepHold.forEach(function (_ref293) {
           var _ref294 = _slicedToArray(_ref293, 2),
             k = _ref294[0],
             u = _ref294[1];
+          if (k === 'c') after = typeof u === 'function' ? u(after) : u;
+        });
+        stepHold.forEach(function (_ref295) {
+          var _ref296 = _slicedToArray(_ref295, 2),
+            k = _ref296[0],
+            u = _ref296[1];
           return k === 'c' ? setCombatantsRaw(u) : k === 'p' ? setPromptsRaw(u) : setLogRaw(u);
         });
         offerReactions('damage', deltaOf(combatants, after).filter(function (d) {
@@ -25286,9 +25318,9 @@ function App() {
         return e.dormant && (!ids || ids.includes(giverOf(e)));
       }) ? _objectSpread(_objectSpread({}, c), {}, {
         effects: c.effects.map(function (e) {
-          return e.dormant && (!ids || ids.includes(giverOf(e))) ? function (_ref295) {
-            var dormant = _ref295.dormant,
-              rest = _objectWithoutProperties(_ref295, _excluded31);
+          return e.dormant && (!ids || ids.includes(giverOf(e))) ? function (_ref297) {
+            var dormant = _ref297.dormant,
+              rest = _objectWithoutProperties(_ref297, _excluded31);
             return rest;
           }(e) : e;
         })
@@ -25975,10 +26007,10 @@ function App() {
     }
     var scores = {},
       saves = {};
-    ABILITY_KEYS.forEach(function (_ref296, i) {
-      var _ref297 = _slicedToArray(_ref296, 2),
-        k = _ref297[0],
-        full = _ref297[1];
+    ABILITY_KEYS.forEach(function (_ref298, i) {
+      var _ref299 = _slicedToArray(_ref298, 2),
+        k = _ref299[0],
+        full = _ref299[1];
       scores[full] = m.s[i];
       saves[full] = m.sv && m.sv[full] != null ? m.sv[full] : mod(m.s[i]);
     });
@@ -26095,14 +26127,14 @@ function App() {
     var lines = [];
     var left = _objectSpread({}, c.poolUsed || {});
     if (c.manualCharges) {
-      var due = Object.entries((c.sheet || {}).pools || {}).filter(function (_ref298) {
-        var _ref299 = _slicedToArray(_ref298, 2),
-          k = _ref299[0],
-          q = _ref299[1];
+      var due = Object.entries((c.sheet || {}).pools || {}).filter(function (_ref300) {
+        var _ref301 = _slicedToArray(_ref300, 2),
+          k = _ref301[0],
+          q = _ref301[1];
         return q.recharge === 'dawn' && left[k] > 0;
-      }).map(function (_ref300) {
-        var _ref301 = _slicedToArray(_ref300, 1),
-          k = _ref301[0];
+      }).map(function (_ref302) {
+        var _ref303 = _slicedToArray(_ref302, 1),
+          k = _ref303[0];
         return k;
       });
       if (due.length) {
@@ -26114,10 +26146,10 @@ function App() {
         lines: lines
       };
     }
-    Object.entries((c.sheet || {}).pools || {}).forEach(function (_ref302) {
-      var _ref303 = _slicedToArray(_ref302, 2),
-        k = _ref303[0],
-        q = _ref303[1];
+    Object.entries((c.sheet || {}).pools || {}).forEach(function (_ref304) {
+      var _ref305 = _slicedToArray(_ref304, 2),
+        k = _ref305[0],
+        q = _ref305[1];
       if (q.recharge !== 'dawn' || !(left[k] > 0)) return;
       if (q.regain) {
         var r = parseDamage(q.regain);
@@ -26214,10 +26246,10 @@ function App() {
       rolled = regainLines.current.slice();
     if (after.currentHP !== c.currentHP) lines.push("Hit Points: ".concat(c.currentHP, " to ").concat(after.currentHP));
     if ((+c.tempHP || 0) !== (+after.tempHP || 0)) lines.push("Temporary Hit Points: ".concat(c.tempHP, " to 0"));
-    Object.entries((c.sheet || {}).pools || {}).forEach(function (_ref304) {
-      var _ref305 = _slicedToArray(_ref304, 2),
-        n = _ref305[0],
-        q = _ref305[1];
+    Object.entries((c.sheet || {}).pools || {}).forEach(function (_ref306) {
+      var _ref307 = _slicedToArray(_ref306, 2),
+        n = _ref307[0],
+        q = _ref307[1];
       var b = poolLeft(c, n),
         a = poolLeft(after, n);
       if (a !== b && !rolled.some(function (l) {
@@ -26263,10 +26295,10 @@ function App() {
     {
       var md = manualDawn.current;
       manualDawn.current = {};
-      Object.entries(md).forEach(function (_ref306) {
-        var _ref307 = _slicedToArray(_ref306, 2),
-          cid = _ref307[0],
-          pools = _ref307[1];
+      Object.entries(md).forEach(function (_ref308) {
+        var _ref309 = _slicedToArray(_ref308, 2),
+          cid = _ref309[0],
+          pools = _ref309[1];
         return setPrompts(function (prev) {
           return [].concat(_toConsumableArray(prev.filter(function (q) {
             return !(q.kind === 'dawn' && q.targetId === cid);
@@ -26393,10 +26425,10 @@ function App() {
     if (rest) trackerEvent('*', longRest ? 'long' : 'short');
     var md = manualDawn.current;
     manualDawn.current = {};
-    Object.entries(md).forEach(function (_ref308) {
-      var _ref309 = _slicedToArray(_ref308, 2),
-        id = _ref309[0],
-        pools = _ref309[1];
+    Object.entries(md).forEach(function (_ref310) {
+      var _ref311 = _slicedToArray(_ref310, 2),
+        id = _ref311[0],
+        pools = _ref311[1];
       return setPrompts(function (prev) {
         return [].concat(_toConsumableArray(prev.filter(function (q) {
           return !(q.kind === 'dawn' && q.targetId === id);
@@ -26421,10 +26453,10 @@ function App() {
         html: "<strong>The world</strong>".concat(worldLines.map(function (l) {
           return "<div class=\"log-detail\">".concat(esc(l), "</div>");
         }).join(''))
-      }))] : []), _toConsumableArray(Object.entries(perC).map(function (_ref310) {
-        var _ref311 = _slicedToArray(_ref310, 2),
-          id = _ref311[0],
-          lines = _ref311[1];
+      }))] : []), _toConsumableArray(Object.entries(perC).map(function (_ref312) {
+        var _ref313 = _slicedToArray(_ref312, 2),
+          id = _ref313[0],
+          lines = _ref313[1];
         return stamp({
           type: 'heal',
           forId: id,
@@ -27148,9 +27180,9 @@ function App() {
       mod: mod
     };
   };
-  var exprOf = function exprOf(_ref312) {
-    var dice = _ref312.dice,
-      mod = _ref312.mod;
+  var exprOf = function exprOf(_ref314) {
+    var dice = _ref314.dice,
+      mod = _ref314.mod;
     var d = Object.keys(dice).map(Number).filter(function (s) {
       return dice[s] > 0;
     }).sort(function (a, b) {
@@ -27344,13 +27376,13 @@ function App() {
               return c && c.id && c.type !== 'monster' && !c.pending;
             }).sort(function (a, b) {
               return (a.seq || 0) - (b.seq || 0);
-            }).map(function (_ref313) {
-              var seq = _ref313.seq,
-                turn = _ref313.turn,
-                fight = _ref313.fight,
-                fightStart = _ref313.fightStart,
-                recovered = _ref313.recovered,
-                c = _objectWithoutProperties(_ref313, _excluded32);
+            }).map(function (_ref315) {
+              var seq = _ref315.seq,
+                turn = _ref315.turn,
+                fight = _ref315.fight,
+                fightStart = _ref315.fightStart,
+                recovered = _ref315.recovered,
+                c = _objectWithoutProperties(_ref315, _excluded32);
               return c;
             }); // Hit Points, spell slots, effects and items come along; the old fight's counters do not
             if (party.length) {
@@ -27696,9 +27728,9 @@ function App() {
       logList.forEach(function (e) {
         sigs.log[e.id] = true;
       });
-      setCombatants(list.map(function (_ref314) {
-        var seq = _ref314.seq,
-          c = _objectWithoutProperties(_ref314, _excluded33);
+      setCombatants(list.map(function (_ref316) {
+        var seq = _ref316.seq,
+          c = _objectWithoutProperties(_ref316, _excluded33);
         return c;
       }));
       setLog(logList);
@@ -28173,10 +28205,10 @@ function App() {
         Level: c.level,
         Speed: c.speed
       };
-    ABILITY_KEYS.forEach(function (_ref315) {
-      var _ref316 = _slicedToArray(_ref315, 2),
-        k = _ref316[0],
-        f = _ref316[1];
+    ABILITY_KEYS.forEach(function (_ref317) {
+      var _ref318 = _slicedToArray(_ref317, 2),
+        k = _ref318[0],
+        f = _ref318[1];
       out[k.toUpperCase()] = (c.scores || {})[f];
     });
     out.Actions = buildActions(c).map(function (a) {
@@ -28373,10 +28405,10 @@ function App() {
       var key = n.kind === 'join' ? 'join' : n.kind + '|' + n.owner + (n.kind === 'sheet' || n.kind === 'homebrew' ? '|' + n.cId : '');
       (g[key] = g[key] || []).push(n);
     });
-    return Object.entries(g).map(function (_ref317) {
-      var _ref318 = _slicedToArray(_ref317, 2),
-        key = _ref318[0],
-        list = _ref318[1];
+    return Object.entries(g).map(function (_ref319) {
+      var _ref320 = _slicedToArray(_ref319, 2),
+        key = _ref320[0],
+        list = _ref320[1];
       var n = list[0],
         k = list.length,
         many = k === 1 ? 'a change' : "".concat(k, " changes"),
@@ -29094,9 +29126,9 @@ function App() {
   var setFunds = function setFunds(c, f) {
     return setCombatants(function (prev) {
       return prev.map(function (x) {
-        return x.id !== c.id ? x : function (_ref321) {
-          var purses = _ref321.purses,
-            rest = _objectWithoutProperties(_ref321, _excluded35);
+        return x.id !== c.id ? x : function (_ref323) {
+          var purses = _ref323.purses,
+            rest = _objectWithoutProperties(_ref323, _excluded35);
           return _objectSpread(_objectSpread({}, rest), {}, {
             funds: f,
             moneyAt: Date.now()
@@ -29117,11 +29149,11 @@ function App() {
     var val = function val(r) {
       return Math.round(r * 100) / 100;
     };
-    var rows = tab === 'main' ? [].concat(_toConsumableArray(COINS.map(function (_ref322) {
-      var _ref323 = _slicedToArray(_ref322, 3),
-        k = _ref323[0],
-        n = _ref323[1],
-        r = _ref323[2];
+    var rows = tab === 'main' ? [].concat(_toConsumableArray(COINS.map(function (_ref324) {
+      var _ref325 = _slicedToArray(_ref324, 3),
+        k = _ref325[0],
+        n = _ref325[1],
+        r = _ref325[2];
       return {
         key: k,
         name: "".concat(n, " (").concat(k.toUpperCase(), ")"),
@@ -29167,11 +29199,11 @@ function App() {
           });
         }
       };
-    }))) : [].concat(_toConsumableArray(COINS.map(function (_ref324) {
-      var _ref325 = _slicedToArray(_ref324, 3),
-        k = _ref325[0],
-        n = _ref325[1],
-        r = _ref325[2];
+    }))) : [].concat(_toConsumableArray(COINS.map(function (_ref326) {
+      var _ref327 = _slicedToArray(_ref326, 3),
+        k = _ref327[0],
+        n = _ref327[1],
+        r = _ref327[2];
       return {
         key: k,
         name: "".concat(n, " (").concat(k.toUpperCase(), ")"),
@@ -29219,19 +29251,19 @@ function App() {
     var total = rows.reduce(function (t, r) {
       return t + r.n * (r.value || 0);
     }, 0);
-    var mainTotal = COINS.reduce(function (t, _ref326) {
-      var _ref327 = _slicedToArray(_ref326, 3),
-        k = _ref327[0],
-        r = _ref327[2];
+    var mainTotal = COINS.reduce(function (t, _ref328) {
+      var _ref329 = _slicedToArray(_ref328, 3),
+        k = _ref329[0],
+        r = _ref329[2];
       return t + coinOf(c, k) * r;
     }, 0) + mainX.reduce(function (t, d) {
       return t + coinOf(c, 'c:' + d.id) * (+d.value || 0);
     }, 0);
     var fundTotal = function fundTotal(x) {
-      return COINS.reduce(function (t, _ref328) {
-        var _ref329 = _slicedToArray(_ref328, 3),
-          k = _ref329[0],
-          r = _ref329[2];
+      return COINS.reduce(function (t, _ref330) {
+        var _ref331 = _slicedToArray(_ref330, 3),
+          k = _ref331[0],
+          r = _ref331[2];
         return t + (+(x.coins || {})[k] || 0) * r;
       }, 0) + (x.custom || []).reduce(function (t, d) {
         return t + (+d.n || 0) * (+d.value || 0);
@@ -29387,9 +29419,9 @@ function App() {
         title: r.table ? 'A kind of money the DM set for this table' : ''
       }, /*#__PURE__*/React.createElement("span", {
         className: "fund-name"
-      }, r.name, fundEdit && (r.value || r.wt) && !COINS.some(function (_ref330) {
-        var _ref331 = _slicedToArray(_ref330, 1),
-          k = _ref331[0];
+      }, r.name, fundEdit && (r.value || r.wt) && !COINS.some(function (_ref332) {
+        var _ref333 = _slicedToArray(_ref332, 1),
+          k = _ref333[0];
         return k === r.key;
       }) ? /*#__PURE__*/React.createElement("em", null, r.value ? " \xB7 ".concat(r.value, " GP each") : '', r.wt ? " \xB7 ".concat(r.wt, " lb. each") : '') : ''), ctl ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
         className: "pp-chip on",
@@ -29659,11 +29691,11 @@ function App() {
       }, giveMore ? 'Fewer' : 'Numbers…'), !giveSel && giveMore && /*#__PURE__*/React.createElement("span", {
         className: "custom-grid",
         "data-testid": "give-custom"
-      }, [['ac', 'AC', '+1'], ['speed', 'Speed (ft.)', '+10'], ['init', 'Initiative', '+2'], ['atk', 'Attack rolls', '1d4'], ['save', 'Saving throws', '1d4'], ['sense', 'Sense granted', ''], ['note', 'Note', 'What else it does']].map(function (_ref332) {
-        var _ref333 = _slicedToArray(_ref332, 3),
-          k = _ref333[0],
-          l = _ref333[1],
-          ph = _ref333[2];
+      }, [['ac', 'AC', '+1'], ['speed', 'Speed (ft.)', '+10'], ['init', 'Initiative', '+2'], ['atk', 'Attack rolls', '1d4'], ['save', 'Saving throws', '1d4'], ['sense', 'Sense granted', ''], ['note', 'Note', 'What else it does']].map(function (_ref334) {
+        var _ref335 = _slicedToArray(_ref334, 3),
+          k = _ref335[0],
+          l = _ref335[1],
+          ph = _ref335[2];
         return k === 'sense' ? function () {
           var m = /^(\w+) (\d+) ft\.$/.exec(giveCustom.sense || '') || [],
             kind = m[1] || '',
@@ -30334,12 +30366,12 @@ function App() {
     });
   };
   // Something changed a roll after it was made (Improve Fate, Heroic Inspiration, cover): whoever rolled it is told, and the DM, who can reject it
-  var tellChange = function tellChange(_ref334) {
-    var by = _ref334.by,
-      field = _ref334.field,
-      tag = _ref334.tag,
-      entry = _ref334.entry,
-      text = _ref334.text;
+  var tellChange = function tellChange(_ref336) {
+    var by = _ref336.by,
+      field = _ref336.field,
+      tag = _ref336.tag,
+      entry = _ref336.entry,
+      text = _ref336.text;
     var who = entry && entry.d20 && entry.d20.who;
     var roller = combatants.find(function (x) {
       return x.id === who;
@@ -30927,10 +30959,10 @@ function App() {
       });
     };
     var itemPool = function itemPool(it) {
-      return Object.entries(sh.pools || {}).find(function (_ref335) {
-        var _ref336 = _slicedToArray(_ref335, 2),
-          n = _ref336[0],
-          q = _ref336[1];
+      return Object.entries(sh.pools || {}).find(function (_ref337) {
+        var _ref338 = _slicedToArray(_ref337, 2),
+          n = _ref338[0],
+          q = _ref338[1];
         return q.item === it.name || n === it.name;
       }) || null;
     };
@@ -31147,10 +31179,10 @@ function App() {
         onClick: function onClick(e) {
           return e.stopPropagation();
         }
-      }, /*#__PURE__*/React.createElement("strong", null, title), base.length ? base.map(function (_ref337, i) {
-        var _ref338 = _slicedToArray(_ref337, 2),
-          n = _ref338[0],
-          v = _ref338[1];
+      }, /*#__PURE__*/React.createElement("strong", null, title), base.length ? base.map(function (_ref339, i) {
+        var _ref340 = _slicedToArray(_ref339, 2),
+          n = _ref340[0],
+          v = _ref340[1];
         return /*#__PURE__*/React.createElement("div", {
           key: 'b' + i
         }, /*#__PURE__*/React.createElement("span", null, n), /*#__PURE__*/React.createElement("span", null, typeof v === 'number' && i ? signed(v) : v));
@@ -31161,10 +31193,10 @@ function App() {
         style: {
           marginTop: 4
         }
-      }, "Right now"), live.map(function (_ref339, i) {
-        var _ref340 = _slicedToArray(_ref339, 2),
-          n = _ref340[0],
-          v = _ref340[1];
+      }, "Right now"), live.map(function (_ref341, i) {
+        var _ref342 = _slicedToArray(_ref341, 2),
+          n = _ref342[0],
+          v = _ref342[1];
         return /*#__PURE__*/React.createElement("div", {
           key: 'l' + i
         }, /*#__PURE__*/React.createElement("span", null, n), /*#__PURE__*/React.createElement("span", null, typeof v === 'number' ? signed(v) : v));
@@ -31302,10 +31334,10 @@ function App() {
           setLog(function (prev) {
             return [].concat(_toConsumableArray(prev), [stamp({
               type: 'info',
-              html: "<strong>".concat(esc(c.name), "</strong> \xB7 <span class=\"log-result\">").concat(esc(s.n), "</span>").concat(glossLogHtml(si ? si.lines.map(function (_ref341) {
-                var _ref342 = _slicedToArray(_ref341, 2),
-                  k = _ref342[0],
-                  v = _ref342[1];
+              html: "<strong>".concat(esc(c.name), "</strong> \xB7 <span class=\"log-result\">").concat(esc(s.n), "</span>").concat(glossLogHtml(si ? si.lines.map(function (_ref343) {
+                var _ref344 = _slicedToArray(_ref343, 2),
+                  k = _ref344[0],
+                  v = _ref344[1];
                 return "**".concat(k, ":** ").concat(v);
               }).join('\n') + '\n\n' + si.text : s.sum || ''))
             })]);
@@ -31411,10 +31443,10 @@ function App() {
           style: {
             margin: '4px 0 8px'
           }
-        }, ii.lines.map(function (_ref343, i) {
-          var _ref344 = _slicedToArray(_ref343, 2),
-            k = _ref344[0],
-            v = _ref344[1];
+        }, ii.lines.map(function (_ref345, i) {
+          var _ref346 = _slicedToArray(_ref345, 2),
+            k = _ref346[0],
+            v = _ref346[1];
           return /*#__PURE__*/React.createElement("div", {
             key: i,
             className: "explain-line"
@@ -31570,13 +31602,13 @@ function App() {
           }));
         }
       }, s.name);
-    })), [['main', 'Main color', 'Main style', LOOK_MAIN, 'fm'], ['border', 'Border', 'Border style', LOOK_BORDER, 'fb'], ['text', 'Text', 'Text style', LOOK_TEXT, 'ft']].map(function (_ref345) {
-      var _ref346 = _slicedToArray(_ref345, 5),
-        k = _ref346[0],
-        t = _ref346[1],
-        st = _ref346[2],
-        opts = _ref346[3],
-        fk = _ref346[4];
+    })), [['main', 'Main color', 'Main style', LOOK_MAIN, 'fm'], ['border', 'Border', 'Border style', LOOK_BORDER, 'fb'], ['text', 'Text', 'Text style', LOOK_TEXT, 'ft']].map(function (_ref347) {
+      var _ref348 = _slicedToArray(_ref347, 5),
+        k = _ref348[0],
+        t = _ref348[1],
+        st = _ref348[2],
+        opts = _ref348[3],
+        fk = _ref348[4];
       return /*#__PURE__*/React.createElement("div", {
         className: "pp-pickers",
         key: k,
@@ -31601,10 +31633,10 @@ function App() {
         onChange: function onChange(e) {
           return MY.save(_objectSpread(_objectSpread({}, LT), {}, _defineProperty({}, fk, e.target.value)));
         }
-      }, opts.map(function (_ref347) {
-        var _ref348 = _slicedToArray(_ref347, 2),
-          v = _ref348[0],
-          n = _ref348[1];
+      }, opts.map(function (_ref349) {
+        var _ref350 = _slicedToArray(_ref349, 2),
+          v = _ref350[0],
+          n = _ref350[1];
         return /*#__PURE__*/React.createElement("option", {
           key: v,
           value: v
@@ -31650,10 +31682,10 @@ function App() {
             font: e.target.value
           }));
         }
-      }, LOOK_FONTS.map(function (_ref349) {
-        var _ref350 = _slicedToArray(_ref349, 2),
-          v = _ref350[0],
-          n = _ref350[1];
+      }, LOOK_FONTS.map(function (_ref351) {
+        var _ref352 = _slicedToArray(_ref351, 2),
+          v = _ref352[0],
+          n = _ref352[1];
         return /*#__PURE__*/React.createElement("option", {
           key: v,
           value: v
@@ -31670,10 +31702,10 @@ function App() {
           tex: e.target.value
         }));
       }
-    }, SHEET_TEXTURES.map(function (_ref351) {
-      var _ref352 = _slicedToArray(_ref351, 2),
-        k = _ref352[0],
-        n = _ref352[1];
+    }, SHEET_TEXTURES.map(function (_ref353) {
+      var _ref354 = _slicedToArray(_ref353, 2),
+        k = _ref354[0],
+        n = _ref354[1];
       return /*#__PURE__*/React.createElement("option", {
         key: k,
         value: k
@@ -31750,11 +31782,11 @@ function App() {
       "data-testid": "paper-main"
     }, /*#__PURE__*/React.createElement("div", {
       className: "pp-top"
-    }, ABILITY_KEYS.map(function (_ref353) {
+    }, ABILITY_KEYS.map(function (_ref355) {
       var _ab3, _ab4;
-      var _ref354 = _slicedToArray(_ref353, 2),
-        k = _ref354[0],
-        ab = _ref354[1];
+      var _ref356 = _slicedToArray(_ref355, 2),
+        k = _ref356[0],
+        ab = _ref356[1];
       var score = (_ab3 = (c.scores || {})[ab]) !== null && _ab3 !== void 0 ? _ab3 : 10,
         sv = (_ab4 = (c.saves || {})[ab]) !== null && _ab4 !== void 0 ? _ab4 : mod(score),
         prof = (sh.saveProfs || []).includes(ab) || sv > mod(score);
@@ -32041,11 +32073,11 @@ function App() {
     }, /*#__PURE__*/React.createElement("strong", null, signed(effectiveInitBonus(c))), /*#__PURE__*/React.createElement("span", null, "Init"), whyBox('init')), /*#__PURE__*/React.createElement("div", {
       className: "pp-card pp-passive",
       "data-testid": "pp-passive"
-    }, [['Perception', 'Passive Perception'], ['Investigation', 'Passive Investigation'], ['Insight', 'Passive Insight']].map(function (_ref355) {
+    }, [['Perception', 'Passive Perception'], ['Investigation', 'Passive Investigation'], ['Insight', 'Passive Insight']].map(function (_ref357) {
       var _SKILL_ABILITY$sk3;
-      var _ref356 = _slicedToArray(_ref355, 2),
-        sk = _ref356[0],
-        t = _ref356[1];
+      var _ref358 = _slicedToArray(_ref357, 2),
+        sk = _ref358[0],
+        t = _ref358[1];
       var v = (sh.skills || {})[sk];
       var n = sk === 'Perception' && sh.pp != null ? sh.pp : 10 + (Number.isFinite(+v) ? +v : mod((_SKILL_ABILITY$sk3 = (c.scores || {})[SKILL_ABILITY[sk]]) !== null && _SKILL_ABILITY$sk3 !== void 0 ? _SKILL_ABILITY$sk3 : 10));
       return /*#__PURE__*/React.createElement("div", {
@@ -32057,10 +32089,10 @@ function App() {
       return d.length ? /*#__PURE__*/React.createElement("div", {
         className: "pp-line",
         "data-testid": "pp-defenses"
-      }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("strong", null, "Defenses"), " ", d.map(function (_ref357, i) {
-        var _ref358 = _slicedToArray(_ref357, 2),
-          k = _ref358[0],
-          v = _ref358[1];
+      }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("strong", null, "Defenses"), " ", d.map(function (_ref359, i) {
+        var _ref360 = _slicedToArray(_ref359, 2),
+          k = _ref360[0],
+          v = _ref360[1];
         return /*#__PURE__*/React.createElement("span", {
           key: k,
           className: "def-chip def-".concat(k),
@@ -32173,15 +32205,15 @@ function App() {
           cId: c.id
         });
       }
-    }, "Use"))), Object.entries(sh.pools || {}).filter(function (_ref359) {
-      var _ref360 = _slicedToArray(_ref359, 2),
-        pn = _ref360[0],
-        q = _ref360[1];
-      return !q.item;
-    }).map(function (_ref361) {
+    }, "Use"))), Object.entries(sh.pools || {}).filter(function (_ref361) {
       var _ref362 = _slicedToArray(_ref361, 2),
         pn = _ref362[0],
         q = _ref362[1];
+      return !q.item;
+    }).map(function (_ref363) {
+      var _ref364 = _slicedToArray(_ref363, 2),
+        pn = _ref364[0],
+        q = _ref364[1];
       var spend = actions.filter(function (a) {
         return a.pool === pn && !a.pointCosts;
       });
@@ -32628,9 +32660,9 @@ function App() {
           e: e
         };
       });
-    }).map(function (_ref363) {
-      var x = _ref363.x,
-        e = _ref363.e;
+    }).map(function (_ref365) {
+      var x = _ref365.x,
+        e = _ref365.e;
       return /*#__PURE__*/React.createElement("div", {
         key: e.id,
         className: "pp-arow ".concat(isMovable(e) ? 'hot' : ''),
@@ -32675,9 +32707,9 @@ function App() {
           k: k
         };
       });
-    }).map(function (_ref364) {
-      var x = _ref364.x,
-        k = _ref364.k;
+    }).map(function (_ref366) {
+      var x = _ref366.x,
+        k = _ref366.k;
       return /*#__PURE__*/React.createElement("div", {
         key: x.id + k,
         className: "pp-arow"
@@ -32740,10 +32772,10 @@ function App() {
       "data-testid": "act-filter"
     }, /*#__PURE__*/React.createElement("span", {
       className: "pp-muted"
-    }, "Show:"), [['action', 'Action'], ['bonus', 'Bonus Action'], ['reaction', 'Reaction'], ['other', 'Other']].map(function (_ref365) {
-      var _ref366 = _slicedToArray(_ref365, 2),
-        k = _ref366[0],
-        t = _ref366[1];
+    }, "Show:"), [['action', 'Action'], ['bonus', 'Bonus Action'], ['reaction', 'Reaction'], ['other', 'Other']].map(function (_ref367) {
+      var _ref368 = _slicedToArray(_ref367, 2),
+        k = _ref368[0],
+        t = _ref368[1];
       return /*#__PURE__*/React.createElement("button", {
         key: k,
         "data-testid": "filter-".concat(k),
@@ -32858,10 +32890,10 @@ function App() {
       }, ACT_ICON[a.activation] || ACT_ICON.other));
     }), Object.keys(sh.pools || {}).length > 0 && /*#__PURE__*/React.createElement("div", {
       className: "pp-note"
-    }, Object.entries(sh.pools).map(function (_ref367) {
-      var _ref368 = _slicedToArray(_ref367, 2),
-        n = _ref368[0],
-        q = _ref368[1];
+    }, Object.entries(sh.pools).map(function (_ref369) {
+      var _ref370 = _slicedToArray(_ref369, 2),
+        n = _ref370[0],
+        q = _ref370[1];
       return "".concat(n, " ").concat(poolLeft(c, n), "/").concat(q.max);
     }).join(' · ')), cantrips.length > 0 && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
       className: "pp-h2"
@@ -33634,11 +33666,11 @@ function App() {
           style: {
             color: one ? hpColor(lead.currentHP, totalHP(lead)) : undefined
           }
-        }, /*#__PURE__*/React.createElement("b", null, "HP"), " ", one ? "".concat(lead.currentHP, "/").concat(totalHP(lead)) : "".concat(hpSum, "/").concat(hpMax, " in all")), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, "Speed"), " ", effectiveSpeed(lead), " ft.", lead.speedExtra ? ", ".concat(lead.speedExtra) : ''), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, "Init"), " ", lead.shareTurn ? 'your turn' : signed(mod((_Dexterity3 = (lead.scores || {}).Dexterity) !== null && _Dexterity3 !== void 0 ? _Dexterity3 : 10))), ABILITY_KEYS.map(function (_ref369) {
+        }, /*#__PURE__*/React.createElement("b", null, "HP"), " ", one ? "".concat(lead.currentHP, "/").concat(totalHP(lead)) : "".concat(hpSum, "/").concat(hpMax, " in all")), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, "Speed"), " ", effectiveSpeed(lead), " ft.", lead.speedExtra ? ", ".concat(lead.speedExtra) : ''), /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("b", null, "Init"), " ", lead.shareTurn ? 'your turn' : signed(mod((_Dexterity3 = (lead.scores || {}).Dexterity) !== null && _Dexterity3 !== void 0 ? _Dexterity3 : 10))), ABILITY_KEYS.map(function (_ref371) {
           var _ab5;
-          var _ref370 = _slicedToArray(_ref369, 2),
-            kk = _ref370[0],
-            ab = _ref370[1];
+          var _ref372 = _slicedToArray(_ref371, 2),
+            kk = _ref372[0],
+            ab = _ref372[1];
           return /*#__PURE__*/React.createElement("span", {
             key: ab
           }, /*#__PURE__*/React.createElement("b", null, kk.toUpperCase()), " ", modStr((_ab5 = (lead.scores || {})[ab]) !== null && _ab5 !== void 0 ? _ab5 : 10));
@@ -33747,11 +33779,11 @@ function App() {
           }
         }, "Heal")), /*#__PURE__*/React.createElement("div", {
           className: "pal-abils"
-        }, ABILITY_KEYS.map(function (_ref371) {
+        }, ABILITY_KEYS.map(function (_ref373) {
           var _ab6, _ab7;
-          var _ref372 = _slicedToArray(_ref371, 2),
-            kk = _ref372[0],
-            ab = _ref372[1];
+          var _ref374 = _slicedToArray(_ref373, 2),
+            kk = _ref374[0],
+            ab = _ref374[1];
           var sc = (_ab6 = (lead.scores || {})[ab]) !== null && _ab6 !== void 0 ? _ab6 : 10;
           return /*#__PURE__*/React.createElement("div", {
             key: ab,
@@ -33917,10 +33949,10 @@ function App() {
         return /*#__PURE__*/React.createElement("div", {
           className: "pal-mode",
           "data-testid": "pal-mode"
-        }, /*#__PURE__*/React.createElement("strong", null, "Companions' turns:"), PAL_MODES.map(function (_ref373) {
-          var _ref374 = _slicedToArray(_ref373, 2),
-            k = _ref374[0],
-            t = _ref374[1];
+        }, /*#__PURE__*/React.createElement("strong", null, "Companions' turns:"), PAL_MODES.map(function (_ref375) {
+          var _ref376 = _slicedToArray(_ref375, 2),
+            k = _ref376[0],
+            t = _ref376[1];
           return /*#__PURE__*/React.createElement("label", {
             key: k,
             className: "rule-label",
@@ -34032,9 +34064,9 @@ function App() {
             onClick: function onClick() {
               setCombatants(function (prev) {
                 return prev.map(function (y) {
-                  return y.id !== x.id ? y : function (_ref375) {
-                    var lentFrom = _ref375.lentFrom,
-                      rest = _objectWithoutProperties(_ref375, _excluded36);
+                  return y.id !== x.id ? y : function (_ref377) {
+                    var lentFrom = _ref377.lentFrom,
+                      rest = _objectWithoutProperties(_ref377, _excluded36);
                     return _objectSpread(_objectSpread({}, rest), {}, {
                       owner: lentFrom
                     });
@@ -34297,9 +34329,9 @@ function App() {
         "data-testid": "pal-open-all",
         onClick: function onClick() {
           var keys = shownKinds.flatMap(function (k) {
-              return blocksOf(k).map(function (_ref376) {
-                var _ref377 = _slicedToArray(_ref376, 1),
-                  key = _ref377[0];
+              return blocksOf(k).map(function (_ref378) {
+                var _ref379 = _slicedToArray(_ref378, 1),
+                  key = _ref379[0];
                 return key;
               });
             }),
@@ -34311,9 +34343,9 @@ function App() {
           })));
         }
       }, shownKinds.flatMap(function (k) {
-        return blocksOf(k).map(function (_ref378) {
-          var _ref379 = _slicedToArray(_ref378, 1),
-            key = _ref379[0];
+        return blocksOf(k).map(function (_ref380) {
+          var _ref381 = _slicedToArray(_ref380, 1),
+            key = _ref381[0];
           return key;
         });
       }).every(function (k) {
@@ -34330,10 +34362,10 @@ function App() {
         }) ? 1 : 0) - (a[1].some(function (x) {
           return x.id === massCurId;
         }) ? 1 : 0);
-      }).map(function (_ref380) {
-        var _ref381 = _slicedToArray(_ref380, 2),
-          key = _ref381[0],
-          mem = _ref381[1];
+      }).map(function (_ref382) {
+        var _ref383 = _slicedToArray(_ref382, 2),
+          key = _ref383[0],
+          mem = _ref383[1];
         return block(key, mem);
       }), !pals.length && /*#__PURE__*/React.createElement("div", {
         className: "pp-muted"
@@ -34537,10 +34569,10 @@ function App() {
               });
             });
           }
-        }, TRACKER_EVENTS.map(function (_ref382) {
-          var _ref383 = _slicedToArray(_ref382, 2),
-            k = _ref383[0],
-            l = _ref383[1];
+        }, TRACKER_EVENTS.map(function (_ref384) {
+          var _ref385 = _slicedToArray(_ref384, 2),
+            k = _ref385[0],
+            l = _ref385[1];
           return /*#__PURE__*/React.createElement("option", {
             key: k,
             value: k
@@ -34561,14 +34593,14 @@ function App() {
               });
             });
           }
-        }, TRACKER_OPS.filter(function (_ref384) {
-          var _ref385 = _slicedToArray(_ref384, 1),
-            k = _ref385[0];
+        }, TRACKER_OPS.filter(function (_ref386) {
+          var _ref387 = _slicedToArray(_ref386, 1),
+            k = _ref387[0];
           return !k.endsWith('Amt') || ['dealt', 'damaged', 'healed'].includes(r.ev);
-        }).map(function (_ref386) {
-          var _ref387 = _slicedToArray(_ref386, 2),
-            k = _ref387[0],
-            l = _ref387[1];
+        }).map(function (_ref388) {
+          var _ref389 = _slicedToArray(_ref388, 2),
+            k = _ref389[0],
+            l = _ref389[1];
           return /*#__PURE__*/React.createElement("option", {
             key: k,
             value: k
@@ -34660,11 +34692,11 @@ function App() {
       }], {
         min: 0,
         alert: true
-      }]].map(function (_ref388) {
-        var _ref389 = _slicedToArray(_ref388, 3),
-          lbl = _ref389[0],
-          rules = _ref389[1],
-          extra = _ref389[2];
+      }]].map(function (_ref390) {
+        var _ref391 = _slicedToArray(_ref390, 3),
+          lbl = _ref391[0],
+          rules = _ref391[1],
+          extra = _ref391[2];
         return /*#__PURE__*/React.createElement("button", {
           key: lbl,
           className: "pp-chip",
@@ -34712,10 +34744,10 @@ function App() {
       "data-testid": "paper-journal"
     }, [['Alignment', jr.alignment], ['Faith', jr.deity], ['Personality Traits', jr.traits], ['Ideals', jr.ideals], ['Bonds', jr.bonds], ['Flaws', jr.flaws], ['Appearance', jr.appearance], ['Backstory', jr.backstory], ['Allies & Organizations', jr.allies], ['Enemies & Rivals', jr.enemies], ['Quests & Goals', jr.quests], ['Languages', (sh.languages || []).join(', ')], ['Tool Proficiencies', (sh.tools || []).join(', ')]].filter(function (x) {
       return x[1];
-    }).map(function (_ref390) {
-      var _ref391 = _slicedToArray(_ref390, 2),
-        hd = _ref391[0],
-        t = _ref391[1];
+    }).map(function (_ref392) {
+      var _ref393 = _slicedToArray(_ref392, 2),
+        hd = _ref393[0],
+        t = _ref393[1];
       return /*#__PURE__*/React.createElement("div", {
         key: hd,
         className: "pp-entry"
@@ -34796,9 +34828,9 @@ function App() {
         }
       }, "Dismiss"))), m ? /*#__PURE__*/React.createElement("div", {
         className: "pp-etext"
-      }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, m.t), " \xB7 CR ", m.cr, " \xB7 AC ", m.ac, " \xB7 ", m.hp, " HP", m.sp ? " \xB7 Speed ".concat(m.sp) : ''), /*#__PURE__*/React.createElement("div", null, ABILITY_KEYS.map(function (_ref392, i) {
-        var _ref393 = _slicedToArray(_ref392, 1),
-          k = _ref393[0];
+      }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, m.t), " \xB7 CR ", m.cr, " \xB7 AC ", m.ac, " \xB7 ", m.hp, " HP", m.sp ? " \xB7 Speed ".concat(m.sp) : ''), /*#__PURE__*/React.createElement("div", null, ABILITY_KEYS.map(function (_ref394, i) {
+        var _ref395 = _slicedToArray(_ref394, 1),
+          k = _ref395[0];
         return "".concat(k.toUpperCase(), " ").concat(m.s[i], " (").concat(modStr(m.s[i]), ")");
       }).join(' · ')), (m.tr || []).map(function (t, i) {
         return /*#__PURE__*/React.createElement("div", {
@@ -35136,10 +35168,20 @@ function App() {
     var m = a.modes && modePick[a.id] != null ? a.modes[modePick[a.id]] : null;
     return !m || String((m.a || {}).tpl || '').includes('$' + (i + 1));
   };
+  var seesOnMap = function seesOnMap(a, b) {
+    if (!a || !b || !a.pos || !b.pos || a.id === b.id || a.mapSlot === 'b' !== (b.mapSlot === 'b')) return true;
+    var mp = b.mapSlot === 'b' && mapB ? mapB : mapA;
+    if (!mp) return true;
+    return hasCond(a, 'Blinded') ? false : fogSees(mapGeo(mp), mp, inPlay, a, b);
+  };
+  var sightProblem = function sightProblem(a, user, t) {
+    return a && a.sight && t && !seesOnMap(user, t) ? "".concat(user.name, " cannot see ").concat(t.name, " (in darkness, heavy fog, or ").concat(user.name, " is Blinded), and ").concat(String(a.name).replace(/ \(Level \d slot\)$/, ''), " needs a target you can see") : '';
+  }; // "a creature you can see"
   var softWhy = selAction && viewed ? softOf(viewed, selAction) || needsTargetNow && freeT == null && targetIds.map(function (id) {
-    return targetProblem(selAction, viewed, inPlay.find(function (c) {
+    var t = inPlay.find(function (c) {
       return c.id === id;
-    }));
+    });
+    return targetProblem(selAction, viewed, t) || sightProblem(selAction, viewed, t);
   }).find(Boolean) || '' : '';
   var cannotWhy = !selAction ? 'Nothing chosen' : !actorNow ? 'Not your turn (a Reaction can be used at any time)' : needsTargetNow && freeT == null && !inPlay.find(function (c) {
     return c.id === targetId;
@@ -35470,14 +35512,14 @@ function App() {
     return x.c;
   });
   // What is waiting on this person: Reactions they can take, and rolls they are asked to make. These pop up in the middle of the screen.
-  var myAskIds = [].concat(_toConsumableArray(flowPrompts.filter(function (_ref394) {
-    var q = _ref394.q,
-      c = _ref394.c;
+  var myAskIds = [].concat(_toConsumableArray(flowPrompts.filter(function (_ref396) {
+    var q = _ref396.q,
+      c = _ref396.c;
     return canControl(c) && (q.kind === 'incoming' && q.react && !q.answer || q.kind === 'confirm' && !q.answer || q.kind === 'offer' && reactionsFor(c, q.ev).length > 0);
   }).map(function (x) {
     return x.q.id;
-  })), _toConsumableArray(openPrompts.filter(function (_ref395) {
-    var c = _ref395.c;
+  })), _toConsumableArray(openPrompts.filter(function (_ref397) {
+    var c = _ref397.c;
     return canControl(c);
   }).map(function (x) {
     return x.q.id;
@@ -35494,9 +35536,9 @@ function App() {
   }).filter(function (x) {
     return x.c;
   });
-  sidePrompts.forEach(function (_ref396) {
-    var q = _ref396.q,
-      c = _ref396.c;
+  sidePrompts.forEach(function (_ref398) {
+    var q = _ref398.q,
+      c = _ref398.c;
     if ((q.kind === 'askdm' || q.kind === 'time') && isDM || (q.kind === 'form' || q.kind === 'escape' || q.kind === 'death' || q.kind === 'dawn') && canControl(c)) myAskIds.push(q.id);
   });
   var askKey = myAskIds.join(','),
@@ -36313,10 +36355,10 @@ function App() {
     className: "modal-header"
   }, "Clear the table"), /*#__PURE__*/React.createElement("div", {
     className: "modal-body"
-  }, [['log', 'The Combat Log'], ['monsters', 'Monsters and the turn order (ends combat)'], ['players', 'Player characters (their sheets leave the session; players keep their files)'], ['world', 'The World Tracker (time, weather, trackers, timers)'], ['notes', 'My notes']].map(function (_ref397) {
-    var _ref398 = _slicedToArray(_ref397, 2),
-      k = _ref398[0],
-      t = _ref398[1];
+  }, [['log', 'The Combat Log'], ['monsters', 'Monsters and the turn order (ends combat)'], ['players', 'Player characters (their sheets leave the session; players keep their files)'], ['world', 'The World Tracker (time, weather, trackers, timers)'], ['notes', 'My notes']].map(function (_ref399) {
+    var _ref400 = _slicedToArray(_ref399, 2),
+      k = _ref400[0],
+      t = _ref400[1];
     return /*#__PURE__*/React.createElement("label", {
       key: k,
       className: "rule-label",
@@ -36980,10 +37022,10 @@ function App() {
     className: "modal-body"
   }, explained.lines.filter(function (l) {
     return l && l[1] !== '' && l[1] != null;
-  }).map(function (_ref399, i) {
-    var _ref400 = _slicedToArray(_ref399, 2),
-      n = _ref400[0],
-      v = _ref400[1];
+  }).map(function (_ref401, i) {
+    var _ref402 = _slicedToArray(_ref401, 2),
+      n = _ref402[0],
+      v = _ref402[1];
     return /*#__PURE__*/React.createElement("div", {
       key: i,
       className: "explain-line"
@@ -37397,11 +37439,11 @@ function App() {
       onClick: function onClick() {
         setCombatants(function (prev) {
           return reorder(prev.map(function (x) {
-            return x.id !== c.id ? x : function (_ref401) {
-              var together = _ref401.together,
-                shareTurn = _ref401.shareTurn,
-                after = _ref401.after,
-                rest = _objectWithoutProperties(_ref401, _excluded39);
+            return x.id !== c.id ? x : function (_ref403) {
+              var together = _ref403.together,
+                shareTurn = _ref403.shareTurn,
+                after = _ref403.after,
+                rest = _objectWithoutProperties(_ref403, _excluded39);
               return rest;
             }(x);
           }));
@@ -37532,10 +37574,10 @@ function App() {
           });
         }
       }, "No swap"));
-    }), dropped.map(function (_ref402) {
-      var x = _ref402.x,
-        e = _ref402.e,
-        caster = _ref402.caster;
+    }), dropped.map(function (_ref404) {
+      var x = _ref404.x,
+        e = _ref404.e,
+        caster = _ref404.caster;
       return /*#__PURE__*/React.createElement("span", {
         key: e.id,
         className: "p-btns",
@@ -37658,13 +37700,13 @@ function App() {
   }, askPop && /*#__PURE__*/React.createElement("div", {
     className: "pop-title"
   }, /*#__PURE__*/React.createElement("span", null, myAskIds.length > 1 ? 'These need you' : 'This needs you')), function () {
-    var skippable = [].concat(_toConsumableArray(flowPrompts.filter(function (_ref403) {
-      var q = _ref403.q,
-        c = _ref403.c;
+    var skippable = [].concat(_toConsumableArray(flowPrompts.filter(function (_ref405) {
+      var q = _ref405.q,
+        c = _ref405.c;
       return q.kind === 'offer' && canControl(c);
-    })), _toConsumableArray(sidePrompts.filter(function (_ref404) {
-      var q = _ref404.q,
-        c = _ref404.c;
+    })), _toConsumableArray(sidePrompts.filter(function (_ref406) {
+      var q = _ref406.q,
+        c = _ref406.c;
       return ['tell', 'note', 'dawn', 'escape'].includes(q.kind) ? canControl(c) : ['time', 'askdm'].includes(q.kind) && isDM;
     })));
     return skippable.length > 1 ? /*#__PURE__*/React.createElement("div", {
@@ -37677,15 +37719,15 @@ function App() {
       "data-testid": "prompt-skip-all",
       title: "Close all of these messages at once (rolls you still have to make stay)",
       onClick: function onClick() {
-        return skippable.forEach(function (_ref405) {
-          var q = _ref405.q;
+        return skippable.forEach(function (_ref407) {
+          var q = _ref407.q;
           return removePrompt(q.id);
         });
       }
     }, "Close all ", skippable.length)) : null;
-  }(), flowPrompts.map(function (_ref406) {
-    var q = _ref406.q,
-      c = _ref406.c;
+  }(), flowPrompts.map(function (_ref408) {
+    var q = _ref408.q,
+      c = _ref408.c;
     var mine = canControl(c),
       reactions = mine ? reactionsFor(c, q.kind === 'incoming' ? 'targeted' : q.kind === 'offer' ? q.ev : q.hit ? 'hit' : 'miss') : [];
     var react = reactions.length > 0 && /*#__PURE__*/React.createElement("span", {
@@ -37748,9 +37790,9 @@ function App() {
     }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("strong", null, q.actorName), "'s ", q.what, " ", /*#__PURE__*/React.createElement("strong", null, q.hit ? q.crit ? 'is a Critical Hit on' : 'hits' : 'misses'), " ", /*#__PURE__*/React.createElement("strong", null, c.name), q.total != null ? " (".concat(q.total, " to hit)") : '', ". ", mine ? "You have a Reaction: about ".concat(secs, " seconds to use it before this is resolved.") : "".concat(c.name, " has a moment to use a Reaction before this is resolved.")), /*#__PURE__*/React.createElement("span", {
       className: "p-btns"
     }, react, noR));
-  }), sidePrompts.map(function (_ref407) {
-    var q = _ref407.q,
-      c = _ref407.c;
+  }), sidePrompts.map(function (_ref409) {
+    var q = _ref409.q,
+      c = _ref409.c;
     return q.kind === 'tell' ? canControl(c) ? /*#__PURE__*/React.createElement("div", {
       key: q.id,
       className: "prompt-item yours",
@@ -37982,11 +38024,11 @@ function App() {
     }, "Choose the form")) : /*#__PURE__*/React.createElement("span", {
       className: "prompt-wait"
     }, "Waiting for ", c.name));
-  }), openPrompts.map(function (_ref408) {
-    var q = _ref408.q,
-      c = _ref408.c,
-      text = _ref408.text,
-      dc = _ref408.dc;
+  }), openPrompts.map(function (_ref410) {
+    var q = _ref410.q,
+      c = _ref410.c,
+      text = _ref410.text,
+      dc = _ref410.dc;
     return /*#__PURE__*/React.createElement("div", {
       key: q.id,
       className: "prompt-item ".concat(canControl(c) ? 'yours' : '')
@@ -38104,10 +38146,10 @@ function App() {
   }, "Full table"))), /*#__PURE__*/React.createElement("div", {
     className: "pane-tabs ".concat(phoneMine ? 'phone-hide' : ''),
     role: "tablist"
-  }, [['order', 'Order'], ['sheet', 'Sheet'], ['log', 'Log']].map(function (_ref409) {
-    var _ref410 = _slicedToArray(_ref409, 2),
-      k = _ref410[0],
-      l = _ref410[1];
+  }, [['order', 'Order'], ['sheet', 'Sheet'], ['log', 'Log']].map(function (_ref411) {
+    var _ref412 = _slicedToArray(_ref411, 2),
+      k = _ref412[0],
+      l = _ref412[1];
     return /*#__PURE__*/React.createElement("button", {
       key: k,
       role: "tab",
@@ -39198,9 +39240,9 @@ function App() {
         b: b
       };
     });
-  }).map(function (_ref411) {
-    var c = _ref411.c,
-      b = _ref411.b;
+  }).map(function (_ref413) {
+    var c = _ref413.c,
+      b = _ref413.b;
     return /*#__PURE__*/React.createElement("div", {
       key: b.id,
       className: "buff-note",
@@ -39282,10 +39324,10 @@ function App() {
         skill: ''
       }));
     }
-  }, ABILITY_KEYS.map(function (_ref412) {
-    var _ref413 = _slicedToArray(_ref412, 2),
-      k = _ref413[0],
-      full = _ref413[1];
+  }, ABILITY_KEYS.map(function (_ref414) {
+    var _ref415 = _slicedToArray(_ref414, 2),
+      k = _ref415[0],
+      full = _ref415[1];
     return /*#__PURE__*/React.createElement("option", {
       key: full,
       value: full
@@ -39761,10 +39803,10 @@ function App() {
       } : undefined
     }, activeConditions.length === 0 && /*#__PURE__*/React.createElement("div", {
       className: "cond-empty"
-    }, "No active effects"), activeConditions.map(function (_ref414) {
-      var c = _ref414.c,
-        cond = _ref414.cond,
-        info = _ref414.info;
+    }, "No active effects"), activeConditions.map(function (_ref416) {
+      var c = _ref416.c,
+        cond = _ref416.cond,
+        info = _ref416.info;
       return /*#__PURE__*/React.createElement("div", {
         key: c.id + cond,
         className: "cond-item",
@@ -39933,9 +39975,9 @@ function App() {
           return prev.map(function (x) {
             return x.id !== c.id ? x : z ? _objectSpread(_objectSpread({}, x), {}, {
               tokenSize: z
-            }) : function (_ref415) {
-              var tokenSize = _ref415.tokenSize,
-                rest = _objectWithoutProperties(_ref415, _excluded42);
+            }) : function (_ref417) {
+              var tokenSize = _ref417.tokenSize,
+                rest = _objectWithoutProperties(_ref417, _excluded42);
               return rest;
             }(x);
           });
@@ -39946,9 +39988,9 @@ function App() {
           return prev.map(function (x) {
             return x.id !== c.id ? x : L ? _objectSpread(_objectSpread({}, x), {}, {
               light: L
-            }) : function (_ref416) {
-              var light = _ref416.light,
-                rest = _objectWithoutProperties(_ref416, _excluded43);
+            }) : function (_ref418) {
+              var light = _ref418.light,
+                rest = _objectWithoutProperties(_ref418, _excluded43);
               return rest;
             }(x);
           });
@@ -40207,11 +40249,11 @@ function App() {
         className: "mon-stats"
       }, /*#__PURE__*/React.createElement("span", null, "AC ", effectiveAC(c)), /*#__PURE__*/React.createElement("span", null, c.currentHP, "/", totalHP(c), " HP"), /*#__PURE__*/React.createElement("span", null, effectiveSpeed(c), " ft.", c.speedExtra ? ", ".concat(c.speedExtra) : ''), /*#__PURE__*/React.createElement("span", null, "Init ", effectiveInit(c))), !shut && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
         className: "mon-abil"
-      }, ABILITY_KEYS.map(function (_ref418) {
+      }, ABILITY_KEYS.map(function (_ref420) {
         var _ab8;
-        var _ref419 = _slicedToArray(_ref418, 2),
-          k = _ref419[0],
-          ab = _ref419[1];
+        var _ref421 = _slicedToArray(_ref420, 2),
+          k = _ref421[0],
+          ab = _ref421[1];
         return /*#__PURE__*/React.createElement("span", {
           key: ab
         }, /*#__PURE__*/React.createElement("em", null, k.toUpperCase()), modStr((_ab8 = (c.scores || {})[ab]) !== null && _ab8 !== void 0 ? _ab8 : 10));
@@ -40221,10 +40263,10 @@ function App() {
           className: "mon-sec"
         }, /*#__PURE__*/React.createElement("div", {
           className: "mon-h"
-        }, sec.h), (sec.items || []).map(function (_ref420, j) {
-          var _ref421 = _slicedToArray(_ref420, 2),
-            n = _ref421[0],
-            t = _ref421[1];
+        }, sec.h), (sec.items || []).map(function (_ref422, j) {
+          var _ref423 = _slicedToArray(_ref422, 2),
+            n = _ref423[0],
+            t = _ref423[1];
           return /*#__PURE__*/React.createElement("div", {
             key: j
           }, /*#__PURE__*/React.createElement("strong", null, n, "."), " ", Array.isArray(t) ? t.join(', ') : t);
@@ -40355,11 +40397,11 @@ function App() {
     }, ch.lbl, ch.src ? ' ✦' : ''));
   })), /*#__PURE__*/React.createElement("div", {
     className: "abil-row"
-  }, ABILITY_KEYS.map(function (_ref422) {
+  }, ABILITY_KEYS.map(function (_ref424) {
     var _ab9, _ab0;
-    var _ref423 = _slicedToArray(_ref422, 2),
-      k = _ref423[0],
-      ab = _ref423[1];
+    var _ref425 = _slicedToArray(_ref424, 2),
+      k = _ref425[0],
+      ab = _ref425[1];
     var score = (_ab9 = (viewed.scores || {})[ab]) !== null && _ab9 !== void 0 ? _ab9 : 10;
     return /*#__PURE__*/React.createElement("div", {
       className: "abil",
@@ -40516,9 +40558,9 @@ function App() {
       className: "pp-chip ".concat(cur && cur.length === SEE_KEYS.length ? 'on' : ''),
       "data-testid": "see-all",
       onClick: function onClick() {
-        return set(SEE_KEYS.map(function (_ref424) {
-          var _ref425 = _slicedToArray(_ref424, 1),
-            k = _ref425[0];
+        return set(SEE_KEYS.map(function (_ref426) {
+          var _ref427 = _slicedToArray(_ref426, 1),
+            k = _ref427[0];
           return k;
         }));
       }
@@ -40530,10 +40572,10 @@ function App() {
       onClick: function onClick() {
         return set(['none']);
       }
-    }, "Nothing"), SEE_KEYS.map(function (_ref426) {
-      var _ref427 = _slicedToArray(_ref426, 2),
-        k = _ref427[0],
-        label = _ref427[1];
+    }, "Nothing"), SEE_KEYS.map(function (_ref428) {
+      var _ref429 = _slicedToArray(_ref428, 2),
+        k = _ref429[0],
+        label = _ref429[1];
       var on = cur ? cur.includes(k) : seeOfTable(k);
       return /*#__PURE__*/React.createElement("label", {
         key: k,
@@ -40546,9 +40588,9 @@ function App() {
         "data-testid": "see-".concat(k),
         checked: on,
         onChange: function onChange() {
-          var base = (cur || SEE_KEYS.map(function (_ref428) {
-              var _ref429 = _slicedToArray(_ref428, 1),
-                x = _ref429[0];
+          var base = (cur || SEE_KEYS.map(function (_ref430) {
+              var _ref431 = _slicedToArray(_ref430, 1),
+                x = _ref431[0];
               return x;
             }).filter(seeOfTable)).filter(function (x) {
               return x !== 'none';
@@ -41233,10 +41275,10 @@ function App() {
     "data-testid": "pool-row"
   }, /*#__PURE__*/React.createElement("span", {
     className: "opt-label"
-  }, "Resources"), Object.entries(viewed.sheet.pools).map(function (_ref430) {
-    var _ref431 = _slicedToArray(_ref430, 2),
-      n = _ref431[0],
-      q = _ref431[1];
+  }, "Resources"), Object.entries(viewed.sheet.pools).map(function (_ref432) {
+    var _ref433 = _slicedToArray(_ref432, 2),
+      n = _ref433[0],
+      q = _ref433[1];
     return /*#__PURE__*/React.createElement("span", {
       key: n,
       className: "slot-chip ".concat(poolLeft(viewed, n) ? '' : 'spent')
@@ -41533,15 +41575,15 @@ function App() {
               }
             }))) : null,
             ls = r.lines || [],
-            hpAt = ls.findIndex(function (_ref432) {
-              var _ref433 = _slicedToArray(_ref432, 1),
-                k = _ref433[0];
+            hpAt = ls.findIndex(function (_ref434) {
+              var _ref435 = _slicedToArray(_ref434, 1),
+                k = _ref435[0];
               return k === 'Hit Points';
             });
-          return /*#__PURE__*/React.createElement(React.Fragment, null, ls.map(function (_ref434, i) {
-            var _ref435 = _slicedToArray(_ref434, 2),
-              k = _ref435[0],
-              v = _ref435[1];
+          return /*#__PURE__*/React.createElement(React.Fragment, null, ls.map(function (_ref436, i) {
+            var _ref437 = _slicedToArray(_ref436, 2),
+              k = _ref437[0],
+              v = _ref437[1];
             return /*#__PURE__*/React.createElement(React.Fragment, {
               key: i
             }, /*#__PURE__*/React.createElement("div", {
@@ -41643,13 +41685,13 @@ function App() {
     };
     var reacts = [['r', 'reaction', 'Reaction', 'econ-reaction']].concat(_toConsumableArray(ex('extraReaction') ? [['xr', 'xreaction', 'Extra Reaction', 'econ-xreaction', ex('extraReaction')]] : []));
     var filt = {};
-    var tile = function tile(_ref436) {
-      var _ref437 = _slicedToArray(_ref436, 5),
-        k = _ref437[0],
-        kind = _ref437[1],
-        lbl = _ref437[2],
-        tid = _ref437[3],
-        why = _ref437[4];
+    var tile = function tile(_ref438) {
+      var _ref439 = _slicedToArray(_ref438, 5),
+        k = _ref439[0],
+        kind = _ref439[1],
+        lbl = _ref439[2],
+        tid = _ref439[3],
+        why = _ref439[4];
       return /*#__PURE__*/React.createElement("span", {
         key: k,
         role: "button",
@@ -42369,13 +42411,13 @@ function App() {
     }, infoRef.current.hands && infoRef.current.hands(), mine && /*#__PURE__*/React.createElement("div", {
       className: "char-econ syms",
       "data-testid": "char-econ"
-    }, econ.map(function (_ref438) {
-      var _ref439 = _slicedToArray(_ref438, 5),
-        k = _ref439[0],
-        kind = _ref439[1],
-        lbl = _ref439[2],
-        used = _ref439[3],
-        more = _ref439[4];
+    }, econ.map(function (_ref440) {
+      var _ref441 = _slicedToArray(_ref440, 5),
+        k = _ref441[0],
+        kind = _ref441[1],
+        lbl = _ref441[2],
+        used = _ref441[3],
+        more = _ref441[4];
       var what = kind === 'bonus' ? 'bonus action' : kind === 'obj' ? 'object interaction' : lbl.toLowerCase();
       return /*#__PURE__*/React.createElement("span", {
         key: k,
@@ -42924,10 +42966,10 @@ function App() {
     }, /*#__PURE__*/React.createElement("div", {
       className: "end-tabs",
       role: "tablist"
-    }, [].concat(_toConsumableArray(isDM ? [['xp', 'Experience']] : []), [['do', 'What you can do'], ['summary', 'Summary'], ['starred', "Starred log (".concat(stars.length, ")")]]).map(function (_ref440) {
-      var _ref441 = _slicedToArray(_ref440, 2),
-        k = _ref441[0],
-        l = _ref441[1];
+    }, [].concat(_toConsumableArray(isDM ? [['xp', 'Experience']] : []), [['do', 'What you can do'], ['summary', 'Summary'], ['starred', "Starred log (".concat(stars.length, ")")]]).map(function (_ref442) {
+      var _ref443 = _slicedToArray(_ref442, 2),
+        k = _ref443[0],
+        l = _ref443[1];
       return /*#__PURE__*/React.createElement("button", {
         key: k,
         role: "tab",
@@ -43318,11 +43360,11 @@ function App() {
     }, hotAsk.text), m === 'yes' && hotAsk.levels && /*#__PURE__*/React.createElement("div", {
       className: "hot-levels",
       "data-testid": "hot-levels"
-    }, hotAsk.levels.map(function (_ref442, k) {
-      var _ref443 = _slicedToArray(_ref442, 3),
-        L = _ref443[0],
-        n = _ref443[1],
-        mx = _ref443[2];
+    }, hotAsk.levels.map(function (_ref444, k) {
+      var _ref445 = _slicedToArray(_ref444, 3),
+        L = _ref445[0],
+        n = _ref445[1],
+        mx = _ref445[2];
       return /*#__PURE__*/React.createElement("button", {
         key: L,
         className: "btn btn-sm ".concat(k === 0 ? 'btn-primary' : 'btn-ghost'),
@@ -43613,19 +43655,19 @@ function App() {
         // a summoned creature joins the order, straight after its summoner
         var scores = {},
           saves = {};
-        ABILITY_KEYS.forEach(function (_ref444, i) {
-          var _ref445 = _slicedToArray(_ref444, 2),
-            k = _ref445[0],
-            full = _ref445[1];
+        ABILITY_KEYS.forEach(function (_ref446, i) {
+          var _ref447 = _slicedToArray(_ref446, 2),
+            k = _ref447[0],
+            full = _ref447[1];
           scores[full] = m ? m.s[i] : 10;
           saves[full] = m ? m.sv && m.sv[full] != null ? m.sv[full] : mod(m.s[i]) : 0;
         });
         var g = !m && blockPick.gen && blockPick.gen.name === n ? genBlock(blockPick.gen) : null;
         var hp = m ? m.hp : g ? g.hp : Math.max(1, parseInt(blockPick.hp, 10) || 10);
-        if (g) ABILITY_KEYS.forEach(function (_ref446, i) {
-          var _ref447 = _slicedToArray(_ref446, 2),
-            k = _ref447[0],
-            full = _ref447[1];
+        if (g) ABILITY_KEYS.forEach(function (_ref448, i) {
+          var _ref449 = _slicedToArray(_ref448, 2),
+            k = _ref449[0],
+            full = _ref449[1];
           scores[full] = g.s[i];
           saves[full] = mod(g.s[i]);
         });
@@ -43948,9 +43990,9 @@ function App() {
       });
     }
   }, canEndConc(notices[0]) ? 'Keep concentrating' : 'OK')))), function () {
-    var mine = openPrompts.find(function (_ref448) {
-      var q = _ref448.q,
-        c = _ref448.c;
+    var mine = openPrompts.find(function (_ref450) {
+      var q = _ref450.q,
+        c = _ref450.c;
       return canControl(c);
     });
     if (!mine) return null;
@@ -44167,10 +44209,10 @@ function App() {
       }
     }, "\xD7")), /*#__PURE__*/React.createElement("div", {
       className: "modal-body"
-    }, WHAT.map(function (_ref449) {
-      var _ref450 = _slicedToArray(_ref449, 2),
-        k = _ref450[0],
-        txt = _ref450[1];
+    }, WHAT.map(function (_ref451) {
+      var _ref452 = _slicedToArray(_ref451, 2),
+        k = _ref452[0],
+        txt = _ref452[1];
       return /*#__PURE__*/React.createElement("label", {
         key: k,
         className: "rule-label",
@@ -44200,10 +44242,10 @@ function App() {
       }
     }, /*#__PURE__*/React.createElement("option", {
       value: "all"
-    }, "All saving throws"), ABILITY_KEYS.map(function (_ref451) {
-      var _ref452 = _slicedToArray(_ref451, 2),
-        k = _ref452[0],
-        f = _ref452[1];
+    }, "All saving throws"), ABILITY_KEYS.map(function (_ref453) {
+      var _ref454 = _slicedToArray(_ref453, 2),
+        k = _ref454[0],
+        f = _ref454[1];
       return /*#__PURE__*/React.createElement("option", {
         key: f,
         value: f
@@ -44213,10 +44255,10 @@ function App() {
       style: {
         marginTop: 10
       }
-    }, "How long"), UNTIL.map(function (_ref453) {
-      var _ref454 = _slicedToArray(_ref453, 2),
-        k = _ref454[0],
-        txt = _ref454[1];
+    }, "How long"), UNTIL.map(function (_ref455) {
+      var _ref456 = _slicedToArray(_ref455, 2),
+        k = _ref456[0],
+        txt = _ref456[1];
       return /*#__PURE__*/React.createElement("label", {
         key: k,
         className: "rule-label",
@@ -44268,10 +44310,10 @@ function App() {
       }, 0);
     var advRow = /*#__PURE__*/React.createElement("span", {
       className: "mass-adv"
-    }, [[1, 'Advantage'], [0, 'Normal'], [-1, 'Disadvantage']].map(function (_ref455) {
-      var _ref456 = _slicedToArray(_ref455, 2),
-        v = _ref456[0],
-        t = _ref456[1];
+    }, [[1, 'Advantage'], [0, 'Normal'], [-1, 'Disadvantage']].map(function (_ref457) {
+      var _ref458 = _slicedToArray(_ref457, 2),
+        v = _ref458[0],
+        t = _ref458[1];
       return /*#__PURE__*/React.createElement("button", {
         key: v,
         className: "pp-chip ".concat(massRun.adv === v ? 'on' : ''),
@@ -44615,10 +44657,10 @@ function App() {
   }), /*#__PURE__*/React.createElement("div", {
     className: "roster-filters",
     "data-testid": "roster-init"
-  }, /*#__PURE__*/React.createElement("span", null, "Initiative for each one added:"), [['roll', 'Roll it'], ['avg', 'Use the average (10 + its Initiative)'], ['type', 'Type it']].map(function (_ref457) {
-    var _ref458 = _slicedToArray(_ref457, 2),
-      k = _ref458[0],
-      t = _ref458[1];
+  }, /*#__PURE__*/React.createElement("span", null, "Initiative for each one added:"), [['roll', 'Roll it'], ['avg', 'Use the average (10 + its Initiative)'], ['type', 'Type it']].map(function (_ref459) {
+    var _ref460 = _slicedToArray(_ref459, 2),
+      k = _ref460[0],
+      t = _ref460[1];
     return /*#__PURE__*/React.createElement("label", {
       key: k,
       className: "rule-label",
@@ -44820,10 +44862,10 @@ function App() {
           see: null
         }));
       }
-    }, "Table setting"), SEE_KEYS.map(function (_ref459) {
-      var _ref460 = _slicedToArray(_ref459, 2),
-        k = _ref460[0],
-        t = _ref460[1];
+    }, "Table setting"), SEE_KEYS.map(function (_ref461) {
+      var _ref462 = _slicedToArray(_ref461, 2),
+        k = _ref462[0],
+        t = _ref462[1];
       var cur = addAs.see || [];
       return /*#__PURE__*/React.createElement("label", {
         key: k,
@@ -44855,9 +44897,9 @@ function App() {
       }
     }, "Add ", addAs.name.trim() || m.n)), rosterOpen === m.n && /*#__PURE__*/React.createElement("div", {
       className: "roster-detail"
-    }, /*#__PURE__*/React.createElement("div", null, m.t, m.al ? ", ".concat(m.al) : '', " \xB7 Initiative ", signed(monInit(m)), m.xp ? " \xB7 XP ".concat(m.xp) : ''), /*#__PURE__*/React.createElement("div", null, ABILITY_KEYS.map(function (_ref461, i) {
-      var _ref462 = _slicedToArray(_ref461, 1),
-        k = _ref462[0];
+    }, /*#__PURE__*/React.createElement("div", null, m.t, m.al ? ", ".concat(m.al) : '', " \xB7 Initiative ", signed(monInit(m)), m.xp ? " \xB7 XP ".concat(m.xp) : ''), /*#__PURE__*/React.createElement("div", null, ABILITY_KEYS.map(function (_ref463, i) {
+      var _ref464 = _slicedToArray(_ref463, 1),
+        k = _ref464[0];
       return "".concat(k.toUpperCase(), " ").concat(m.s[i], " (").concat(modStr(m.s[i]), ")");
     }).join(' · ')), m.sp && /*#__PURE__*/React.createElement("p", null, /*#__PURE__*/React.createElement("strong", null, "Speed."), " ", m.sp), m.gr && /*#__PURE__*/React.createElement("p", null, /*#__PURE__*/React.createElement("strong", null, "Gear."), " ", m.gr), m.lg && /*#__PURE__*/React.createElement("p", null, /*#__PURE__*/React.createElement("strong", null, "Languages."), " ", m.lg), (m.tr || []).map(function (t, i) {
       return /*#__PURE__*/React.createElement("p", {
@@ -45138,9 +45180,9 @@ function App() {
       gridTemplateColumns: 'repeat(6,1fr)',
       gap: 6
     }
-  }, ABILITY_KEYS.map(function (_ref463) {
-    var _ref464 = _slicedToArray(_ref463, 1),
-      k = _ref464[0];
+  }, ABILITY_KEYS.map(function (_ref465) {
+    var _ref466 = _slicedToArray(_ref465, 1),
+      k = _ref466[0];
     return /*#__PURE__*/React.createElement("div", {
       className: "form-group",
       key: k

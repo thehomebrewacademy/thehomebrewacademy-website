@@ -2891,9 +2891,9 @@ const ITEM_LIGHTS = (() => { const out = {Torch: [20, 20], Candle: [5, 5], Lamp:
 const cleanLight = l => { if (!l || typeof l !== 'object') return null; const n = v => Math.max(0, Math.min(600, Math.round(+v) || 0)); const o = {name: String(l.name || '').slice(0, 40), bright: n(l.bright), dim: n(l.dim), dark: n(l.dark), magic: l.magic ? 1 : 0};
   return o.bright || o.dim || o.dark ? o : null; };
 function lightCells(G, map, carriers) { // cell -> 2 bright, 1 dim, 0 darkness, -1 magical darkness
-  const base = map.light === 'dark' ? 0 : map.light === 'dim' ? 1 : 2, out = new Map(), walls = (map.walls || []).filter(w => w[4] !== 2);
+  const base = map.light === 'dark' ? 0 : map.light === 'dim' ? 1 : 2, out = new Map(), sun = new Set(), walls = (map.walls || []).filter(w => w[4] !== 2);
   const blocked = (a, b) => walls.some(w => segCross(a[0], a[1], b[0], b[1], w[0], w[1], w[2], w[3]));
-  const srcs = [...(map.lights || []).map(l => ({px: [l[0], l[1]], bright: l[2], dim: l[3], dark: l[4] || 0, magic: l[5], dir: l[8] != null && l[8] >= 0 ? l[8] : -1, sq: l[8] === -2})),
+  const srcs = [...(map.lights || []).map(l => ({px: [l[0], l[1]], bright: l[2], dim: l[3], dark: l[4] || 0, magic: l[5], dir: l[8] != null && l[8] >= 0 ? l[8] : -1, sq: l[8] === -2, sun: !!l[9]})),
     ...carriers.flatMap(c => c.pos ? carriedLights(c, carriers).map(L => ({px: G.toPx(...tokenMid(G, c)), ...L})) : [])].map(x => ({...x, cell: G.cellAt(x.px[0], x.px[1])})).filter(x => x.cell);
   const lit = srcs.filter(x => x.bright || x.dim), darkS = srcs.filter(x => x.dark), inCone = (src, x, y) => { if (!(src.dir >= 0) || (src.cell.x === x && src.cell.y === y)) return true; const p = G.center(x, y), a = Math.atan2(p[1] - src.px[1], p[0] - src.px[0]) * 180 / Math.PI, d = Math.abs(((a - src.dir) % 360 + 540) % 360 - 180); return d <= 26.6; }, // a cone is as wide as it is long
     far = (src, x, y) => { if (src.sq || G.hex) return G.dist(src.cell, {x, y}) * MAP_FT; const p = G.center(x, y); return Math.hypot(p[0] - src.px[0], p[1] - src.px[1]) / G.s * MAP_FT; }, // round lights (and cones) spread evenly; square ones follow the grid
@@ -2902,8 +2902,12 @@ function lightCells(G, map, carriers) { // cell -> 2 bright, 1 dim, 0 darkness, 
     if ((map.darks || {})[k] || darkS.some(d => d.magic && reach(d, x, y, d.dark))) { out.set(k, -1); continue; } // magical darkness: no light gets in
     let lv = darkS.some(d => !d.magic && reach(d, x, y, d.dark)) ? 0 : base; // ordinary darkness: a light can still push it back
     if (lv < 2) lit.forEach(src => { if (lv >= 2) return; const d = far(src, x, y) - 0.01, got = d <= src.bright ? 2 : d <= src.bright + src.dim ? 1 : 0; if (got > lv && inCone(src, x, y) && !blocked(src.px, G.center(x, y))) lv = got; });
+    if (lv > 0 && ((map.light === 'sun' && lv === base) || lit.some(src => src.sun && reach(src, x, y, src.bright + src.dim)))) sun.add(k); // sunlight: the sun itself, or a light that is sunlight (Daylight)
     out.set(k, lv); }
-  return out; }
+  out.sun = sun; return out; }
+// In sunlight? (for Sunlight Sensitivity)
+function inSunlight(G, map, list, c) { if (!G || !map || !c || !c.pos) return false; if (map.light !== 'sun' && !(map.lights || []).some(l => l[9])) return false; const L = lightCells(G, map, list || []); return cellsOf(G, c).some(([x, y]) => L.sun.has(cellKey(x, y))); }
+function hasSunSens(c) { return (c.features || []).concat((c.info || []).flatMap(sec => (sec.items || []).map(it => Array.isArray(it) ? it[0] : typeof it === 'string' ? it : (it && it.n) || ''))).some(f => /sunlight sensitivity/i.test(typeof f === 'string' ? f : (f && f.n) || '')); }
 // The lights a creature carries: one it holds (set from its token menu), and any a spell put on it (kept on whoever cast the spell).
 function spellLightsLive(c) { return (c.spellLights || []).filter(l => !l.conc || (c.conc && c.conc.name === l.spell)); }
 function carriedLights(c, all) { const out = []; const own = cleanLight(c.light); if (own) out.push(own);
@@ -3684,7 +3688,7 @@ function MapView({pickColor = '#b8860b', seeKeys = [], onAddCreature = () => nul
           <label className="rule-label" style={{margin: 0}}>Name <input value={map.name || ''} data-testid="map-name" onChange={e => change({name: e.target.value.slice(0, 60)})} style={{width: 150}}/></label>
           <label className="rule-label" style={{margin: 0}}><input type="checkbox" data-testid="map-fog-on" checked={!!map.fogOn} onChange={e => change({fogOn: e.target.checked})}/> Fog of war and light</label>
           {map.fogOn && <>
-            <label className="rule-label" style={{margin: 0}}>Light on this map <select data-testid="map-light-level" value={map.light || 'bright'} onChange={e => change({light: e.target.value})}><option value="bright">Bright light</option><option value="dim">Dim light</option><option value="dark">Darkness</option></select></label>
+            <label className="rule-label" style={{margin: 0}}>Light on this map <select data-testid="map-light-level" value={map.light || 'bright'} onChange={e => change({light: e.target.value})}><option value="sun">Sunlight (outdoors by day)</option><option value="bright">Bright light</option><option value="dim">Dim light</option><option value="dark">Darkness</option></select></label>
             <label className="rule-label" style={{margin: 0}}><input type="checkbox" data-testid="map-fog-share" checked={!!map.share} onChange={e => change({share: e.target.checked})}/> Players share what their characters see</label>
             <button className="btn btn-ghost btn-sm" data-testid="map-fog-reset" onClick={() => { if (window.confirm('Forget everything the players have explored on this map?')) change({seenReset: Date.now()}); }}>Reset what they have explored</button>
             <label className="rule-label" style={{margin: 0}}>See as <select data-testid="map-see-as" value={seeAs} onChange={e => setSeeAs(e.target.value)}><option value="">The DM (everything)</option>{players.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
@@ -5986,6 +5990,7 @@ function App() {
       if (target && active.pos && target.pos && (active.mapSlot === 'b') === (target.mapSlot === 'b')) { const mp = target.mapSlot === 'b' && mapB ? mapB : mapA, G0 = mp ? mapGeo(mp) : null;
         if (G0) { if (!fogSees(G0, mp, inPlay, active, target) && !hasCond(active, 'Blinded')) t.dis.push(`${active.name} cannot see ${target.name} (heavily obscured or in darkness)`);
           if (!fogSees(G0, mp, inPlay, target, active) && !hasCond(target, 'Blinded')) t.adv.push(`${target.name} cannot see ${active.name} (heavily obscured or in darkness)`);
+          if (hasSunSens(active) && inSunlight(G0, mp, inPlay, active)) t.dis.push(`${active.name} is in sunlight (Sunlight Sensitivity)`);
           if (coverOn && !(re && re.cover) && action.type === 'attack') mapCover = coverFrom(G0, mp, inPlay, active, target); } }
       const roll = re && re.roll && !stepInfo ? re.roll : (atkRef.current = 1, d20Spent(roll20(testMode(t)))); // a ruling keeps the roll everyone already saw
       let total = roll.total + action.atk + t.bonus;
@@ -8213,7 +8218,9 @@ function App() {
   const storeOptions = a => { const top = Math.max(a.storeSpell.max || 3, a.storeSpell.bySlot ? (castOptions(viewed || {}, a).includes(castLevel) ? castLevel : (castOptions(viewed || {}, a)[0] || 0)) : 0); return actions.filter(x => x.spell && x.id !== a.id && x.slot > 0 && x.slot <= top && !x.self && !x.storeSpell && !x.modes); };
   // A choice is only asked for when the version in use really uses it.
   const choiceNeeded = (a, i) => { const m = a.modes && modePick[a.id] != null ? a.modes[modePick[a.id]] : null; return !m || String((m.a || {}).tpl || '').includes('$' + (i + 1)); };
-  const softWhy = selAction && viewed ? (softOf(viewed, selAction) || (needsTargetNow && freeT == null && targetIds.map(id => targetProblem(selAction, viewed, inPlay.find(c => c.id === id))).find(Boolean)) || '') : '';
+  const seesOnMap = (a, b) => { if (!a || !b || !a.pos || !b.pos || a.id === b.id || (a.mapSlot === 'b') !== (b.mapSlot === 'b')) return true; const mp = b.mapSlot === 'b' && mapB ? mapB : mapA; if (!mp) return true; return hasCond(a, 'Blinded') ? false : fogSees(mapGeo(mp), mp, inPlay, a, b); };
+  const sightProblem = (a, user, t) => a && a.sight && t && !seesOnMap(user, t) ? `${user.name} cannot see ${t.name} (in darkness, heavy fog, or ${user.name} is Blinded), and ${String(a.name).replace(/ \(Level \d slot\)$/, '')} needs a target you can see` : ''; // "a creature you can see"
+  const softWhy = selAction && viewed ? (softOf(viewed, selAction) || (needsTargetNow && freeT == null && targetIds.map(id => { const t = inPlay.find(c => c.id === id); return targetProblem(selAction, viewed, t) || sightProblem(selAction, viewed, t); }).find(Boolean)) || '') : '';
   const cannotWhy = !selAction ? 'Nothing chosen' : !actorNow ? 'Not your turn (a Reaction can be used at any time)'
     : (needsTargetNow && freeT == null && !inPlay.find(c => c.id === targetId)) ? 'Pick a target'
     : (selAction.modes && modePick[selAction.id] == null && selAction.modeDefault == null) ? 'Choose which version to use'
