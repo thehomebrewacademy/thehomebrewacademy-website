@@ -6243,6 +6243,14 @@ function App() {
 
   // Ability checks, skill checks and saving throws rolled straight from the sheet.
   const lastDie = useRef(0);
+  // Seeing and light (2024): a Lightly Obscured place (Dim Light, light fog, Darkness seen with Darkvision) gives Disadvantage on Wisdom (Perception) checks to see into it
+  // (and -5 to Passive Perception); a Heavily Obscured one (Darkness, heavy fog, magical Darkness) can't be seen into at all.
+  const sightOf = c => { if (!c || !c.pos) return null; const mp = c.mapSlot === 'b' && mapB ? mapB : mapA; if (!mp) return null;
+    const lit = (mp.lights || []).length || Object.keys(mp.darks || {}).length || mp.light === 'dim' || mp.light === 'dark' || inPlay.some(x => x.pos && carriedLights(x, inPlay).length);
+    if (!lit && !Object.keys(mp.fogs || {}).length) return null; const G = mapGeo(mp);
+    return {G, sv: sightCells(G, {fogs: mp.fogs || {}, walls: mp.walls || []}, [c], lit ? lightCells(G, mp, inPlay) : null)}; };
+  const howSeen = (vw, x) => { if (!vw) return 'clear'; const ks = cellsOf(vw.G, x).map(([a, b]) => cellKey(a, b)); return ks.some(k => vw.sv.seen.has(k) && !vw.sv.dim.has(k)) ? 'clear' : ks.some(k => vw.sv.dim.has(k)) ? 'light' : 'heavy'; };
+  const hiddenFoes = c => inPlay.filter(x => x.id !== c.id && x.pos && c.pos && (x.mapSlot === 'b') === (c.mapSlot === 'b') && hasCond(x, 'Invisible') && (condInfoOf(x, 'Invisible') || {}).src === 'Hide' && sideOf(x) !== sideOf(c));
   const rollTest = (c, kind, ability, skill, dc, why, opt) => { // opt: {bonus, label} for a tool check
     const score = (c.scores || {})[ability] ?? 10;
     const base = kind === 'save' ? ((c.saves || {})[ability] ?? mod(score))
@@ -6252,19 +6260,35 @@ function App() {
     if (curAdv() === 1 && canControl(c)) t.adv.push('chosen'); if (curAdv() === -1 && canControl(c)) t.dis.push('chosen'); useRollSwitch();
     const mr = effs(c).find(e => e.minRoll && e.minRoll.kind === kind && (!e.minRoll.abil || e.minRoll.abil === ability));
     const label = opt && opt.label ? opt.label : kind === 'save' ? `${ability} saving throw` : skill ? `${ability} (${skill}) check` : `${ability} check`;
-    let body, total = null;
+    let body, total = null, totalDim = null, vw = null, hid = [];
     if (t.autoFail) body = `<strong style="color:var(--danger)">Fails automatically (${esc(t.autoFail)})</strong>`;
     else {
-      const roll = roll20(testMode(t)); if (mr && roll.total < mr.minRoll.value) { roll.rolls.push(`counts as ${mr.minRoll.value} (${mr.name})`); roll.total = mr.minRoll.value; }
+      // Perception on the map: what it looks at in Dim Light or light fog is at Disadvantage. When some of what it sees is clear and some isn't, the same dice give both results.
+      vw = kind === 'check' && skill === 'Perception' ? sightOf(c) : null; hid = vw || (kind === 'check' && skill === 'Perception' && c.pos) ? hiddenFoes(c) : [];
+      const needDim = !!vw && (vw.sv.dim.size > 0 || hid.some(h => howSeen(vw, h) === 'light')), tD = {adv: t.adv, dis: [...t.dis, 'Lightly Obscured']}, mode = testMode(t), modeD = testMode(tD), dual = needDim && modeD !== mode;
+      const roll = roll20(dual ? (mode === 1 ? 1 : -1) : mode); let rawN = roll.total, rawD = roll.total;
+      if (dual) { const first = roll.rolls.length > 1 ? roll.rolls[0] : roll.total; if (mode === 1) rawD = first; else rawN = first; }
       const pz = c.passives || {}, profd = skill && (((c.sheet || {}).skillProfs) || []).includes(skill);
-      if (kind === 'check' && profd && +pz.reliableTalent && roll.total < +pz.reliableTalent) { roll.rolls.push(`counts as ${pz.reliableTalent} (Reliable Talent)`); roll.total = +pz.reliableTalent; }
-      total = roll.total + base + t.bonus;
-      if ((pz.scoreFloor || []).includes(ability) && total < score) { roll.rolls.push(`total becomes your ${ability} score, ${score} (Indomitable Might)`); total = score; }
-      lastDie.current = roll.total;
-      body = `<span class="log-result">🎲 ${total}</span><div class="log-dice">${rollsTxt(roll)} ${signed(base)}${t.bonusText ? ` (${t.bonusText})` : ''}</div>${modeText(t) ? `<div class="log-detail">${modeText(t)}</div>` : ''}`;
+      const fin = (r0, notes) => { let r = r0; if (mr && r < mr.minRoll.value) { notes.push(`counts as ${mr.minRoll.value} (${mr.name})`); r = mr.minRoll.value; }
+        if (kind === 'check' && profd && +pz.reliableTalent && r < +pz.reliableTalent) { notes.push(`counts as ${pz.reliableTalent} (Reliable Talent)`); r = +pz.reliableTalent; }
+        let tot = r + base + t.bonus; if ((pz.scoreFloor || []).includes(ability) && tot < score) { notes.push(`total becomes your ${ability} score, ${score} (Indomitable Might)`); tot = score; } return {r, tot}; };
+      const nN = [], nD = [], fN = fin(rawN, nN), fD = fin(rawD, nD); total = fN.tot; totalDim = needDim ? (dual ? fD.tot : total) : null;
+      lastDie.current = fN.r;
+      const diceTxt = dual ? `${roll.rolls.join('/')}${roll.note ? ` (${roll.note})` : ''}${nN.length ? ', ' + nN.join(', ') : ''}` : rollsTxt({...roll, rolls: [...roll.rolls, ...nN]});
+      body = `<span class="log-result">🎲 ${total}</span><div class="log-dice">${diceTxt} ${signed(base)}${t.bonusText ? ` (${t.bonusText})` : ''}</div>${modeText(t) ? `<div class="log-detail">${modeText(t)}</div>` : ''}`;
+      if (needDim) body += `<div class="log-detail" data-testid="log-dim-perc">${dual ? `For something in clear view: ${total}. For something Lightly Obscured (Dim Light, light fog, or Darkness seen with Darkvision), Disadvantage: <strong>${totalDim}</strong>${nD.length ? ` (${esc(nD.join(', '))})` : ''}.` : `Something Lightly Obscured (Dim Light, light fog, or Darkness seen with Darkvision) would be at Disadvantage; this roll ${mode === -1 ? 'already has Disadvantage' : 'has Advantage and Disadvantage cancelling'} either way.`} Nothing Heavily Obscured (Darkness, heavy fog) can be seen at all.</div>`;
     }
     if (dc) body += `<div class="log-detail">${why ? esc(why) + ' · ' : ''}DC ${+dc} · <strong style="color:${total != null && total >= +dc ? 'var(--success)' : 'var(--danger)'}">${total != null && total >= +dc ? 'Success' : 'Failure'}</strong></div>`;
     setLog(prev => [...prev, stamp({type: dc ? (total != null && total >= +dc ? 'save-pass' : 'save-fail') : 'roll', ...(total != null ? {d20: {tot: total, vs: dc ? +dc : 0, k: kind, seq: turnSeq(), die: lastDie.current, who: c.id}} : {}), html:`<strong>${esc(c.name)}</strong> · ${esc(label)}<br/>${body}`})]);
+    // Hidden creatures on the map: found when the check meets its Stealth total and it can be seen at all. A found creature stops being hidden.
+    if (total != null && hid.length) { const found = [], secret = [];
+      hid.forEach(x => { const how = howSeen(vw, x), dcH = +(condInfoOf(x, 'Invisible') || {}).dc || 0, tot = how === 'light' ? (totalDim != null ? totalDim : total) : total;
+        if (how === 'heavy') { secret.push(`${x.name} is Heavily Obscured or out of sight from here: not found by sight.`); return; }
+        if (!dcH) { secret.push(`${x.name} is hidden (no Stealth total kept): compare ${tot}${how === 'light' ? ', Lightly Obscured, with Disadvantage' : ''} with its Stealth check.`); return; }
+        if (tot >= dcH) found.push(x); else secret.push(`Doesn't find ${x.name} (${tot} against its Stealth ${dcH}${how === 'light' ? ', Lightly Obscured: Disadvantage' : ''}).`); });
+      found.forEach(x => removeCondition(x.id, 'Invisible'));
+      setLog(prev => [...prev, ...(found.length ? [stamp({type: 'roll', html: `<strong>${esc(c.name)}</strong> · <span class="log-result">Finds ${esc(found.map(x => x.name).join(', '))}</span><div class="log-detail">${found.length > 1 ? 'They are' : 'It is'} no longer hidden.</div>`})] : []),
+        ...(secret.length ? [stamp({type: 'roll', dmOnly: true, html: `<strong>${esc(c.name)}</strong> · Perception and hidden creatures (only the DM sees this)${secret.map(l => `<div class="log-detail">${esc(l)}</div>`).join('')}`})] : [])]); }
     return total;
   };
 
@@ -7195,7 +7219,11 @@ function App() {
     else if (name === 'Dodge') selfEffect(c, {name:'Dodge', disAgainst: true, saveAdv: 'Dexterity', note:'Ends early if Incapacitated or if Speed is 0.', act: true, endStart: true, left: ROUND_SECONDS}, 'Until the start of its next turn, attack rolls against it have Disadvantage if it can see the attacker, and it has Advantage on Dexterity saving throws.');
     else if (name === 'Hide') {
       const total = rollTest(c, 'check', 'Dexterity', 'Stealth');
-      if (total != null && total >= 15) { addCondition(c.id, 'Invisible', {src: 'Hide'}); noteLog(c, 'Hidden', `Has the Invisible condition while hidden. A creature finds it with a DC ${total} Wisdom (Perception) check.`); }
+      if (total != null && total >= 15) { addCondition(c.id, 'Invisible', {src: 'Hide', dc: total}); noteLog(c, 'Hidden', `Has the Invisible condition while hidden. A creature finds it with a DC ${total} Wisdom (Perception) check.`);
+        // Passive Perception (the DM's aid): enemies on the map whose score meets the total notice it; Lightly Obscured is -5, Heavily Obscured can't notice by sight.
+        if (c.pos) { const pp = x => { const sh0 = x.sheet || {}; return (sh0.pp != null ? +sh0.pp : 10 + (Number.isFinite(+((sh0.skills || {}).Perception)) ? +sh0.skills.Perception : mod((x.scores || {}).Wisdom ?? 10))) + sumEff(x, 'ppMod'); };
+          const rows = inPlay.filter(x => x.id !== c.id && x.pos && x.currentHP > 0 && (x.mapSlot === 'b') === (c.mapSlot === 'b') && sideOf(x) !== sideOf(c)).map(x => { const how = howSeen(sightOf(x), c), p = pp(x) - (how === 'light' ? 5 : 0); return how === 'heavy' ? null : p >= total ? `${x.name} notices it anyway (Passive Perception ${p}${how === 'light' ? ', -5 for Lightly Obscured' : ''}).` : null; }).filter(Boolean);
+          if (rows.length) setLog(prev => [...prev, stamp({type: 'roll', dmOnly: true, html: `<strong>${esc(c.name)}</strong> · Hiding (only the DM sees this)${rows.map(l => `<div class="log-detail">${esc(l)}</div>`).join('')}`})]); } }
       else if (total != null) noteLog(c, 'Not hidden', 'The Dexterity (Stealth) check needed 15 or higher.');
     }
     else if (name === 'Help' && opt && opt.target) {

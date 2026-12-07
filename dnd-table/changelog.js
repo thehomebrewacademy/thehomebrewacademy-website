@@ -8,6 +8,8 @@ window.HBA_CHANGELOG = [
     'Add a creature (set the name players see, its picture and what players may see, including the stat block) and Add a spell, beside the Ready to Play box.',
     'Lights: bright light, dim light, darkness (ordinary or magical), sunlight, light spells and light objects; round, square or cone, sized by dragging; a fading glow in Play and an outline in Build; overlapping lights and darknesses do not stack; an optional lit-squares view.',
     'Light and darkness now decide who can see whom on attacks (Disadvantage when you cannot see your target, Advantage when it cannot see you), along with heavy fog.',
+    'Perception and light: a Wisdom (Perception) check on the map shows its result for something in clear view and, with Disadvantage, for something Lightly Obscured (Dim Light, light fog, or Darkness seen with Darkvision). Heavily Obscured things cannot be found by sight.',
+    'Hiding: a hidden creature keeps its Stealth total. A Perception check that meets it finds the creature, which stops being hidden, and the DM privately sees who missed it and enemies whose Passive Perception (-5 when Lightly Obscured) notices it anyway.',
     'Weather: light and heavy fog with how far creatures see through it, Cover the whole map, Clear all fog and Clear all weather; fog clears for each player out to the distance they can see.',
     'Cover from the map counts on attacks; Half and Three-Quarters Cover effects.',
     'Information and Combat Log share one panel under the dice; the Initiative panel folds to a round table that stretches into an oval for a crowd, with a turn timer and an End turn button.',
