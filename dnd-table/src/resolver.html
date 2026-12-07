@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- BEFORE EDITING: read dnd-table/src/NOTES.md (open items, deferred work, how Lincoln wants changes made). Add anything left for later there. -->
 <!-- Copyright (c) 2025-2026 The Homebrew Academy. All rights reserved. See COPYRIGHT.md. SRD 5.2.1 content is CC BY 4.0. -->
 <html lang="en">
 <head>
@@ -1533,6 +1534,8 @@ function reactEvents(name, trigger, text) {
 }
 const SPELL_NAMES = new Set((window.HBA_SPELLS || []).map(x => String(x.n || '').toLowerCase()));
 const SPELL_SUM = {}, SPELL_SUM2 = {}; (window.HBA_SPELLS || []).forEach(x => { const k = String(x.n || '').toLowerCase(); if (x.su) SPELL_SUM[k] = x.su; if (x.su2) SPELL_SUM2[k] = x.su2; }); // one-line summaries for the Spells tab
+let PASSIVE_HIDE = 'search'; // the DM's ruling on Passive Perception and hidden creatures: 'search', 'seen' or 'ends'
+let SEES_INVIS = () => false; // (viewer, target): set by the app; true when the viewer sees that Invisible creature anyway (Truesight, Blindsight, a Passive Perception notice)
 let ENC_TABLE = ''; // the DM's encumbrance rule for the table ('off', 'on', 'variant'); empty: each player chooses
 // Encumbrance: what a character carries, and the rule in use. On is the 2024 rule (over capacity: Speed at most 5 feet); Variant is the 2014 PHB variant.
 // Coins weigh something when the character tracks it: fifty coins of any kind weigh 1 pound; a kind of money of your own weighs what you set for it
@@ -2348,11 +2351,11 @@ function d20Test(c, kind, ctx) {
     if (ctx.target) es.forEach(e => { if (e.atkDisVs && e.casterId === ctx.target.id) dis.push(e.name); });
     const keen = /Blindsight|Truesight/i.test([...(c.senses || []), ...(((c.sheet || {}).senses) || [])].join(' ')) || hasCond(c, 'Blinded');
     if (ctx.target) ((ctx.target.effects) || []).forEach(e => { if (e.disAgainst && !(e.unlessSight && keen)) dis.push(e.name); if (e.advFrom && e.advFrom === c.id) adv.push(e.name); }); // Dodge, Vex
-    if (hasCond(c, 'Invisible') && !(ctx.target && effs(ctx.target).some(e => e.seeInvisible)) && !(ctx.target && effs(c).some(e => e.noInvisibleVs && e.casterId === ctx.target.id))) adv.push('Invisible');
+    if (hasCond(c, 'Invisible') && !(ctx.target && (effs(ctx.target).some(e => e.seeInvisible) || SEES_INVIS(ctx.target, c))) && !(ctx.target && effs(c).some(e => e.noInvisibleVs && e.casterId === ctx.target.id))) adv.push('Invisible');
     const t = ctx.target;
     if (t) {
       ['Blinded','Paralyzed','Petrified','Restrained','Stunned','Unconscious'].forEach(n => { if (hasCond(t, n)) adv.push(`target ${n}`); });
-      if (hasCond(t, 'Invisible') && !effs(c).some(e => e.seeInvisible) && !effs(t).some(e => e.noInvisibleVs && e.casterId === c.id)) dis.push('target Invisible');
+      if (hasCond(t, 'Invisible') && !effs(c).some(e => e.seeInvisible) && !SEES_INVIS(c, t) && !effs(t).some(e => e.noInvisibleVs && e.casterId === c.id)) dis.push('target Invisible');
       if (hasCond(t, 'Prone')) (ctx.ranged ? dis : adv).push(ctx.ranged ? 'target Prone, attacker not within 5 feet' : 'target Prone');
       ((t.effects) || []).forEach(e => {
         if (e.advAgainst) adv.push(e.name);
@@ -3395,7 +3398,7 @@ function MapView({onGiveBuff = () => {}, pickColor = '#b8860b', seeKeys = [], on
   const canSee = c => { if (fogSight && !(!isDM && canControl(c)) && !cellsOf(G, c).some(([x, y]) => fogSight.seen.has(cellKey(x, y)))) return false; // heavily obscured by fog
     if (!fogView || (!isDM && canControl(c))) return true; if (sensed(c)) return true;
     if (!cellsOf(G, c).some(([x, y]) => sight.seen.has(cellKey(x, y)))) return false;
-    return !hasCond(c, 'Invisible') || effs(c).some(e => e.noInvisible) || near(c, 'bs') || near(c, 'ts') || viewers.some(v => effs(v).some(e => e.seeInvisible)); }; // See Invisibility; Faerie Fire
+    return !hasCond(c, 'Invisible') || effs(c).some(e => e.noInvisible) || near(c, 'bs') || near(c, 'ts') || viewers.some(v => effs(v).some(e => e.seeInvisible) || SEES_INVIS(v, c)); }; // See Invisibility; Faerie Fire; a Passive Perception notice
   const placed = placedAll.filter(canSee);
   const kindOfT = c => c.type === 'player' ? 'players' : c.type === 'monster' ? 'monsters' : 'others';
   const trays = isDM ? [['players', 'Players'], ['monsters', 'Monsters'], ['others', 'Others'], ['library', 'Token Library']] : [['mine', 'My creatures']];
@@ -4550,6 +4553,8 @@ function App() {
   const [dmWide, setDmWide] = useState(false); // the DM controls widened to the right
   const [trackPage, setTrackPage] = useState(''); // the DM's Trackers page: '' closed, 'open' full screen, 'min' folded to a bar
   const [multiT, setMultiT] = useState({name: '', val: '0', ids: []}); // one tracker added to several creatures
+  const [passiveHide, setPassiveHideRaw] = useState(() => { try { const v = localStorage.getItem('hba-passive-hide'); PASSIVE_HIDE = ['seen', 'ends'].includes(v) ? v : 'search'; return PASSIVE_HIDE; } catch (e) { return 'search'; } });
+  const setPassiveHide = v => { PASSIVE_HIDE = ['seen', 'ends'].includes(v) ? v : 'search'; setPassiveHideRaw(PASSIVE_HIDE); try { localStorage.setItem('hba-passive-hide', PASSIVE_HIDE); } catch (e) {} };
   const [encTable, setEncTableRaw] = useState(''); const setEncTable = v => { ENC_TABLE = v || ''; setEncTableRaw(v || ''); };
   const [spf, setSpf] = useState({level: true, schools: [], comps: [], cats: [], sort: '', menu: ''}); // spell filters on the sheet
   const [lvlShut, setLvlShut] = useState([]); // spell levels folded on the sheet
@@ -6251,6 +6256,19 @@ function App() {
     return {G, sv: sightCells(G, {fogs: mp.fogs || {}, walls: mp.walls || []}, [c], lit ? lightCells(G, mp, inPlay) : null)}; };
   const howSeen = (vw, x) => { if (!vw) return 'clear'; const ks = cellsOf(vw.G, x).map(([a, b]) => cellKey(a, b)); return ks.some(k => vw.sv.seen.has(k) && !vw.sv.dim.has(k)) ? 'clear' : ks.some(k => vw.sv.dim.has(k)) ? 'light' : 'heavy'; };
   const hiddenFoes = c => inPlay.filter(x => x.id !== c.id && x.pos && c.pos && (x.mapSlot === 'b') === (c.mapSlot === 'b') && hasCond(x, 'Invisible') && (condInfoOf(x, 'Invisible') || {}).src === 'Hide' && sideOf(x) !== sideOf(c));
+  const passPerc = x => { const sh0 = x.sheet || {}; return (sh0.pp != null ? +sh0.pp : 10 + (Number.isFinite(+((sh0.skills || {}).Perception)) ? +sh0.skills.Perception : mod((x.scores || {}).Wisdom ?? 10))) + sumEff(x, 'ppMod'); };
+  // Passive Perception against a hidden creature's Stealth total: -5 when it is Lightly Obscured to the viewer, nothing when Heavily Obscured or out of sight.
+  const passNotice = (v, x) => { const ci = condInfoOf(x, 'Invisible') || {}; if (ci.src !== 'Hide' || !(+ci.dc) || !v.pos || !x.pos || v.id === x.id || (v.mapSlot === 'b') !== (x.mapSlot === 'b') || sideOf(v) === sideOf(x) || !(v.currentHP > 0)) return null;
+    const how = howSeen(sightOf(v), x); if (how === 'heavy') return null; const p = passPerc(v) - (how === 'light' ? 5 : 0); return p >= +ci.dc ? {p, light: how === 'light', dc: +ci.dc} : null; };
+  SEES_INVIS = (v, x) => { if (!v || !x || v.id === x.id) return false;
+    if (v.pos && x.pos && (v.mapSlot === 'b') === (x.mapSlot === 'b')) { const mp = x.mapSlot === 'b' && mapB ? mapB : mapA; if (mp) { const sn = sensesOf(v), gap = gapCells(mapGeo(mp), v, x) * MAP_FT; if ((sn.ts > 0 && gap <= sn.ts) || (sn.bs > 0 && gap <= sn.bs)) return true; } }
+    return PASSIVE_HIDE === 'seen' && !!passNotice(v, x); };
+  // "Ends hiding": when an enemy's Passive Perception meets a hidden creature's Stealth total (on hiding, or as creatures move), it is found. Worked out by the DM's screen only.
+  useEffect(() => { if (!isDM || passiveHide !== 'ends') return; const hits = [];
+    inPlay.forEach(x => { if (!hasCond(x, 'Invisible') || (condInfoOf(x, 'Invisible') || {}).src !== 'Hide') return; for (const v of inPlay) { const n = passNotice(v, x); if (n) { hits.push([x, v, n]); break; } } });
+    if (!hits.length) return; hits.forEach(([x]) => removeCondition(x.id, 'Invisible'));
+    setLog(prev => [...prev, ...hits.map(([x, v, n]) => stamp({type: 'roll', html: `<strong>${esc(v.name)}</strong> · <span class="log-result">Notices ${esc(x.name)}</span><div class="log-detail">Passive Perception ${n.p}${n.light ? ' (-5, Lightly Obscured)' : ''} against its Stealth ${n.dc}: no longer hidden.</div>`}))]);
+  }, [combatants, mapA, mapB, passiveHide, isDM]);
   const rollTest = (c, kind, ability, skill, dc, why, opt) => { // opt: {bonus, label} for a tool check
     const score = (c.scores || {})[ability] ?? 10;
     const base = kind === 'save' ? ((c.saves || {})[ability] ?? mod(score))
@@ -6801,7 +6819,7 @@ function App() {
   };
 
   // ── LIVE SYNC ───────────────────────────────────────────────────────────────
-  const metaOf = () => ({round, combatStarted, activeId: activeId || '', dm: dmId || '', approval: !!approval, handsOn: !!handsOn, actTrack: actTrack !== false, coverOn: coverOn !== false, compMode: compMode || '', reveal: reveal || 'full', revealAC: revealAC !== false, stepOn: stepOn !== false, allowUndo: allowUndo !== false, hideRolls: !!hideRolls, ammoOn: !!ammoOn, name: sessName || '', turnSecs: +turnSecs || 0, initCall: +initCall || 0, askInit: askInit !== false, ...(ended ? {ended} : {}), ...(world ? {world} : {}), ...(timeMute.length ? {timeMute} : {}), ...(rest ? {rest} : {}), ...(turnPaused ? {turnPaused: true} : {}), ...(restStd.short !== 3600 || restStd.long !== 28800 ? {restStd} : {}), ...(tableCoins.length ? {coins: tableCoins} : {}), ...(encTable ? {enc: encTable} : {})});
+  const metaOf = () => ({round, combatStarted, activeId: activeId || '', dm: dmId || '', approval: !!approval, handsOn: !!handsOn, actTrack: actTrack !== false, coverOn: coverOn !== false, compMode: compMode || '', reveal: reveal || 'full', revealAC: revealAC !== false, stepOn: stepOn !== false, allowUndo: allowUndo !== false, hideRolls: !!hideRolls, ammoOn: !!ammoOn, name: sessName || '', turnSecs: +turnSecs || 0, initCall: +initCall || 0, askInit: askInit !== false, ...(ended ? {ended} : {}), ...(world ? {world} : {}), ...(timeMute.length ? {timeMute} : {}), ...(rest ? {rest} : {}), ...(turnPaused ? {turnPaused: true} : {}), ...(restStd.short !== 3600 || restStd.long !== 28800 ? {restStd} : {}), ...(tableCoins.length ? {coins: tableCoins} : {}), ...(encTable ? {enc: encTable} : {}), ...(passiveHide !== 'search' ? {phide: passiveHide} : {})});
   const setHash = h => { try { (window.parent || window).history.replaceState(null, '', h); } catch (e) {} };
   const enterSession = code => { promptedRef.current = false; setRemoteSigs(null); setSyncMsg(''); setRoom(code); setRoomInput(''); setHash('#room=' + code); };
 
@@ -6919,7 +6937,7 @@ function App() {
       setActiveId(meta.activeId);
       setDmId(meta.dm);
       setApproval(meta.approval);
-      setHandsOn(meta.handsOn); setActTrack(meta.actTrack); setCoverOn(meta.coverOn); setCompMode(meta.compMode); setReveal(meta.reveal); setRevealAC(meta.revealAC); setStepOn(meta.stepOn); setAllowUndo(meta.allowUndo); setHideRolls(meta.hideRolls); setAmmoOn(meta.ammoOn); setSessName(meta.name); setTurnSecs(meta.turnSecs); setInitCall(meta.initCall); setAskInit(meta.askInit); setEnded(prev => stable(prev) === stable(meta.ended || null) ? prev : (meta.ended || null)); setWorld(prev => stable(prev) === stable(meta.world || null) ? prev : (meta.world || null)); setTimeMute(prev => stable(prev) === stable(meta.timeMute) ? prev : meta.timeMute); setRest(prev => stable(prev) === stable(meta.rest) ? prev : meta.rest); setTurnPaused(!!meta.turnPaused); { const rs = meta.restStd || {short: 3600, long: 28800}; setRestStd(prev => stable(prev) === stable(rs) ? prev : rs); { const tc = meta.coins || []; setTableCoins(prev => stable(prev) === stable(tc) ? prev : tc); } if ((meta.enc || '') !== ENC_TABLE) setEncTable(meta.enc || ''); }
+      setHandsOn(meta.handsOn); setActTrack(meta.actTrack); setCoverOn(meta.coverOn); setCompMode(meta.compMode); setReveal(meta.reveal); setRevealAC(meta.revealAC); setStepOn(meta.stepOn); setAllowUndo(meta.allowUndo); setHideRolls(meta.hideRolls); setAmmoOn(meta.ammoOn); setSessName(meta.name); setTurnSecs(meta.turnSecs); setInitCall(meta.initCall); setAskInit(meta.askInit); setEnded(prev => stable(prev) === stable(meta.ended || null) ? prev : (meta.ended || null)); setWorld(prev => stable(prev) === stable(meta.world || null) ? prev : (meta.world || null)); setTimeMute(prev => stable(prev) === stable(meta.timeMute) ? prev : meta.timeMute); setRest(prev => stable(prev) === stable(meta.rest) ? prev : meta.rest); setTurnPaused(!!meta.turnPaused); { const rs = meta.restStd || {short: 3600, long: 28800}; setRestStd(prev => stable(prev) === stable(rs) ? prev : rs); { const tc = meta.coins || []; setTableCoins(prev => stable(prev) === stable(tc) ? prev : tc); } if ((meta.enc || '') !== ENC_TABLE) setEncTable(meta.enc || ''); setPassiveHide(meta.phide || 'search'); }
       { const pv = v.pics && typeof v.pics === 'object' ? v.pics : {}; setPics(prev => { const sig = o => Object.keys(o).sort().map(k => k + ':' + ((o[k] && o[k].at) || 0) + (o[k] && o[k].show ? 's' : '')).join(','); return sig(prev) === sig(pv) ? prev : pv; }); }
       { const lv = v.looks && typeof v.looks === 'object' ? v.looks : {}; setSharedLooks(prev => { const sig = o => Object.keys(o).sort().map(k => k + ':' + ((o[k] && o[k].at) || 0)).join(','); return sig(prev) === sig(lv) ? prev : lv; }); }
       { const ms = cleanMapSet(v.mapset); setMapSet(prev => stable(prev) === stable(ms) ? prev : ms); const am = v.aim && typeof v.aim === 'object' ? v.aim : {}; setAims(prev => stable(prev) === stable(am) ? prev : am); }
@@ -6947,7 +6965,7 @@ function App() {
     if (stable(meta) !== remoteSigs.meta) updates['meta'] = meta;
     if (Object.keys(updates).length) updates['touched'] = firebase.database.ServerValue.TIMESTAMP; // last activity, for the 90-day cleanup
     if (Object.keys(updates).length) db.ref('rooms/' + room).update(updates).catch(err => { console.error('Session write failed', err); setSyncStatus('error'); setSyncMsg('Could not save'); });
-  }, [combatants, log, prompts, round, activeId, combatStarted, approval, handsOn, actTrack, coverOn, compMode, reveal, revealAC, stepOn, allowUndo, hideRolls, ammoOn, ended, sessName, turnSecs, initCall, askInit, world, timeMute, rest, turnPaused, restStd, tableCoins, encTable, room, remoteSigs]);
+  }, [combatants, log, prompts, round, activeId, combatStarted, approval, handsOn, actTrack, coverOn, compMode, reveal, revealAC, stepOn, allowUndo, hideRolls, ammoOn, ended, sessName, turnSecs, initCall, askInit, world, timeMute, rest, turnPaused, restStd, tableCoins, encTable, passiveHide, room, remoteSigs]);
 
   // This browser keeps a list of the sessions it has been in.
   const sessKey = room && remoteSigs ? [room, sessName, dmId === myId ? 'dm' : 'player', combatants.filter(c => c.type !== 'monster' && !c.pending).map(c => c.name).join('|')].join('~') : '';
@@ -7221,8 +7239,7 @@ function App() {
       const total = rollTest(c, 'check', 'Dexterity', 'Stealth');
       if (total != null && total >= 15) { addCondition(c.id, 'Invisible', {src: 'Hide', dc: total}); noteLog(c, 'Hidden', `Has the Invisible condition while hidden. A creature finds it with a DC ${total} Wisdom (Perception) check.`);
         // Passive Perception (the DM's aid): enemies on the map whose score meets the total notice it; Lightly Obscured is -5, Heavily Obscured can't notice by sight.
-        if (c.pos) { const pp = x => { const sh0 = x.sheet || {}; return (sh0.pp != null ? +sh0.pp : 10 + (Number.isFinite(+((sh0.skills || {}).Perception)) ? +sh0.skills.Perception : mod((x.scores || {}).Wisdom ?? 10))) + sumEff(x, 'ppMod'); };
-          const rows = inPlay.filter(x => x.id !== c.id && x.pos && x.currentHP > 0 && (x.mapSlot === 'b') === (c.mapSlot === 'b') && sideOf(x) !== sideOf(c)).map(x => { const how = howSeen(sightOf(x), c), p = pp(x) - (how === 'light' ? 5 : 0); return how === 'heavy' ? null : p >= total ? `${x.name} notices it anyway (Passive Perception ${p}${how === 'light' ? ', -5 for Lightly Obscured' : ''}).` : null; }).filter(Boolean);
+        if (c.pos && PASSIVE_HIDE !== 'ends') { const rows = inPlay.map(x => { const n = passNotice(x, {...c, conditions: [...(c.conditions || []).filter(k => k !== 'Invisible'), 'Invisible'], condInfo: {...(c.condInfo || {}), Invisible: {src: 'Hide', dc: total}}}); return n ? `${x.name}: Passive Perception ${n.p}${n.light ? ' (-5, Lightly Obscured)' : ''}, ${PASSIVE_HIDE === 'seen' ? 'sees it; it stays hidden from everyone else' : 'would notice it if Passive Perception counted; at this table only the Search action finds it'}.` : null; }).filter(Boolean);
           if (rows.length) setLog(prev => [...prev, stamp({type: 'roll', dmOnly: true, html: `<strong>${esc(c.name)}</strong> · Hiding (only the DM sees this)${rows.map(l => `<div class="log-detail">${esc(l)}</div>`).join('')}`})]); } }
       else if (total != null) noteLog(c, 'Not hidden', 'The Dexterity (Stealth) check needed 15 or higher.');
     }
@@ -9190,6 +9207,12 @@ function App() {
                 </div>
                 <div className="section-title" style={{marginTop: 8}}>Encumbrance at this table</div>
                 <select aria-label="Encumbrance at this table" data-testid="enc-table" value={encTable} onChange={e => setEncTable(e.target.value)}><option value="">Each player chooses</option><option value="off">Off for everyone</option><option value="on">On (2024): over capacity, Speed at most 5 feet</option><option value="variant">Variant (2014 PHB): -10 / -20 Speed</option></select>
+                <div className="section-title" style={{marginTop: 8}}>Hidden creatures and Passive Perception</div>
+                <button className="btn btn-ghost btn-sm" data-testid="passive-hide" style={{width: '100%'}} onClick={() => setPassiveHide({search: 'seen', seen: 'ends', ends: 'search'}[passiveHide] || 'search')}
+                  title={{search: "Search only (Treantmonk's reading). Passive Perception never finds a creature that took the Hide action; an enemy has to take the Search action and roll a Wisdom (Perception) check that meets its Stealth total. You still see privately whose Passive Perception would have beaten it. Click to change.",
+                    seen: "Seen by that creature only. An enemy whose Passive Perception meets the Stealth total (-5 if the hider is Lightly Obscured to it, never if Heavily Obscured or out of sight) sees the hider: between those two, the Invisible condition gives no Advantage or Disadvantage. The hider keeps the condition and stays hidden from everyone else. Click to change.",
+                    ends: "Ends hiding. An enemy whose Passive Perception meets the Stealth total (-5 if the hider is Lightly Obscured to it, never if Heavily Obscured or out of sight) finds the hider, so the Invisible condition from hiding ends for everyone. Checked when it hides and whenever creatures move. Click to change."}[passiveHide]}>
+                  {{search: 'Search only', seen: 'Seen by that creature only', ends: 'Ends hiding'}[passiveHide]}</button>
                 <div className="section-title" style={{marginTop: 8}}>Kinds of money at this table</div>
                 <div className="time-row" data-testid="table-coins" style={{gridTemplateColumns: '1fr auto'}}>
                   <input aria-label="New kind of money" data-testid="table-coin-name" placeholder="Crowns, ration chits, favor..." value={coinName} onChange={e => setCoinName(e.target.value)}/>

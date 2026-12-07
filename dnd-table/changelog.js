@@ -10,6 +10,8 @@ window.HBA_CHANGELOG = [
     'Light and darkness now decide who can see whom on attacks (Disadvantage when you cannot see your target, Advantage when it cannot see you), along with heavy fog.',
     'Perception and light: a Wisdom (Perception) check on the map shows its result for something in clear view and, with Disadvantage, for something Lightly Obscured (Dim Light, light fog, or Darkness seen with Darkvision). Heavily Obscured things cannot be found by sight.',
     'Hiding: a hidden creature keeps its Stealth total. A Perception check that meets it finds the creature, which stops being hidden, and the DM privately sees who missed it and enemies whose Passive Perception (-5 when Lightly Obscured) notices it anyway.',
+    'DM Controls: a Passive Perception button for hidden creatures that cycles through Search only (the default: only the Search action finds them), Seen by that creature only, and Ends hiding. Hover it for what each means.',
+    'Truesight and Blindsight in range, and a Passive Perception notice when the DM allows it, cancel the Invisible condition\'s Advantage and Disadvantage against that creature, without ending the condition.',
     'Weather: light and heavy fog with how far creatures see through it, Cover the whole map, Clear all fog and Clear all weather; fog clears for each player out to the distance they can see.',
     'Cover from the map counts on attacks; Half and Three-Quarters Cover effects.',
     'Information and Combat Log share one panel under the dice; the Initiative panel folds to a round table that stretches into an oval for a crowd, with a turn timer and an End turn button.',

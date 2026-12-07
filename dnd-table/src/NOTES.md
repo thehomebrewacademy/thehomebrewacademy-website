@@ -1,0 +1,55 @@
+# The Proving Grounds: open items and standing notes
+
+Read this before editing anything in dnd-table. Every source file points here.
+When something is finished, move it to changelog.js (the "What's new" list) and delete it here.
+When something is deferred, add it here right away, with enough detail to pick it up cold.
+
+## How Lincoln wants the work done
+
+- When he says to do something: build it, test it, publish it (git push to main), then describe in detail what was done.
+- If he only asks about or muses on something, answer; don't build it.
+- On multi-part work, send a quick update each time a piece is finished.
+- Never use em dashes anywhere (code text, notes, messages).
+- Use the 2024 Player's Handbook rules and terms.
+- Run the tests before publishing (tests live outside this repo, in the working session).
+- Add every published change to changelog.js under the current version.
+- The work is never "done."
+- The lower-left box is called "Ready to Play." Don't rename it.
+
+## Building
+
+- Edit only the files in src/. The pages in dnd-table/ (resolver.html, builder.html) are built from them.
+- To build: copy src/build.js into dnd-table/ and run `node build.js` there (or `node build.js resolver.html`). It needs @babel/standalone installed; change the require path in build.js to where yours is.
+
+## The order of work
+
+1. Phase 1, batch 4 (next):
+   - Invisibility features: your own token shown ghosted; allies see a faint last-known circle; a "Hide from party" option; a table rule for whether invisibility hides gear.
+   - Map tutorials for Play and for Build.
+   - The Information panel follows the DM's reveal settings (what players may see of each creature).
+   - Homebrew Academy content pack: a full-swap rule toggle, and an uploads review with a toggle for each item.
+2. Testing and effects sweep:
+   - Fog and sight for each viewer.
+   - As DM, use Add a spell to place every spell's effect (area or targets) with no slot and no Concentration. Use that to test each spell's targeting, area, effects, duration and Concentration.
+   - Weapon attacks, including 10-foot reach.
+3. Full rules audit: go through the Basic Rules, the Player's Handbook and the Dungeon Master's Guide and make sure every rule is handled somewhere. Make sure the rules for how content is added (content packs, uploads) put all D&D rules into practice accurately. (This is about the rules for adding content, not checking pack entries.) Anything left to the DM gets a simple toggle where possible, otherwise a note.
+4. Phase 2:
+   - Fill the trays.
+   - Objects with AC and HP by material; debris (splinters, shards, rubble) as items.
+   - Doors open or closed, with a separate Lock item picked with Thieves' Tools.
+   - Large objects block light (medium ones don't).
+   - Elevation.
+
+## Deferred items
+
+- Pick-up list in the Hands window: a second column when there are many items.
+- Hide action: check that it requires being Heavily Obscured or behind Three-Quarters or Total Cover, and out of every enemy's line of sight. Warn if not, with a DM toggle for tables that allow it anyway.
+- DM Controls may need separate pages for different kinds of controls (Lincoln, Dec 6 2026: "We can work that out later.").
+
+## DM-discretion rules (toggles) and rulings
+
+- Passive Perception and hidden creatures (DM Controls, under Encumbrance): one button that cycles through three choices.
+  - Search only (the default, Treantmonk's reading): only the Search action finds a hidden creature.
+  - Seen by that creature only: an enemy whose Passive Perception meets the Stealth total sees the hider; the hider stays hidden from everyone else.
+  - Ends hiding: an enemy whose Passive Perception meets the Stealth total finds the hider.
+- The Invisible condition is never removed because someone can see the creature (See Invisibility, Truesight, Blindsight, a passive notice). Only its Advantage and Disadvantage stop against that viewer. Hiding ends only by the four things the Hide action lists: a sound louder than a whisper, an enemy finds you, an attack roll, or a spell with a Verbal component.

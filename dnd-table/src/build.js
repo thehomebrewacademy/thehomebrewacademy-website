@@ -1,3 +1,4 @@
+// BEFORE EDITING: read dnd-table/src/NOTES.md (open items, deferred work, how Lincoln wants changes made).
 // Builds the deployed pages from src/: the JSX is compiled once here, so browsers do not compile it on every page load.
 const fs = require('fs'), path = require('path');
 const babel = require('/home/claude/dnd/t/node_modules/@babel/standalone');
@@ -12,3 +13,4 @@ for (const name of process.argv.slice(2).length ? process.argv.slice(2) : ['reso
   fs.writeFileSync(path.join(__dirname, name), html);
   console.log(name, 'built in', Date.now() - t0, 'ms,', Math.round(html.length / 1024), 'KB');
 }
+console.log('Open items and deferred work: dnd-table/src/NOTES.md');
