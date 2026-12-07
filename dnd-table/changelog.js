@@ -6,7 +6,7 @@ window.HBA_CHANGELOG = [
     'To place opens on its own when creatures need placing.',
     'Ready to Play: keep creatures and spell areas with a map for later, drag them out or click where they go, edit them, or send them to another map. Maps can be exported and imported as files.',
     'Add a creature (set the name players see, its picture and what players may see, including the stat block) and Add a spell, beside the Ready to Play box.',
-    'Lights: bright light, dim light, darkness (ordinary or magical), daylight, light spells and light objects; round, square or cone, sized by dragging; a fading glow in Play and an outline in Build; overlapping lights and darknesses do not stack; an optional lit-squares view.',
+    'Lights: bright light, dim light, darkness (ordinary or magical), sunlight, light spells and light objects; round, square or cone, sized by dragging; a fading glow in Play and an outline in Build; overlapping lights and darknesses do not stack; an optional lit-squares view.',
     'Light and darkness now decide who can see whom on attacks (Disadvantage when you cannot see your target, Advantage when it cannot see you), along with heavy fog.',
     'Weather: light and heavy fog with how far creatures see through it, Cover the whole map, Clear all fog and Clear all weather; fog clears for each player out to the distance they can see.',
     'Cover from the map counts on attacks; Half and Three-Quarters Cover effects.',
