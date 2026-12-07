@@ -16,7 +16,9 @@ window.HBA_CHANGELOG = [
     'Area spells that let the caster choose who is affected list everyone caught, with allies preselected.',
     'Windows can be dragged over the side panels; the map has 4 squares of room past every edge.',
     'A newer version of a character in the Character Builder is offered when you come back to the Combat Resolver.',
-    'Name your session beside the session code; players on a phone can see the turn order as a list or a table.']},
+    'Name your session beside the session code; players on a phone can see the turn order as a list or a table.',
+    'Saved maps remember who stands on them, and the DM\'s last maps open again in a new session.',
+    'A Begin combat button under "Not in combat", on the round table and in the Initiative panel.']},
   {v: '5.4', date: 'December 5, 2026', title: 'Map windows', items: [
     'Hands window: what each creature holds, with pictures; click to use, swap weapons with each attack, pick things up from your items.',
     'Character window with HP, AC, speed, saves, ability checks and what is left of your turn.',
