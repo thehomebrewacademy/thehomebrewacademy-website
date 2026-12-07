@@ -182,7 +182,7 @@
     @media (max-width: 700px) { .pal-abils { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     .group-run { position: fixed; z-index: 62; left: 50%; transform: translateX(-50%); bottom: calc(var(--trayH, 0px) + 150px); max-width: min(720px, 94vw); box-shadow: 0 6px 24px rgba(0,0,0,.6); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; background: #2a2210; border: 1px solid var(--gold); border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; }
     .group-run span { padding: 1px 8px; border-radius: 10px; border: 1px solid #3d5166; } .group-run span.on { border-color: var(--gold); color: var(--gold); } .group-run span.done { opacity: .6; }
-    .app-ver { font-size: 0.55em; opacity: .6; letter-spacing: 1px; vertical-align: middle; }
+    .app-ver { font-size: 0.55em; opacity: .6; letter-spacing: 1px; vertical-align: middle; background: none; border: none; color: inherit; cursor: pointer; font-family: inherit; padding: 0 4px; } .app-ver:hover { opacity: 1; }
     .card-pic.hidden-pic { opacity: .45; outline: 1px dashed var(--brass); }
     .banner-pic { float: right; width: 72px; height: 72px; border-radius: 8px; object-fit: cover; border: 2px solid var(--brass); cursor: zoom-in; margin-left: 10px; }
     .pic-tools { clear: right; float: right; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 12px; margin-left: 10px; }
@@ -1297,6 +1297,7 @@
 <script src="packs.js"></script>
 <script src="tutorial.js" defer></script>
 <script src="glossary.js"></script>
+<script src="changelog.js"></script>
 <script src="spells.js"></script>
 <script src="monster-spells.js"></script>
 <script src="items.js"></script>
@@ -5058,9 +5059,35 @@ function App() {
     if (mapB) { putMap(mapB); putMapImg(altImg); putAltImg(''); backToA(true); } else putMap(null); }; // Map 1 taken down: Map 2 becomes Map 1
   const putSlotImg = (slot, src) => slot === 'b' ? putAltImg(src) : putMapImg(src);
   const sendToMap = (ids, slot) => setCombatants(prev => prev.map(x => !ids.includes(x.id) ? x : (({pos, mapSlot, follow, ...rest}) => slot === 'b' ? {...rest, ...(follow && ids.includes(follow) ? {follow} : {}), mapSlot: 'b'} : {...rest, ...(follow && ids.includes(follow) ? {follow} : {})})(x)));
+  // A saved map remembers who stands on it: the DM's creatures in full, players' characters by who they are. Putting the map up again brings them back where they were;
+  // a player's character not at the table yet takes its spot when it joins. The last maps the DM had up open again by themselves when a session starts with no map.
+  const castOf = slot => combatants.filter(c => c.pos && (slot === 'b' ? c.mapSlot === 'b' : c.mapSlot !== 'b')).map(c => c.type === 'player' && c.owner && c.owner !== myId
+    ? {pc: 1, id: c.id, name: c.name, owner: c.owner, pos: c.pos} : (({turn, pending, ...snap}) => ({id: c.id, name: c.name, pos: c.pos, snap}))(c));
+  const castSig = combatants.map(c => c.pos ? `${c.id}:${c.pos.x},${c.pos.y}:${c.mapSlot || ''}:${c.currentHP}` : '').join('|');
+  useEffect(() => { if (!isDM || PHONE_LINK) return; const ids = {a: mapA && mapA.id, b: mapB && mapB.id}; if (!ids.a && !ids.b) { if (lastMapsTried.current) try { localStorage.removeItem('hba-last-maps'); } catch (e) {} return; }
+    const t = setTimeout(() => { MAPLIB.all().then(all => Promise.all(['a', 'b'].filter(k => ids[k]).map(k => { const r = all.find(x => x.id === ids[k]); return r ? MAPLIB.put({...r, cast: castOf(k)}) : null; }))).catch(() => {}); try { localStorage.setItem('hba-last-maps', JSON.stringify(ids)); } catch (e) {} }, 2000);
+    return () => clearTimeout(t); }, [castSig, mapA && mapA.id, mapB && mapB.id, isDM]);
+  const lastMapsTried = useRef(false);
+  const pendingSpots = useRef([]); // players' characters waiting to take their spot when they join
+  const restoreCast = (slot, rec) => { const cast = Array.isArray(rec && rec.cast) ? rec.cast : []; if (!cast.length) return; const tag = slot === 'b' ? {mapSlot: 'b'} : {};
+    setCombatants(prev => { let out = prev.slice(); const waiting = [];
+      cast.forEach(k => { const pos = k.pos && Number.isFinite(+k.pos.x) ? {x: +k.pos.x, y: +k.pos.y} : null; if (!pos) return;
+        const i = out.findIndex(c => c.id === k.id || (k.pc && c.type === 'player' && c.owner === k.owner && c.name === k.name));
+        if (i >= 0) { if (!out[i].pos) out[i] = {...out[i], pos, ...tag}; return; }
+        if (k.pc) { waiting.push({...k, pos, slot}); return; }
+        if (k.snap && typeof k.snap === 'object') out.push({...k.snap, id: k.id, pos, ...tag}); });
+      pendingSpots.current = [...pendingSpots.current.filter(w => !waiting.some(x => x.id === w.id)), ...waiting]; return out; }); };
+  useEffect(() => { if (!pendingSpots.current.length) return; const hit = pendingSpots.current.filter(w => combatants.some(c => !c.pos && (c.id === w.id || (c.type === 'player' && c.owner === w.owner && c.name === w.name)))); if (!hit.length) return;
+    pendingSpots.current = pendingSpots.current.filter(w => !hit.includes(w));
+    setCombatants(prev => prev.map(c => { const w = !c.pos && hit.find(w => c.id === w.id || (c.type === 'player' && c.owner === w.owner && c.name === w.name)); return w ? {...c, pos: w.pos, ...(w.slot === 'b' ? {mapSlot: 'b'} : {})} : c; })); }, [combatants.map(c => c.id + (c.pos ? '+' : '')).join(',')]);
   const putUpMap = (slot, rec) => { if (!rec) { putSlotMap(slot, null); return; } const m = {...cleanMap(rec.map || {}), id: rec.id, name: rec.name};
     if (slot === 'b' && !map) slot = 'a';
-    putSlotMap(slot, m); putSlotImg(slot, rec.img || ''); if (slot === 'b') setDmSlot('b'); };
+    putSlotMap(slot, m); putSlotImg(slot, rec.img || ''); if (slot === 'b') setDmSlot('b'); restoreCast(slot, rec); };
+  const putUpRef = useRef(null); putUpRef.current = putUpMap;
+  useEffect(() => { if (lastMapsTried.current || !isDM || PHONE_LINK) return; const t = setTimeout(() => { if (lastMapsTried.current) return; lastMapsTried.current = true; if (map) return;
+      let last = null; try { last = JSON.parse(localStorage.getItem('hba-last-maps') || 'null'); } catch (e) {} if (!last || !last.a) return;
+      MAPLIB.all().then(all => { const ra = all.find(x => x.id === last.a), rb = last.b && all.find(x => x.id === last.b); if (!ra) return; putUpRef.current('a', ra); if (rb) setTimeout(() => putUpRef.current('b', rb), 600); }).catch(() => {}); }, 3500);
+    return () => clearTimeout(t); }, [isDM, !!map]);
   // ---- Spells that light or darken (Light, Dancing Lights, Daylight, Darkness...): cast, they go on the map; they end with the spell ----
   const lightSpecOf = action => { const nm = String(action.name || '').replace(/ \(Level \d slot\)$/, ''), a = action.light && typeof action.light === 'object' ? action.light : null;
     const sp = a ? {how: ['self', 'target', 'hit', 'point', 'near'].includes(a.how) ? a.how : 'point', bright: +a.bright || 0, dim: +a.dim || 0, dark: +a.dark || 0, magic: a.magic ? 1 : 0, count: Math.max(1, Math.min(8, +a.count || 1)), secs: +a.secs || 0, conc: !!action.conc, lvl: +a.lvl || +action.slot || 0, dispels: +a.dispels || 0, forever: !!a.forever, movable: !!a.movable} : LIGHT_SPELLS[nm];
@@ -8417,7 +8444,7 @@ function App() {
         <button className="head-toggle" data-testid="head-toggle" title="Show the full bar" onClick={() => setHeadOpen(true)}>Explain · Notes{isDM ? ' · Rules Index' : ''} · {room ? 'Invite, phone, leave' : 'Sessions'} ▾</button>
       </div> :
       <div className="header">
-        <h1>⚔ Combat Resolver <span className="app-ver" data-testid="app-version">v4.1</span>{STANDALONE && <a href="https://www.patreon.com/thehomebrewacademy" target="_blank" rel="noopener" data-testid="patreon-link" style={{marginLeft: 12, fontSize: 13, color: '#F96854', textDecoration: 'none', verticalAlign: 'middle'}}>Patreon</a>}{STANDALONE && <a href="https://buymeacoffee.com/thehomebrewacademy" target="_blank" rel="noopener" data-testid="coffee-link" style={{marginLeft: 10, fontSize: 13, color: '#FFDD00', textDecoration: 'none', verticalAlign: 'middle'}}>Buy Me a Coffee</a>}</h1>
+        <h1>⚔ Combat Resolver <button type="button" className="app-ver" data-testid="app-version" title="What's new in the Proving Grounds" onClick={() => { if (window.parent !== window) window.parent.postMessage({hbaShowChangelog: true}, '*'); else window.open('index.html', '_blank'); }}>v{window.HBA_VERSION || '5.5'}</button>{STANDALONE && <a href="https://www.patreon.com/thehomebrewacademy" target="_blank" rel="noopener" data-testid="patreon-link" style={{marginLeft: 12, fontSize: 13, color: '#F96854', textDecoration: 'none', verticalAlign: 'middle'}}>Patreon</a>}{STANDALONE && <a href="https://buymeacoffee.com/thehomebrewacademy" target="_blank" rel="noopener" data-testid="coffee-link" style={{marginLeft: 10, fontSize: 13, color: '#FFDD00', textDecoration: 'none', verticalAlign: 'middle'}}>Buy Me a Coffee</a>}</h1>
         <button className={`btn btn-sm ${explainOn ? 'btn-primary' : 'btn-ghost'}`} data-testid="explain-toggle" title="Explain: click anything to see where it comes from, instead of using it" onClick={() => { setExplainOn(!explainOn); setExplained(null); }}>❔ Explain{explainOn ? ': on' : ''}</button>
         {isDM && room && <button className={`btn btn-sm ${inboxNew ? 'btn-primary' : 'btn-ghost'}`} data-testid="inbox-open" title="Notification center: what players changed that is not normally changed in play" onClick={() => { setInboxOpen(true); }}>🔔{inboxNew ? ` ${inboxNew}` : ''}</button>}
         <button className="btn btn-ghost btn-sm" data-testid="notes-open" title="Your notes" onClick={() => setShowNotes(true)}>📝 Notes</button>

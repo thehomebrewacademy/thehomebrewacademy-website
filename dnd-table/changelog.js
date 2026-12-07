@@ -1,0 +1,50 @@
+// The Proving Grounds: its version and what changed in each update (newest first). Shown by clicking the version number.
+window.HBA_VERSION = '5.5';
+window.HBA_CHANGELOG = [
+  {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'The map has trays along the bottom in Build: Structures, Terrain, Lights and Weather, each a row of picture boxes, with up to 4 rows and the controls centered just above the tabs.',
+    'To place opens on its own when creatures need placing.',
+    'Ready to Play: keep creatures and spell areas with a map for later, drag them out or click where they go, edit them, or send them to another map. Maps can be exported and imported as files.',
+    'Add a creature (set the name players see, its picture and what players may see, including the stat block) and Add a spell, beside the Ready to Play box.',
+    'Lights: bright light, dim light, darkness (ordinary or magical), daylight, light spells and light objects; round, square or cone, sized by dragging; a fading glow in Play and an outline in Build; overlapping lights and darknesses do not stack; an optional lit-squares view.',
+    'Light and darkness now decide who can see whom on attacks (Disadvantage when you cannot see your target, Advantage when it cannot see you), along with heavy fog.',
+    'Weather: light and heavy fog with how far creatures see through it, Cover the whole map, Clear all fog and Clear all weather; fog clears for each player out to the distance they can see.',
+    'Cover from the map counts on attacks; Half and Three-Quarters Cover effects.',
+    'Information and Combat Log share one panel under the dice; the Initiative panel folds to a round table that stretches into an oval for a crowd, with a turn timer and an End turn button.',
+    'Character window: named for the character, two big hand squares, Action, Bonus Action and Interaction symbols, Temp HP, Active Effects, and skills that open all the way.',
+    'Hotkeys ask which level to cast a spell at; multi-target spells show a box for each target; teleports pick the landing square first.',
+    'Area spells that let the caster choose who is affected list everyone caught, with allies preselected.',
+    'Windows can be dragged over the side panels; the map has 4 squares of room past every edge.',
+    'A newer version of a character in the Character Builder is offered when you come back to the Combat Resolver.',
+    'Name your session beside the session code; players on a phone can see the turn order as a list or a table.']},
+  {v: '5.4', date: 'December 5, 2026', title: 'Map windows', items: [
+    'Hands window: what each creature holds, with pictures; click to use, swap weapons with each attack, pick things up from your items.',
+    'Character window with HP, AC, speed, saves, ability checks and what is left of your turn.',
+    'Hotkeys bar: number keys 1 to 9, confirm before use, use anyway with a warning.',
+    'Summons window: find, drag, place all, group alike and attack together on the map.',
+    'Initiative and Creature Info docked at the sides; warnings pop up for the player and the DM.',
+    'Out-of-range targets offer the move to reach them; the DM picks the distance rule.']},
+  {v: '5.3', date: 'December 4, 2026', title: 'The Map tab', items: [
+    'The map gets its own tab in the Proving Grounds bar.',
+    'The DM has Build and Play: Build for terrain, walls and doors, light, fog and map settings; Play for measuring and moving.',
+    'Tokens without a picture show initials; windows resize from the corner.']},
+  {v: '5.2', date: 'December 2, 2026', title: 'Spells on the map', items: [
+    'Spell areas on the map with 8 textures over any color; teleport landing, push and pull.',
+    'Select targets on the map; stat block spells and item spells work on the map.',
+    'Tremorsense, sight conditions and item lights.']},
+  {v: '5.1', date: 'December 1, 2026', title: 'Maps that remember, fog of war and light', items: [
+    'Map library on the DM\'s computer, with two maps up at once and Send to map.',
+    'Fog of war with walls, doors and locked doors; map light levels, light sources, carried lights and magical darkness; Darkvision, Blindsight, Truesight and Devil\'s Sight.',
+    'Character Builder: any spellcasting progression (own slot tables, Warlock-style, Short Rest slots, third casters).',
+    'The Mentalist in the built-in Homebrew Academy content.']},
+  {v: '5.0', date: 'November 30, 2026', title: 'The battle map', items: [
+    'A battle map in the Combat Resolver with square, diamond and hex grids, tokens and targeting on the map.',
+    'Area templates (sphere, cylinder, cube, cone, line, emanation), token library, follow and rally.',
+    'The built-in Homebrew Academy content: the Horizon Walker and The Undying.']},
+  {v: '4.2', date: 'November 30, 2026', title: 'On the Academy website', items: [
+    'The Proving Grounds moves onto thehomebrewacademy.com.',
+    'SRD monster audit, content pack switches and patches, the DM\'s table version of packs.',
+    'The Proving Grounds tutorial and tighter session security.']},
+  {v: '4.1', date: 'Before November 30, 2026', title: 'Character Builder and Combat Resolver', items: [
+    'The Character Builder and the live-synced Combat Resolver, with player codes, session codes and the full 2024 rules data.']}
+];
