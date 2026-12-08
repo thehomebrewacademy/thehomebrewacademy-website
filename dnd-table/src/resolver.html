@@ -3222,6 +3222,7 @@ function MapView({onGiveBuff = () => {}, pickColor = '#b8860b', seeKeys = [], on
   // Saved: the DM's own things (a trigger, a tavern, a favorite NPC), kept in this browser for every map and every session. Taking one out places a copy; it stays saved.
   const [saved, setSavedRaw] = useState(() => { try { const v = JSON.parse(localStorage.getItem('hba-saved') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } });
   const setSaved = f => setSavedRaw(prev => { const n = typeof f === 'function' ? f(prev) : f; try { localStorage.setItem('hba-saved', JSON.stringify(n)); } catch (e) { window.alert('There is no more room to save in this browser. Export your saved things, then delete some.'); return prev; } return n; });
+  const turnRef = useRef(null); // the middle a run of Turns and Mirrors keeps, so turning a selection round brings it back where it was
   const [carry, setCarry] = useState(null); // something from Ready to Play on its way to the map, shown at full size under the pointer: {kind, i, name, sticky, live, sx, sy, pt}
   useEffect(() => { if (!carry) return; const onBoard = ev => { const el = document.elementFromPoint(ev.clientX, ev.clientY); return !!(el && el.closest('[data-testid=map-board]')); };
     const mv = ev => setCarry(c => { if (!c) return c; const live = c.live || c.sticky || Math.hypot(ev.clientX - c.sx, ev.clientY - c.sy) > 5; return {...c, live, pt: live && onBoard(ev) ? pxOf(ev) : null}; });
@@ -3237,8 +3238,11 @@ function MapView({onGiveBuff = () => {}, pickColor = '#b8860b', seeKeys = [], on
   const histRef = useRef({past: [], future: [], at: 0, id: null}), [, setHistTick] = useState(0);
   if (map && histRef.current.id !== map.id) histRef.current = {past: [], future: [], at: 0, id: map.id};
   const snapNow = () => ({map, pos: list.map(c => [c.id, c.pos || null])});
-  const onSetMap = m => { const h = histRef.current, now = Date.now(); if (isDM && map && (now - h.at > 350 || !h.past.length)) { h.past.push(snapNow()); if (h.past.length > 1000) h.past.shift(); h.future = []; setHistTick(t => t + 1); } h.at = now; onSetMapRaw(m); };
-  const histGo = back => { const h = histRef.current, from = back ? h.past : h.future, to = back ? h.future : h.past; if (!from.length) return; const sn = from.pop(); to.push(snapNow()); h.at = 0;
+  const histPush = () => { const h = histRef.current, now = Date.now(); if (isDM && map && (now - h.at > 350 || !h.past.length)) { h.past.push(snapNow()); if (h.past.length > 1000) h.past.shift(); h.future = []; setHistTick(t => t + 1); } h.at = now; };
+  const onSetMap = m => { histPush(); onSetMapRaw(m); };
+  // a step whose only change was a creature appearing (copied, or out of the box) changes nothing Undo can take back: skip it and keep going to the step before
+  const sameAsNow = sn => JSON.stringify(sn.map) === JSON.stringify(map) && sn.pos.every(([id, ps]) => { const c = list.find(x => x.id === id); return !c || JSON.stringify(c.pos || null) === JSON.stringify(ps); });
+  const histGo = back => { const h = histRef.current, from = back ? h.past : h.future, to = back ? h.future : h.past; while (from.length > 1 && sameAsNow(from[from.length - 1])) to.push(from.pop()); if (!from.length) return; const sn = from.pop(); to.push(snapNow()); h.at = 0;
     onSetMapRaw(sn.map); sn.pos.forEach(([id, ps]) => { const c = list.find(x => x.id === id); if (c && JSON.stringify(c.pos || null) !== JSON.stringify(ps)) onMove(c, ps, 0, ''); }); setMSel([]); setHistTick(t => t + 1); };
   useEffect(() => { if (!isDM) return; const k = e => { if (/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '') || (e.target && e.target.isContentEditable)) return; if (!(e.ctrlKey || e.metaKey)) return; const key = (e.key || '').toLowerCase();
       if (key === 'z' && !e.shiftKey) { e.preventDefault(); histGo(true); } else if (key === 'y' || (key === 'z' && e.shiftKey)) { e.preventDefault(); histGo(false); } };
@@ -3513,6 +3517,7 @@ function MapView({onGiveBuff = () => {}, pickColor = '#b8860b', seeKeys = [], on
       const left = budget(c) - used(c); if (c.id === activeId && ft > left) issues.push(`That is ${ft} feet, and ${c.name} has ${Math.max(0, left)} feet of movement left.`);
     }
     if (issues.length && !window.confirm(`${issues.join('\n')}\n\nMove anyway? It will be flagged in the log.`)) return;
+    if (mode === 'build') histPush(); // a move in Build can be undone
     onMove(c, free || cell, c.id === activeId ? ft : 0, issues.join(' '));
   };
   const freeSpot = (c, ev) => { const [u, v] = G.toPlane(...pxOf(ev)), n = G.hex ? 1 : tokenCells(c); return {x: Math.round((u - n / 2) * 100) / 100, y: Math.round((v - n / 2) * 100) / 100}; };
@@ -3553,7 +3558,7 @@ function MapView({onGiveBuff = () => {}, pickColor = '#b8860b', seeKeys = [], on
     const pos = q => { if (!q) return q; if (Number.isInteger(q.x) && Number.isInteger(q.y)) { const m = sh.cell(q.x, q.y); return m ? {x: Math.max(0, m[0]), y: Math.max(0, m[1])} : q; } return {x: Math.max(0, Math.round((q.x + sh.du) * 100) / 100), y: Math.max(0, Math.round((q.y + sh.dv) * 100) / 100)}; };
     return {walls: (t.walls || []).map(w => [Math.round((w[0] + sh.dx) * 10) / 10, Math.round((w[1] + sh.dy) * 10) / 10, Math.round((w[2] + sh.dx) * 10) / 10, Math.round((w[3] + sh.dy) * 10) / 10, w[4]]),
       lights: (t.lights || []).map(L => [Math.round(L[0] + sh.dx), Math.round(L[1] + sh.dy), ...L.slice(2)]),
-      zones: (t.zones || []).map(z => ({...z, ...(z.at ? {at: [Math.round(z.at[0] + sh.du), Math.round(z.at[1] + sh.dv)]} : {}), ...(z.from ? {from: [Math.round(z.from[0] + sh.du), Math.round(z.from[1] + sh.dv)]} : {})})),
+      zones: (t.zones || []).map(z => { const rz = v => G.hex ? Math.round(v * 1000) / 1000 : Math.round(v); return {...z, ...(z.at ? {at: [rz(z.at[0] + sh.du), rz(z.at[1] + sh.dv)]} : {}), ...(z.from ? {from: [rz(z.from[0] + sh.du), rz(z.from[1] + sh.dv)]} : {})}; }),
       fogs: keys(t.fogs), darks: keys(t.darks), terrain: keys(t.terrain), creatures: (t.creatures || []).map(c => ({...c, pos: pos(c.pos)}))}; };
   const mapPlusThings = (m, n) => ({...m, walls: [...(m.walls || []), ...n.walls], lights: [...(m.lights || []), ...n.lights], zones: [...(m.zones || []), ...n.zones], fogs: {...(m.fogs || {}), ...n.fogs}, darks: {...(m.darks || {}), ...n.darks}, terrain: {...(m.terrain || {}), ...n.terrain}});
   const moveSel = (from, to) => { const p = selParts(); replaceSel(p, shiftThings(p, shiftBy(from, to))); };
@@ -3579,20 +3584,21 @@ function MapView({onGiveBuff = () => {}, pickColor = '#b8860b', seeKeys = [], on
     pasteThings(shiftThings(n, at && c.anchor ? shiftBy(c.anchor, at) : shiftBy({x: 0, y: 0}, {x: 1, y: G.hex ? 0 : 1}))); }; // under the pointer when it is on the map
   const deleteSel = () => { const p = selParts(), n = selCount(p); if (!n) return; if (p.creatures.length && !window.confirm(`Take ${p.creatures.map(c => c.name).join(', ')} off the map too? ${p.creatures.length === 1 ? 'It stays' : 'They stay'} in the fight, waiting to be placed again.`)) return;
     onSetMap(without(p)); p.creatures.forEach(c => onMove(c, null, 0, '')); setMSel([]); };
-  // turning and mirroring (square and diamond grids): worked in grid units around the middle of the selection's middle square
-  const turnSel = how => { const p = selParts(); if (!selCount(p) || G.hex) return; const mid = selMid(p); if (!mid) return; const [cu, cv] = G.plane(mid.x, mid.y);
-    const f = (u, v) => how === 'flip' ? [2 * cu - u, v] : [cu - (v - cv), cv + (u - cu)], px = (x, y) => { const [u, v] = G.toPlane(x, y), [a, b] = f(u, v); return G.toPx(a, b); };
-    const cell = (x, y) => { const [a, b] = f(x + 0.5, y + 0.5); return [Math.floor(a), Math.floor(b)]; }, keys = o => { const r = {}; Object.keys(o).forEach(k => { const [x, y] = cell(...k.split(',').map(Number)); if (G.inside(x, y)) r[cellKey(x, y)] = o[k]; }); return r; };
-    const r1 = v => Math.round(v * 10) / 10, n = {walls: p.walls.map(w => { const a = px(w[0], w[1]), b = px(w[2], w[3]); return [r1(a[0]), r1(a[1]), r1(b[0]), r1(b[1]), w[4]]; }),
-      lights: p.lights.map(L => { const [x, y] = px(L[0], L[1]), q = [...L]; q[0] = Math.round(x); q[1] = Math.round(y); if (L[8] >= 0) q[8] = how === 'flip' ? (540 - L[8]) % 360 : (L[8] + 90) % 360; return q; }),
-      zones: p.zones.map(z => ({...z, ...(z.at ? {at: f(...z.at).map(Math.round)} : {}), ...(z.from ? {from: f(...z.from).map(Math.round)} : {})})), fogs: keys(p.fogs), darks: keys(p.darks), terrain: keys(p.terrain),
-      creatures: p.creatures.map(c => { const k = tokenCells(c), [a, b] = f(c.pos.x + k / 2, c.pos.y + k / 2); return {...c, pos: {x: Math.max(0, Math.round(a - k / 2)), y: Math.max(0, Math.round(b - k / 2))}}; })};
-    replaceSel(p, n); };
+  // turning and mirroring, around the middle of the selection's middle square: a quarter turn on square and diamond grids, a sixth of a turn (60 degrees) on hex grids, where three turns make half a turn
+  const turnSel = how => { const p = selParts(); if (!selCount(p)) return; const tr = turnRef.current, mid = tr && tr.key === JSON.stringify(mSel) ? tr.mid : selMid(p); if (!mid) return; const [cu, cv] = G.plane(mid.x, mid.y), ang = (G.hex ? 60 : 90) * Math.PI / 180, co = Math.round(Math.cos(ang) * 1e6) / 1e6, si = Math.round(Math.sin(ang) * 1e6) / 1e6;
+    const f = (u, v) => how === 'flip' ? [2 * cu - u, v] : [cu + (u - cu) * co - (v - cv) * si, cv + (u - cu) * si + (v - cv) * co], px = (x, y) => { const [u, v] = G.toPlane(x, y), [a, b] = f(u, v); return G.toPx(a, b); };
+    const cell = (x, y) => { if (G.hex) { const q = px(...G.center(x, y)), n = G.cellAt(q[0], q[1]); return n ? [n.x, n.y] : [-1, -1]; } const [a, b] = f(x + 0.5, y + 0.5); return [Math.floor(a), Math.floor(b)]; }, keys = o => { const r = {}; Object.keys(o).forEach(k => { const [x, y] = cell(...k.split(',').map(Number)); if (G.inside(x, y)) r[cellKey(x, y)] = o[k]; }); return r; };
+    const r1 = v => Math.round(v * 10) / 10, onCorner = (x, y) => { const c = snapCorner(x, y); return Math.hypot(c[0] - x, c[1] - y) < 2.5 ? c : [r1(x), r1(y)]; }, onMid = (x, y) => { const c = G.cellAt(x, y), m = c && G.center(c.x, c.y); return m && Math.hypot(m[0] - x, m[1] - y) < 2.5 ? m.map(Math.round) : [Math.round(x), Math.round(y)]; };
+    const n = {walls: p.walls.map(w => { const a = onCorner(...px(w[0], w[1])), b = onCorner(...px(w[2], w[3])); return [r1(a[0]), r1(a[1]), r1(b[0]), r1(b[1]), w[4]]; }),
+      lights: p.lights.map(L => { const [x, y] = onMid(...px(L[0], L[1])), q = [...L]; q[0] = x; q[1] = y; if (L[8] >= 0) q[8] = how === 'flip' ? (540 - L[8]) % 360 : (L[8] + (G.hex ? 60 : 90)) % 360; return q; }),
+      zones: p.zones.map(z => { const rz = v => G.hex ? Math.round(v * 1000) / 1000 : Math.round(v); return {...z, ...(z.at ? {at: f(...z.at).map(rz)} : {}), ...(z.from ? {from: f(...z.from).map(rz)} : {})}; }), fogs: keys(p.fogs), darks: keys(p.darks), terrain: keys(p.terrain),
+      creatures: p.creatures.map(c => { if (G.hex) { const [x, y] = cell(Math.round(c.pos.x), Math.round(c.pos.y)); return {...c, pos: x >= 0 ? {x, y} : c.pos}; } const k = tokenCells(c), [a, b] = f(c.pos.x + k / 2, c.pos.y + k / 2); return {...c, pos: {x: Math.max(0, Math.round(a - k / 2)), y: Math.max(0, Math.round(b - k / 2))}}; })};
+    turnRef.current = {key: JSON.stringify(replaceSel(p, n)), mid}; };
   // swap the selection for its moved, turned or mirrored self, and keep it selected
   const replaceSel = (p, n) => { const m = without(p); onSetMap(mapPlusThings(m, n)); const ids = new Set(p.creatures.map(c => c.id));
     [...n.creatures].sort((a, b) => (ids.has(a.follow) ? 1 : 0) - (ids.has(b.follow) ? 1 : 0)).forEach(c => onMove(p.creatures.find(x => x.id === c.id), c.pos, 0, '')); // leaders first, so followers end where they should
-    const base = (k, j) => (m[k] || []).length + j; setMSel([...n.walls.map((_, j) => 'w:' + base('walls', j)), ...n.lights.map((_, j) => 'l:' + base('lights', j)), ...n.zones.map((_, j) => 'z:' + base('zones', j)), ...[...ids].map(id => 'c:' + id),
-      ...Object.keys(n.fogs).map(k => 'f:' + k), ...Object.keys(n.darks).map(k => 'd:' + k), ...Object.keys(n.terrain).map(k => 't:' + k)]); };
+    const base = (k, j) => (m[k] || []).length + j, ns = [...n.walls.map((_, j) => 'w:' + base('walls', j)), ...n.lights.map((_, j) => 'l:' + base('lights', j)), ...n.zones.map((_, j) => 'z:' + base('zones', j)), ...[...ids].map(id => 'c:' + id),
+      ...Object.keys(n.fogs).map(k => 'f:' + k), ...Object.keys(n.darks).map(k => 'd:' + k), ...Object.keys(n.terrain).map(k => 't:' + k)]; setMSel(ns); return ns; };
   const selGroupIn = (name, reset, from, grab) => { const p = selParts(); if (!selCount(p)) return; const snaps = p.creatures.map(c => onReadyIn(c, {copy: true, quiet: true})).filter(Boolean);
     const g = {name: String(name || '').trim().slice(0, 60) || 'Group', anchor: from || null, ...(grab && Number.isFinite(grab[0]) ? {grab: grab.map(v => Math.round(v))} : {}), walls: p.walls, lights: p.lights, zones: p.zones.map(({sid, caster, follow, ...rest}) => rest), fogs: p.fogs, darks: p.darks, terrain: p.terrain, creatures: snaps};
     setReady(r => ({...r, groups: [...(r.groups || []), g]})); setReadyFlash(true); setTimeout(() => setReadyFlash(false), 700); };
@@ -4047,8 +4053,8 @@ function MapView({onGiveBuff = () => {}, pickColor = '#b8860b', seeKeys = [], on
           tiles = [T('select', 'Select', <TrayIcon kind="select"/>, tool === 'select', () => pickTool('select'), {testid: 'map-select', title: 'Select: click a thing, Shift+click to add or take one away, or drag over empty map to select everything in that area. Drag the selection to move it, Ctrl+drag to copy it, or drag it onto a spot here or onto Ready to Play.'}),
             D('copy', 'Copy', 'copy', copySel, 'Copy: drag the selection here, or click, and a copy appears one square over, selected and ready to drag. Ctrl+C and Ctrl+V do it too, and Ctrl+drag drops a copy where you let go. Players\' characters and their summons are never copied.'),
             D('delete', 'Delete', 'trash', deleteSel, 'Delete: drag the selection here, or click (or press Delete). Creatures are only taken off the map; they stay in the fight.'),
-            D('rotate', 'Turn', 'rotate', () => turnSel('rotate'), 'Turn: a quarter turn clockwise, around the middle of the selection.', G.hex && 'Hex grids cannot turn by quarters.'),
-            D('flip', 'Mirror', 'flip', () => turnSel('flip'), 'Mirror: flip the selection left to right.', G.hex && 'Hex grids cannot be mirrored this way.'),
+            D('rotate', 'Turn', 'rotate', () => turnSel('rotate'), G.hex ? 'Turn: a sixth of a turn (60 degrees) clockwise, around the middle of the selection. Three turns make half a turn.' : 'Turn: a quarter turn clockwise, around the middle of the selection.'),
+            D('flip', 'Mirror', 'flip', () => turnSel('flip'), 'Mirror: flip the selection left to right.'),
             D('saved', 'Save', 'saved', () => { const b = document.querySelector('[data-testid=edit-saved]'), r = b ? b.getBoundingClientRect() : {left: 300, top: 600}, q = selParts(), m0 = selMid(q); setGrpName({name: '', from: m0, grab: m0 ? G.center(m0.x, m0.y) : null, x: r.left, y: r.top - 190, target: 'saved'}); }, 'Save to my tray: drag the selection here, or click, and name it. It is kept in this browser for every map and session (the Saved tab).')];
           ctl = n > 0 && <span className="pp-muted" data-testid="edit-count">{n} selected <button className="btn btn-ghost btn-sm" onClick={() => setMSel([])}>Clear</button></span>;
           hint = tool !== 'select' ? 'Pick Select, then click things or drag over an area. Drag what you selected onto Copy, Delete, Turn or Mirror, or onto Ready to Play to keep a copy there.' : n ? 'Drag it to move it (Ctrl+drag copies), or drag it onto a box here. Ctrl+C, Ctrl+V and Delete work too.' : 'Click a thing, Shift+click to add or take one away, or drag over an area to take everything in it.'; }
