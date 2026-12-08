@@ -48,7 +48,7 @@ When something is deferred, add it here right away, with enough detail to pick i
 
 ## Requested, not yet scheduled (ask Lincoln where it goes in the order)
 
-- Walls and whole areas as things you can pick up (Lincoln, Dec 7 2026): pick up a wall and move it; select a whole room of walls (or a room with everything in it: walls, doors, lights, fog, creatures, objects) and move it; put a wall, a room or a whole building in Ready to Play; carry it to another map or another session and place it there.
+- Done Dec 7 2026: Select tool and groups in Ready to Play. Still open: a personal "saved" place that every session and map can use (Lincoln's idea: a tray of things the DM saves, available in every session, while the box stays with its map). Needs his go-ahead.
 - Ready to Play must take every kind of map thing: creatures, spell areas and lights now; walls, doors, objects, traps and triggers when they exist.
 
 ## DM-discretion rules (toggles) and rulings
