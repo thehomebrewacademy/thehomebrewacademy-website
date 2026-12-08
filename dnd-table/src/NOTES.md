@@ -49,7 +49,7 @@ When something is deferred, add it here right away, with enough detail to pick i
 ## Requested, not yet scheduled (ask Lincoln where it goes in the order)
 
 - Done Dec 7 2026: Select tool, Edit tray (copy, delete, turn, mirror), undo/redo, keyboard keys (listed by the ⌨ on the tray bar; add new keys there), Ready to Play keeps copies, full-size preview out of the box, Saved tray.
-- Open: drag straight from the other trays (lights, objects, terrain stamps) onto the map or into Ready to Play; click a tray item, set its options, then drag it out with them.
+- Done Dec 7 2026: lights drag straight from the Lights tray (and Light objects) onto the map or Ready to Play, with the tile's settings or the ones set up first. When Phase 2 objects, doors, traps and triggers arrive, make their tray tiles draggable the same way (startCarry with kind 'newlight' is the model) and let them go in Ready to Play and the Saved tray.
 - Ready to Play must take every kind of map thing: creatures, spell areas and lights now; walls, doors, objects, traps and triggers when they exist.
 
 ## DM-discretion rules (toggles) and rulings
