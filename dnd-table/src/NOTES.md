@@ -48,7 +48,8 @@ When something is deferred, add it here right away, with enough detail to pick i
 
 ## Requested, not yet scheduled (ask Lincoln where it goes in the order)
 
-- Done Dec 7 2026: Select tool and groups in Ready to Play. Still open: a personal "saved" place that every session and map can use (Lincoln's idea: a tray of things the DM saves, available in every session, while the box stays with its map). Needs his go-ahead.
+- Done Dec 7 2026: Select tool, Edit tray (copy, delete, turn, mirror), undo/redo, keyboard keys (listed by the ⌨ on the tray bar; add new keys there), Ready to Play keeps copies, full-size preview out of the box, Saved tray.
+- Open: drag straight from the other trays (lights, objects, terrain stamps) onto the map or into Ready to Play; click a tray item, set its options, then drag it out with them.
 - Ready to Play must take every kind of map thing: creatures, spell areas and lights now; walls, doors, objects, traps and triggers when they exist.
 
 ## DM-discretion rules (toggles) and rulings
