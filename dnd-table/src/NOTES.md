@@ -32,7 +32,7 @@ When something is deferred, add it here right away, with enough detail to pick i
    - Fog and sight for each viewer.
    - As DM, use Add a spell to place every spell's effect (area or targets) with no slot and no Concentration. Use that to test each spell's targeting, area, effects, duration and Concentration.
    - Weapon attacks, including 10-foot reach.
-3. Full rules audit: go through the Basic Rules, the Player's Handbook and the Dungeon Master's Guide and make sure every rule is handled somewhere. Make sure the rules for how content is added (content packs, uploads) put all D&D rules into practice accurately. (This is about the rules for adding content, not checking pack entries.) Anything left to the DM gets a simple toggle where possible, otherwise a note.
+3. Full rules audit (first pass done Dec 10 2026: see RULES-AUDIT.md for what is missing, and the suggested order): go through the Basic Rules, the Player's Handbook and the Dungeon Master's Guide and make sure every rule is handled somewhere. Make sure the rules for how content is added (content packs, uploads) put all D&D rules into practice accurately. (This is about the rules for adding content, not checking pack entries.) Anything left to the DM gets a simple toggle where possible, otherwise a note.
 4. Phase 2:
    - Fill the trays.
    - Objects with AC and HP by material; debris (splinters, shards, rubble) as items.
