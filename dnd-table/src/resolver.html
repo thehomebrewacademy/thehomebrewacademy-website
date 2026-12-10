@@ -1546,6 +1546,9 @@ function reactEvents(name, trigger, text) {
 }
 const SPELL_NAMES = new Set((window.HBA_SPELLS || []).map(x => String(x.n || '').toLowerCase()));
 const SPELL_SUM = {}, SPELL_SUM2 = {}; (window.HBA_SPELLS || []).forEach(x => { const k = String(x.n || '').toLowerCase(); if (x.su) SPELL_SUM[k] = x.su; if (x.su2) SPELL_SUM2[k] = x.su2; }); // one-line summaries for the Spells tab
+// Full Swap: a house rule a Content Pack can carry (The Homebrew Academy's does). On, a swap of what is in hand is one draw or stow; off, the 2024 rules: stowing one weapon and drawing another are two
+const PACK_FULL_SWAP = (() => { try { return (window.HBA_PACKS ? window.HBA_PACKS.active() : []).some(p => (Array.isArray(p.rules) ? p.rules : []).some(r => r && r.toggle === 'fullSwap')); } catch (e) { return false; } })();
+let FULL_SWAP = PACK_FULL_SWAP; // the table's: the DM's packs decide, and the DM shares it
 let INVIS_GEAR = true; // table rule: what an invisible creature carries is invisible too (the Invisibility spell's rule); off: a floating-gear marker shows where it is
 let PASSIVE_HIDE = 'search'; // the DM's ruling on Passive Perception and hidden creatures: 'search', 'seen' or 'ends'
 let SEES_INVIS = () => false; // (viewer, target): set by the app; true when the viewer sees that Invisible creature anyway (Truesight, Blindsight, a Passive Perception notice)
@@ -4813,6 +4816,7 @@ function App() {
   const [dmWide, setDmWide] = useState(false); // the DM controls widened to the right
   const [trackPage, setTrackPage] = useState(''); // the DM's Trackers page: '' closed, 'open' full screen, 'min' folded to a bar
   const [multiT, setMultiT] = useState({name: '', val: '0', ids: []}); // one tracker added to several creatures
+  const [fswapMeta, setFswapMeta] = useState(null); // the DM's Full Swap, shared with the table
   const [invisGear, setInvisGearRaw] = useState(() => { try { INVIS_GEAR = localStorage.getItem('hba-invis-gear') !== 'off'; } catch (e) {} return INVIS_GEAR; });
   const setInvisGear = v => { INVIS_GEAR = v !== false; setInvisGearRaw(INVIS_GEAR); try { localStorage.setItem('hba-invis-gear', INVIS_GEAR ? 'on' : 'off'); } catch (e) {} };
   const [passiveHide, setPassiveHideRaw] = useState(() => { try { const v = localStorage.getItem('hba-passive-hide'); PASSIVE_HIDE = ['seen', 'ends'].includes(v) ? v : 'search'; return PASSIVE_HIDE; } catch (e) { return 'search'; } });
@@ -4901,6 +4905,7 @@ function App() {
   // Outside a session this screen controls everything. In a session the DM (whoever created it) controls
   // everything, and each player controls only the characters and companions they brought.
   const isDM = !room || !dmId || dmId === myId;
+  FULL_SWAP = isDM || !fswapMeta ? PACK_FULL_SWAP : fswapMeta === 'on'; // the DM's rule for the table
   const noticesOn = isDM ? noticesDm : noticesPl;
   const setNoticesOn = v => { if (isDM) { setNoticesDm(v); try { window.localStorage.setItem('hba-notices-dm', v ? 'on' : 'off'); } catch (e) {} } else { setNoticesPl(v); try { window.localStorage.setItem('hba-notices', v ? 'on' : 'off'); } catch (e) {} } };
   const canControl = c => !!c && (isDM || (!!c.owner && c.owner === myId));
@@ -5972,17 +5977,18 @@ function App() {
     if (!c || !handsOn || c.handsIgnore || !combatStarted || c.id !== activeId) return {ok: true};
     const wn = weaponNames(c), isW = n => !!n && wn.includes(n);
     if (!anyWeapon && !isW(from) && !isW(to)) return {ok: true};
-    const t = c.turn || {}, n = +t.atk || 0, canAtk = !t.a || attacksLeft(c) > 0;
-    if (canAtk && t.swapAt !== n) return {ok: true, use: 'attack'};
-    if (!t.obj) return {ok: true, use: 'obj'};
-    return {ok: true, use: 'over', msg: t.objWhat ? `You have used your interaction to ${t.objWhat}.` : 'You have used your interaction this turn.'}; // allowed, but flagged for the DM
+    const t = c.turn || {}, n = +t.atk || 0, canAtk = !t.a || attacksLeft(c) > 0, steps = from && to && !FULL_SWAP ? 2 : 1; // the 2024 rules: one weapon away and another out are two steps
+    let atk = canAtk && t.swapAt !== n, obj = !t.obj; const uses = [];
+    for (let k = 0; k < steps; k++) { if (atk) { uses.push('attack'); atk = false; } else if (obj) { uses.push('obj'); obj = false; } else uses.push('over'); }
+    const use = uses.includes('over') ? 'over' : uses.length === 1 ? uses[0] : 'both';
+    return {ok: true, use, uses, ...(use === 'over' ? {msg: t.objWhat ? `You have used your interaction to ${t.objWhat}.` : 'You have used your interaction this turn.'} : {})}; // over: allowed, but flagged for the DM
   };
   const attackSwapReady = c => { const g = swapGate(c, '', '', true); return g.ok && g.use === 'attack'; };
   const setHand = (id, i, v, how) => {
     const c0 = combatants.find(c => c.id === id); if (!c0) return;
     const was = handsOf(c0)[i];
     const g = was !== v ? swapGate(c0, was, v) : {ok: true}; if (!g.ok) { setHandPick({cId: id, i, msg: g.msg}); return false; }
-    const tu = g.use === 'attack' ? {swapAt: +((c0.turn || {}).atk) || 0} : g.use === 'obj' ? {obj: true, objWhat: v ? `pick up ${v}` : `put away ${was}`} : null;
+    const us = g.uses || (g.use ? [g.use] : []), tu = us.length ? {...(us.includes('attack') ? {swapAt: +((c0.turn || {}).atk) || 0} : {}), ...(us.includes('obj') ? {obj: true, objWhat: v ? `pick up ${v}` : `put away ${was}`} : {})} : null;
     setCombatants(prev => prev.map(c => { if (c.id !== id) return c; const hd = handsOf(c); if (v === 'Shield' && hd[1 - i] === 'Shield') hd[1 - i] = ''; hd[i] = v; return {...c, hands: hd, ...(tu ? {turn: {...(c.turn || {}), ...tu}} : {})}; }));
     if (was !== v) setLog(prev => [...prev, stamp({type:'roll', sys: g.use !== 'over', forId: c0.id, ...(g.use === 'over' ? {flag: `${c0.name} had already used its object interaction this turn (${(c0.turn || {}).objWhat || 'something else'})`} : {}), html:`<strong>${esc(c0.name)}</strong> ${v ? `${was ? `${how === 'drop' ? 'drops' : 'puts away'} ${esc(was)} and ` : ''}takes ${esc(v)} in hand` : `${how === 'drop' ? 'drops' : 'puts away'} ${esc(was)}`}${g.use === 'attack' ? ' as part of the attack' : g.use === 'obj' ? ', using its object interaction' : ''}${(v === 'Shield' || was === 'Shield') ? `<div class="log-detail">Armor Class ${v === 'Shield' ? 'goes up' : 'drops'} by 2.</div>` : ''}`})]);
   };
@@ -6977,7 +6983,7 @@ function App() {
   };
   // Homebrew sharing: the DM picks which of their Content Packs the players get; players install them into their own Character Builder.
   const PACKS = 'hba-content-packs', packKey = n => String(n || 'pack').replace(/[.#$\/\[\]]/g, '_').slice(0, 60);
-  const myPacks = () => { try { return (window.HBA_PACKS ? window.HBA_PACKS.effective() : JSON.parse(window.localStorage.getItem(PACKS) || '[]')).filter(p => p && p.name); } catch (e) { return []; } }; // with their patches applied
+  const myPacks = () => { try { return (window.HBA_PACKS ? window.HBA_PACKS.effective().map(p => window.HBA_PACKS.trimmed(p)) : JSON.parse(window.localStorage.getItem(PACKS) || '[]')).filter(p => p && p.name); } catch (e) { return []; } }; // with their patches applied
   const packSame = (a, b) => !!a && !!b && stable(window.HBA_PACKS ? window.HBA_PACKS.stripLocal(a) : a) === stable(window.HBA_PACKS ? window.HBA_PACKS.stripLocal(b) : b);
   // What the DM shares is the pack as it is used on the DM's computer: its patches applied. Ticked as the table version, it is what this table uses.
   const sharePack = (pack, on, table) => { if (!isDM || !room || !db) return; const val = on ? {...(window.HBA_PACKS ? window.HBA_PACKS.stripLocal(pack) : pack), ...(table ? {tableVersion: true} : {})} : null;
@@ -7088,7 +7094,7 @@ function App() {
   };
 
   // ── LIVE SYNC ───────────────────────────────────────────────────────────────
-  const metaOf = () => ({round, combatStarted, activeId: activeId || '', dm: dmId || '', approval: !!approval, handsOn: !!handsOn, actTrack: actTrack !== false, coverOn: coverOn !== false, compMode: compMode || '', reveal: reveal || 'full', revealAC: revealAC !== false, stepOn: stepOn !== false, allowUndo: allowUndo !== false, hideRolls: !!hideRolls, ammoOn: !!ammoOn, name: sessName || '', turnSecs: +turnSecs || 0, initCall: +initCall || 0, askInit: askInit !== false, ...(ended ? {ended} : {}), ...(world ? {world} : {}), ...(timeMute.length ? {timeMute} : {}), ...(rest ? {rest} : {}), ...(turnPaused ? {turnPaused: true} : {}), ...(restStd.short !== 3600 || restStd.long !== 28800 ? {restStd} : {}), ...(tableCoins.length ? {coins: tableCoins} : {}), ...(encTable ? {enc: encTable} : {}), ...(passiveHide !== 'search' ? {phide: passiveHide} : {}), ...(!invisGear ? {igear: 'off'} : {})});
+  const metaOf = () => ({round, combatStarted, activeId: activeId || '', dm: dmId || '', approval: !!approval, handsOn: !!handsOn, actTrack: actTrack !== false, coverOn: coverOn !== false, compMode: compMode || '', reveal: reveal || 'full', revealAC: revealAC !== false, stepOn: stepOn !== false, allowUndo: allowUndo !== false, hideRolls: !!hideRolls, ammoOn: !!ammoOn, name: sessName || '', turnSecs: +turnSecs || 0, initCall: +initCall || 0, askInit: askInit !== false, ...(ended ? {ended} : {}), ...(world ? {world} : {}), ...(timeMute.length ? {timeMute} : {}), ...(rest ? {rest} : {}), ...(turnPaused ? {turnPaused: true} : {}), ...(restStd.short !== 3600 || restStd.long !== 28800 ? {restStd} : {}), ...(tableCoins.length ? {coins: tableCoins} : {}), ...(encTable ? {enc: encTable} : {}), ...(passiveHide !== 'search' ? {phide: passiveHide} : {}), ...(!invisGear ? {igear: 'off'} : {}), fswap: PACK_FULL_SWAP ? 'on' : 'off'});
   const setHash = h => { try { (window.parent || window).history.replaceState(null, '', h); } catch (e) {} };
   const enterSession = code => { promptedRef.current = false; setRemoteSigs(null); setSyncMsg(''); setRoom(code); setRoomInput(''); setHash('#room=' + code); };
 
@@ -7192,7 +7198,7 @@ function App() {
       const logList = Object.values(v.log || {}).filter(e => e && e.id).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
       if (!firstSnap.current) { firstSnap.current = true; logList.forEach(e => preSeen.current.add(e.id)); } // what was already in the log when this page opened: never shown again as a pop-up
       const m = v.meta || {};
-      const meta = {round: m.round || 1, combatStarted: !!m.combatStarted, activeId: m.activeId || '', dm: m.dm || '', approval: !!m.approval, handsOn: !!m.handsOn, actTrack: m.actTrack !== false, coverOn: m.coverOn !== false, compMode: ['simple','full'].includes(m.compMode) ? m.compMode : '', reveal: ['full','bar','conditions','none'].includes(m.reveal) ? m.reveal : 'full', revealAC: m.revealAC !== false, stepOn: m.stepOn !== false, allowUndo: m.allowUndo !== false, hideRolls: !!m.hideRolls, ammoOn: !!m.ammoOn, name: String(m.name || '').slice(0, 60), turnSecs: Math.max(0, Math.min(900, +m.turnSecs || 0)), initCall: +m.initCall || 0, askInit: m.askInit !== false, ...(m.ended && m.ended.at ? {ended: m.ended} : {}), world: cleanWorld(m.world), rest: cleanRest(m.rest), ...(m.turnPaused ? {turnPaused: true} : {}), ...(['off', 'on', 'variant'].includes(m.enc) ? {enc: m.enc} : {}), ...(['seen', 'ends'].includes(m.phide) ? {phide: m.phide} : {}), ...(m.igear === 'off' ? {igear: 'off'} : {}), ...(m.coins && Object.values(m.coins).length ? {coins: Object.values(m.coins).map(x => String(x).slice(0, 24)).slice(0, 8)} : {}), ...(m.restStd ? {restStd: {short: Math.max(60, Math.min(86400 * 7, +m.restStd.short || 3600)), long: Math.max(60, Math.min(86400 * 7, +m.restStd.long || 28800))}} : {}), timeMute: Array.isArray(m.timeMute) ? m.timeMute.map(x => String(x).slice(0, 20)).slice(0, 10) : (m.timeMute && typeof m.timeMute === 'object' ? Object.values(m.timeMute).map(x => String(x).slice(0, 20)).slice(0, 10) : [])};
+      const meta = {round: m.round || 1, combatStarted: !!m.combatStarted, activeId: m.activeId || '', dm: m.dm || '', approval: !!m.approval, handsOn: !!m.handsOn, actTrack: m.actTrack !== false, coverOn: m.coverOn !== false, compMode: ['simple','full'].includes(m.compMode) ? m.compMode : '', reveal: ['full','bar','conditions','none'].includes(m.reveal) ? m.reveal : 'full', revealAC: m.revealAC !== false, stepOn: m.stepOn !== false, allowUndo: m.allowUndo !== false, hideRolls: !!m.hideRolls, ammoOn: !!m.ammoOn, name: String(m.name || '').slice(0, 60), turnSecs: Math.max(0, Math.min(900, +m.turnSecs || 0)), initCall: +m.initCall || 0, askInit: m.askInit !== false, ...(m.ended && m.ended.at ? {ended: m.ended} : {}), world: cleanWorld(m.world), rest: cleanRest(m.rest), ...(m.turnPaused ? {turnPaused: true} : {}), ...(['off', 'on', 'variant'].includes(m.enc) ? {enc: m.enc} : {}), ...(['seen', 'ends'].includes(m.phide) ? {phide: m.phide} : {}), ...(m.igear === 'off' ? {igear: 'off'} : {}), ...(m.fswap === 'on' || m.fswap === 'off' ? {fswap: m.fswap} : {}), ...(m.coins && Object.values(m.coins).length ? {coins: Object.values(m.coins).map(x => String(x).slice(0, 24)).slice(0, 8)} : {}), ...(m.restStd ? {restStd: {short: Math.max(60, Math.min(86400 * 7, +m.restStd.short || 3600)), long: Math.max(60, Math.min(86400 * 7, +m.restStd.long || 28800))}} : {}), timeMute: Array.isArray(m.timeMute) ? m.timeMute.map(x => String(x).slice(0, 20)).slice(0, 10) : (m.timeMute && typeof m.timeMute === 'object' ? Object.values(m.timeMute).map(x => String(x).slice(0, 20)).slice(0, 10) : [])};
       const promptList = Object.values(v.prompts || {}).filter(q => q && q.id && q.targetId).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
       const sigs = {combatants: {}, log: {}, prompts: {}, meta: stable(meta)};
       promptList.forEach(q => { sigs.prompts[q.id] = true; });
@@ -7206,7 +7212,7 @@ function App() {
       setActiveId(meta.activeId);
       setDmId(meta.dm);
       setApproval(meta.approval);
-      setHandsOn(meta.handsOn); setActTrack(meta.actTrack); setCoverOn(meta.coverOn); setCompMode(meta.compMode); setReveal(meta.reveal); setRevealAC(meta.revealAC); setStepOn(meta.stepOn); setAllowUndo(meta.allowUndo); setHideRolls(meta.hideRolls); setAmmoOn(meta.ammoOn); setSessName(meta.name); setTurnSecs(meta.turnSecs); setInitCall(meta.initCall); setAskInit(meta.askInit); setEnded(prev => stable(prev) === stable(meta.ended || null) ? prev : (meta.ended || null)); setWorld(prev => stable(prev) === stable(meta.world || null) ? prev : (meta.world || null)); setTimeMute(prev => stable(prev) === stable(meta.timeMute) ? prev : meta.timeMute); setRest(prev => stable(prev) === stable(meta.rest) ? prev : meta.rest); setTurnPaused(!!meta.turnPaused); { const rs = meta.restStd || {short: 3600, long: 28800}; setRestStd(prev => stable(prev) === stable(rs) ? prev : rs); { const tc = meta.coins || []; setTableCoins(prev => stable(prev) === stable(tc) ? prev : tc); } if ((meta.enc || '') !== ENC_TABLE) setEncTable(meta.enc || ''); setPassiveHide(meta.phide || 'search'); setInvisGear(meta.igear !== 'off'); }
+      setHandsOn(meta.handsOn); setActTrack(meta.actTrack); setCoverOn(meta.coverOn); setCompMode(meta.compMode); setReveal(meta.reveal); setRevealAC(meta.revealAC); setStepOn(meta.stepOn); setAllowUndo(meta.allowUndo); setHideRolls(meta.hideRolls); setAmmoOn(meta.ammoOn); setSessName(meta.name); setTurnSecs(meta.turnSecs); setInitCall(meta.initCall); setAskInit(meta.askInit); setEnded(prev => stable(prev) === stable(meta.ended || null) ? prev : (meta.ended || null)); setWorld(prev => stable(prev) === stable(meta.world || null) ? prev : (meta.world || null)); setTimeMute(prev => stable(prev) === stable(meta.timeMute) ? prev : meta.timeMute); setRest(prev => stable(prev) === stable(meta.rest) ? prev : meta.rest); setTurnPaused(!!meta.turnPaused); { const rs = meta.restStd || {short: 3600, long: 28800}; setRestStd(prev => stable(prev) === stable(rs) ? prev : rs); { const tc = meta.coins || []; setTableCoins(prev => stable(prev) === stable(tc) ? prev : tc); } if ((meta.enc || '') !== ENC_TABLE) setEncTable(meta.enc || ''); setPassiveHide(meta.phide || 'search'); setInvisGear(meta.igear !== 'off'); setFswapMeta(meta.fswap || null); }
       { const pv = v.pics && typeof v.pics === 'object' ? v.pics : {}; setPics(prev => { const sig = o => Object.keys(o).sort().map(k => k + ':' + ((o[k] && o[k].at) || 0) + (o[k] && o[k].show ? 's' : '')).join(','); return sig(prev) === sig(pv) ? prev : pv; }); }
       { const lv = v.looks && typeof v.looks === 'object' ? v.looks : {}; setSharedLooks(prev => { const sig = o => Object.keys(o).sort().map(k => k + ':' + ((o[k] && o[k].at) || 0)).join(','); return sig(prev) === sig(lv) ? prev : lv; }); }
       { const ms = cleanMapSet(v.mapset); setMapSet(prev => stable(prev) === stable(ms) ? prev : ms); const am = v.aim && typeof v.aim === 'object' ? v.aim : {}; setAims(prev => stable(prev) === stable(am) ? prev : am); }
@@ -9476,6 +9482,7 @@ function App() {
                 </div>
                 <div className="section-title" style={{marginTop: 8}}>Encumbrance at this table</div>
                 <select aria-label="Encumbrance at this table" data-testid="enc-table" value={encTable} onChange={e => setEncTable(e.target.value)}><option value="">Each player chooses</option><option value="off">Off for everyone</option><option value="on">On (2024): over capacity, Speed at most 5 feet</option><option value="variant">Variant (2014 PHB): -10 / -20 Speed</option></select>
+                <div className="rule-label" data-testid="rule-full-swap" title="Full Swap is a house rule that comes with a Content Pack (The Homebrew Academy's has it). Switch it on or off in the Character Builder: Content Packs, Review entries. Off, the 2024 rules: putting one weapon away and drawing another are two steps (the free one with an attack, then the object interaction).">Swapping what is in hand: <strong>{PACK_FULL_SWAP ? 'Full Swap (one step)' : '2024 rules (two steps)'}</strong> <span className="pp-muted">· set in Content Packs</span></div>
                 <label className="rule-label" title="On (the rule of the Invisibility spell): anything an invisible creature wears or carries is invisible too. Off: a floating-gear marker shows where an invisible creature is, if it carries anything."><input type="checkbox" data-testid="rule-invis-gear" checked={invisGear} onChange={e => setInvisGear(e.target.checked)}/> Invisibility hides gear</label>
                 <div className="section-title" style={{marginTop: 8}}>Hidden creatures and Passive Perception</div>
                 <button className="btn btn-ghost btn-sm" data-testid="passive-hide" style={{width: '100%'}} onClick={() => setPassiveHide({search: 'seen', seen: 'ends', ends: 'search'}[passiveHide] || 'search')}

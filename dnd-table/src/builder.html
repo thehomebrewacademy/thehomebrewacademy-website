@@ -2367,6 +2367,7 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
   const [batchNew, setBatchNew] = useState("");
   const [addOn, setAddOn] = useState(true); // a new upload is switched on, unless this is unticked
   const [writing, setWriting] = useState(""); // the pack a patch is being written for
+  const [reviewing, setReviewing] = useState(""), [revQ, setRevQ] = useState(""), [offMap, setOffMap] = useState(() => window.HBA_PACKS.itemsOff()), [revDirty, setRevDirty] = useState(false); // the uploads review: every entry of a pack, each switched on or off
   const patchRef = useRef(null);
   const batch = batchPick === "__new__" ? batchNew.trim().slice(0, 40) : batchPick;
   const [report] = useState(() => { try { const r = JSON.parse(window.sessionStorage.getItem("hba-pack-report") || "null"); window.sessionStorage.removeItem("hba-pack-report"); return r; } catch (e) { return null; } });
@@ -2506,7 +2507,8 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
         </Section>
       )}
       <Section title="Installed Packs" colors={colors} fontDisplay={fontDisplay}>
-        <div style={{ fontSize: 12, opacity: 0.7, marginBottom: 8 }}>Packs are kept on this computer only. Tick a pack to switch it on or off, or switch a whole batch with Enable / Disable Content at the top of the page.</div>
+        <div style={{ fontSize: 12, opacity: 0.7, marginBottom: 8 }}>Packs are kept on this computer only. Tick a pack to switch it on or off, or switch a whole batch with Enable / Disable Content at the top of the page. Review entries switches single entries, house rules included.</div>
+        {revDirty && <div data-testid="review-apply-bar" style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 10px", marginBottom: 8, border: `1px solid ${colors.brass}`, borderRadius: 6 }}><span style={{ fontSize: 13, flex: 1 }}>Entries switched. Apply the changes to load your content again with them (the Combat Resolver picks them up the next time it opens).</span><button style={{ ...ghost, padding: "4px 12px", fontSize: 12 }} data-testid="review-apply" onClick={reloadHere}>Apply changes</button></div>}
         {batchNames().map(bn => {
           const packs = [...window.HBA_PACKS.builtin(), ...storedPacks()].filter(p => batchOf(p) === bn), on = batchOn(bn);
           return (
@@ -2534,6 +2536,27 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
                         <button style={{ ...ghost, padding: "2px 10px", fontSize: 11 }} onClick={() => dropPatch(g, x)}>Remove</button>
                       </div>))}
                   </div>}
+                  <div style={{ margin: "4px 0 0 28px" }}><button style={{ ...ghost, padding: "3px 10px", fontSize: 11 }} data-testid="pack-review" onClick={() => { setReviewing(reviewing === g ? "" : g); setRevQ(""); }}>{reviewing === g ? "Close the review" : "Review entries"}</button>
+                    {(() => { const n = (offMap[g.toLowerCase()] || []).length; return n ? <span style={{ fontSize: 12, opacity: 0.8, marginLeft: 8 }} data-testid="pack-off-count">{n} {n === 1 ? "entry" : "entries"} switched off</span> : null; })()}</div>
+                  {reviewing === g && (() => {
+                    const SEC = { classes: "Classes", subclasses: "Subclasses", species: "Species", backgrounds: "Backgrounds", feats: "Feats", spells: "Spells", items: "Items", abilities: "Features", monsters: "Monsters", rules: "Rules", slotTypes: "Spell slot kinds" };
+                    const seen = {}, all = []; eff.forEach(part => window.HBA_PACKS.entries(part).forEach(e => { if (!seen[e[0]]) { seen[e[0]] = 1; all.push(e); } }));
+                    const off = offMap[g.toLowerCase()] || [], q = revQ.trim().toLowerCase(), shown = all.filter(e => !q || e[2].toLowerCase().includes(q));
+                    const flip = (key, on) => { setOffMap(window.HBA_PACKS.setItemOff(g, key, !on)); setRevDirty(true); };
+                    return (
+                    <div data-testid="pack-review-list" style={{ margin: "6px 0 4px 28px", padding: 8, border: `1px solid ${colors.brass}33`, borderRadius: 6 }}>
+                      <div style={{ fontSize: 12, opacity: 0.8, marginBottom: 6 }}>Switch any single entry on or off, including house rules. An entry switched off is gone everywhere: the Character Builder, the Combat Resolver and what you share with your table.</div>
+                      <input data-testid="pack-review-q" placeholder="Find an entry" value={revQ} onChange={e => setRevQ(e.target.value)} style={{ width: 220, marginBottom: 6 }} />
+                      {Object.keys(SEC).map(sec => { const list = shown.filter(e => e[1] === sec); if (!list.length) return null; const nOff = list.filter(e => off.includes(e[0])).length; return (
+                        <div key={sec} style={{ marginTop: 6 }}>
+                          <div style={{ fontFamily: fontDisplay, fontSize: 12, color: colors.brassLight }}>{SEC[sec]} <span style={{ fontWeight: 400, opacity: 0.7 }}>{list.length - nOff} of {list.length} on</span>
+                            <button style={{ ...ghost, padding: "1px 8px", fontSize: 10, marginLeft: 8 }} onClick={() => { list.forEach(e => window.HBA_PACKS.setItemOff(g, e[0], false)); setOffMap(window.HBA_PACKS.itemsOff()); setRevDirty(true); }}>All on</button>
+                            <button style={{ ...ghost, padding: "1px 8px", fontSize: 10, marginLeft: 4 }} onClick={() => { list.forEach(e => window.HBA_PACKS.setItemOff(g, e[0], true)); setOffMap(window.HBA_PACKS.itemsOff()); setRevDirty(true); }}>All off</button></div>
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 14px" }}>{list.map(e => { const on = !off.includes(e[0]); return (
+                            <label key={e[0]} data-testid="review-item" data-key={e[0]} style={{ fontSize: 13, cursor: "pointer", opacity: on ? 1 : 0.55, textDecoration: on ? "none" : "line-through" }}><input type="checkbox" data-testid="review-item-on" checked={on} onChange={ev => flip(e[0], ev.target.checked)} /> {e[2]}</label>); })}</div>
+                        </div>); })}
+                      {!shown.length && <div style={{ fontSize: 13, opacity: 0.7 }}>Nothing matches.</div>}
+                    </div>); })()}
                   {writing === g && <PatchWriter group={g} parts={eff} colors={colors} fontDisplay={fontDisplay} onSave={savePatch} />}
                 </div>); })}
             </div>);

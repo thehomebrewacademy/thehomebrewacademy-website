@@ -23,7 +23,7 @@ When something is deferred, add it here right away, with enough detail to pick i
 
 ## The order of work
 
-1. Phase 1, batch 4 (next):
+1. Phase 1, batch 4 (done Dec 10 2026):
    - Invisibility features: your own token shown ghosted; allies see a faint last-known circle; a "Hide from party" option; a table rule for whether invisibility hides gear.
    - Map tutorials for Play and for Build.
    - The Information panel follows the DM's reveal settings (what players may see of each creature).
@@ -53,6 +53,9 @@ When something is deferred, add it here right away, with enough detail to pick i
 - Ready to Play must take every kind of map thing: creatures, spell areas and lights now; walls, doors, objects, traps and triggers when they exist.
 
 ## DM-discretion rules (toggles) and rulings
+
+- House rules with mechanics come from Content Packs as rules entries with a "toggle" id the Combat Resolver knows (today only fullSwap, in academy-pack.js). A new mechanical house rule needs code for its id; the rules audit should list which DMG/PHB optional rules deserve one.
+- Full Swap: on with The Homebrew Academy content (switched in the builder's uploads review); off means the 2024 two-step swap. The DM's packs decide for the table (meta fswap).
 
 - Passive Perception and hidden creatures (DM Controls, under Encumbrance): one button that cycles through three choices.
   - Search only (the default, Treantmonk's reading): only the Search action finds a hidden creature.

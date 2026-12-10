@@ -3,7 +3,7 @@
 // A pack is kept on this computer exactly as it was uploaded. Its patches are kept with it and applied every time
 // the page loads, so a patch can be switched off or removed and the pack goes back to how it was.
 (function () {
-  var PACKS_KEY = 'hba-content-packs', BATCHES_KEY = 'hba-content-batches';
+  var PACKS_KEY = 'hba-content-packs', BATCHES_KEY = 'hba-content-batches', ITEMS_KEY = 'hba-content-items-off';
   var OBJ_KEYS = ['classes', 'subclasses', 'species', 'backgrounds', 'feats']; // sections keyed by name
   var ARR_KEYS = ['spells', 'items', 'abilities', 'monsters', 'rules', 'slotTypes']; // sections that are lists of entries with a name
   var SECTIONS = OBJ_KEYS.concat(ARR_KEYS);
@@ -69,10 +69,27 @@
     });
     return out;
   }
-  // The packs to load: patched, and only those switched on
-  function active() { var sw = switches(); return effective().filter(function (p) { return isOn(p, sw); }); }
+  // Single entries switched off in the uploads review: { pack group (lower case): ['spells:Fireball', 'subclasses:Ranger/Horizon Walker', 'rules:Full Swap', ...] }
+  function itemsOff() { try { var o = JSON.parse(ls(ITEMS_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+  function setItemOff(group, key, off) { var o = itemsOff(), g = low(group), list = Array.isArray(o[g]) ? o[g].filter(function (k) { return k !== key; }) : []; if (off) list.push(key); if (list.length) o[g] = list; else delete o[g]; try { window.localStorage.setItem(ITEMS_KEY, JSON.stringify(o)); } catch (e) {} return o; }
+  // Every entry in a pack, as [key, section, name]: a subclass is keyed by its class too
+  function entries(p) { var out = []; SECTIONS.forEach(function (k) { var v = p && p[k]; if (!v) return;
+      if (k === 'subclasses' && typeof v === 'object' && !Array.isArray(v)) { Object.keys(v).forEach(function (cl) { Object.keys(v[cl] || {}).forEach(function (sc) { out.push([k + ':' + cl + '/' + sc, k, sc + ' (' + cl + ')']); }); }); return; }
+      if (OBJ_KEYS.indexOf(k) >= 0 && typeof v === 'object') { Object.keys(v).forEach(function (n) { out.push([k + ':' + n, k, n]); }); return; }
+      if (Array.isArray(v)) v.forEach(function (x) { var n = entryName(x); if (n) out.push([k + ':' + n, k, n]); }); });
+    return out; }
+  // A pack without the entries switched off
+  function trimmed(p, off) { var list = (off || itemsOff())[low(groupOf(p))]; if (!Array.isArray(list) || !list.length) return p; var o = clone(p), set = {}; list.forEach(function (k) { set[k] = 1; });
+    SECTIONS.forEach(function (k) { var v = o[k]; if (!v) return;
+      if (k === 'subclasses' && typeof v === 'object' && !Array.isArray(v)) { Object.keys(v).forEach(function (cl) { Object.keys(v[cl] || {}).forEach(function (sc) { if (set[k + ':' + cl + '/' + sc]) delete v[cl][sc]; }); }); return; }
+      if (OBJ_KEYS.indexOf(k) >= 0 && typeof v === 'object') { Object.keys(v).forEach(function (n) { if (set[k + ':' + n]) delete v[n]; }); return; }
+      if (Array.isArray(v)) o[k] = v.filter(function (x) { return !set[k + ':' + entryName(x)]; }); });
+    return o; }
+  // The packs to load: patched, only those switched on, and without the entries switched off
+  function active() { var sw = switches(), off = itemsOff(); return effective().filter(function (p) { return isOn(p, sw); }).map(function (p) { return trimmed(p, off); }); }
   function stripLocal(p) { var o = clone(p); delete o.off; delete o.batch; delete o.patches; delete o.tableVersion; return o; }
   window.HBA_PACKS = { PACKS_KEY: PACKS_KEY, BATCHES_KEY: BATCHES_KEY, SECTIONS: SECTIONS, OBJ_KEYS: OBJ_KEYS, ARR_KEYS: ARR_KEYS,
     stored: stored, builtin: builtin, switches: switches, batchOf: batchOf, groupOf: groupOf, isOn: isOn, patchesOf: patchesOf, patchFits: patchFits,
-    applyPatch: applyPatch, effective: effective, active: active, entryName: entryName, stripLocal: stripLocal };
+    applyPatch: applyPatch, effective: effective, active: active, entryName: entryName, stripLocal: stripLocal,
+    ITEMS_KEY: ITEMS_KEY, itemsOff: itemsOff, setItemOff: setItemOff, entries: entries, trimmed: trimmed };
 })();
