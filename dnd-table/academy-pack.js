@@ -4,7 +4,7 @@
 window.HBA_ACADEMY_PACKS = [{
   format: 'homebrew-academy-content', version: 1, name: 'The Homebrew Academy', author: 'The Homebrew Academy', batch: 'The Homebrew Academy', builtin: true,
   rules: [
-    { name: 'Full Swap', toggle: 'fullSwap', text: 'Swapping what is in your hand for another Medium or smaller item you can grasp is one full swap: putting the first away and taking the second counts as a single draw or stow, so it needs only the free one that comes with an attack, or your one object interaction. Each attack gives one free weapon swap, and it does not carry over to the next attack. (The 2024 rules count putting one weapon away and drawing another as two separate steps.)' }
+    { name: 'Full Swap', category: 'Equipment and Hands', toggle: 'fullSwap', text: 'Swapping what is in your hand for another Medium or smaller item you can grasp is one full swap: putting the first away and taking the second counts as a single draw or stow, so it needs only the free one that comes with an attack, or your one object interaction. Each attack gives one free weapon swap, and it does not carry over to the next attack. (The 2024 rules count putting one weapon away and drawing another as two separate steps.)' }
   ],
   subclasses: {
     Ranger: { 'Horizon Walker': { 3: ['Horizon Walker Spells', 'Planar Rift', 'Planar Warden'], 7: ['Planar Strike'], 11: ['Paired Rift'], 15: ['Planar Exile'] } },
