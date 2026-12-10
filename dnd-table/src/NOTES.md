@@ -15,6 +15,8 @@ When something is deferred, add it here right away, with enough detail to pick i
 - Add every published change to changelog.js under the current version.
 - The work is never "done."
 - The lower-left box is called "Ready to Play." Don't rename it.
+- Whenever the program changes what content can do or how it is played (a new field, mechanic, rule switch, item kind, map thing), update the Content Pack AI instructions in builder.html (the CONTENT PACK prompt, and its checker checkPack) in the same change, so new homebrew can use it. The known rule switches list there must match the Combat Resolver's.
+- Falling must be built with elevation (Phase 1.5): from heights (ledges, pits, pushed off) and from flying (knocked Prone, Speed 0, flying effect ends), 1d6 Bludgeoning per 10 feet to 20d6, Prone on landing, the water check halving it.
 
 ## Building
 
