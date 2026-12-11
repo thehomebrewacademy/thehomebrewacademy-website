@@ -420,7 +420,7 @@
     .dm-sec-h:hover { background: #c9a25a14; } .dm-sec-arr { display: inline-block; width: 12px; } .dm-sec-body { padding: 0 8px 8px; } .dm-sec-body > .manual-roll { margin: 0; } .dm-sec-note { font: 400 11px sans-serif; color: #9fb0bf; margin-left: 8px; }
     .house-rule { font-size: 13px; padding: 2px 0; } .see-fold { background: none; border: 0; color: inherit; cursor: pointer; padding: 0; font: inherit; } .see-fold:hover strong { text-decoration: underline; }
     .pl-hid { background: rgba(126, 87, 194, .16); box-shadow: inset 0 0 0 1px rgba(179, 157, 219, .35); border-radius: 4px; } /* the DM's view: players cannot see this */
-    .core-rule { display: flex; align-items: center; gap: 4px; font-size: 13px; padding: 1px 0; cursor: pointer; } .core-rule.off .cr-n { opacity: .55; text-decoration: line-through; } .cr-b { font-size: 10px; color: #8a96a3; margin-left: auto; white-space: nowrap; } .cr-b.plays { color: #b39ddb; }
+    .core-rule { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 13px; padding: 1px 0; cursor: pointer; } .core-rule.off .cr-n { opacity: .55; text-decoration: line-through; } .cr-opt { flex-basis: 100%; padding-left: 20px; } .cr-opt select { font-size: 12px; max-width: 100%; } .cr-b { font-size: 10px; color: #8a96a3; margin-left: auto; white-space: nowrap; } .cr-b.plays { color: #b39ddb; }
     .core-cat-h { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: #9fb0bf; margin: 6px 0 2px; } .gloss-hb.off { background: #5d4037; color: #ffccbc; }
     .undo-pair { display: inline-flex; gap: 2px; } .undo-pair .btn:disabled { opacity: .4; }
     .ready-filter { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 2px; } .ready-filter .btn.on { background: #4d3672; color: #fff; }
@@ -1563,16 +1563,42 @@ const SPELL_SUM = {}, SPELL_SUM2 = {}; (window.HBA_SPELLS || []).forEach(x => { 
 // Core Rules: every rule has a switch (DM Controls, Core Rules). The table's set of rules switched off: the DM's, shared with everyone.
 const CORE_RULES = (window.HBA_CORE_RULES || []);
 const CORE_BY_GLOSS = Object.fromEntries(CORE_RULES.filter(r => r.gloss).map(r => [r.gloss, r]));
-let RULES_OFF = new Set();
-const ruleOn = id => !RULES_OFF.has(id);
+// Optional rules that start switched off: Common House Rules and the Dungeon Master's Guide's options
+const HOUSE_RULES = [
+  {id: 'flanking', name: 'Flanking', cat: 'Combat', books: ['house'], defOff: true, text: 'When a creature and at least one of its allies are within 5 feet of an enemy and on opposite sides of it, each of them gets this on melee attack rolls against that enemy. An ally that is Incapacitated doesn\'t count.'},
+  {id: 'hero-points', name: 'Hero Points', cat: 'Heroism', books: ['house'], defOff: true, text: 'Each character has 5 + half its level Hero Points (they refill when it gains a level). After rolling a d20, before the DM says how it went, it can spend one to add 1d6 to the roll.'},
+  {id: 'milestone-leveling', name: 'Milestone Leveling', cat: 'Advancement', books: ['house'], defOff: true, text: 'No Experience Points: the DM decides when the characters gain a level (at the end of a story arc or a big goal).'},
+  {id: 'gritty-realism', name: 'Gritty Realism', cat: 'Resting', books: ['dmg'], defOff: true, text: 'A Short Rest lasts 8 hours and a Long Rest lasts 7 days.'},
+  {id: 'spell-points', name: 'Spell Points', cat: 'Magic', books: ['dmg'], defOff: true, text: 'Spellcasters spend points instead of spell slots: a level 1 spell costs 2, level 2 costs 3, level 3 costs 5, level 4 costs 6, level 5 costs 7, level 6 costs 9, level 7 costs 10, level 8 costs 11, level 9 costs 13. Spells of level 6 and up can each be cast only once per Long Rest. Points come back on a Long Rest.'},
+];
+// Rules with more than on and off: their choices (Content Packs can add more)
+const RULE_OPTS = {'critical-hit': [['standard', 'Standard: roll the damage dice twice'], ['perkins', 'Perkins: roll the dice once, and the extra dice deal their maximum']],
+  'death-saving-throw': [['open', 'The player rolls; everyone sees'], ['dmsees', 'The player rolls; only the DM sees how it went'], ['dmrolls', 'The DM rolls, in secret']],
+  'flanking': [['adv', 'Advantage'], ['plus2', '+2 to the attack roll']]};
+const DEF_OFF = new Set(HOUSE_RULES.filter(r => r.defOff).map(r => r.id));
+const slugR = t => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+let PACK_OPTS = {}; // rule id: [[option id, name, text, pack]] that Content Packs add to a rule
+// A Content Pack's rules: each its own switch, in a section for that pack; or, with "amends", one more choice for a rule that already exists
+const PACK_RULES = (() => { const out = []; try { const all = [...CORE_RULES, ...HOUSE_RULES], find = a => { const k = slugR(a); return (all.find(r => r.id === k || slugR(r.name) === k) || {}).id; };
+  (window.HBA_PACKS ? window.HBA_PACKS.active() : []).forEach(p => (Array.isArray(p.rules) ? p.rules : []).forEach(r => { if (!r || typeof r !== 'object') return; const name = String(r.name || r.n || '').trim().slice(0, 80), text = String(r.text || r.t || '').slice(0, 2000), from = String(p.group || p.name || 'Homebrew'); if (!name) return;
+    if (r.amends) { const id = find(r.amends); if (id) { const o = r.option && typeof r.option === 'object' ? r.option : {}; (PACK_OPTS[id] = PACK_OPTS[id] || []).push([slugR(o.id || o.name || name), String(o.name || name).slice(0, 80), String(o.text || text).slice(0, 2000), from]); return; } }
+    if (!out.some(x => x.id === 'pack-' + slugR(name))) out.push({id: 'pack-' + slugR(name), name, text, cat: String(r.category || 'Other').slice(0, 40), books: ['pack:' + from], pack: from, toggle: String(r.toggle || '')}); })); } catch (e) {} return out; })();
+const ALL_RULES = [...CORE_RULES, ...HOUSE_RULES, ...PACK_RULES];
+const optsOf = id => [...(RULE_OPTS[id] || []), ...(PACK_OPTS[id] || []).map(o => [o[0], o[1], o[2], o[3]])];
+let RULES_OFF = new Set(); // rules switched away from how they start: core rules switched off, optional rules switched on
+const ruleOn = id => DEF_OFF.has(id) ? RULES_OFF.has(id) : !RULES_OFF.has(id);
+let RULE_OPT = {}; // the table's choice for each rule with choices
+const ruleOpt = id => { const o = optsOf(id), v = RULE_OPT[id]; return o.some(x => x[0] === v) ? v : (o[0] || [''])[0]; };
+const RULE_MECH = {'critical-hit': ['standard', 'perkins', 'max'], 'death-saving-throw': ['open', 'dmsees', 'dmrolls'], 'flanking': ['adv', 'plus2']}; // choices the program plays
 // Full Swap: a house rule a Content Pack can carry (The Homebrew Academy's does). On, a swap of what is in hand is one draw or stow; off, the 2024 rules: stowing one weapon and drawing another are two
-const PACK_FULL_SWAP = (() => { try { return (window.HBA_PACKS ? window.HBA_PACKS.active() : []).some(p => (Array.isArray(p.rules) ? p.rules : []).some(r => r && r.toggle === 'fullSwap')); } catch (e) { return false; } })();
+const PACK_FULL_SWAP0 = (() => { try { return (window.HBA_PACKS ? window.HBA_PACKS.active() : []).some(p => (Array.isArray(p.rules) ? p.rules : []).some(r => r && r.toggle === 'fullSwap')); } catch (e) { return false; } })();
+let PACK_FULL_SWAP = PACK_FULL_SWAP0; // and its switch in the pack's Rules section is on
 let FULL_SWAP = PACK_FULL_SWAP; // the table's: the DM's packs decide, and the DM shares it
 let INVIS_GEAR = true; // table rule: what an invisible creature carries is invisible too (the Invisibility spell's rule); off: a floating-gear marker shows where it is
 let PASSIVE_HIDE = 'search'; // the DM's ruling on Passive Perception and hidden creatures: 'search', 'seen' or 'ends'
 let GAP_FT = () => null; // (a, b): set by the app; feet between two creatures on the same map, or null when that isn't known
 // Core rules the program actually plays. Only these show "the program plays it"; switching one off changes what it does.
-const RULES_WIRED = new Set(['instant-death', 'death-saving-throw', 'critical-hit', 'prone-condition', 'paralyzed-condition', 'unconscious-condition', 'ranged-attacks-in-close-combat', 'one-spell-with-a-spell-slot-per-turn', 'surprise', 'exhaustion-condition', 'long-rest', 'cover', 'difficult-terrain', 'concentration', 'improvised-weapons', 'moving-around-other-creatures', 'opportunity-attacks', 'crawling', 'swimming', 'squeezing', 'grappled-condition', 'dropping-prone-and-standing-up', 'burning-hazard', 'suffocation-hazard', 'dehydration-hazard', 'malnutrition-hazard', 'falling-hazard', 'flying', 'knocking-out-a-creature', 'underwater-combat']);
+const RULES_WIRED = new Set(['instant-death', 'death-saving-throw', 'critical-hit', 'prone-condition', 'paralyzed-condition', 'unconscious-condition', 'ranged-attacks-in-close-combat', 'one-spell-with-a-spell-slot-per-turn', 'surprise', 'exhaustion-condition', 'long-rest', 'cover', 'difficult-terrain', 'concentration', 'improvised-weapons', 'moving-around-other-creatures', 'opportunity-attacks', 'crawling', 'swimming', 'squeezing', 'grappled-condition', 'dropping-prone-and-standing-up', 'burning-hazard', 'suffocation-hazard', 'dehydration-hazard', 'malnutrition-hazard', 'falling-hazard', 'flying', 'knocking-out-a-creature', 'underwater-combat', 'flanking', 'milestone-leveling', 'gritty-realism']);
 let ENV_OF = () => ({}); // (creature): set by the app; what the map has under it: fire, water (deep water), under (underwater), noair (no breathable air)
 const MAP_ENV = {fire: ['Fire', 'Burning ground, a bonfire, a burning building: a creature that enters it or starts its turn in it catches fire (Burning)'], water: ['Deep water', 'Swimming: each foot costs 1 extra foot without a Swim Speed. Puts out fire'], under: ['Underwater', 'Swimming, and no air: creatures hold their breath (Suffocation); underwater combat rules apply. Puts out fire'], noair: ['No air', 'Thick smoke, poison gas, a sealed vault, a vacuum: creatures hold their breath (Suffocation)']};
 const moveKindsOf = c => { try { return speedText(c).toLowerCase(); } catch (e) { return ''; } };
@@ -1597,6 +1623,7 @@ function exhStep(c, delta, tag) { if (delta > 0 && /Exhaustion/.test(String(c.ci
   return {...c, effects, exhFrom: from, ...(l >= 6 && ruleOn('exhaustion-condition') ? {currentHP: 0, dead: true} : {})}; }
 const BURNING = () => plain({id: newId(), name: 'Burning', burning: true, turnDmg: {dice: '1d4', type: 'Fire', when: 'start'}, note: 'Takes 1d4 Fire damage at the start of each of its turns. Putting it out takes an action (drop Prone and roll on the ground); water puts it out too.'});
 const FALL_CONDS = ['Incapacitated', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious', 'Prone'];
+let FLANK_ALLY = () => ''; // (attacker, target): set by the app; the name of an ally on the far side of the target, both within 5 feet
 let CLOSE_FOE = () => ''; // (attacker): set by the app; the name of an enemy within 5 feet that sees it and isn't Incapacitated
 let SEES_INVIS = () => false; // (viewer, target): set by the app; true when the viewer sees that Invisible creature anyway (Truesight, Blindsight, a Passive Perception notice)
 let ENC_TABLE = ''; // the DM's encumbrance rule for the table ('off', 'on', 'variant'); empty: each player chooses
@@ -2422,6 +2449,7 @@ function d20Test(c, kind, ctx) {
       ['Blinded','Paralyzed','Petrified','Restrained','Stunned','Unconscious'].forEach(n => { if (hasCond(t, n)) adv.push(`target ${n}`); });
       if (hasCond(t, 'Invisible') && !effs(c).some(e => e.seeInvisible) && !SEES_INVIS(c, t) && !effs(t).some(e => e.noInvisibleVs && e.casterId === c.id)) dis.push('target Invisible');
       if (ctx.weapon && ruleOn('underwater-combat') && ENV_OF(c).under) { const wn = String(ctx.wname || ''); if (!ctx.ranged && !canSwim(c) && !ctx.pierce) dis.push('underwater (melee weapon without a Swim Speed)'); if (ctx.ranged && !/crossbow|\bnet\b|javelin|spear|dart|trident|dagger|handaxe/i.test(wn)) dis.push('underwater (ranged weapon)'); }
+      if (!ctx.ranged && t && ruleOn('flanking')) { const n = FLANK_ALLY(c, t); if (n) { if (ruleOpt('flanking') === 'plus2') addFlat(2, `Flanking with ${n}`); else adv.push(`flanking with ${n}`); } }
       if (ctx.ranged && ruleOn('ranged-attacks-in-close-combat')) { const n = CLOSE_FOE(c); if (n) dis.push(`${n} within 5 feet (ranged attack in close combat)`); }
       if (hasCond(t, 'Prone') && ruleOn('prone-condition')) { const ft = GAP_FT(c, t), close = ft != null ? ft <= 5 : !ctx.ranged; (close ? adv : dis).push(close ? 'target Prone, within 5 feet' : 'target Prone, attacker not within 5 feet'); }
       ((t.effects) || []).forEach(e => {
@@ -4910,7 +4938,10 @@ function App() {
   const [seeOpen, setSeeOpen] = useState(false); // a creature's Players see row, folded to one line
   const [rulesOff, setRulesOffRaw] = useState(() => { try { const v = JSON.parse(localStorage.getItem('hba-rules-off') || '[]'); RULES_OFF = new Set(Array.isArray(v) ? v : []); return [...RULES_OFF]; } catch (e) { return []; } });
   const setRulesOff = v => { const n = [...new Set((Array.isArray(v) ? v : []).filter(x => typeof x === 'string'))].slice(0, 400); RULES_OFF = new Set(n); setRulesOffRaw(n); try { localStorage.setItem('hba-rules-off', JSON.stringify(n)); } catch (e) {} };
-  const flipRule = (id, on) => setRulesOff(on ? rulesOff.filter(x => x !== id) : [...rulesOff, id]);
+  const flipRule = (id, on) => { const away = DEF_OFF.has(id) ? on : !on; setRulesOff(away ? [...rulesOff.filter(x => x !== id), id] : rulesOff.filter(x => x !== id));
+    if (id === 'gritty-realism') setRestStd(on ? {short: 8 * 3600, long: 7 * 86400} : {short: 3600, long: 8 * 3600}); }; // Gritty Realism sets the table's rest lengths
+  const [ruleOpts, setRuleOptsRaw] = useState(() => { try { const v = JSON.parse(localStorage.getItem('hba-rule-opts') || '{}'); RULE_OPT = v && typeof v === 'object' && !Array.isArray(v) ? v : {}; return RULE_OPT; } catch (e) { return {}; } });
+  const setRuleOpts = v => { const n = {}; Object.entries(v && typeof v === 'object' ? v : {}).slice(0, 200).forEach(([k, x]) => { if (/^[a-z0-9-]{1,70}$/.test(k) && /^[a-z0-9-]{1,60}$/.test(String(x))) n[k] = String(x); }); RULE_OPT = n; setRuleOptsRaw(n); try { localStorage.setItem('hba-rule-opts', JSON.stringify(n)); } catch (e) {} };
   const [ruleQ, setRuleQ] = useState(''); // Core Rules: find a rule
   const [fswapMeta, setFswapMeta] = useState(null); // the DM's Full Swap, shared with the table
   const [invisGear, setInvisGearRaw] = useState(() => { try { INVIS_GEAR = localStorage.getItem('hba-invis-gear') !== 'off'; } catch (e) {} return INVIS_GEAR; });
@@ -5001,6 +5032,7 @@ function App() {
   // Outside a session this screen controls everything. In a session the DM (whoever created it) controls
   // everything, and each player controls only the characters and companions they brought.
   const isDM = !room || !dmId || dmId === myId;
+  PACK_FULL_SWAP = PACK_FULL_SWAP0 && PACK_RULES.filter(r => r.toggle === 'fullSwap').some(r => ruleOn(r.id));
   FULL_SWAP = isDM || !fswapMeta ? PACK_FULL_SWAP : fswapMeta === 'on'; // the DM's rule for the table
   const noticesOn = isDM ? noticesDm : noticesPl;
   const setNoticesOn = v => { if (isDM) { setNoticesDm(v); try { window.localStorage.setItem('hba-notices-dm', v ? 'on' : 'off'); } catch (e) {} } else { setNoticesPl(v); try { window.localStorage.setItem('hba-notices', v ? 'on' : 'off'); } catch (e) {} } };
@@ -5658,7 +5690,8 @@ function App() {
     const list = action.dmgList && action.dmgList.length ? action.dmgList : [[action.dmg, action.dmgType]];
     return list.map(([expr, type]) => {
       let e = String(expr || '0');
-      if (crit) e = e.replace(/(\d+)d(\d+)/g, (_, c, s) => `${c*2}d${s}`);
+      if (crit) { const how = ruleOn('critical-hit') ? ruleOpt('critical-hit') : 'standard'; // Perkins: the extra dice deal their maximum; max (a pack's choice): every die at its maximum, twice
+        e = e.replace(/(\d+)d(\d+)/g, (_, c, s) => how === 'perkins' ? `${c}d${s}+${c * s}` : how === 'max' ? `${c * s * 2}` : `${c*2}d${s}`); }
       const r = parseDamage(e, false, lowAs3);
       return {amount: r.total, type: type || '', dice: r.parts.join(' + ')};
     });
@@ -6703,6 +6736,9 @@ function App() {
     const how = howSeen(sightOf(v), x); if (how === 'heavy') return null; const p = passPerc(v) - (how === 'light' ? 5 : 0); return p >= +ci.dc ? {p, light: how === 'light', dc: +ci.dc} : null; };
   GAP_FT = (a, b) => { if (!a || !b || !a.pos || !b.pos || a.id === b.id || (a.mapSlot === 'b') !== (b.mapSlot === 'b')) return null; const mp = a.mapSlot === 'b' && mapB ? mapB : mapA; return mp ? gapCells(mapGeo(mp), a, b) * MAP_FT : null; };
   ENV_OF = c => { const out = {}; if (!c || !c.pos) return out; const mp = c.mapSlot === 'b' && mapB ? mapB : mapA; if (!mp || !mp.env) return out; const G = mapGeo(mp); cellsOf(G, c).forEach(([x, y]) => { const v = mp.env[cellKey(x, y)]; if (v) out[v] = true; }); return out; };
+  FLANK_ALLY = (a, t) => { if (!a || !t || !a.pos || !t.pos || GAP_FT(a, t) == null || GAP_FT(a, t) > 5) return ''; const mp = a.mapSlot === 'b' && mapB ? mapB : mapA; if (!mp) return ''; const G = mapGeo(mp), ctr = c => { const cs = cellsOf(G, c); return cs.length ? [cs.reduce((n, p) => n + p[0], 0) / cs.length, cs.reduce((n, p) => n + p[1], 0) / cs.length] : [c.pos.x, c.pos.y]; };
+    const T = ctr(t), A = ctr(a), va = [A[0] - T[0], A[1] - T[1]], side = sideOfC(a), CANT = ['Incapacitated', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious'];
+    const f = inPlay.find(o => o.id !== a.id && o.id !== t.id && o.pos && o.currentHP > 0 && sideOfC(o) === side && !CANT.some(n => hasCond(o, n)) && GAP_FT(o, t) != null && GAP_FT(o, t) <= 5 && (() => { const O = ctr(o), vo = [O[0] - T[0], O[1] - T[1]], d = (va[0] * vo[0] + va[1] * vo[1]) / ((Math.hypot(...va) * Math.hypot(...vo)) || 1); return d <= -0.9; })()); return f ? f.name : ''; };
   CLOSE_FOE = a => { if (!a || !a.pos) return ''; const f = inPlay.find(o => o.id !== a.id && o.pos && o.currentHP > 0 && (o.type === 'monster') !== (a.type === 'monster') && o.rel !== 'neutral' && o.rel !== 'ally' && !['Incapacitated','Paralyzed','Petrified','Stunned','Unconscious'].some(n => hasCond(o, n)) && !(hasCond(a, 'Invisible') && !SEES_INVIS(o, a)) && !hasCond(o, 'Blinded') && GAP_FT(a, o) != null && GAP_FT(a, o) <= 5); return f ? f.name : ''; };
   SEES_INVIS = (v, x) => { if (!v || !x || v.id === x.id) return false;
     if (v.pos && x.pos && (v.mapSlot === 'b') === (x.mapSlot === 'b')) { const mp = x.mapSlot === 'b' && mapB ? mapB : mapA; if (mp) { const sn = sensesOf(v), gap = gapCells(mapGeo(mp), v, x) * MAP_FT; if ((sn.ts > 0 && gap <= sn.ts) || (sn.bs > 0 && gap <= sn.bs)) return true; } }
@@ -6788,7 +6824,10 @@ function App() {
     else if (n >= 10) { next.s = Math.min(3, ds.s + 1); out = 'a success'; } else { next.f = Math.min(3, ds.f + 1); out = 'a failure'; }
     if (!change.death) { change.death = next; if (next.s >= 3) { change = {death: {s: 0, f: 0}, stable: true}; out += ', and now Stable'; } if (next.f >= 3) { change = {...change, dead: true}; out += ', and the third failure: dead'; } }
     setCombatants(prev => prev.map(x => x.id === c.id ? {...x, ...change} : x));
-    setLog(prev => [...prev, stamp({type: n >= 10 ? 'save-pass' : 'save-fail', forId: c.id, html:`<strong>${esc(c.name)}</strong> · Death Saving Throw<br/><span class="log-result">🎲 ${n}</span> ${esc(out)}<div class="log-dice">${rollsTxt(r)}${modeText(t) ? ' · ' + modeText(t) : ''}</div>`})]); };
+    const secret = deathHow() !== 'open'; // the table's choice: who rolls and who sees
+    setLog(prev => [...prev, stamp({type: n >= 10 ? 'save-pass' : 'save-fail', forId: c.id, ...(secret ? {dmOnly: true} : {}), html:`<strong>${esc(c.name)}</strong> · Death Saving Throw${secret ? ' (only the DM sees this)' : ''}<br/><span class="log-result">🎲 ${n}</span> ${esc(out)}<div class="log-dice">${rollsTxt(r)}${modeText(t) ? ' · ' + modeText(t) : ''}</div>`}),
+      ...(secret ? [stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> makes a Death Saving Throw<div class="log-detail">${deathHow() === 'dmrolls' ? 'The DM rolls it in secret.' : 'Only the DM sees how it went.'}</div>`})] : [])]); };
+  const deathHow = () => ruleOpt('death-saving-throw'), deathHidden = !isDM && deathHow() !== 'open', deathRoller = c => deathHow() === 'dmrolls' ? isDM : canControl(c);
   const setDeathMark = (c, key, i) => { // a click on a circle sets that many marks; a click on the last filled one clears it
     const ds = {...(c.death || {s: 0, f: 0})}; if (c.stable && key === 's') ds.s = 3; ds[key] = ds[key] > i ? i : i + 1;
     const change = {death: ds, stable: ds.s >= 3 ? true : false, dead: ds.f >= 3};
@@ -7277,7 +7316,7 @@ function App() {
   };
 
   // ── LIVE SYNC ───────────────────────────────────────────────────────────────
-  const metaOf = () => ({round, combatStarted, activeId: activeId || '', dm: dmId || '', approval: !!approval, handsOn: !!handsOn, actTrack: actTrack !== false, coverOn: coverOn !== false, compMode: compMode || '', reveal: reveal || 'full', revealAC: revealAC !== false, stepOn: stepOn !== false, allowUndo: allowUndo !== false, hideRolls: !!hideRolls, ammoOn: !!ammoOn, name: sessName || '', turnSecs: +turnSecs || 0, initCall: +initCall || 0, askInit: askInit !== false, ...(ended ? {ended} : {}), ...(world ? {world} : {}), ...(timeMute.length ? {timeMute} : {}), ...(rest ? {rest} : {}), ...(turnPaused ? {turnPaused: true} : {}), ...(restStd.short !== 3600 || restStd.long !== 28800 ? {restStd} : {}), ...(tableCoins.length ? {coins: tableCoins} : {}), ...(encTable ? {enc: encTable} : {}), ...(passiveHide !== 'search' ? {phide: passiveHide} : {}), ...(!invisGear ? {igear: 'off'} : {}), fswap: PACK_FULL_SWAP ? 'on' : 'off', ...(rulesOff.length ? {roff: rulesOff} : {})});
+  const metaOf = () => ({round, combatStarted, activeId: activeId || '', dm: dmId || '', approval: !!approval, handsOn: !!handsOn, actTrack: actTrack !== false, coverOn: coverOn !== false, compMode: compMode || '', reveal: reveal || 'full', revealAC: revealAC !== false, stepOn: stepOn !== false, allowUndo: allowUndo !== false, hideRolls: !!hideRolls, ammoOn: !!ammoOn, name: sessName || '', turnSecs: +turnSecs || 0, initCall: +initCall || 0, askInit: askInit !== false, ...(ended ? {ended} : {}), ...(world ? {world} : {}), ...(timeMute.length ? {timeMute} : {}), ...(rest ? {rest} : {}), ...(turnPaused ? {turnPaused: true} : {}), ...(restStd.short !== 3600 || restStd.long !== 28800 ? {restStd} : {}), ...(tableCoins.length ? {coins: tableCoins} : {}), ...(encTable ? {enc: encTable} : {}), ...(passiveHide !== 'search' ? {phide: passiveHide} : {}), ...(!invisGear ? {igear: 'off'} : {}), fswap: PACK_FULL_SWAP ? 'on' : 'off', ...(rulesOff.length ? {roff: rulesOff} : {}), ...(Object.keys(ruleOpts).length ? {ropt: ruleOpts} : {})});
   const setHash = h => { try { (window.parent || window).history.replaceState(null, '', h); } catch (e) {} };
   const enterSession = code => { promptedRef.current = false; setRemoteSigs(null); setSyncMsg(''); setRoom(code); setRoomInput(''); setHash('#room=' + code); };
 
@@ -7381,7 +7420,7 @@ function App() {
       const logList = Object.values(v.log || {}).filter(e => e && e.id).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
       if (!firstSnap.current) { firstSnap.current = true; logList.forEach(e => preSeen.current.add(e.id)); } // what was already in the log when this page opened: never shown again as a pop-up
       const m = v.meta || {};
-      const meta = {round: m.round || 1, combatStarted: !!m.combatStarted, activeId: m.activeId || '', dm: m.dm || '', approval: !!m.approval, handsOn: !!m.handsOn, actTrack: m.actTrack !== false, coverOn: m.coverOn !== false, compMode: ['simple','full'].includes(m.compMode) ? m.compMode : '', reveal: ['full','bar','conditions','none'].includes(m.reveal) ? m.reveal : 'full', revealAC: m.revealAC !== false, stepOn: m.stepOn !== false, allowUndo: m.allowUndo !== false, hideRolls: !!m.hideRolls, ammoOn: !!m.ammoOn, name: String(m.name || '').slice(0, 60), turnSecs: Math.max(0, Math.min(900, +m.turnSecs || 0)), initCall: +m.initCall || 0, askInit: m.askInit !== false, ...(m.ended && m.ended.at ? {ended: m.ended} : {}), world: cleanWorld(m.world), rest: cleanRest(m.rest), ...(m.turnPaused ? {turnPaused: true} : {}), ...(['off', 'on', 'variant'].includes(m.enc) ? {enc: m.enc} : {}), ...(['seen', 'ends'].includes(m.phide) ? {phide: m.phide} : {}), ...(m.igear === 'off' ? {igear: 'off'} : {}), ...(m.fswap === 'on' || m.fswap === 'off' ? {fswap: m.fswap} : {}), ...(Array.isArray(m.roff) ? {roff: m.roff.filter(x => typeof x === 'string').slice(0, 400)} : {}), ...(m.coins && Object.values(m.coins).length ? {coins: Object.values(m.coins).map(x => String(x).slice(0, 24)).slice(0, 8)} : {}), ...(m.restStd ? {restStd: {short: Math.max(60, Math.min(86400 * 7, +m.restStd.short || 3600)), long: Math.max(60, Math.min(86400 * 7, +m.restStd.long || 28800))}} : {}), timeMute: Array.isArray(m.timeMute) ? m.timeMute.map(x => String(x).slice(0, 20)).slice(0, 10) : (m.timeMute && typeof m.timeMute === 'object' ? Object.values(m.timeMute).map(x => String(x).slice(0, 20)).slice(0, 10) : [])};
+      const meta = {round: m.round || 1, combatStarted: !!m.combatStarted, activeId: m.activeId || '', dm: m.dm || '', approval: !!m.approval, handsOn: !!m.handsOn, actTrack: m.actTrack !== false, coverOn: m.coverOn !== false, compMode: ['simple','full'].includes(m.compMode) ? m.compMode : '', reveal: ['full','bar','conditions','none'].includes(m.reveal) ? m.reveal : 'full', revealAC: m.revealAC !== false, stepOn: m.stepOn !== false, allowUndo: m.allowUndo !== false, hideRolls: !!m.hideRolls, ammoOn: !!m.ammoOn, name: String(m.name || '').slice(0, 60), turnSecs: Math.max(0, Math.min(900, +m.turnSecs || 0)), initCall: +m.initCall || 0, askInit: m.askInit !== false, ...(m.ended && m.ended.at ? {ended: m.ended} : {}), world: cleanWorld(m.world), rest: cleanRest(m.rest), ...(m.turnPaused ? {turnPaused: true} : {}), ...(['off', 'on', 'variant'].includes(m.enc) ? {enc: m.enc} : {}), ...(['seen', 'ends'].includes(m.phide) ? {phide: m.phide} : {}), ...(m.igear === 'off' ? {igear: 'off'} : {}), ...(m.fswap === 'on' || m.fswap === 'off' ? {fswap: m.fswap} : {}), ...(Array.isArray(m.roff) ? {roff: m.roff.filter(x => typeof x === 'string').slice(0, 400)} : {}), ...(m.ropt && typeof m.ropt === 'object' ? {ropt: m.ropt} : {}), ...(m.coins && Object.values(m.coins).length ? {coins: Object.values(m.coins).map(x => String(x).slice(0, 24)).slice(0, 8)} : {}), ...(m.restStd ? {restStd: {short: Math.max(60, Math.min(86400 * 7, +m.restStd.short || 3600)), long: Math.max(60, Math.min(86400 * 7, +m.restStd.long || 28800))}} : {}), timeMute: Array.isArray(m.timeMute) ? m.timeMute.map(x => String(x).slice(0, 20)).slice(0, 10) : (m.timeMute && typeof m.timeMute === 'object' ? Object.values(m.timeMute).map(x => String(x).slice(0, 20)).slice(0, 10) : [])};
       const promptList = Object.values(v.prompts || {}).filter(q => q && q.id && q.targetId).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
       const sigs = {combatants: {}, log: {}, prompts: {}, meta: stable(meta)};
       promptList.forEach(q => { sigs.prompts[q.id] = true; });
@@ -7395,7 +7434,7 @@ function App() {
       setActiveId(meta.activeId);
       setDmId(meta.dm);
       setApproval(meta.approval);
-      setHandsOn(meta.handsOn); setActTrack(meta.actTrack); setCoverOn(meta.coverOn); setCompMode(meta.compMode); setReveal(meta.reveal); setRevealAC(meta.revealAC); setStepOn(meta.stepOn); setAllowUndo(meta.allowUndo); setHideRolls(meta.hideRolls); setAmmoOn(meta.ammoOn); setSessName(meta.name); setTurnSecs(meta.turnSecs); setInitCall(meta.initCall); setAskInit(meta.askInit); setEnded(prev => stable(prev) === stable(meta.ended || null) ? prev : (meta.ended || null)); setWorld(prev => stable(prev) === stable(meta.world || null) ? prev : (meta.world || null)); setTimeMute(prev => stable(prev) === stable(meta.timeMute) ? prev : meta.timeMute); setRest(prev => stable(prev) === stable(meta.rest) ? prev : meta.rest); setTurnPaused(!!meta.turnPaused); { const rs = meta.restStd || {short: 3600, long: 28800}; setRestStd(prev => stable(prev) === stable(rs) ? prev : rs); { const tc = meta.coins || []; setTableCoins(prev => stable(prev) === stable(tc) ? prev : tc); } if ((meta.enc || '') !== ENC_TABLE) setEncTable(meta.enc || ''); setPassiveHide(meta.phide || 'search'); setInvisGear(meta.igear !== 'off'); setFswapMeta(meta.fswap || null); setRulesOff(Array.isArray(meta.roff) ? meta.roff : []); }
+      setHandsOn(meta.handsOn); setActTrack(meta.actTrack); setCoverOn(meta.coverOn); setCompMode(meta.compMode); setReveal(meta.reveal); setRevealAC(meta.revealAC); setStepOn(meta.stepOn); setAllowUndo(meta.allowUndo); setHideRolls(meta.hideRolls); setAmmoOn(meta.ammoOn); setSessName(meta.name); setTurnSecs(meta.turnSecs); setInitCall(meta.initCall); setAskInit(meta.askInit); setEnded(prev => stable(prev) === stable(meta.ended || null) ? prev : (meta.ended || null)); setWorld(prev => stable(prev) === stable(meta.world || null) ? prev : (meta.world || null)); setTimeMute(prev => stable(prev) === stable(meta.timeMute) ? prev : meta.timeMute); setRest(prev => stable(prev) === stable(meta.rest) ? prev : meta.rest); setTurnPaused(!!meta.turnPaused); { const rs = meta.restStd || {short: 3600, long: 28800}; setRestStd(prev => stable(prev) === stable(rs) ? prev : rs); { const tc = meta.coins || []; setTableCoins(prev => stable(prev) === stable(tc) ? prev : tc); } if ((meta.enc || '') !== ENC_TABLE) setEncTable(meta.enc || ''); setPassiveHide(meta.phide || 'search'); setInvisGear(meta.igear !== 'off'); setFswapMeta(meta.fswap || null); setRulesOff(Array.isArray(meta.roff) ? meta.roff : []); setRuleOpts(meta.ropt || {}); }
       { const pv = v.pics && typeof v.pics === 'object' ? v.pics : {}; setPics(prev => { const sig = o => Object.keys(o).sort().map(k => k + ':' + ((o[k] && o[k].at) || 0) + (o[k] && o[k].show ? 's' : '')).join(','); return sig(prev) === sig(pv) ? prev : pv; }); }
       { const lv = v.looks && typeof v.looks === 'object' ? v.looks : {}; setSharedLooks(prev => { const sig = o => Object.keys(o).sort().map(k => k + ':' + ((o[k] && o[k].at) || 0)).join(','); return sig(prev) === sig(lv) ? prev : lv; }); }
       { const ms = cleanMapSet(v.mapset); setMapSet(prev => stable(prev) === stable(ms) ? prev : ms); const am = v.aim && typeof v.aim === 'object' ? v.aim : {}; setAims(prev => stable(prev) === stable(am) ? prev : am); }
@@ -8190,7 +8229,8 @@ function App() {
                 <button className={`pp-save ${prof ? 'prof' : ''}`} data-ex={`save:${ab}`} disabled={!ctl} title={`Roll a ${ab} saving throw${prof ? ' (proficient)' : ''}`} onClick={() => rollTest(c, 'save', ab)}><span className={`pp-o ${prof ? 'full' : ''}`}/> Save {signed(sv)}{advMark('save', {ability: ab})}</button>
               </div>); })}
             <div className="pp-hp" data-testid="pp-hp" data-ex="hp">
-              {c.currentHP <= 0 && !c.dead ? (() => { const ds = c.death || {s: 0, f: 0}, stable = isStable(c); return (
+              {c.currentHP <= 0 && !c.dead && deathHidden ? <div className="pp-death" data-testid="death-hidden"><div className="pp-h3" style={{margin: 0}}>Death Saving Throws</div><div className="pp-muted" style={{fontSize: 12}}>{deathHow() === 'dmrolls' ? 'The DM rolls them in secret.' : 'You roll them; only the DM sees how they go.'}</div>{deathRoller(c) && <button className="pp-chip on" data-testid="death-roll" onClick={() => rollDeathSave(c)}>🎲 Roll a Death Saving Throw</button>}</div>
+              : c.currentHP <= 0 && !c.dead ? (() => { const ds = c.death || {s: 0, f: 0}, stable = isStable(c); return (
               <div className="pp-death" data-testid="death-tracker">
                 <div className="pp-h3" style={{margin: 0}}>{stable ? 'Stable' : 'Death Saving Throws'}</div>
                 <div><span className="pp-muted">Successes</span> {[0, 1, 2].map(i => <button key={i} type="button" disabled={!ctl} className={`pp-o pp-o-btn ${(stable ? 3 : ds.s) > i ? 'full' : ''}`} data-testid={`death-s-${i}`} title="Click to add or remove a success" style={{marginLeft: 3}} onClick={() => setDeathMark(c, 's', i)}/>)}</div>
@@ -9345,8 +9385,8 @@ function App() {
                 : <span className="prompt-wait">{c.name} rolls for item charges</span>}
             </div>) : q.kind === 'death' ? (c.currentHP > 0 || c.dead || isStable(c) ? null :
             <div key={q.id} className={`prompt-item ${canControl(c) ? 'yours' : ''}`} data-testid="prompt-death">
-              <span><strong>{c.name}</strong> is at 0 Hit Points: roll a Death Saving Throw. ({(c.death || {}).s || 0} successes, {(c.death || {}).f || 0} failures)</span>
-              {canControl(c) ? <span className="p-btns"><button className="btn btn-primary btn-sm" data-testid="death-go" onClick={() => { removePrompt(q.id); withPrompt(q.id, () => rollDeathSave(c)); }}>🎲 Roll it</button>{promptSwitch(q.id)}</span> : <span className="prompt-wait">Waiting for its player</span>}
+"              <span><strong>{c.name}</strong> is at 0 Hit Points: {deathRoller(c) ? 'roll' : 'it makes'} a Death Saving Throw.{deathHidden ? '' : ` (${(c.death || {}).s || 0} successes, ${(c.death || {}).f || 0} failures)`}</span>
+              {deathRoller(c) ? <span className="p-btns"><button className="btn btn-primary btn-sm" data-testid="death-go" onClick={() => { removePrompt(q.id); withPrompt(q.id, () => rollDeathSave(c)); }}>🎲 Roll it</button>{promptSwitch(q.id)}</span> : <span className="prompt-wait">{deathHow() === 'dmrolls' ? 'The DM rolls it in secret' : 'Waiting for its player'}</span>}
             </div>) : q.kind === 'escape' ? (
             <div key={q.id} className={`prompt-item ${canControl(c) ? 'yours' : ''}`} data-testid="prompt-escape">
               <span><strong>{c.name}</strong> is held by <strong>{q.what}</strong>. It can take an action to try to get free: {q.es.ability}{q.es.skill ? ` (${q.es.skill})` : ''} check, DC {q.es.dc}.</span>
@@ -9697,23 +9737,20 @@ function App() {
                   {{search: 'Search only', seen: 'Seen by that creature only', ends: 'Ends hiding'}[passiveHide]}</button>
 </div>
 </DmSec>
-<DmSec id="house" title="Homebrew rules" sub open={dmOpen.includes('house')} onToggle={dmToggle}>
-<div className="manual-roll" data-testid="house-rules">{(() => { let list = []; try { list = (window.HBA_PACKS ? window.HBA_PACKS.active() : []).flatMap(p => (Array.isArray(p.rules) ? p.rules : []).map(r => ({n: String((r && (r.name || r.n)) || ''), t: String((r && (r.text || r.t)) || ''), mech: !!(r && ['fullSwap'].includes(r.toggle)), cat: String((r && r.category) || 'Other'), from: p.group || p.name}))).filter(r => r.n); } catch (e) {}
-                const cats = [...new Set(list.map(r => r.cat))]; // grouped by the category the pack gives each rule
-                return list.length ? <>{cats.map(cat => <div key={cat} className="house-cat"><div className="pp-muted" style={{fontSize: 11, textTransform: 'uppercase', letterSpacing: '.5px', marginTop: 4}}>{cat}</div>{list.filter(r => r.cat === cat).map((r, i) => <div key={i} className="house-rule" data-testid="house-rule" title={r.t}><strong>{r.n}</strong> <span className="pp-muted">· {r.from}{r.mech ? ' · changes how the program plays' : ' · played by hand, in the Rules Index'}</span></div>)}</div>)}<div className="buff-note" style={{margin: '4px 0 0'}}>Switch any of them on or off in the Character Builder: Content Packs, Review entries.</div></>
-                  : <div className="buff-note" style={{margin: 0}}>No house rules from your Content Packs. Rules come in Content Packs; switch them in the Character Builder.</div>; })()}</div>
 </DmSec>
-</DmSec>
-<DmSec id="core" title="Core Rules" note={rulesOff.length ? `${rulesOff.length} off` : 'all on'} open={dmOpen.includes('core')} onToggle={dmToggle}>
-<div className="manual-roll" data-testid="core-rules">{(() => { const q = ruleQ.trim().toLowerCase(), hit = r => !q || r.name.toLowerCase().includes(q) || (r.cat || '').toLowerCase().includes(q);
-  const BOOKS = [['glossary', 'Rules Glossary'], ['phb', "Player's Handbook"], ['dmg', "Dungeon Master's Guide"]];
-  const row = r => { const on = !rulesOff.includes(r.id), g = (window.HBA_GLOSSARY || []).find(e => e.n === r.gloss), tip = String((g && g.t) || r.text || '').replace(/[*_]/g, '').slice(0, 300);
-    return <label key={r.id} className={`core-rule ${on ? '' : 'off'}`} data-testid="core-rule" data-id={r.id} title={tip}><input type="checkbox" data-testid="core-rule-on" checked={on} onChange={e => flipRule(r.id, e.target.checked)}/> <span className="cr-n">{r.name}</span> <span className={`cr-b ${RULES_WIRED.has(r.id) ? 'plays' : ''}`}>{RULES_WIRED.has(r.id) ? 'the program plays it' : 'by hand'}</span></label>; };
+<DmSec id="core" title="Rules" note={(() => { const n = ALL_RULES.filter(r => ruleOn(r.id) === !!r.defOff).length; return n ? `${n} changed` : 'as written'; })()} open={dmOpen.includes('core')} onToggle={dmToggle}>
+<div className="manual-roll" data-testid="core-rules">{(() => { const q = ruleQ.trim().toLowerCase(), hit = r => !q || r.name.toLowerCase().includes(q) || (r.cat || '').toLowerCase().includes(q) || optsOf(r.id).some(o => o[1].toLowerCase().includes(q));
+  const packs = [...new Set(PACK_RULES.map(r => r.pack))];
+  const BOOKS = [['glossary', 'Rules Glossary'], ['phb', "Player's Handbook"], ['dmg', "Dungeon Master's Guide"], ['house', 'Common House Rules'], ...packs.map(pk => ['pack:' + pk, pk])];
+  const plays = r => RULES_WIRED.has(r.id) || (r.toggle === 'fullSwap');
+  const row = r => { const on = ruleOn(r.id), g = (window.HBA_GLOSSARY || []).find(e => e.n === r.gloss), tip = String((g && g.t) || r.text || '').replace(/[*_]/g, '').slice(0, 400), opts = optsOf(r.id), cur = ruleOpt(r.id), co = opts.find(o => o[0] === cur);
+    return <div key={r.id} className={`core-rule ${on ? '' : 'off'}`} data-testid="core-rule" data-id={r.id} title={tip}><label style={{display: 'inline'}}><input type="checkbox" data-testid="core-rule-on" checked={on} onChange={e => flipRule(r.id, e.target.checked)}/> <span className="cr-n">{r.name}</span></label> <span className={`cr-b ${plays(r) ? 'plays' : ''}`}>{plays(r) ? 'the program plays it' : 'by hand'}</span>
+      {opts.length > 1 && on && <div className="cr-opt"><select data-testid="core-rule-opt" value={cur} onChange={e => setRuleOpts({...ruleOpts, [r.id]: e.target.value})}>{opts.map(o => <option key={o[0]} value={o[0]}>{o[1]}{o[3] ? ` (${o[3]})` : ''}{(RULE_MECH[r.id] || []).includes(o[0]) ? '' : ' · by hand'}</option>)}</select>{co && co[2] ? <div className="pp-muted" style={{fontSize: 11}}>{co[2]}</div> : null}</div>}</div>; };
   return <>
     <input className="pp-input" data-testid="core-rules-q" placeholder="Find a rule" value={ruleQ} onChange={e => setRuleQ(e.target.value)} style={{width: '100%', marginBottom: 4}}/>
-    <div className="buff-note" style={{margin: '0 0 4px'}}>Every rule has a switch. A rule in more than one book has the same switch in each. Switching off one the program plays changes what it does; the others are marked off for the table (and in the Rules Index).{rulesOff.length ? <> <button className="btn btn-ghost btn-sm" data-testid="core-all-on" onClick={() => setRulesOff([])}>Switch them all on</button></> : null}</div>
-    {BOOKS.map(([b, bt]) => { const list = CORE_RULES.filter(r => r.books.includes(b) && hit(r)); if (!list.length) return null; const cats = [...new Set(list.map(r => r.cat))], nOff = list.filter(r => rulesOff.includes(r.id)).length;
-      return <DmSec key={b} id={'core-' + b} sub title={`${bt} (${list.length})`} note={nOff ? `${nOff} off` : ''} open={!!q || dmOpen.includes('core-' + b)} onToggle={dmToggle}>
+    <div className="buff-note" style={{margin: '0 0 4px'}}>Every rule has a switch, and some have choices. A rule in more than one book has the same switch in each. Common House Rules and the Dungeon Master's Guide's options start off. A Content Pack's rules get a section of their own, and a pack can add a choice to a rule that is already here.{rulesOff.length || Object.keys(ruleOpts).length ? <> <button className="btn btn-ghost btn-sm" data-testid="core-all-on" onClick={() => { setRulesOff([]); setRuleOpts({}); }}>Back to the rules as written</button></> : null}</div>
+    {BOOKS.map(([b, bt]) => { const list = ALL_RULES.filter(r => r.books.includes(b) && hit(r)); if (!list.length) return null; const cats = [...new Set(list.map(r => r.cat))], nCh = list.filter(r => ruleOn(r.id) === !!r.defOff).length;
+      return <DmSec key={b} id={'core-' + (b.startsWith('pack:') ? 'pack-' + slugR(b.slice(5)) : b)} sub title={`${bt} (${list.length})`} note={nCh ? `${nCh} changed` : ''} open={!!q || dmOpen.includes('core-' + (b.startsWith('pack:') ? 'pack-' + slugR(b.slice(5)) : b))} onToggle={dmToggle}>
         {cats.map(ct => <div key={ct} className="core-cat"><div className="core-cat-h">{ct}</div>{list.filter(r => r.cat === ct).map(row)}</div>)}</DmSec>; })}</>; })()}</div>
 </DmSec>
 {room && <DmSec id="share" title="Sharing homebrew" open={dmOpen.includes('share')} onToggle={dmToggle}>
@@ -10443,8 +10480,9 @@ function App() {
           <div className="modal" data-testid="end-panel" onClick={e => e.stopPropagation()} style={{maxWidth: 640}}>
             <div className="modal-header">After the Fight</div>
             <div className="modal-body">
-              <div className="end-tabs" role="tablist">{[...(isDM ? [['xp', 'Experience']] : []), ['do', 'What you can do'], ['summary', 'Summary'], ['starred', `Starred log (${stars.length})`]].map(([k, l]) => <button key={k} role="tab" data-testid={`end-tab-${k}`} className={endTab === k ? 'on' : ''} onClick={() => setEndTab(k)}>{l}</button>)}</div>
-              {endTab === 'xp' && isDM && <div data-testid="end-xp">
+              <div className="end-tabs" role="tablist">{[...(isDM && !ruleOn('milestone-leveling') ? [['xp', 'Experience']] : []), ['do', 'What you can do'], ['summary', 'Summary'], ['starred', `Starred log (${stars.length})`]].map(([k, l]) => <button key={k} role="tab" data-testid={`end-tab-${k}`} className={endTab === k ? 'on' : ''} onClick={() => setEndTab(k)}>{l}</button>)}</div>
+              {endTab === 'xp' && isDM && ruleOn('milestone-leveling') && <div className="buff-note" data-testid="end-milestone">Milestone Leveling is on: no Experience Points. When the characters reach a milestone, tell them to level up in the Character Builder.</div>}
+              {endTab === 'xp' && isDM && !ruleOn('milestone-leveling') && <div data-testid="end-xp">
                 <div className="buff-note">Every creature in the fight is in the pool. Untick any you do not want counted, and add more if you like.</div>
                 {sum.pool.length === 0 && <div className="empty-state">No creatures were in this fight.</div>}
                 <table className="end-table"><tbody>{sum.pool.map((m, i) => (
