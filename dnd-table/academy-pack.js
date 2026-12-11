@@ -4,6 +4,7 @@
 window.HBA_ACADEMY_PACKS = [{
   format: 'homebrew-academy-content', version: 1, name: 'The Homebrew Academy', author: 'The Homebrew Academy', batch: 'The Homebrew Academy', builtin: true,
   rules: [
+    { name: 'All Spells Require Concentration', category: 'Spellcasting', toggle: 'castConc', text: 'Casting any spell takes your Concentration, so you can\'t cast a spell while you are concentrating on another one. (By the 2024 rules, only a spell with Concentration in its duration needs it, and casting one ends the spell you were concentrating on.)' },
     { name: 'Full Swap', category: 'Equipment and Hands', toggle: 'fullSwap', text: 'Swapping what is in your hand for another Medium or smaller item you can grasp is one full swap: putting the first away and taking the second counts as a single draw or stow, so it needs only the free one that comes with an attack, or your one object interaction. Each attack gives one free weapon swap, and it does not carry over to the next attack. (The 2024 rules count putting one weapon away and drawing another as two separate steps.)' }
   ],
   subclasses: {
