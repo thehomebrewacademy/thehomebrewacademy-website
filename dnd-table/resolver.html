@@ -2193,6 +2193,13 @@ var HOUSE_RULES = [{
   defOff: true,
   text: 'Each character has 5 + half its level Hero Points (they refill when it gains a level). After rolling a d20, before the DM says how it went, it can spend one to add 1d6 to the roll.'
 }, {
+  id: 'no-casting-while-concentrating',
+  name: 'No Spellcasting While Concentrating',
+  cat: 'Spellcasting',
+  books: ['house'],
+  defOff: true,
+  text: 'A creature that is concentrating on a spell can\'t cast another spell (by the 2024 rules it can cast spells that don\'t need Concentration, and casting one that does ends the first).'
+}, {
   id: 'milestone-leveling',
   name: 'Milestone Leveling',
   cat: 'Advancement',
@@ -2314,7 +2321,7 @@ var GAP_FT = function GAP_FT() {
   return null;
 }; // (a, b): set by the app; feet between two creatures on the same map, or null when that isn't known
 // Core rules the program actually plays. Only these show "the program plays it"; switching one off changes what it does.
-var RULES_WIRED = new Set(['instant-death', 'death-saving-throw', 'critical-hit', 'prone-condition', 'paralyzed-condition', 'unconscious-condition', 'ranged-attacks-in-close-combat', 'one-spell-with-a-spell-slot-per-turn', 'surprise', 'exhaustion-condition', 'long-rest', 'cover', 'difficult-terrain', 'concentration', 'improvised-weapons', 'moving-around-other-creatures', 'opportunity-attacks', 'crawling', 'swimming', 'squeezing', 'grappled-condition', 'dropping-prone-and-standing-up', 'burning-hazard', 'suffocation-hazard', 'dehydration-hazard', 'malnutrition-hazard', 'falling-hazard', 'flying', 'knocking-out-a-creature', 'underwater-combat', 'flanking', 'milestone-leveling', 'gritty-realism']);
+var RULES_WIRED = new Set(['instant-death', 'death-saving-throw', 'critical-hit', 'prone-condition', 'paralyzed-condition', 'unconscious-condition', 'ranged-attacks-in-close-combat', 'one-spell-with-a-spell-slot-per-turn', 'surprise', 'exhaustion-condition', 'long-rest', 'cover', 'difficult-terrain', 'concentration', 'improvised-weapons', 'moving-around-other-creatures', 'opportunity-attacks', 'crawling', 'swimming', 'squeezing', 'grappled-condition', 'dropping-prone-and-standing-up', 'burning-hazard', 'suffocation-hazard', 'dehydration-hazard', 'malnutrition-hazard', 'falling-hazard', 'flying', 'knocking-out-a-creature', 'underwater-combat', 'flanking', 'milestone-leveling', 'gritty-realism', 'no-casting-while-concentrating']);
 var ENV_OF = function ENV_OF() {
   return {};
 }; // (creature): set by the app; what the map has under it: fire, water (deep water), under (underwater), noair (no breathable air)
@@ -23754,14 +23761,98 @@ function App() {
       if (_ret3 === 0) break;
     }
     if (cur.x === t.pos.x && cur.y === t.pos.y) return;
+    // pushed or pulled into a hazard: fire on the ground, or a spell area that acts when a creature enters it
+    var at = _objectSpread(_objectSpread({}, t), {}, {
+        pos: cur
+      }),
+      fire = ENV_OF(at).fire && !ENV_OF(t).fire && !(t.effects || []).some(function (e) {
+        return e.burning;
+      }) && ruleOn('burning-hazard'),
+      was = zoneIn(t).map(function (z) {
+        return z.sid;
+      }),
+      zs = zoneIn(at).filter(function (z) {
+        return z.enter && !was.includes(z.sid);
+      });
+    if ((fire || zs.length) && hazAuto === 'ask') {
+      shoveHold.current[t.id] = Date.now();
+      setPrompts(function (prev) {
+        return [].concat(_toConsumableArray(prev), [plain({
+          id: newId(),
+          kind: 'shovehaz',
+          targetId: t.id,
+          by: myId,
+          actor: a.name,
+          fire: !!fire,
+          zones: zs.map(function (z) {
+            return z.sid;
+          }),
+          what: [].concat(_toConsumableArray(fire ? ['Fire: it catches fire (Burning, 1d4 Fire damage at the start of each of its turns)'] : []), _toConsumableArray(zs.map(function (z) {
+            return "".concat(z.spell).concat(z.note ? ': ' + z.note : '');
+          }))).join('; ').slice(0, 400)
+        })]);
+      });
+    }
     setCombatants(function (prev) {
       return prev.map(function (x) {
         return x.id !== t.id ? x : _objectSpread(_objectSpread({}, x), {}, {
           pos: cur,
           movedAt: Date.now(),
           movedRound: round
+        }, fire && hazAuto !== 'ask' ? {
+          effects: [].concat(_toConsumableArray(x.effects || []), [BURNING()])
+        } : {});
+      });
+    });
+    if (fire && hazAuto !== 'ask') setLog(function (prev) {
+      return [].concat(_toConsumableArray(prev), [stamp({
+        type: 'roll',
+        forId: t.id,
+        html: "<strong>".concat(esc(t.name), "</strong> is pushed into fire and catches fire (Burning)")
+      })]);
+    });
+  };
+  // The DM's answer: does the hazard a creature was pushed into take effect?
+  var shoveHazAnswer = function shoveHazAnswer(q, yes) {
+    removePrompt(q.id);
+    delete shoveHold.current[q.targetId];
+    var t = combatants.find(function (c) {
+      return c.id === q.targetId;
+    });
+    if (!t) return;
+    if (!yes) {
+      setLog(function (prev) {
+        return [].concat(_toConsumableArray(prev), [stamp({
+          type: 'roll',
+          forId: t.id,
+          html: "<strong>The DM</strong> rules that ".concat(esc(t.name), " takes no effect from where it was pushed")
+        })]);
+      });
+      return;
+    }
+    if (q.fire) {
+      setCombatants(function (prev) {
+        return prev.map(function (x) {
+          return x.id !== t.id || (x.effects || []).some(function (e) {
+            return e.burning;
+          }) ? x : _objectSpread(_objectSpread({}, x), {}, {
+            effects: [].concat(_toConsumableArray(x.effects || []), [BURNING()])
+          });
         });
       });
+      setLog(function (prev) {
+        return [].concat(_toConsumableArray(prev), [stamp({
+          type: 'roll',
+          forId: t.id,
+          html: "<strong>".concat(esc(t.name), "</strong> is pushed into fire and catches fire (Burning)")
+        })]);
+      });
+    }
+    var mp = t.mapSlot === 'b' ? mapB : mapA;
+    (mp && mp.zones || []).filter(function (z) {
+      return (q.zones || []).includes(z.sid);
+    }).forEach(function (z) {
+      return zoneHit(z, t, 'enter');
     });
   };
   // The DM's table watches the zones: who enters one, starts a turn in one, or ends a turn in one
@@ -23818,7 +23909,24 @@ function App() {
       })]);
     });
   };
-  var zonePrev = useRef({});
+  var zonePrev = useRef({}),
+    shoveHold = useRef({}); // shoveHold: creatures pushed into a hazard while the DM decides
+  var _useState679 = useState(function () {
+      try {
+        return localStorage.getItem('hba-haz-auto') === 'always' ? 'always' : 'ask';
+      } catch (e) {
+        return 'ask';
+      }
+    }),
+    _useState680 = _slicedToArray(_useState679, 2),
+    hazAuto = _useState680[0],
+    setHazAutoRaw = _useState680[1];
+  var setHazAuto = function setHazAuto(v) {
+    setHazAutoRaw(v);
+    try {
+      localStorage.setItem('hba-haz-auto', v);
+    } catch (e) {}
+  };
   useEffect(function () {
     if (!isDM) return;
     var now = {};
@@ -23829,7 +23937,7 @@ function App() {
         return z.sid;
       });
       var before = zonePrev.current[c.id];
-      if (before) inZ.filter(function (z) {
+      if (before && !shoveHold.current[c.id]) inZ.filter(function (z) {
         return z.enter && !before.includes(z.sid) && (z.follow ? (combatants.find(function (x) {
           return x.id === c.id;
         }) || {}).movedAt : true);
@@ -23880,10 +23988,10 @@ function App() {
     }, 60);
   }; // the target goes in once the action is open
   var staleLights = useRef({});
-  var _useState679 = useState(0),
-    _useState680 = _slicedToArray(_useState679, 2),
-    lightTick = _useState680[0],
-    setLightTick = _useState680[1];
+  var _useState681 = useState(0),
+    _useState682 = _slicedToArray(_useState681, 2),
+    lightTick = _useState682[0],
+    setLightTick = _useState682[1];
   useEffect(function () {
     if (!isDM) return;
     var live = new Set(combatants.flatMap(function (c) {
@@ -23969,16 +24077,16 @@ function App() {
       }));
     } catch (e) {}
   }; // this computer remembers the DM's choices for new tables too
-  var _useState681 = useState(function () {
+  var _useState683 = useState(function () {
       try {
         return JSON.parse(localStorage.getItem('hba-dock-min') || '{}') || {};
       } catch (e) {
         return {};
       }
     }),
-    _useState682 = _slicedToArray(_useState681, 2),
-    dockMin = _useState682[0],
-    setDockMinRaw = _useState682[1];
+    _useState684 = _slicedToArray(_useState683, 2),
+    dockMin = _useState684[0],
+    setDockMinRaw = _useState684[1];
   var setDockMin = function setDockMin(id, v) {
     return setDockMinRaw(function (prev) {
       var n = _objectSpread(_objectSpread({}, prev), {}, _defineProperty({}, id, v));
@@ -25129,11 +25237,56 @@ function App() {
     }
   };
   // Falling: 1d6 Bludgeoning per 10 feet (at most 20d6), and Prone on landing unless it took no damage
-  var fallNow = function fallNow(c, feet, why) {
+  var fallNow = function fallNow(c, feet, why, noAsk) {
     var ft = Math.max(0, Math.min(9999, Math.round(+feet || 0))),
       n = Math.min(20, Math.floor(ft / 10)),
       rolls = [];
     for (var i = 0; i < n; i++) rolls.push(rollD(6));
+    // A Reaction that fits: anyone who could cast Feather Fall (Reaction unused, within 60 feet) is asked first
+    if (!noAsk && ft >= 10) {
+      var CANT = ['Incapacitated', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious'],
+        cands = combatants.filter(function (o) {
+          return o.currentHP > 0 && !o.dead && !o.pending && !(o.turn || {}).r && !CANT.some(function (k) {
+            return hasCond(o, k);
+          }) && (GAP_FT(o, c) == null || GAP_FT(o, c) <= 60 || o.id === c.id) && buildActions(o).some(function (a) {
+            return /^feather fall/i.test(a.name || '');
+          });
+        });
+      if (cands.length) {
+        setCombatants(function (prev) {
+          return prev.map(function (x) {
+            return x.id === c.id ? _objectSpread(_objectSpread({}, x), {}, {
+              falling: true
+            }) : x;
+          });
+        });
+        setPrompts(function (prev) {
+          return [].concat(_toConsumableArray(prev.filter(function (q) {
+            return !(q.kind === 'fallrx' && q.targetId === c.id);
+          })), [plain({
+            id: newId(),
+            kind: 'fallrx',
+            targetId: c.id,
+            feet: ft,
+            why: why || '',
+            cands: cands.map(function (o) {
+              return o.id;
+            }),
+            by: myId
+          })]);
+        });
+        setLog(function (prev) {
+          return [].concat(_toConsumableArray(prev), [stamp({
+            type: 'roll',
+            forId: c.id,
+            html: "<strong>".concat(esc(c.name), "</strong> starts to fall ").concat(ft, " feet").concat(why ? " (".concat(esc(why), ")") : '', "<div class=\"log-detail\">Waiting: ").concat(esc(cands.map(function (o) {
+              return o.name;
+            }).join(', ')), " could cast Feather Fall as a Reaction.</div>")
+          })]);
+        });
+        return;
+      }
+    }
     var raw = rolls.reduce(function (a, b) {
         return a + b;
       }, 0),
@@ -25148,7 +25301,8 @@ function App() {
     setCombatants(function (prev) {
       return prev.map(function (x) {
         return x.id !== c.id ? x : _objectSpread(_objectSpread({}, x), {}, {
-          elev: 0
+          elev: 0,
+          falling: false
         }, rule && adj.total > 0 ? {
           conditions: _toConsumableArray(new Set([].concat(_toConsumableArray(x.conditions || []), ['Prone'])))
         } : {});
@@ -25162,6 +25316,63 @@ function App() {
         html: "<strong>".concat(esc(c.name), "</strong> falls ").concat(ft, " feet").concat(why ? " (".concat(esc(why), ")") : '', "<br/><span class=\"log-dmg\">").concat(rule ? adj.total : 0, " damage</span> <span class=\"log-detail\">Bludgeoning</span>").concat(n ? "<div class=\"log-dice\">".concat(n, "d6: ").concat(rolls.join(', '), "</div>") : '', "<div class=\"log-detail\">").concat(!rule ? 'Falling is switched off in Core Rules: no damage.' : adj.total > 0 ? "Lands Prone.".concat((adj.notes || []).length ? ' ' + adj.notes.join('; ') + '.' : '') : 'No damage, so it lands on its feet.', " Falling into water: a DC 15 Strength (Athletics) or Dexterity (Acrobatics) check with its Reaction halves the damage (the DM can heal half back).</div>")
       })]);
     });
+  };
+  // Feather Fall: yes lands the faller safely and opens the spell for its caster; when everyone says no, it falls
+  var fallRx = function fallRx(q, o, yes) {
+    var c = combatants.find(function (x) {
+      return x.id === q.targetId;
+    });
+    if (!c) {
+      removePrompt(q.id);
+      return;
+    }
+    if (yes) {
+      removePrompt(q.id);
+      setCombatants(function (prev) {
+        return prev.map(function (x) {
+          return x.id === c.id ? _objectSpread(_objectSpread({}, x), {}, {
+            elev: 0,
+            falling: false
+          }) : x;
+        });
+      });
+      setLog(function (prev) {
+        return [].concat(_toConsumableArray(prev), [stamp({
+          type: 'roll',
+          forId: c.id,
+          html: "<strong>".concat(esc(o.name), "</strong> casts Feather Fall: <strong>").concat(esc(c.name), "</strong> drifts down ").concat(q.feet, " feet and lands on its feet, unhurt")
+        })]);
+      });
+      var ff = buildActions(o).find(function (a) {
+        return /^feather fall/i.test(a.name || '');
+      });
+      if (ff && canControl(o)) {
+        oaPick.current = {
+          aid: ff.id,
+          mover: c.id
+        };
+        setViewId(o.id);
+        setSelectedAction(ff.id);
+        setTargetIds([c.id]);
+        setPane('sheet');
+      }
+      return;
+    }
+    var left = (q.cands || []).filter(function (id) {
+      return id !== o.id;
+    });
+    if (left.length) {
+      setPrompts(function (prev) {
+        return prev.map(function (x) {
+          return x.id === q.id ? _objectSpread(_objectSpread({}, x), {}, {
+            cands: left
+          }) : x;
+        });
+      });
+      return;
+    }
+    removePrompt(q.id);
+    fallNow(c, q.feet, q.why, true);
   };
   var setElev = function setElev(c, v) {
     var ft = Math.max(0, Math.min(9999, Math.round(+v || 0)));
@@ -25177,7 +25388,7 @@ function App() {
   useEffect(function () {
     if (!isDM || !ruleOn('flying')) return;
     combatants.forEach(function (c) {
-      if (!(+c.elev > 0) || c.dead || canHover(c)) return;
+      if (!(+c.elev > 0) || c.dead || c.falling || canHover(c)) return;
       var why = FALL_CONDS.find(function (n) {
         return hasCond(c, n);
       }) || (effectiveSpeed(c) <= 0 && !c.pending ? 'Speed 0' : '');
@@ -32095,10 +32306,10 @@ function App() {
   };
 
   // "It's your turn": a player sees it when the turn of one of their creatures (or companions acting with it) begins; it goes when the turn moves on
-  var _useState683 = useState(null),
-    _useState684 = _slicedToArray(_useState683, 2),
-    turnPop = _useState684[0],
-    setTurnPop = _useState684[1];
+  var _useState685 = useState(null),
+    _useState686 = _slicedToArray(_useState685, 2),
+    turnPop = _useState686[0],
+    setTurnPop = _useState686[1];
   useEffect(function () {
     if (!combatStarted || isDM || !activeId) {
       setTurnPop(null);
@@ -32239,10 +32450,10 @@ function App() {
       })]);
     });
   };
-  var _useState685 = useState([]),
-    _useState686 = _slicedToArray(_useState685, 2),
-    pops = _useState686[0],
-    setPops = _useState686[1]; // the DM's short pop-up messages
+  var _useState687 = useState([]),
+    _useState688 = _slicedToArray(_useState687, 2),
+    pops = _useState688[0],
+    setPops = _useState688[1]; // the DM's short pop-up messages
   var addPop = function addPop(text) {
     var id = newId();
     setPops(function (p) {
@@ -32970,16 +33181,16 @@ function App() {
     r.readAsDataURL(file);
   };
   // The DM's token library: a stat block's picture is kept on this computer and used whenever that creature is added
-  var _useState687 = useState(function () {
+  var _useState689 = useState(function () {
       try {
         return JSON.parse(window.localStorage.getItem('hba-token-lib') || '{}') || {};
       } catch (e) {
         return {};
       }
     }),
-    _useState688 = _slicedToArray(_useState687, 2),
-    tokenLib = _useState688[0],
-    setTokenLib = _useState688[1];
+    _useState690 = _slicedToArray(_useState689, 2),
+    tokenLib = _useState690[0],
+    setTokenLib = _useState690[1];
   var saveTokenLib = function saveTokenLib(name, thumb, big) {
     return setTokenLib(function (prev) {
       var n = _objectSpread({}, prev);
@@ -33874,19 +34085,19 @@ function App() {
       })));
     }()));
   };
-  var _useState689 = useState(function () {
+  var _useState691 = useState(function () {
       return lsGet('hba-spell-sums') !== 'off';
     }),
-    _useState690 = _slicedToArray(_useState689, 2),
-    spSums = _useState690[0],
-    setSpSums = _useState690[1]; // the Spells tab: a short line under each spell
-  var _useState691 = useState({
+    _useState692 = _slicedToArray(_useState691, 2),
+    spSums = _useState692[0],
+    setSpSums = _useState692[1]; // the Spells tab: a short line under each spell
+  var _useState693 = useState({
       text: '',
       act: 'free'
     }),
-    _useState692 = _slicedToArray(_useState691, 2),
-    quickAct = _useState692[0],
-    setQuickAct = _useState692[1]; // something done on the spot, typed in on the sheet
+    _useState694 = _slicedToArray(_useState693, 2),
+    quickAct = _useState694[0],
+    setQuickAct = _useState694[1]; // something done on the spot, typed in on the sheet
   var doQuick = function doQuick(c) {
     var text = quickAct.text.trim().slice(0, 300);
     if (!c || !text) return;
@@ -34362,38 +34573,38 @@ function App() {
       })]);
     });
   };
-  var _useState693 = useState(null),
-    _useState694 = _slicedToArray(_useState693, 2),
-    hdPick = _useState694[0],
-    setHdPick = _useState694[1];
   var _useState695 = useState(null),
     _useState696 = _slicedToArray(_useState695, 2),
-    fatePick = _useState696[0],
-    setFatePick = _useState696[1]; // the Improve Fate window: {cId, entryId}
-  var _useState697 = useState('fate'),
+    hdPick = _useState696[0],
+    setHdPick = _useState696[1];
+  var _useState697 = useState(null),
     _useState698 = _slicedToArray(_useState697, 2),
-    rollWin = _useState698[0],
-    setRollWin = _useState698[1]; // the roll window is for Improve Fate or Heroic Inspiration
-  var _useState699 = useState(null),
+    fatePick = _useState698[0],
+    setFatePick = _useState698[1]; // the Improve Fate window: {cId, entryId}
+  var _useState699 = useState('fate'),
     _useState700 = _slicedToArray(_useState699, 2),
-    fateChoose = _useState700[0],
-    setFateChoose = _useState700[1]; // picking a roll in the Combat Log for Improve Fate: the character's id
-  var _useState701 = useState(false),
+    rollWin = _useState700[0],
+    setRollWin = _useState700[1]; // the roll window is for Improve Fate or Heroic Inspiration
+  var _useState701 = useState(null),
     _useState702 = _slicedToArray(_useState701, 2),
-    flanked = _useState702[0],
-    setFlanked = _useState702[1]; // Flanking (an optional rule): Advantage on this attack
-  var _useState703 = useState([]),
+    fateChoose = _useState702[0],
+    setFateChoose = _useState702[1]; // picking a roll in the Combat Log for Improve Fate: the character's id
+  var _useState703 = useState(false),
     _useState704 = _slicedToArray(_useState703, 2),
-    sculpt = _useState704[0],
-    setSculpt = _useState704[1]; // Sculpt Spells: creatures that automatically succeed
-  var _useState705 = useState({}),
+    flanked = _useState704[0],
+    setFlanked = _useState704[1]; // Flanking (an optional rule): Advantage on this attack
+  var _useState705 = useState([]),
     _useState706 = _slicedToArray(_useState705, 2),
-    coverSel = _useState706[0],
-    setCoverSel = _useState706[1]; // which recent attack the sheet's Cover line is set to
+    sculpt = _useState706[0],
+    setSculpt = _useState706[1]; // Sculpt Spells: creatures that automatically succeed
   var _useState707 = useState({}),
     _useState708 = _slicedToArray(_useState707, 2),
-    promptCover = _useState708[0],
-    setPromptCover = _useState708[1]; // cover the creature making a Dexterity save says it has, per prompt
+    coverSel = _useState708[0],
+    setCoverSel = _useState708[1]; // which recent attack the sheet's Cover line is set to
+  var _useState709 = useState({}),
+    _useState710 = _slicedToArray(_useState709, 2),
+    promptCover = _useState710[0],
+    setPromptCover = _useState710[1]; // cover the creature making a Dexterity save says it has, per prompt
   var withCover = function withCover(q) {
     return promptCover[q.id] && q.action ? _objectSpread(_objectSpread({}, q), {}, {
       action: _objectSpread(_objectSpread({}, q.action), {}, {
@@ -34401,18 +34612,18 @@ function App() {
       })
     }) : q;
   };
-  var _useState709 = useState([]),
-    _useState710 = _slicedToArray(_useState709, 2),
-    reminders = _useState710[0],
-    setReminders = _useState710[1]; // what a feature lets a creature do right after an action: [{id, texts}]
-  var _useState711 = useState(null),
+  var _useState711 = useState([]),
     _useState712 = _slicedToArray(_useState711, 2),
-    blink = _useState712[0],
-    setBlink = _useState712[1]; // Blink Steps after the Attack or Magic action: {id, feet, key}
-  var _useState713 = useState({}),
+    reminders = _useState712[0],
+    setReminders = _useState712[1]; // what a feature lets a creature do right after an action: [{id, texts}]
+  var _useState713 = useState(null),
     _useState714 = _slicedToArray(_useState713, 2),
-    swapTo = _useState714[0],
-    setSwapTo = _useState714[1]; // Alert's Initiative Swap: {characterId: allyId}
+    blink = _useState714[0],
+    setBlink = _useState714[1]; // Blink Steps after the Attack or Magic action: {id, feet, key}
+  var _useState715 = useState({}),
+    _useState716 = _slicedToArray(_useState715, 2),
+    swapTo = _useState716[0],
+    setSwapTo = _useState716[1]; // Alert's Initiative Swap: {characterId: allyId}
   var INCAP = ['Incapacitated', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious'];
   var turnSeq = function turnSeq() {
     return combatStarted ? round * 1000 + Math.max(0, inPlay.findIndex(function (c) {
@@ -39294,8 +39505,11 @@ function App() {
   var slotAgain = function slotAgain(c, a) {
     return c && a && a.slot > 0 && !a.innate && combatStarted && ruleOn('one-spell-with-a-spell-slot-per-turn') && c.slotTurn === "".concat(round, ":").concat(activeId) && !(a.ritual && !castOptions(c, a).length) ? "".concat(c.name, " has already spent a spell slot this turn (one spell with a spell slot per turn)") : '';
   };
+  var concCast = function concCast(c, a) {
+    return c && a && c.conc && (a.spell || a.slot > 0 || a.spellName) && ruleOn('no-casting-while-concentrating') ? "".concat(c.name, " is concentrating on ").concat(c.conc.name || 'a spell', " (No Spellcasting While Concentrating)") : '';
+  };
   var softOf = function softOf(c, a) {
-    return effectBlock(c, a) || blockReason(c, a) || slotAgain(c, a) || (c && a && limited(a) && usesLeft(c, a) <= 0 ? "".concat(c.name, " has no uses of ").concat(String(a.name).replace(/ \(Level \d slot\)$/, ''), " left") : '') || '';
+    return effectBlock(c, a) || blockReason(c, a) || slotAgain(c, a) || concCast(c, a) || (c && a && limited(a) && usesLeft(c, a) <= 0 ? "".concat(c.name, " has no uses of ").concat(String(a.name).replace(/ \(Level \d slot\)$/, ''), " left") : '') || '';
   };
   // Spells that can be put inside the chosen spell: prepared, of a level the slot allows, and aimed at one creature or an area.
   var storeOptions = function storeOptions(a) {
@@ -39674,7 +39888,7 @@ function App() {
     return x.q.id;
   })));
   var sidePrompts = prompts.filter(function (q) {
-    return q.kind === 'oa' || q.kind === 'swap' || q.kind === 'tell' || q.kind === 'note' && isDM || q.kind === 'askdm' || q.kind === 'form' || q.kind === 'time' || q.kind === 'escape' || q.kind === 'death' || q.kind === 'dawn';
+    return q.kind === 'fallrx' || q.kind === 'shovehaz' && isDM || q.kind === 'oa' || q.kind === 'swap' || q.kind === 'tell' || q.kind === 'note' && isDM || q.kind === 'askdm' || q.kind === 'form' || q.kind === 'time' || q.kind === 'escape' || q.kind === 'death' || q.kind === 'dawn';
   }).map(function (q) {
     return {
       q: q,
@@ -42115,7 +42329,58 @@ function App() {
       onClick: function onClick() {
         return removePrompt(q.id);
       }
-    }, "No"))) : isDM ? null : null : q.kind === 'tell' ? canControl(c) ? /*#__PURE__*/React.createElement("div", {
+    }, "No"))) : isDM ? null : null : q.kind === 'fallrx' ? function () {
+      var mine = (q.cands || []).map(function (id) {
+        return combatants.find(function (x) {
+          return x.id === id;
+        });
+      }).filter(function (o) {
+        return o && canControl(o);
+      });
+      return mine.length ? mine.map(function (o) {
+        return /*#__PURE__*/React.createElement("div", {
+          key: q.id + o.id,
+          className: "prompt-item yours",
+          "data-testid": "prompt-fallrx"
+        }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("strong", null, c.name), " is falling ", q.feet, " feet. Use ", o.name, "'s Reaction to cast Feather Fall?"), /*#__PURE__*/React.createElement("span", {
+          className: "p-btns"
+        }, /*#__PURE__*/React.createElement("button", {
+          className: "btn btn-primary btn-sm",
+          "data-testid": "fallrx-yes",
+          onClick: function onClick() {
+            return fallRx(q, o, true);
+          }
+        }, "Cast Feather Fall"), /*#__PURE__*/React.createElement("button", {
+          className: "btn btn-ghost btn-sm",
+          "data-testid": "fallrx-no",
+          onClick: function onClick() {
+            return fallRx(q, o, false);
+          }
+        }, "No")));
+      }) : /*#__PURE__*/React.createElement("div", {
+        key: q.id,
+        className: "prompt-item",
+        "data-testid": "prompt-fallrx-wait"
+      }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("strong", null, c.name), " is falling ", q.feet, " feet: waiting to see if anyone casts Feather Fall."));
+    }() : q.kind === 'shovehaz' ? /*#__PURE__*/React.createElement("div", {
+      key: q.id,
+      className: "prompt-item yours",
+      "data-testid": "prompt-shovehaz"
+    }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("strong", null, c.name), " was pushed by ", /*#__PURE__*/React.createElement("strong", null, q.actor), " into: ", q.what, ". Does it take that effect?"), /*#__PURE__*/React.createElement("span", {
+      className: "p-btns"
+    }, /*#__PURE__*/React.createElement("button", {
+      className: "btn btn-primary btn-sm",
+      "data-testid": "shovehaz-yes",
+      onClick: function onClick() {
+        return shoveHazAnswer(q, true);
+      }
+    }, "Yes, it takes effect"), /*#__PURE__*/React.createElement("button", {
+      className: "btn btn-ghost btn-sm",
+      "data-testid": "shovehaz-no",
+      onClick: function onClick() {
+        return shoveHazAnswer(q, false);
+      }
+    }, "No"))) : q.kind === 'tell' ? canControl(c) ? /*#__PURE__*/React.createElement("div", {
       key: q.id,
       className: "prompt-item yours",
       "data-testid": "prompt-tell"
@@ -43963,6 +44228,27 @@ function App() {
   }, "Simplified: a pouch or focus covers everything"), /*#__PURE__*/React.createElement("option", {
     value: "full"
   }, "Full rules: components with a cost must be owned"))), /*#__PURE__*/React.createElement("div", {
+    className: "section-title",
+    style: {
+      marginTop: 8
+    }
+  }, "Pushed into a hazard"), /*#__PURE__*/React.createElement("select", {
+    "aria-label": "Pushed into a hazard",
+    "data-testid": "rule-haz-auto",
+    value: hazAuto,
+    onChange: function onChange(e) {
+      return setHazAuto(e.target.value);
+    }
+  }, /*#__PURE__*/React.createElement("option", {
+    value: "ask"
+  }, "Ask me each time"), /*#__PURE__*/React.createElement("option", {
+    value: "always"
+  }, "Always apply it")), /*#__PURE__*/React.createElement("div", {
+    className: "buff-note",
+    style: {
+      margin: '2px 0 6px'
+    }
+  }, "When a Shove (or any push or pull the program moves) puts a creature into fire or a spell's area that acts on entering: \"Ask me each time\" shows you who pushed whom into what, and you say whether it takes effect. \"Always apply it\" applies it right away."), /*#__PURE__*/React.createElement("div", {
     className: "rule-label",
     "data-testid": "rule-full-swap",
     title: "Full Swap is a house rule that comes with a Content Pack (The Homebrew Academy's has it). Switch it on or off in the Character Builder: Content Packs, Review entries. Off, the 2024 rules: putting one weapon away and drawing another are two steps (the free one with an attack, then the object interaction)."

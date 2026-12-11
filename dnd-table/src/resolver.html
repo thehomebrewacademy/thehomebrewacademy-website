@@ -1567,6 +1567,7 @@ const CORE_BY_GLOSS = Object.fromEntries(CORE_RULES.filter(r => r.gloss).map(r =
 const HOUSE_RULES = [
   {id: 'flanking', name: 'Flanking', cat: 'Combat', books: ['house'], defOff: true, text: 'When a creature and at least one of its allies are within 5 feet of an enemy and on opposite sides of it, each of them gets this on melee attack rolls against that enemy. An ally that is Incapacitated doesn\'t count.'},
   {id: 'hero-points', name: 'Hero Points', cat: 'Heroism', books: ['house'], defOff: true, text: 'Each character has 5 + half its level Hero Points (they refill when it gains a level). After rolling a d20, before the DM says how it went, it can spend one to add 1d6 to the roll.'},
+  {id: 'no-casting-while-concentrating', name: 'No Spellcasting While Concentrating', cat: 'Spellcasting', books: ['house'], defOff: true, text: 'A creature that is concentrating on a spell can\'t cast another spell (by the 2024 rules it can cast spells that don\'t need Concentration, and casting one that does ends the first).'},
   {id: 'milestone-leveling', name: 'Milestone Leveling', cat: 'Advancement', books: ['house'], defOff: true, text: 'No Experience Points: the DM decides when the characters gain a level (at the end of a story arc or a big goal).'},
   {id: 'gritty-realism', name: 'Gritty Realism', cat: 'Resting', books: ['dmg'], defOff: true, text: 'A Short Rest lasts 8 hours and a Long Rest lasts 7 days.'},
   {id: 'spell-points', name: 'Spell Points', cat: 'Magic', books: ['dmg'], defOff: true, text: 'Spellcasters spend points instead of spell slots: a level 1 spell costs 2, level 2 costs 3, level 3 costs 5, level 4 costs 6, level 5 costs 7, level 6 costs 9, level 7 costs 10, level 8 costs 11, level 9 costs 13. Spells of level 6 and up can each be cast only once per Long Rest. Points come back on a Long Rest.'},
@@ -1598,7 +1599,7 @@ let INVIS_GEAR = true; // table rule: what an invisible creature carries is invi
 let PASSIVE_HIDE = 'search'; // the DM's ruling on Passive Perception and hidden creatures: 'search', 'seen' or 'ends'
 let GAP_FT = () => null; // (a, b): set by the app; feet between two creatures on the same map, or null when that isn't known
 // Core rules the program actually plays. Only these show "the program plays it"; switching one off changes what it does.
-const RULES_WIRED = new Set(['instant-death', 'death-saving-throw', 'critical-hit', 'prone-condition', 'paralyzed-condition', 'unconscious-condition', 'ranged-attacks-in-close-combat', 'one-spell-with-a-spell-slot-per-turn', 'surprise', 'exhaustion-condition', 'long-rest', 'cover', 'difficult-terrain', 'concentration', 'improvised-weapons', 'moving-around-other-creatures', 'opportunity-attacks', 'crawling', 'swimming', 'squeezing', 'grappled-condition', 'dropping-prone-and-standing-up', 'burning-hazard', 'suffocation-hazard', 'dehydration-hazard', 'malnutrition-hazard', 'falling-hazard', 'flying', 'knocking-out-a-creature', 'underwater-combat', 'flanking', 'milestone-leveling', 'gritty-realism']);
+const RULES_WIRED = new Set(['instant-death', 'death-saving-throw', 'critical-hit', 'prone-condition', 'paralyzed-condition', 'unconscious-condition', 'ranged-attacks-in-close-combat', 'one-spell-with-a-spell-slot-per-turn', 'surprise', 'exhaustion-condition', 'long-rest', 'cover', 'difficult-terrain', 'concentration', 'improvised-weapons', 'moving-around-other-creatures', 'opportunity-attacks', 'crawling', 'swimming', 'squeezing', 'grappled-condition', 'dropping-prone-and-standing-up', 'burning-hazard', 'suffocation-hazard', 'dehydration-hazard', 'malnutrition-hazard', 'falling-hazard', 'flying', 'knocking-out-a-creature', 'underwater-combat', 'flanking', 'milestone-leveling', 'gritty-realism', 'no-casting-while-concentrating']);
 let ENV_OF = () => ({}); // (creature): set by the app; what the map has under it: fire, water (deep water), under (underwater), noair (no breathable air)
 const MAP_ENV = {fire: ['Fire', 'Burning ground, a bonfire, a burning building: a creature that enters it or starts its turn in it catches fire (Burning)'], water: ['Deep water', 'Swimming: each foot costs 1 extra foot without a Swim Speed. Puts out fire'], under: ['Underwater', 'Swimming, and no air: creatures hold their breath (Suffocation); underwater combat rules apply. Puts out fire'], noair: ['No air', 'Thick smoke, poison gas, a sealed vault, a vacuum: creatures hold their breath (Suffocation)']};
 const moveKindsOf = c => { try { return speedText(c).toLowerCase(); } catch (e) { return ''; } };
@@ -5604,7 +5605,17 @@ function App() {
       if (combatants.some(o => o.id !== t.id && o.pos && o.currentHP > 0 && (o.mapSlot === 'b') === (t.mapSlot === 'b') && cellsOf(Gm, o).some(([x, y]) => x === c2.x && y === c2.y))) break;
       if (pull && Gm.dist(c2, a.pos) < 1) break; cur = {x: c2.x, y: c2.y}; }
     if (cur.x === t.pos.x && cur.y === t.pos.y) return;
-    setCombatants(prev => prev.map(x => x.id !== t.id ? x : {...x, pos: cur, movedAt: Date.now(), movedRound: round})); };
+    // pushed or pulled into a hazard: fire on the ground, or a spell area that acts when a creature enters it
+    const at = {...t, pos: cur}, fire = ENV_OF(at).fire && !ENV_OF(t).fire && !(t.effects || []).some(e => e.burning) && ruleOn('burning-hazard'), was = zoneIn(t).map(z => z.sid), zs = zoneIn(at).filter(z => z.enter && !was.includes(z.sid));
+    if ((fire || zs.length) && hazAuto === 'ask') { shoveHold.current[t.id] = Date.now();
+      setPrompts(prev => [...prev, plain({id: newId(), kind: 'shovehaz', targetId: t.id, by: myId, actor: a.name, fire: !!fire, zones: zs.map(z => z.sid), what: [...(fire ? ['Fire: it catches fire (Burning, 1d4 Fire damage at the start of each of its turns)'] : []), ...zs.map(z => `${z.spell}${z.note ? ': ' + z.note : ''}`)].join('; ').slice(0, 400)})]); }
+    setCombatants(prev => prev.map(x => x.id !== t.id ? x : {...x, pos: cur, movedAt: Date.now(), movedRound: round, ...(fire && hazAuto !== 'ask' ? {effects: [...(x.effects || []), BURNING()]} : {})}));
+    if (fire && hazAuto !== 'ask') setLog(prev => [...prev, stamp({type: 'roll', forId: t.id, html: `<strong>${esc(t.name)}</strong> is pushed into fire and catches fire (Burning)`})]); };
+  // The DM's answer: does the hazard a creature was pushed into take effect?
+  const shoveHazAnswer = (q, yes) => { removePrompt(q.id); delete shoveHold.current[q.targetId]; const t = combatants.find(c => c.id === q.targetId); if (!t) return;
+    if (!yes) { setLog(prev => [...prev, stamp({type: 'roll', forId: t.id, html: `<strong>The DM</strong> rules that ${esc(t.name)} takes no effect from where it was pushed`})]); return; }
+    if (q.fire) { setCombatants(prev => prev.map(x => x.id !== t.id || (x.effects || []).some(e => e.burning) ? x : {...x, effects: [...(x.effects || []), BURNING()]})); setLog(prev => [...prev, stamp({type: 'roll', forId: t.id, html: `<strong>${esc(t.name)}</strong> is pushed into fire and catches fire (Burning)`})]); }
+    const mp = t.mapSlot === 'b' ? mapB : mapA; ((mp && mp.zones) || []).filter(z => (q.zones || []).includes(z.sid)).forEach(z => zoneHit(z, t, 'enter')); };
   // The DM's table watches the zones: who enters one, starts a turn in one, or ends a turn in one
   const [zoneHits, setZoneHits] = useState([]);
   const zoneIn = (c) => { const mp = c.mapSlot === 'b' ? mapB : mapA; if (!mp || !c.pos || !(mp.zones || []).length) return []; const Gm = mapGeo(mp), mine = cellsOf(Gm, c).map(([x, y]) => cellKey(x, y));
@@ -5613,9 +5624,11 @@ function App() {
     const text = `${c.name} ${when === 'enter' ? 'enters' : when === 'start' ? 'starts its turn in' : 'ends its turn in'} ${z.spell}${caster ? ` (${caster.name})` : ''}.`;
     setZoneHits(prev => [...prev.filter(h => !(h.sid === z.sid && h.target === c.id && h.when === when)), {id: newId(), sid: z.sid, target: c.id, caster: z.caster, runId: run ? run.id : '', canRoll: !!run, when, text}].slice(-8));
     setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(text)}</strong>${z.note ? `<div class="log-detail">${esc(z.note)}</div>` : ''}`})]); };
-  const zonePrev = useRef({});
+  const zonePrev = useRef({}), shoveHold = useRef({}); // shoveHold: creatures pushed into a hazard while the DM decides
+  const [hazAuto, setHazAutoRaw] = useState(() => { try { return localStorage.getItem('hba-haz-auto') === 'always' ? 'always' : 'ask'; } catch (e) { return 'ask'; } });
+  const setHazAuto = v => { setHazAutoRaw(v); try { localStorage.setItem('hba-haz-auto', v); } catch (e) {} };
   useEffect(() => { if (!isDM) return; const now = {}; combatants.forEach(c => { if (c.currentHP <= 0) return; const inZ = zoneIn(c); now[c.id] = inZ.map(z => z.sid);
-      const before = zonePrev.current[c.id]; if (before) inZ.filter(z => z.enter && !before.includes(z.sid) && (z.follow ? (combatants.find(x => x.id === c.id) || {}).movedAt : true)).forEach(z => zoneHit(z, c, 'enter')); });
+      const before = zonePrev.current[c.id]; if (before && !shoveHold.current[c.id]) inZ.filter(z => z.enter && !before.includes(z.sid) && (z.follow ? (combatants.find(x => x.id === c.id) || {}).movedAt : true)).forEach(z => zoneHit(z, c, 'enter')); });
     zonePrev.current = now; }, [combatants.map(c => `${c.id}:${c.pos ? c.pos.x + ',' + c.pos.y : ''}:${c.mapSlot || ''}`).join('|'), JSON.stringify((mapA || {}).zones || []), JSON.stringify((mapB || {}).zones || [])]);
   const turnPrev = useRef('');
   useEffect(() => { if (!isDM || !combatStarted) { turnPrev.current = activeId; return; } const was = combatants.find(c => c.id === turnPrev.current), is = combatants.find(c => c.id === activeId);
@@ -5877,14 +5890,25 @@ function App() {
       setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, effects: (x.effects || []).filter(e => !e.burning), ...(inFight ? {turn: {...(x.turn || {}), a: true}} : {})})); if (!hasCond(c, 'Prone')) addCondition(c.id, 'Prone');
       setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, ...(used ? {flag: 'No Action left'} : {}), html: `<strong>${esc(c.name)}</strong> drops and rolls: the fire goes out<div class="log-detail">An action; ${esc(c.name)} is now Prone.</div>`})]); } };
   // Falling: 1d6 Bludgeoning per 10 feet (at most 20d6), and Prone on landing unless it took no damage
-  const fallNow = (c, feet, why) => { const ft = Math.max(0, Math.min(9999, Math.round(+feet || 0))), n = Math.min(20, Math.floor(ft / 10)), rolls = []; for (let i = 0; i < n; i++) rolls.push(rollD(6));
+  const fallNow = (c, feet, why, noAsk) => { const ft = Math.max(0, Math.min(9999, Math.round(+feet || 0))), n = Math.min(20, Math.floor(ft / 10)), rolls = []; for (let i = 0; i < n; i++) rolls.push(rollD(6));
+    // A Reaction that fits: anyone who could cast Feather Fall (Reaction unused, within 60 feet) is asked first
+    if (!noAsk && ft >= 10) { const CANT = ['Incapacitated', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious'], cands = combatants.filter(o => o.currentHP > 0 && !o.dead && !o.pending && !(o.turn || {}).r && !CANT.some(k => hasCond(o, k)) && (GAP_FT(o, c) == null || GAP_FT(o, c) <= 60 || o.id === c.id) && buildActions(o).some(a => /^feather fall/i.test(a.name || '')));
+      if (cands.length) { setCombatants(prev => prev.map(x => x.id === c.id ? {...x, falling: true} : x)); setPrompts(prev => [...prev.filter(q => !(q.kind === 'fallrx' && q.targetId === c.id)), plain({id: newId(), kind: 'fallrx', targetId: c.id, feet: ft, why: why || '', cands: cands.map(o => o.id), by: myId})]);
+        setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> starts to fall ${ft} feet${why ? ` (${esc(why)})` : ''}<div class="log-detail">Waiting: ${esc(cands.map(o => o.name).join(', '))} could cast Feather Fall as a Reaction.</div>`})]); return; } }
     const raw = rolls.reduce((a, b) => a + b, 0), adj = raw ? adjustDamage(c, [{amount: raw, type: 'Bludgeoning'}], turnKey) : {total: 0, notes: []}, rule = ruleOn('falling-hazard');
-    setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, elev: 0, ...(rule && adj.total > 0 ? {conditions: [...new Set([...(x.conditions || []), 'Prone'])]} : {})}));
+    setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, elev: 0, falling: false, ...(rule && adj.total > 0 ? {conditions: [...new Set([...(x.conditions || []), 'Prone'])]} : {})}));
     if (rule && adj.total > 0) updateHP(c.id, -adj.total);
     setLog(prev => [...prev, stamp({type: 'attack', forId: c.id, html: `<strong>${esc(c.name)}</strong> falls ${ft} feet${why ? ` (${esc(why)})` : ''}<br/><span class="log-dmg">${rule ? adj.total : 0} damage</span> <span class="log-detail">Bludgeoning</span>${n ? `<div class="log-dice">${n}d6: ${rolls.join(', ')}</div>` : ''}<div class="log-detail">${!rule ? 'Falling is switched off in Core Rules: no damage.' : adj.total > 0 ? `Lands Prone.${(adj.notes || []).length ? ' ' + adj.notes.join('; ') + '.' : ''}` : 'No damage, so it lands on its feet.'} Falling into water: a DC 15 Strength (Athletics) or Dexterity (Acrobatics) check with its Reaction halves the damage (the DM can heal half back).</div>`})]); };
+  // Feather Fall: yes lands the faller safely and opens the spell for its caster; when everyone says no, it falls
+  const fallRx = (q, o, yes) => { const c = combatants.find(x => x.id === q.targetId); if (!c) { removePrompt(q.id); return; }
+    if (yes) { removePrompt(q.id); setCombatants(prev => prev.map(x => x.id === c.id ? {...x, elev: 0, falling: false} : x));
+      setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(o.name)}</strong> casts Feather Fall: <strong>${esc(c.name)}</strong> drifts down ${q.feet} feet and lands on its feet, unhurt`})]);
+      const ff = buildActions(o).find(a => /^feather fall/i.test(a.name || '')); if (ff && canControl(o)) { oaPick.current = {aid: ff.id, mover: c.id}; setViewId(o.id); setSelectedAction(ff.id); setTargetIds([c.id]); setPane('sheet'); } return; }
+    const left = (q.cands || []).filter(id => id !== o.id); if (left.length) { setPrompts(prev => prev.map(x => x.id === q.id ? {...x, cands: left} : x)); return; }
+    removePrompt(q.id); fallNow(c, q.feet, q.why, true); };
   const setElev = (c, v) => { const ft = Math.max(0, Math.min(9999, Math.round(+v || 0))); setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, elev: ft})); };
   // A creature up in the air falls when it is Incapacitated or Prone or its Speed drops to 0, unless it can hover (the DM's screen does this for everyone)
-  useEffect(() => { if (!isDM || !ruleOn('flying')) return; combatants.forEach(c => { if (!(+c.elev > 0) || c.dead || canHover(c)) return; const why = FALL_CONDS.find(n => hasCond(c, n)) || (effectiveSpeed(c) <= 0 && !c.pending ? 'Speed 0' : ''); if (why) fallNow(c, c.elev, why === 'Speed 0' ? 'its Speed is 0' : `${why}`); }); }, [combatants]);
+  useEffect(() => { if (!isDM || !ruleOn('flying')) return; combatants.forEach(c => { if (!(+c.elev > 0) || c.dead || c.falling || canHover(c)) return; const why = FALL_CONDS.find(n => hasCond(c, n)) || (effectiveSpeed(c) <= 0 && !c.pending ? 'Speed 0' : ''); if (why) fallNow(c, c.elev, why === 'Speed 0' ? 'its Speed is 0' : `${why}`); }); }, [combatants]);
   // A day passed: water and food for each character
   const applyDays = () => { const ask = dayAsk; if (!ask) return; const out = {}, lines = [];
     ask.list.forEach(({id, days}) => { const c0 = combatants.find(x => x.id === id); if (!c0) return; let x = c0; const pk = ask.picks[id] || {}, water = pk.water || 'full', food = pk.food || 'full';
@@ -8774,7 +8798,8 @@ function App() {
     return ''; };
   // Things that say an action can't be used. It is greyed out, and using it anyway asks first and is flagged in the log.
   const slotAgain = (c, a) => c && a && a.slot > 0 && !a.innate && combatStarted && ruleOn('one-spell-with-a-spell-slot-per-turn') && c.slotTurn === `${round}:${activeId}` && !(a.ritual && !castOptions(c, a).length) ? `${c.name} has already spent a spell slot this turn (one spell with a spell slot per turn)` : '';
-  const softOf = (c, a) => effectBlock(c, a) || blockReason(c, a) || slotAgain(c, a) || (c && a && limited(a) && usesLeft(c, a) <= 0 ? `${c.name} has no uses of ${String(a.name).replace(/ \(Level \d slot\)$/, '')} left` : '') || '';
+  const concCast = (c, a) => c && a && c.conc && (a.spell || a.slot > 0 || a.spellName) && ruleOn('no-casting-while-concentrating') ? `${c.name} is concentrating on ${c.conc.name || 'a spell'} (No Spellcasting While Concentrating)` : '';
+  const softOf = (c, a) => effectBlock(c, a) || blockReason(c, a) || slotAgain(c, a) || concCast(c, a) || (c && a && limited(a) && usesLeft(c, a) <= 0 ? `${c.name} has no uses of ${String(a.name).replace(/ \(Level \d slot\)$/, '')} left` : '') || '';
   // Spells that can be put inside the chosen spell: prepared, of a level the slot allows, and aimed at one creature or an area.
   const storeOptions = a => { const top = Math.max(a.storeSpell.max || 3, a.storeSpell.bySlot ? (castOptions(viewed || {}, a).includes(castLevel) ? castLevel : (castOptions(viewed || {}, a)[0] || 0)) : 0); return actions.filter(x => x.spell && x.id !== a.id && x.slot > 0 && x.slot <= top && !x.self && !x.storeSpell && !x.modes); };
   // A choice is only asked for when the version in use really uses it.
@@ -8895,7 +8920,7 @@ function App() {
   // What is waiting on this person: Reactions they can take, and rolls they are asked to make. These pop up in the middle of the screen.
   const myAskIds = [...flowPrompts.filter(({q, c}) => canControl(c) && ((q.kind === 'incoming' && q.react && !q.answer) || (q.kind === 'confirm' && !q.answer) || (q.kind === 'offer' && reactionsFor(c, q.ev).length > 0))).map(x => x.q.id),
     ...openPrompts.filter(({c}) => canControl(c)).map(x => x.q.id)];
-  const sidePrompts = prompts.filter(q => q.kind === 'oa' || q.kind === 'swap' || q.kind === 'tell' || (q.kind === 'note' && isDM) || q.kind === 'askdm' || q.kind === 'form' || q.kind === 'time' || q.kind === 'escape' || q.kind === 'death' || q.kind === 'dawn').map(q => ({q, c: combatants.find(x => x.id === q.targetId)})).filter(x => x.c);
+  const sidePrompts = prompts.filter(q => q.kind === 'fallrx' || (q.kind === 'shovehaz' && isDM) || q.kind === 'oa' || q.kind === 'swap' || q.kind === 'tell' || (q.kind === 'note' && isDM) || q.kind === 'askdm' || q.kind === 'form' || q.kind === 'time' || q.kind === 'escape' || q.kind === 'death' || q.kind === 'dawn').map(q => ({q, c: combatants.find(x => x.id === q.targetId)})).filter(x => x.c);
   sidePrompts.forEach(({q, c}) => { if (((q.kind === 'askdm' || q.kind === 'time') && isDM) || ((q.kind === 'form' || q.kind === 'escape' || q.kind === 'death' || q.kind === 'dawn' || q.kind === 'oa') && canControl(c))) myAskIds.push(q.id); });
   const askKey = myAskIds.join(','), askPop = myAskIds.length > 0 && askLater !== askKey && !targeting;
   const targets = inPlay.filter(c => viewed && c.id !== viewed.id && c.currentHP > 0);
@@ -9370,6 +9395,13 @@ function App() {
             <div key={q.id} className="prompt-item yours" data-testid="prompt-oa"><span><strong>{q.moverName}</strong> has left {c.name}'s reach. Use {c.name}'s Reaction for an Opportunity Attack?</span>
               <span className="p-btns"><button className="btn btn-primary btn-sm" data-testid="oa-yes" onClick={() => startOA(q, c)}>Opportunity Attack</button><button className="btn btn-ghost btn-sm" data-testid="oa-no" onClick={() => removePrompt(q.id)}>No</button></span></div>
             : isDM ? null : null
+          ) : q.kind === 'fallrx' ? (() => { const mine = (q.cands || []).map(id => combatants.find(x => x.id === id)).filter(o => o && canControl(o)); return mine.length ? mine.map(o =>
+            <div key={q.id + o.id} className="prompt-item yours" data-testid="prompt-fallrx"><span><strong>{c.name}</strong> is falling {q.feet} feet. Use {o.name}'s Reaction to cast Feather Fall?</span>
+              <span className="p-btns"><button className="btn btn-primary btn-sm" data-testid="fallrx-yes" onClick={() => fallRx(q, o, true)}>Cast Feather Fall</button><button className="btn btn-ghost btn-sm" data-testid="fallrx-no" onClick={() => fallRx(q, o, false)}>No</button></span></div>)
+            : <div key={q.id} className="prompt-item" data-testid="prompt-fallrx-wait"><span><strong>{c.name}</strong> is falling {q.feet} feet: waiting to see if anyone casts Feather Fall.</span></div>; })()
+          : q.kind === 'shovehaz' ? (
+            <div key={q.id} className="prompt-item yours" data-testid="prompt-shovehaz"><span><strong>{c.name}</strong> was pushed by <strong>{q.actor}</strong> into: {q.what}. Does it take that effect?</span>
+              <span className="p-btns"><button className="btn btn-primary btn-sm" data-testid="shovehaz-yes" onClick={() => shoveHazAnswer(q, true)}>Yes, it takes effect</button><button className="btn btn-ghost btn-sm" data-testid="shovehaz-no" onClick={() => shoveHazAnswer(q, false)}>No</button></span></div>
           ) : q.kind === 'tell' ? (canControl(c) ?
             <div key={q.id} className="prompt-item yours" data-testid="prompt-tell"><span>{q.text}</span><span className="p-btns"><button className="btn btn-ghost btn-sm" data-testid="tell-ok" onClick={() => removePrompt(q.id)}>OK</button></span></div> : null
           ) : q.kind === 'swap' ? (
@@ -9715,6 +9747,9 @@ function App() {
                     <option value="full">Full rules: components with a cost must be owned</option>
                   </select>
                 </div>
+                <div className="section-title" style={{marginTop: 8}}>Pushed into a hazard</div>
+                <select aria-label="Pushed into a hazard" data-testid="rule-haz-auto" value={hazAuto} onChange={e => setHazAuto(e.target.value)}><option value="ask">Ask me each time</option><option value="always">Always apply it</option></select>
+                <div className="buff-note" style={{margin: '2px 0 6px'}}>When a Shove (or any push or pull the program moves) puts a creature into fire or a spell's area that acts on entering: "Ask me each time" shows you who pushed whom into what, and you say whether it takes effect. "Always apply it" applies it right away.</div>
                 <div className="rule-label" data-testid="rule-full-swap" title="Full Swap is a house rule that comes with a Content Pack (The Homebrew Academy's has it). Switch it on or off in the Character Builder: Content Packs, Review entries. Off, the 2024 rules: putting one weapon away and drawing another are two steps (the free one with an attack, then the object interaction).">Swapping what is in hand: <strong>{PACK_FULL_SWAP ? 'Full Swap (one step)' : '2024 rules (two steps)'}</strong> <span className="pp-muted">· set in Content Packs</span></div>
                 <div className="section-title" style={{marginTop: 8}}>Encumbrance at this table</div>
                 <select aria-label="Encumbrance at this table" data-testid="enc-table" value={encTable} onChange={e => setEncTable(e.target.value)}><option value="">Each player chooses</option><option value="off">Off for everyone</option><option value="on">On (2024): over capacity, Speed at most 5 feet</option><option value="variant">Variant (2014 PHB): -10 / -20 Speed</option></select>
