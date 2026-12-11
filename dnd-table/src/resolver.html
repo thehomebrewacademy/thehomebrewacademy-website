@@ -3066,18 +3066,21 @@ function fogSees(G, map, list, a, b) { if (!G || !map || !a.pos || !b.pos) retur
   if (!Object.keys(map.fogs || {}).length && !lit) return true;
   const sv = sightCells(G, {fogs: map.fogs || {}, walls: []}, [a], lit ? lightCells(G, map, list || []) : null); return cellsOf(G, b).some(([x, y]) => sv.seen.has(cellKey(x, y))); }
 // Cover from one attacker, worked out on the map (2024 rules): lines from the best corner of the attacker's space to the corners of the target's space.
-// Walls blocking some lines: half (+2); most: three-quarters (+5); all: total. A creature in the way gives half cover.
+// Lines blocked by walls or by creatures (and, with Phase 2, objects taller than 5 feet): 1 or 2 of 4 (up to half): Half Cover (+2); 3 of 4: Three-Quarters (+5); all: Total Cover (it can't be targeted).
 function coverFrom(G, map, list, a, t) { if (!G || !map || !a.pos || !t.pos) return 0;
   const walls = (map.walls || []).filter(w => w[4] !== 2), occ = new Set(); list.forEach(o => { if (o.id !== a.id && o.id !== t.id && o.pos && o.currentHP > 0) cellsOf(G, o).forEach(([x, y]) => occ.add(cellKey(x, y))); });
   const pts = cs => { const out = []; cs.forEach(([x, y]) => G.corners(x, y).forEach(p => { if (!out.some(q => Math.abs(q[0] - p[0]) < 1 && Math.abs(q[1] - p[1]) < 1)) out.push(p); })); return out; };
   const mine = new Set(cellsOf(G, a).concat(cellsOf(G, t)).map(([x, y]) => cellKey(x, y))), from = pts(cellsOf(G, a)), to = pts(cellsOf(G, t));
   const shrink = (p, cs) => { const c = cs.reduce((m, q) => [m[0] + q[0] / cs.length, m[1] + q[1] / cs.length], [0, 0]); return [p[0] + (c[0] - p[0]) * 0.02, p[1] + (c[1] - p[1]) * 0.02]; };
   let best = null;
-  from.forEach(f0 => { const f = shrink(f0, from); let bw = 0, bc = 0; to.forEach(t0 => { const q = shrink(t0, to);
-      if (walls.some(w => segCross(f[0], f[1], q[0], q[1], w[0], w[1], w[2], w[3]))) { bw++; return; }
+  const tall = map.blocked || {}; // squares that block (a spell's wall now; tall objects later)
+  from.forEach(f0 => { const f = shrink(f0, from); let bl = 0, byCre = 0; to.forEach(t0 => { const q = shrink(t0, to);
+      if (walls.some(w => segCross(f[0], f[1], q[0], q[1], w[0], w[1], w[2], w[3]))) { bl++; return; }
       const len = Math.hypot(q[0] - f[0], q[1] - f[1]), n = Math.max(2, Math.ceil(len / (G.s / 4)));
-      for (let i = 1; i < n; i++) { const c = G.cellAt(f[0] + (q[0] - f[0]) * i / n, f[1] + (q[1] - f[1]) * i / n); if (c && !mine.has(cellKey(c.x, c.y)) && occ.has(cellKey(c.x, c.y))) { bc++; return; } } });
-    const fw = bw / to.length, cv = fw === 0 ? (bc ? 2 : 0) : fw <= 0.5 ? 2 : fw < 1 ? 5 : 9; if (best == null || cv < best) best = cv; });
+      for (let i = 1; i < n; i++) { const c = G.cellAt(f[0] + (q[0] - f[0]) * i / n, f[1] + (q[1] - f[1]) * i / n); if (c && !mine.has(cellKey(c.x, c.y)) && (occ.has(cellKey(c.x, c.y)) || tall[cellKey(c.x, c.y)])) { bl++; if (!tall[cellKey(c.x, c.y)]) byCre++; return; } } });
+    const fb = bl / to.length; let cv = fb === 0 ? 0 : fb <= 0.5 ? 2 : fb < 1 ? 5 : 9;
+    if (byCre && byCre === bl) cv = Math.min(cv, 2); else if (byCre && cv === 9) cv = 5; // a creature in the way gives Half Cover (2024 rules); only walls and solid things give Total Cover
+    if (best == null || cv < best) best = cv; });
   return best || 0; } // 9: total cover
 function sightCells(G, map, viewers, light) {
   const seen = new Set(), dim = new Set(), clear = new Set(); if (!G || !viewers.length) return {seen, dim};
@@ -6425,6 +6428,9 @@ function App() {
     let castLvl = re ? re.castLvl : 0;
     let stepInfo = null, stepHold = [];
     if (!re) {
+    { const tg = action.type === 'attack' ? inPlay.find(c => c.id === targetIds[0]) : null; // Total Cover: every line to it is blocked, so it can't be targeted (checked before anything is spent)
+      if (tg && active.pos && tg.pos && (active.mapSlot === 'b') === (tg.mapSlot === 'b') && coverOn && ruleOn('cover')) { const mp = tg.mapSlot === 'b' && mapB ? mapB : mapA, G0 = mp ? mapGeo(mp) : null;
+        if (G0 && coverFrom(G0, mp, inPlay, active, tg) === 9) { window.alert(`${tg.name} has Total Cover from ${active.name}: walls or creatures block every line to it, so it can't be targeted. Move, or pick another target.`); return; } } }
     if (limited(action) && usesLeft(active, action) <= 0 && !forcedRef.current) return; // out of uses: only when they chose to use it anyway (flagged)
     { const ce0 = (((action.onUse || {}).effs) || []).find(e => e.conc), nm0 = action.concAs || (ce0 && ce0.name) || String(action.name || '').replace(/ \(Level \d slot\)$/, ''); // only one Concentration at a time: ask first
       if ((action.conc || ce0) && active.conc && canControl(active) && !window.confirm(`${active.name} is concentrating on ${active.conc.name}. Stop concentrating on ${active.conc.name} to concentrate on ${nm0} instead?`)) return; }

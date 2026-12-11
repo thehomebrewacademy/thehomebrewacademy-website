@@ -6976,7 +6976,7 @@ function fogSees(G, map, list, a, b) {
   });
 }
 // Cover from one attacker, worked out on the map (2024 rules): lines from the best corner of the attacker's space to the corners of the target's space.
-// Walls blocking some lines: half (+2); most: three-quarters (+5); all: total. A creature in the way gives half cover.
+// Lines blocked by walls or by creatures (and, with Phase 2, objects taller than 5 feet): 1 or 2 of 4 (up to half): Half Cover (+2); 3 of 4: Three-Quarters (+5); all: Total Cover (it can't be targeted).
 function coverFrom(G, map, list, a, t) {
   if (!G || !map || !a.pos || !t.pos) return 0;
   var walls = (map.walls || []).filter(function (w) {
@@ -7020,30 +7020,33 @@ function coverFrom(G, map, list, a, t) {
     return [p[0] + (c[0] - p[0]) * 0.02, p[1] + (c[1] - p[1]) * 0.02];
   };
   var best = null;
+  var tall = map.blocked || {}; // squares that block (a spell's wall now; tall objects later)
   from.forEach(function (f0) {
     var f = shrink(f0, from);
-    var bw = 0,
-      bc = 0;
+    var bl = 0,
+      byCre = 0;
     to.forEach(function (t0) {
       var q = shrink(t0, to);
       if (walls.some(function (w) {
         return segCross(f[0], f[1], q[0], q[1], w[0], w[1], w[2], w[3]);
       })) {
-        bw++;
+        bl++;
         return;
       }
       var len = Math.hypot(q[0] - f[0], q[1] - f[1]),
         n = Math.max(2, Math.ceil(len / (G.s / 4)));
       for (var i = 1; i < n; i++) {
         var c = G.cellAt(f[0] + (q[0] - f[0]) * i / n, f[1] + (q[1] - f[1]) * i / n);
-        if (c && !mine.has(cellKey(c.x, c.y)) && occ.has(cellKey(c.x, c.y))) {
-          bc++;
+        if (c && !mine.has(cellKey(c.x, c.y)) && (occ.has(cellKey(c.x, c.y)) || tall[cellKey(c.x, c.y)])) {
+          bl++;
+          if (!tall[cellKey(c.x, c.y)]) byCre++;
           return;
         }
       }
     });
-    var fw = bw / to.length,
-      cv = fw === 0 ? bc ? 2 : 0 : fw <= 0.5 ? 2 : fw < 1 ? 5 : 9;
+    var fb = bl / to.length;
+    var cv = fb === 0 ? 0 : fb <= 0.5 ? 2 : fb < 1 ? 5 : 9;
+    if (byCre && byCre === bl) cv = Math.min(cv, 2);else if (byCre && cv === 9) cv = 5; // a creature in the way gives Half Cover (2024 rules); only walls and solid things give Total Cover
     if (best == null || cv < best) best = cv;
   });
   return best || 0;
@@ -27864,6 +27867,19 @@ function App() {
     var stepInfo = null,
       stepHold = [];
     if (!re) {
+      {
+        var tg = action.type === 'attack' ? inPlay.find(function (c) {
+          return c.id === targetIds[0];
+        }) : null; // Total Cover: every line to it is blocked, so it can't be targeted (checked before anything is spent)
+        if (tg && active.pos && tg.pos && active.mapSlot === 'b' === (tg.mapSlot === 'b') && coverOn && ruleOn('cover')) {
+          var mp = tg.mapSlot === 'b' && mapB ? mapB : mapA,
+            G0 = mp ? mapGeo(mp) : null;
+          if (G0 && coverFrom(G0, mp, inPlay, active, tg) === 9) {
+            window.alert("".concat(tg.name, " has Total Cover from ").concat(active.name, ": walls or creatures block every line to it, so it can't be targeted. Move, or pick another target."));
+            return;
+          }
+        }
+      }
       if (limited(action) && usesLeft(active, action) <= 0 && !forcedRef.current) return; // out of uses: only when they chose to use it anyway (flagged)
       {
         var ce0 = ((action.onUse || {}).effs || []).find(function (e) {
@@ -28683,13 +28699,13 @@ function App() {
           if (!re && flanked) t.adv.push('flanking');
           var mapCover = 0; // on the map: fog that hides one from the other, and cover from this attacker
           if (target && active.pos && target.pos && active.mapSlot === 'b' === (target.mapSlot === 'b')) {
-            var mp = target.mapSlot === 'b' && mapB ? mapB : mapA,
-              G0 = mp ? mapGeo(mp) : null;
-            if (G0) {
-              if (!fogSees(G0, mp, inPlay, active, target) && !hasCond(active, 'Blinded')) t.dis.push("".concat(active.name, " cannot see ").concat(target.name, " (heavily obscured or in darkness)"));
-              if (!fogSees(G0, mp, inPlay, target, active) && !hasCond(target, 'Blinded')) t.adv.push("".concat(target.name, " cannot see ").concat(active.name, " (heavily obscured or in darkness)"));
-              if (hasSunSens(active) && inSunlight(G0, mp, inPlay, active)) t.dis.push("".concat(active.name, " is in sunlight (Sunlight Sensitivity)"));
-              if (coverOn && ruleOn('cover') && !(re && re.cover) && action.type === 'attack') mapCover = coverFrom(G0, mp, inPlay, active, target);
+            var _mp = target.mapSlot === 'b' && mapB ? mapB : mapA,
+              _G = _mp ? mapGeo(_mp) : null;
+            if (_G) {
+              if (!fogSees(_G, _mp, inPlay, active, target) && !hasCond(active, 'Blinded')) t.dis.push("".concat(active.name, " cannot see ").concat(target.name, " (heavily obscured or in darkness)"));
+              if (!fogSees(_G, _mp, inPlay, target, active) && !hasCond(target, 'Blinded')) t.adv.push("".concat(target.name, " cannot see ").concat(active.name, " (heavily obscured or in darkness)"));
+              if (hasSunSens(active) && inSunlight(_G, _mp, inPlay, active)) t.dis.push("".concat(active.name, " is in sunlight (Sunlight Sensitivity)"));
+              if (coverOn && ruleOn('cover') && !(re && re.cover) && action.type === 'attack') mapCover = coverFrom(_G, _mp, inPlay, active, target);
             }
           }
           var roll = re && re.roll && !stepInfo ? re.roll : (atkRef.current = 1, d20Spent(roll20(testMode(t)))); // a ruling keeps the roll everyone already saw
