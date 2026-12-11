@@ -2993,7 +2993,9 @@ function CharacterSheet() {
   const [skillRemove, setSkillRemove] = useState([]);   // granted skills taken away
   const [saveAdd, setSaveAdd] = useState([]);           // save proficiencies nothing grants
   const [saveRemove, setSaveRemove] = useState([]);     // class save proficiencies taken away
-  const [abilityMode, setAbilityMode] = useState("pointbuy"); // "pointbuy" or "custom"
+  const [abilityMode, setAbilityMode] = useState("pointbuy"); // "pointbuy", "array" (the Standard Array), "roll" (4d6, drop the lowest) or "custom" (enter them)
+  const [rollPool, setRollPool] = useState([]); // the six rolled scores
+  const [scorePick, setScorePick] = useState({}); // Standard Array or rolled: which value (by its place in the list) each ability took
   const [customScores, setCustomScores] = useState({Strength:8,Dexterity:8,Constitution:8,Intelligence:8,Wisdom:8,Charisma:8});
   const [abilityAdj, setAbilityAdj] = useState({});     // additional modifier to each score
   const [showCustomList, setShowCustomList] = useState(false);
@@ -3109,13 +3111,15 @@ function CharacterSheet() {
   }, [asiChoices, asiSlots]);
 
   // Scores before feats add to them. Feat prerequisites are checked against these.
+  const STD_ARRAY = [15, 14, 13, 12, 10, 8];
+  const baseScoreOf = (a) => abilityMode === "custom" ? customScores[a] : abilityMode === "array" ? (STD_ARRAY[scorePick[a]] ?? 8) : abilityMode === "roll" ? (rollPool[scorePick[a]] ?? 8) : pointBuy[a];
   const baseScores = useMemo(() => {
     const out = {};
     ABILITIES.forEach(a => {
-      out[a] = (abilityMode === "custom" ? customScores[a] : pointBuy[a]) + (bgBonuses[a] || 0) + (asiBonuses[a] || 0) + (abilityAdj[a] || 0);
+      out[a] = baseScoreOf(a) + (bgBonuses[a] || 0) + (asiBonuses[a] || 0) + (abilityAdj[a] || 0);
     });
     return out;
-  }, [pointBuy, bgBonuses, asiBonuses, abilityMode, customScores, abilityAdj]);
+  }, [pointBuy, bgBonuses, asiBonuses, abilityMode, customScores, abilityAdj, rollPool, scorePick]);
 
   // Every feat this character has, where it came from, what was chosen for it, and whether it goes past the rules.
   const slots = useMemo(() => { const out = featSlots(className, subclassName, level, species, bgEff.feat);
@@ -3330,6 +3334,7 @@ function CharacterSheet() {
   // Everything on this sheet that goes past the rules, in words.
   const customizations = useMemo(() => {
     const out = [];
+    if (abilityMode === "roll") out.push(`Rolled ability scores (4d6, drop the lowest): ${rollPool.join(", ")}`);
     if (abilityMode === "custom") out.push(`Custom ability scores: ${ABILITIES.map(a => `${ABBR[a]} ${customScores[a]}`).join(", ")}`);
     ABILITIES.forEach(a => { if (abilityAdj[a]) out.push(`${a}: additional modifier ${fmt(abilityAdj[a])}`); });
     ABILITIES.forEach(a => { if (saveInfo[a] === "added") out.push(`Added ${a} saving throw proficiency`); if (saveInfo[a] === "removed") out.push(`Removed ${a} saving throw proficiency`); });
@@ -3720,7 +3725,7 @@ function CharacterSheet() {
       equipment,
       items: Array.from(new Set(characterItems.map(i => i && i.name).filter(Boolean))),
       origin: originCustom ? { custom: true, ...originCustom } : null,
-      builder: { hpDelta, hpClass, hdUsedBy, statAdj, lineage, armor, shield, weapons, masteries, featureChoices, featPicks, extraFeats, originCustom, custom, skillRemove, saveAdd, saveRemove, abilityMode, customScores, abilityAdj,
+      builder: { hpDelta, hpClass, hdUsedBy, statAdj, lineage, armor, shield, weapons, masteries, featureChoices, featPicks, extraFeats, originCustom, custom, skillRemove, saveAdd, saveRemove, abilityMode, rollPool, scorePick, customScores, abilityAdj,
         pointBuy, bgBonusMode, bgBonusChoices, skillProfs, skillExpertise, asiChoices, currentHp, tempHp, hitDiceUsed, equipment, notes, journal, components, characterItems, pinnedItems, spells, spellExtra }
     };
   }
@@ -3841,7 +3846,9 @@ function CharacterSheet() {
     setSkillRemove(arr(s.skillRemove).filter(k => ALL_SKILLS.includes(k)));
     setSaveAdd(arr(s.saveAdd).filter(a => ABILITIES.includes(a)));
     setSaveRemove(arr(s.saveRemove).filter(a => ABILITIES.includes(a)));
-    setAbilityMode(s.abilityMode === "custom" ? "custom" : "pointbuy");
+    setAbilityMode(["custom", "array", "roll"].includes(s.abilityMode) ? s.abilityMode : "pointbuy");
+    setRollPool(arr(s.rollPool).map(v => parseInt(v)).filter(v => v >= 3 && v <= 18).slice(0, 6));
+    { const ap = {}; Object.entries(s.scorePick && typeof s.scorePick === "object" ? s.scorePick : {}).forEach(([k, v]) => { if (ABILITIES.includes(k) && Number.isInteger(+v) && +v >= 0 && +v < 6) ap[k] = +v; }); setScorePick(ap); }
     const cs = {}, adj = {};
     ABILITIES.forEach(a => {
       const v = parseInt((s.customScores || {})[a]); cs[a] = v >= 1 && v <= 30 ? v : pb[a];
@@ -4288,7 +4295,7 @@ function CharacterSheet() {
           <IdentityTab {...{ mcCustom: custom, extraClasses, setExtraClasses, totalLevel, mcScores: finalScores, mcChoices: featureChoices, setMcChoices: setFeatureChoices, attnEdge, gold, setGold, xp, setXp, className, setClassName, subclassName, setSubclassName, level, setLevel, species, setSpecies, background, setBackground, alignment, setAlignment, cls, colors, fontDisplay, bgBonusMode, setBgBonusMode, bgBonusChoices, setBgBonusChoices, pinnedItems, setPinnedItems, inv, bgEff, originCustom, setOriginCustom, lineage, setLineage }} />
         )}
         {tab === "abilities" && (
-          <AbilitiesTab {...{ featBonuses, pointBuy, updatePointBuy, pointBuyRemaining, finalScores, finalMods, bgBonuses, asiBonuses, colors, fontDisplay, custom, abilityMode, setAbilityMode, customScores, setCustomScores, abilityAdj, setAbilityAdj, bgName: originCustom ? "customized" : background, bgAbilities: bgEff.abilityScores || [], bgBonusMode, setBgBonusMode, bgBonusChoices, setBgBonusChoices, reachedAsiLevels, asiChoices, setAsiType, setAsiAbilities, asiLabel: (k) => (asiOf(k) || { label: `Level ${k}` }).label }} />
+          <AbilitiesTab {...{ rollPool, setRollPool, scorePick, setScorePick, featBonuses, pointBuy, updatePointBuy, pointBuyRemaining, finalScores, finalMods, bgBonuses, asiBonuses, colors, fontDisplay, custom, abilityMode, setAbilityMode, customScores, setCustomScores, abilityAdj, setAbilityAdj, bgName: originCustom ? "customized" : background, bgAbilities: bgEff.abilityScores || [], bgBonusMode, setBgBonusMode, bgBonusChoices, setBgBonusChoices, reachedAsiLevels, asiChoices, setAsiType, setAsiAbilities, asiLabel: (k) => (asiOf(k) || { label: `Level ${k}` }).label }} />
         )}
         {tab === "skills" && (
           <SkillsTab {...{ expertiseMax, expertiseList, expertiseCustom, cls, skillInfo, toggleSkill, addSkill, removeSkill, skillExpertise, toggleExpertise, skillMods, savingThrows, saveInfo, toggleSave, custom, colors, fontDisplay }} />
@@ -4600,12 +4607,15 @@ function SourceTag({ text, custom, colors }) {
 }
 
 function AbilitiesTab({ featBonuses, pointBuy, updatePointBuy, pointBuyRemaining, finalScores, finalMods, bgBonuses, asiBonuses, colors, fontDisplay,
-  custom, abilityMode, setAbilityMode, customScores, setCustomScores, abilityAdj, setAbilityAdj,
+  custom, abilityMode, setAbilityMode, customScores, setCustomScores, abilityAdj, setAbilityAdj, rollPool, setRollPool, scorePick, setScorePick,
   bgName = "", bgAbilities = [], bgBonusMode = "2-1", setBgBonusMode = () => {}, bgBonusChoices = [], setBgBonusChoices = () => {}, reachedAsiLevels = [], asiChoices = {}, setAsiType = () => {}, setAsiAbilities = () => {}, asiLabel = (k) => `Level ${k}` }) {
   const [editing, setEditing] = useState(false);     // custom scores are being set
   const [adjOpen, setAdjOpen] = useState(null);      // which ability's additional modifier is open
   const isCustom = abilityMode === "custom";
-  const base = (a) => (isCustom ? customScores[a] : pointBuy[a]);
+  const STD = [15, 14, 13, 12, 10, 8], pool = abilityMode === "array" ? STD : abilityMode === "roll" ? rollPool : [], picking = abilityMode === "array" || abilityMode === "roll";
+  const roll4d6 = () => { const one = () => { const d = [0, 0, 0, 0].map(() => 1 + Math.floor(Math.random() * 6)).sort((x, y) => y - x); return d[0] + d[1] + d[2]; }; setRollPool([0, 0, 0, 0, 0, 0].map(one).sort((x, y) => y - x)); setScorePick({}); };
+  const pickVal = (a, v) => setScorePick(prev => { const n = { ...prev }; if (v !== "" && v != null) Object.keys(n).forEach(k => { if (n[k] === +v) delete n[k]; }); if (v === "" || v == null) delete n[a]; else n[a] = +v; return n; });
+  const setMethod = m => { if (m === "custom") { if (!isCustom) setCustomScores({ ...pointBuy }); setAbilityMode("custom"); setEditing(true); return; } setEditing(false); if (m !== abilityMode) setScorePick({}); setAbilityMode(m); };
   const round = { width: 28, height: 28, borderRadius: 14, border: `1px solid ${colors.brass}`, background: "transparent", color: colors.parchment, cursor: "pointer" };
   const modeBtn = (on) => ({ background: on ? colors.brass : "transparent", color: on ? colors.ink : colors.brassLight, border: `1px solid ${colors.brass}`, padding: "6px 14px", fontFamily: fontDisplay, fontSize: 12, fontWeight: 700, cursor: "pointer" });
   const setCustom = (a, v) => setCustomScores((prev) => ({ ...prev, [a]: Math.max(1, Math.min(30, parseInt(v, 10) || 1)) }));
@@ -4615,14 +4625,16 @@ function AbilitiesTab({ featBonuses, pointBuy, updatePointBuy, pointBuyRemaining
     <div>
       <Section title="Ability Scores" colors={colors} fontDisplay={fontDisplay}>
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 16 }}>
-          <div style={{ display: "inline-flex", borderRadius: 6, overflow: "hidden" }}>
-            <button style={modeBtn(!isCustom)} onClick={() => { setAbilityMode("pointbuy"); setEditing(false); }}>Point Buy</button>
-            {(custom || isCustom) && <button style={modeBtn(isCustom)} onClick={startCustom} data-testid="mode-custom">Custom</button>}
-          </div>
+          <label style={{ fontFamily: fontDisplay, fontSize: 12, color: colors.brassLight }}>Method{" "}
+            <select data-testid="ability-method" value={abilityMode} onChange={e => setMethod(e.target.value)} style={{ background: colors.ink, color: colors.parchment, border: `1px solid ${colors.brass}`, borderRadius: 4, padding: "4px 6px", fontFamily: fontDisplay }}>
+              <option value="pointbuy">Point Buy</option><option value="array">Standard Array (15, 14, 13, 12, 10, 8)</option><option value="roll">Roll (4d6, drop the lowest)</option><option value="custom">Enter scores</option></select></label>
+          {custom && !isCustom && <button style={modeBtn(false)} onClick={startCustom} data-testid="mode-custom">Custom</button>}
+          {abilityMode === "roll" && <button style={modeBtn(false)} onClick={() => { if (!rollPool.length || window.confirm("Roll new scores? The ones you have now are replaced.")) roll4d6(); }} data-testid="roll-scores">{rollPool.length ? "Roll again" : "Roll the scores"}</button>}
+          {picking ? <div data-testid="pool-badge" style={{ padding: "8px 16px", borderRadius: 6, background: colors.inkLight, border: `1px solid ${colors.brass}66`, fontFamily: fontDisplay, fontWeight: 700 }}>{pool.length ? `To place: ${pool.filter((v, i) => !Object.values(scorePick).includes(i)).join(", ") || "all placed"}` : "Roll to get six scores"}</div> :
           <div data-testid="points-badge" style={{ padding: "8px 16px", borderRadius: 6, background: !isCustom && pointBuyRemaining < 0 ? colors.blood : colors.inkLight,
             border: `1px solid ${isCustom ? CUSTOM_RED : colors.brass + "66"}`, fontFamily: fontDisplay, fontWeight: 700, color: isCustom ? CUSTOM_RED : colors.parchment }}>
             {isCustom ? `Custom Points: ${ABILITIES.reduce((t, a) => t + customScores[a], 0)} / ∞` : `Points Remaining: ${pointBuyRemaining} / 27`}
-          </div>
+          </div>}
           {isCustom && (editing
             ? <button style={modeBtn(true)} onClick={() => setEditing(false)} data-testid="accept-custom">Accept</button>
             : custom && <button style={modeBtn(false)} onClick={() => setEditing(true)}>Edit Scores</button>)}
@@ -4632,7 +4644,9 @@ function AbilitiesTab({ featBonuses, pointBuy, updatePointBuy, pointBuyRemaining
             <div key={a} data-testid={`ability-${a}`} style={{ background: colors.inkLight, border: `1px solid ${isCustom ? CUSTOM_RED : colors.brass + "40"}`, borderRadius: 8, padding: 12, textAlign: "center" }}>
               <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", opacity: 0.8 }}>{a}</div>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, margin: "8px 0" }}>
-                {isCustom ? (editing ? <>
+                {picking ? <select data-testid={`pick-${a}`} aria-label={`${a} score`} value={scorePick[a] ?? ""} onChange={e => pickVal(a, e.target.value)} style={{ fontFamily: fontDisplay, fontSize: 20, fontWeight: 700, background: colors.ink, color: colors.parchment, border: `1px solid ${colors.brass}`, borderRadius: 6 }}>
+                  <option value="">8 (not placed)</option>{pool.map((v, i) => <option key={i} value={i}>{v}{Object.entries(scorePick).some(([k, x]) => x === i && k !== a) ? " (used)" : ""}</option>)}</select> :
+                isCustom ? (editing ? <>
                   <button onClick={() => setCustom(a, customScores[a] - 1)} style={round}>−</button>
                   <input type="number" min="1" max="30" aria-label={`${a} score`} value={customScores[a]} onChange={e => setCustom(a, e.target.value)}
                     style={{ width: 58, textAlign: "center", fontFamily: fontDisplay, fontSize: 22, fontWeight: 700, background: colors.ink, color: CUSTOM_RED, border: `1px solid ${CUSTOM_RED}`, borderRadius: 6, padding: "2px 0" }} />
@@ -4664,7 +4678,9 @@ function AbilitiesTab({ featBonuses, pointBuy, updatePointBuy, pointBuyRemaining
           ))}
         </div>
         <div style={{ fontSize: 12, opacity: 0.7, marginTop: 12, lineHeight: 1.5 }}>
-          {isCustom
+          {abilityMode === "array" ? "The Standard Array: put 15, 14, 13, 12, 10 and 8 on your six abilities, one each. Background increases and Ability Score Improvements are added on top."
+            : abilityMode === "roll" ? "Roll 4d6 six times, keeping the three highest dice each time, and put the six results on your abilities. Background increases and Ability Score Improvements are added on top."
+            : isCustom
             ? "Custom scores have no point limit: set each score from 1 to 30, then press Accept. Background increases, Ability Score Improvements and additional modifiers are added on top."
             : "Standard point buy: scores range 8 to 15 before bonuses. Cost: 9=1pt, 10=2, 11=3, 12=4, 13=5, 14=7, 15=9. Background increases and Ability Score Improvements are added automatically above."}
           {!custom && " Turn on Further Customization to set scores freely or add modifiers."}
