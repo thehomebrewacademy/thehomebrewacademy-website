@@ -3701,7 +3701,7 @@ function MapView({fieldSetup = false, onGiveBuff = () => {}, pickColor = '#b8860
   const tryMove = (c0, to, free, alt) => { const mt = c0.mountedOn && !free ? list.find(o => o.id === c0.mountedOn && o.pos) : null, c = mt && c0.mountCtl ? mt : c0; // a rider on a controlled mount moves the mount
     if (mt && !c0.mountCtl && !window.confirm(`${c0.name} is riding ${mt.name}, which moves on its own. Move ${c0.name} off it? That dismounts (half its Speed).`)) return;
     if (!to) return; const fits = (G.hex ? [[to.x, to.y]] : cellsOf(G, {...c, pos: to})).every(([x, y]) => G.inside(x, y)); if (!fits) return;
-    if ((repo && repo === c0.id) || (alt && (isDM || (canControl(c0) && c0.type === 'player')))) { setRepo(''); onMove(c0, free || {x: Math.round(to.x), y: Math.round(to.y)}, 0, '', [], '', true); return; } // Reposition: no movement, no reactions, no hazards
+    if ((repo && repo === c0.id) || (alt && (isDM || canControl(c0)))) { setRepo(''); onMove(c0, free || {x: Math.round(to.x), y: Math.round(to.y)}, 0, '', [], '', true); return; } // Reposition: no movement, no reactions, no hazards
     if (fieldSetup && !isDM && c0.pos && !window.confirm(`Is this where ${c0.name} starts?`)) return; // setting the battlefield: players confirm where their creature starts
     const cell = {x: Math.round(to.x), y: Math.round(to.y)}; if (c.pos && Math.round(c.pos.x) === cell.x && Math.round(c.pos.y) === cell.y && !free) return;
     const issues = []; let ft = 0;
@@ -3824,6 +3824,8 @@ function MapView({fieldSetup = false, onGiveBuff = () => {}, pickColor = '#b8860
     if (land) { const c = cellAt(ev); if (landOk(c)) onLand(landFrom, c); return; }
     if (carry && carry.sticky) { const pt = pxOf(ev); if (carryCell(carry, pt)) { placeCarry(carry, pt); setCarry(null); } return; } // "click where": it lands under the pointer
     if (boxPlace) { const c = cellAt(ev); if (c) { if (boxPlace.kind === 'groups') boxGroupOut(boxPlace.i, c); else boxOut([boxPlace.i], c); setBoxPlace(null); } return; }
+    if (isDM && ev.shiftKey && ev.button === 0 && mode === 'play' && tool !== 'select') { const [px, py] = pxOf(ev), h = selHit(px, py); // Shift + drag in Play: the DM moves a light, wall, spell area, fog or terrain without going into Build
+      if (h && !h.startsWith('c:')) { try { boxRef.current.setPointerCapture(ev.pointerId); } catch (e) {} setMSel([h]); setDrag({selMove: true, playShift: true, alt: false, from: G.cellAt(px, py), gx: px, gy: py, sx: ev.clientX, sy: ev.clientY, px, py, moved: false}); return; } }
     if (tool === 'select' && isDM) { const [px, py] = pxOf(ev), h = selHit(px, py); try { boxRef.current.setPointerCapture(ev.pointerId); } catch (e) {}
       if (h && ev.shiftKey) { setMSel(S => S.includes(h) ? S.filter(x => x !== h) : [...S, h]); return; } // Shift+click adds it, or takes it back out
       if (!h && mSel.length && !ev.shiftKey) { const b = selBounds(); if (b && px >= b[0] && px <= b[2] && py >= b[1] && py <= b[3]) { setDrag({selMove: true, alt: ev.ctrlKey || ev.metaKey, from: G.cellAt(px, py), gx: px, gy: py, sx: ev.clientX, sy: ev.clientY, px, py, moved: false}); return; } } // anywhere in the selection's area picks it up
@@ -3883,6 +3885,7 @@ function MapView({fieldSetup = false, onGiveBuff = () => {}, pickColor = '#b8860
       placedAll.forEach(c => { const cl = cellsOf(G, c); if (cl.length && cl.every(([x, y]) => inC(x, y))) got.push('c:' + c.id); });
       [['d', map.darks], ['f', map.fogs], ['t', map.terrain]].forEach(([q, o]) => Object.keys(o || {}).forEach(k => { const [x, y] = k.split(',').map(Number); if (inC(x, y)) got.push(q + ':' + k); }));
       setMSel(S => add ? [...new Set([...S, ...got])] : got); return; }
+    if (drag && drag.selMove && drag.playShift) { const d0 = drag; setDrag(null); setMSel([]); if (!d0.moved) return; const to = G.cellAt(...pxOf(ev)); if (to && d0.from && (to.x !== d0.from.x || to.y !== d0.from.y)) moveSel(d0.from, to); return; } // Shift + drag in Play: just moves it
     if (drag && drag.selMove) { const d0 = drag; setDrag(null); if (!d0.moved) return; const bx = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.ready-box');
       if (bx) { const r = bx.getBoundingClientRect(); setGrpName({name: '', reset: false, from: d0.from, grab: [d0.gx, d0.gy], x: r.right + 10, y: r.top}); return; } // dropped on Ready to Play: name it first
       const spot = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-drop]'), dk = spot && spot.getAttribute('data-drop'); // dropped on an Edit tray spot
@@ -4137,7 +4140,7 @@ function MapView({fieldSetup = false, onGiveBuff = () => {}, pickColor = '#b8860
             <g transform={`scale(${zoom})`}><path d={gridPath} className="map-lines" style={{strokeOpacity: map.gridAlpha, strokeWidth: 1 / zoom}}/></g>
             {walls.map((w, i) => { if (!isDM && !w[4]) return null; const mid = G.cellAt((w[0] + w[2]) / 2, (w[1] + w[3]) / 2); if (!isDM && fogView && !(mid && sight.seen.has(cellKey(mid.x, mid.y)))) return null;
               return <line key={i} className={w[4] === 0 ? 'map-wall' : w[4] === 2 ? 'map-door open' : w[4] === 3 && isDM ? 'map-door locked' : 'map-door'} data-testid={w[4] ? 'map-door' : 'map-wall'} x1={w[0] * zoom} y1={w[1] * zoom} x2={w[2] * zoom} y2={w[3] * zoom}/>; })}
-            {tool === 'select' && mSel.length > 0 && (() => { const p = selParts(), t = drag && drag.selMove && drag.moved && drag.from ? G.cellAt(drag.px, drag.py) : null, g = t ? shiftBy(drag.from, t) : NO_SHIFT; // what is selected, and where it would go while it is dragged
+            {(tool === 'select' || (drag && drag.playShift)) && mSel.length > 0 && (() => { const p = selParts(), t = drag && drag.selMove && drag.moved && drag.from ? G.cellAt(drag.px, drag.py) : null, g = t ? shiftBy(drag.from, t) : NO_SHIFT; // what is selected, and where it would go while it is dragged
               const ks = [...new Set([...Object.keys(p.fogs), ...Object.keys(p.darks), ...Object.keys(p.terrain), ...p.zi.flatMap(i => (zoneMap.cells[i] || []).map(([x, y]) => cellKey(x, y))), ...p.creatures.flatMap(c => cellsOf(G, c).map(([x, y]) => cellKey(x, y)))])];
               return <g data-testid="map-sel" transform={`translate(${g.dx * zoom} ${g.dy * zoom})`} style={{pointerEvents: 'none'}}>
                 {ks.length > 0 && <path className="map-sel-cells" d={ks.map(k => { const [x, y] = k.split(',').map(Number); return 'M' + G.corners(x, y).map(([a, b]) => `${a * zoom} ${b * zoom}`).join('L') + 'Z'; }).join('')}/>}
@@ -4441,7 +4444,7 @@ function MapView({fieldSetup = false, onGiveBuff = () => {}, pickColor = '#b8860
       {menuC && <div style={{position: 'fixed', inset: 0, zIndex: 69, pointerEvents: 'none'}}>
         <div className="card-menu" data-testid="map-menu" style={{left: menu.x, top: menu.y, pointerEvents: 'auto'}} onClick={e => e.stopPropagation()}>
           <button data-testid="map-menu-view" onClick={() => { onView(menuC); setMenu(null); }}>View {menuC.name}</button>
-          {(isDM || (canControl(menuC) && menuC.type === 'player')) && <button data-testid="map-menu-repo" title="Put it back where it belongs: the next time you drag it, it moves without using movement and without Opportunity Attacks or hazards. Holding Shift while you drag does the same." onClick={() => { setRepo(menuC.id); setMenu(null); }}>Reposition (no movement used) <small style={{opacity: .75}}>(Shift + drag)</small></button>}
+          {(isDM || canControl(menuC)) && <button data-testid="map-menu-repo" title="Put it back where it belongs: the next time you drag it, it moves without using movement and without Opportunity Attacks or hazards. Holding Shift while you drag does the same." onClick={() => { setRepo(menuC.id); setMenu(null); }}>Reposition (no movement used) <small style={{opacity: .75}}>(Shift + drag)</small></button>}
           {isInvis(menuC) && (isDM || canControl(menuC)) && onFlag && <button data-testid="map-menu-hideparty" className={menuC.hideParty ? 'on' : ''} title="While it is invisible, the rest of the party sees a faint circle where it was last noticed. Hide it from the party and that circle goes too." onClick={() => { onFlag(menuC, {hideParty: !menuC.hideParty}); setMenu(null); }}>{menuC.hideParty ? '✓ ' : ''}Hide from party</button>}
           {(isDM || canControl(menuC)) && <button data-testid="map-menu-pic" onClick={() => picRef.current && picRef.current.click()}>Settings: change its picture</button>}
           {(isDM || canControl(menuC)) && <input ref={picRef} type="file" accept="image/*" style={{display: 'none'}} onChange={e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) onPic(menuC, f); setMenu(null); }}/>}
