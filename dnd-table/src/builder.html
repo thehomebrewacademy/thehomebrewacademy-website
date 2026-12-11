@@ -45,7 +45,8 @@ You are writing a patch for a Content Pack used by The Homebrew Academy Characte
 STEP 1. Ask the user for all of these before you write anything:
   a. The exact name of the pack to patch, as it shows under Installed Packs in the Character Builder.
   b. The pack file itself (the .json they uploaded), or at least the entries that are wrong, copied from it.
-  c. For each problem: which entry it is (its section and name), what it does now in the app, and what it should do.
+  (If this document starts with "THE PACK TO PATCH" and ends with "THE PACK AS IT IS NOW", you already have a and b: use them, and start by asking what the user wants to change or add.)
+  c. For each problem or addition: which entry it is (its section and name), what it does now in the app, and what it should do.
   d. The original rules text for each of those entries (from the homebrew document or the book), so the fix matches the source.
   Ask one short question at a time if something is missing. Do not guess at rules text you were not given.
 
@@ -2390,6 +2391,8 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
   const [batchPick, setBatchPick] = useState("Homebrew");
   const [batchNew, setBatchNew] = useState("");
   const [addOn, setAddOn] = useState(true); // a new upload is switched on, unless this is unticked
+  const [uploadAs, setUploadAs] = useState(""); // "": a new source; otherwise the installed pack a patch is for
+  const [patchFor, setPatchFor] = useState(""); // the pack the patch document is made for
   const [writing, setWriting] = useState(""); // the pack a patch is being written for
   const [reviewing, setReviewing] = useState(""), [revQ, setRevQ] = useState(""), [offMap, setOffMap] = useState(() => window.HBA_PACKS.itemsOff()), [revDirty, setRevDirty] = useState(false); // the uploads review: every entry of a pack, each switched on or off
   const patchRef = useRef(null);
@@ -2398,12 +2401,14 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
   const btn = { background: colors.brass, color: colors.ink, border: "none", borderRadius: 6, padding: "9px 16px", fontFamily: fontDisplay, fontWeight: 700, fontSize: 13, cursor: "pointer" };
   const ghost = { ...btn, background: "transparent", color: colors.brassLight, border: `1px solid ${colors.brass}` };
   const reloadHere = () => { try { window.sessionStorage.setItem("hba-tab", "packs"); } catch (e) {} window.location.reload(); };
-  const downloadPrompt = (patch) => {
+  const downloadPrompt = (patch, forPack) => {
     const el = document.getElementById("pack-prompt"), pe = document.getElementById("patch-prompt");
-    const text = (patch ? (pe ? pe.textContent : "").trim() + "\n\n" : "") + (el ? el.textContent : "").trim() + "\n";
+    let text = (patch ? (pe ? pe.textContent : "").trim() + "\n\n" : "") + (el ? el.textContent : "").trim() + "\n";
+    if (patch && forPack) { const parts = storedPacks().filter((p) => sameName(window.HBA_PACKS.groupOf(p), forPack)), eff = window.HBA_PACKS.effective(parts).map((p) => { const q = { ...p }; delete q.patches; delete q.off; delete q.batch; return q; });
+      text = `THE PACK TO PATCH: ${forPack}\nBelow the guides is everything this pack holds right now (with its current patches applied). Use it as the reference: read it, then ask the user what they want to change or add. Write the patch against this content, with "patches": "${forPack}".\n\n` + text + `\n\n==== THE PACK AS IT IS NOW: ${forPack} ====\n` + JSON.stringify(eff.length === 1 ? eff[0] : eff, null, 1) + "\n"; }
     const blob = new Blob([text], { type: "text/plain" });
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob); a.download = patch ? "homebrew-academy-patch-guide.txt" : "homebrew-academy-content-pack-prompt.txt";
+    a.href = URL.createObjectURL(blob); a.download = patch ? (forPack ? `patch-document-${String(forPack).toLowerCase().replace(/[^a-z0-9]+/g, "-")}.txt` : "homebrew-academy-patch-guide.txt") : "homebrew-academy-content-pack-prompt.txt";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   };
@@ -2416,8 +2421,11 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
       try { raw = JSON.parse(t.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "")); }
       catch (err) { alert("That file is not valid JSON, so it could not be read. Ask your AI to check it for a missing comma or bracket."); return; }
       const results = splitPack(raw).map(checkPack).filter((r) => r.pack && Object.values(r.counts).some(Boolean));
+      if (uploadAs) { if (!raw || raw.format !== "homebrew-academy-patch") { alert(`You chose to upload a patch for ${uploadAs}, but this file is a whole Content Pack. To add it as a new source, choose "A new source" first.`); return; } savePatch({ ...raw, patches: uploadAs }); return; }
       if (raw && raw.format === "homebrew-academy-patch") { savePatch(raw); return; }
       if (!results.length) { alert(checkPack(raw).errors.join("\n")); return; }
+      { const guess = results[0].pack.group || results[0].pack.name, nm = window.prompt("What do you call this source? This is the name it shows under in the builder and in the DM's Rules. (This is what the file calls itself; change it if you like.)", guess); // the name of the source, filled in with what the file says
+        if (nm === null) return; const n2 = String(nm).trim().slice(0, 60); if (n2 && n2 !== guess) results.forEach((r) => { if (r.pack.group) { r.pack.name = String(r.pack.name).replace(r.pack.group, n2); r.pack.group = n2; } else r.pack.name = n2; }); }
       const names = results.map((r) => r.pack.name), group = results[0].pack.group;
       const list = storedPacks().filter((p) => !names.some((n) => sameName(p && p.name, n)) && !(group && p && p.group === group));
       const kept = storedPacks().find((p) => names.some((n) => sameName(p && p.name, n)) || (group && p && p.group === group)); // a pack uploaded again keeps its patches
@@ -2492,7 +2500,9 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <button style={btn} onClick={() => downloadPrompt(false)}>Download AI Prompt</button>
-          <button style={{ ...ghost, opacity: batch ? 1 : 0.45 }} disabled={!batch} title={batch ? "" : "Name the new batch first"} onClick={() => inputRef.current && inputRef.current.click()}>Upload Content Pack</button>
+          <select aria-label="What you are uploading" data-testid="upload-as" value={uploadAs} onChange={e => setUploadAs(e.target.value)} style={{ ...fieldStyle(colors), width: 230 }}>
+            <option value="">Upload: a new source</option>{Array.from(new Set(storedPacks().map(window.HBA_PACKS.groupOf))).map(g => <option key={g} value={g}>Upload: a patch for {g}</option>)}</select>
+          <button style={{ ...ghost, opacity: batch || uploadAs ? 1 : 0.45 }} disabled={!batch && !uploadAs} title={batch || uploadAs ? "" : "Name the new batch first"} onClick={() => inputRef.current && inputRef.current.click()}>{uploadAs ? "Upload the Patch" : "Upload Content Pack"}</button>
           <input ref={inputRef} type="file" accept=".json,.txt,application/json,text/plain" style={{ display: "none" }} onChange={onPick} data-testid="pack-input" />
           <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, cursor: "pointer" }}><input type="checkbox" data-testid="pack-add-on" checked={addOn} onChange={e => setAddOn(e.target.checked)} /> Switch it on when it is added</label>
         </div>
@@ -2501,13 +2511,15 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
         <div style={{ fontSize: 14, lineHeight: 1.5, marginBottom: 12 }}>
           If the AI got something wrong in a pack, you do not have to rebuild the whole pack. A patch replaces, adds or removes only the entries it names, and you can switch it off or remove it later to undo it.
           <ol style={{ margin: "8px 0 0 20px" }}>
-            <li>Download the patch guide and give it to your AI, with the pack file and what is wrong: what the entry does now and what it should do.</li>
+            <li>Pick the pack and download its Patch Document: the patch guide plus everything the pack holds now. Give it to your AI; it asks what you want to change or add.</li>
             <li>The AI gives you back a patch file. Save it as a .json file and upload it here.</li>
             <li>Or write the patch yourself: open Write a Patch on the pack below.</li>
           </ol>
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <button style={btn} data-testid="patch-guide" onClick={() => downloadPrompt(true)}>Download AI Patch Guide</button>
+          <select aria-label="Pack to patch" data-testid="patch-for" value={patchFor} onChange={e => setPatchFor(e.target.value)} style={{ ...fieldStyle(colors), width: 220 }}><option value="">Which pack?</option>{Array.from(new Set(storedPacks().map(window.HBA_PACKS.groupOf))).map(g => <option key={g} value={g}>{g}</option>)}</select>
+          <button style={{ ...btn, opacity: patchFor ? 1 : 0.45 }} disabled={!patchFor} data-testid="patch-doc" title="One document for your AI: the patch guide plus everything in that pack now, so it can ask what you want to change and write an accurate patch" onClick={() => downloadPrompt(true, patchFor)}>Download Patch Document</button>
+          <button style={ghost} data-testid="patch-guide" onClick={() => downloadPrompt(true)}>Guide only</button>
           <button style={ghost} data-testid="patch-upload" onClick={() => patchRef.current && patchRef.current.click()}>Upload Patch</button>
           <input ref={patchRef} type="file" accept=".json,.txt,application/json,text/plain" style={{ display: "none" }} onChange={onPatchPick} data-testid="patch-input" />
         </div>
