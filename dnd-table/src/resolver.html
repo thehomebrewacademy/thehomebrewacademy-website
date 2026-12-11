@@ -2569,7 +2569,7 @@ function effectiveInitBonus(c) { return (+c.initBonus || 0) + sumEff(c, 'init');
 function effectiveSenses(c) { return [...(c.senses || []), ...effs(c).map(e => e.sense)].filter(Boolean); }
 const byInit = list => { // highest first; a summoned creature goes straight after the one that summoned it
   const lead = list.filter(c => !c.after || !list.some(o => o.id === c.after));
-  const sorted = lead.map((c, i) => [c, i]).sort((a, b) => (effectiveInit(b[0]) - effectiveInit(a[0])) || (a[1] - b[1])).map(x => x[0]);
+  const sorted = lead.map((c, i) => [c, i]).sort((a, b) => (effectiveInit(b[0]) - effectiveInit(a[0])) || ((+a[0].initTie || 0) - (+b[0].initTie || 0)) || (a[1] - b[1])).map(x => x[0]); // a tie: the order the DM set
   const seen = new Set(), chain = c => { if (seen.has(c.id)) return []; seen.add(c.id); return [c, ...list.filter(f => f.after === c.id && !lead.includes(f)).flatMap(chain)]; }; // followers of followers too (a character acting with another, and its companions)
   const out = sorted.flatMap(chain); return out.length === list.length ? out : [...out, ...list.filter(c => !seen.has(c.id))];
 };
@@ -4679,6 +4679,7 @@ function App() {
   const [roundPick, setRoundPick] = useState(null); // the DM's round effect on a creature: what and until when
   const [dayAsk, setDayAsk] = useState(null); // a day or more passed: who had food and water
   const [customChk, setCustomChk] = useState({ab: 'Strength', sk: 'Intimidation'}); // a custom check: any ability with any skill
+  const [tieAsk, setTieAsk] = useState(null); // Initiative ties for the DM to order: {groups: [{init, ids}], first}
   const [mountAsk, setMountAsk] = useState(null); // {r: rider, m: mount}: controlled or independent?
   const [oaNow, setOaNow] = useState(null); useEffect(() => { setOaNow(null); }, [activeId]); const oaPick = useRef(null); // the attack and target an Opportunity Attack opens with // an Opportunity Attack being made: {by, mover}; that creature may make one melee attack off its turn
   const [cardMenu, setCardMenu] = useState(null);    // the right-click menu on a tracker card: {id, x, y}
@@ -5423,6 +5424,8 @@ function App() {
     setCombatants(sorted.map(c => ({...c, surprised: false, turn: {}, reflexDone: false, reflexNow: false, fateUsed: false, swapDone: false, fight: {dealt: 0, taken: 0}, recovered: null, fightStart: plain({slotsUsed: c.slotsUsed || {}, poolUsed: c.poolUsed || {}, used: c.used || {}})})));
     setActiveId(first ? first.id : '');
     setCombatStarted(true); setTimeout(() => trackerEvent('*', 'combatStart'), 0);
+    { const lead = sorted.filter(c => !c.pending && !(c.after && sorted.some(o => o.id === c.after))), by = {}; lead.forEach(c => { const k = effectiveInit(c); (by[k] = by[k] || []).push(c.id); }); // Initiative ties: the DM sets the order
+      const groups = Object.entries(by).filter(([k, ids]) => ids.length > 1).sort((a, b) => +b[0] - +a[0]).map(([k, ids]) => ({init: +k, ids})); if (groups.length && isDM) setTieAsk({groups, first: first ? first.id : ''}); }
     setLog([stamp({type:'round',text:`Round 1`})]);
     setRound(1);
   };
@@ -9402,6 +9405,18 @@ function App() {
             </div></div>
           </div>
         </div>); })()}
+      {tieAsk && isDM && (() => { const move = (gi, i, d) => setTieAsk(t => { const g = t.groups.map(x => ({...x, ids: [...x.ids]})); const ids = g[gi].ids, j = i + d; if (j < 0 || j >= ids.length) return t; [ids[i], ids[j]] = [ids[j], ids[i]]; return {...t, groups: g}; });
+        const apply = () => { const rank = {}; tieAsk.groups.forEach(g => g.ids.forEach((id, i) => { rank[id] = i + 1; }));
+          setCombatants(prev => { const next = byInit(prev.map(c => rank[c.id] ? {...c, initTie: rank[c.id]} : c)); const f = next.find(c => !c.pending); if (round === 1 && activeId === tieAsk.first && f && f.id !== activeId) setTimeout(() => setActiveId(f.id), 0); return next; });
+          setLog(prev => [...prev, stamp({type: 'round', text: `Initiative ties settled by the DM: ${tieAsk.groups.map(g => g.ids.map(id => (combatants.find(c => c.id === id) || {}).name).join(', then ')).join('; ')}`})]); setTieAsk(null); };
+        return (
+        <div className="modal-overlay"><div className="modal" data-testid="tie-ask" style={{maxWidth: 460}} onClick={e => e.stopPropagation()}>
+          <div className="modal-header">Initiative ties: who goes first?</div>
+          <div className="modal-body">{tieAsk.groups.map((g, gi) => { const players = g.ids.map(id => combatants.find(c => c.id === id)).filter(c => c && c.type === 'player'); return <div key={gi} data-testid="tie-group" style={{marginBottom: 8}}>
+            <div className="pp-muted" style={{fontSize: 12}}>Tied at {g.init}{players.length > 1 ? `: ask ${players.map(c => c.name).join(' and ')}'s players who goes first, then set it here` : ': you decide'}</div>
+            {g.ids.map((id, i) => { const c = combatants.find(x => x.id === id); return c ? <div key={id} className="roster-row" data-testid="tie-row" style={{display: 'flex', alignItems: 'center', gap: 6}}><span style={{flex: 1}}>{i + 1}. {c.name}</span><button className="btn btn-ghost btn-sm" data-testid="tie-up" disabled={i === 0} onClick={() => move(gi, i, -1)}>↑</button><button className="btn btn-ghost btn-sm" disabled={i === g.ids.length - 1} onClick={() => move(gi, i, 1)}>↓</button></div> : null; })}</div>; })}
+            <div className="do-row"><button className="btn btn-primary" data-testid="tie-apply" onClick={apply}>Use this order</button></div></div>
+        </div></div>); })()}
       {mountAsk && (() => { const r = combatants.find(x => x.id === mountAsk.r), m = combatants.find(x => x.id === mountAsk.m); if (!r || !m) return null; return (
         <div className="modal-overlay" onClick={() => setMountAsk(null)}><div className="modal" data-testid="mount-ask" style={{maxWidth: 420}} onClick={e => e.stopPropagation()}>
           <div className="modal-header">{r.name} mounts {m.name}</div>
