@@ -346,7 +346,8 @@
     .env-swatch { display: inline-block; width: 34px; height: 34px; border-radius: 6px; border: 1px solid rgba(0,0,0,0.25); }
     span.env-swatch.map-env-fire { background: rgba(230,90,20,0.75); } span.env-swatch.map-env-water { background: rgba(40,120,200,0.6); } span.env-swatch.map-env-under { background: rgba(20,70,150,0.85); } span.env-swatch.map-env-noair { background: rgba(110,110,110,0.75); }
     .map-elev, .map-burn { position: absolute; font-style: normal; font-size: 10px; line-height: 1; padding: 1px 3px; border-radius: 6px; pointer-events: none; }
-    .map-elev { top: -6px; left: -6px; background: #2b5d8a; color: #fff; font-weight: 700; } .map-burn { bottom: -6px; right: -6px; background: rgba(255,240,220,0.9); }
+    .map-elev-box { position: absolute; width: 34px; height: 16px; font-size: 10px; padding: 0 1px; border-radius: 4px; border: 1px solid #2b5d8a; background: #10283f; color: #fff; text-align: center; z-index: 3; }
+    .map-elev { z-index: 3; background: #2b5d8a; color: #fff; font-weight: 700; } .map-burn { z-index: 3; background: rgba(255,240,220,0.9); }
     .map-fogarea { fill: rgba(200,205,215,0.35); stroke: none; } .map-fogarea.light { fill: rgba(210,215,225,0.22); } .map-fogarea.heavy { fill: rgba(200,205,215,0.5); }
     .map-token.fog-dim { opacity: .6; filter: blur(3.5px) grayscale(.5); }
     .map-zone { stroke-width: 1.5; stroke-dasharray: 5 3; }
@@ -14928,17 +14929,50 @@ function MapView(_ref70) {
       className: "map-count"
     }, "\xD7", chosen.filter(function (x) {
       return x === c.id;
-    }).length), +c.elev > 0 && /*#__PURE__*/React.createElement("em", {
+    }).length)), (isDM || canControl(c)) && mode === 'play' && (+c.elev > 0 || /\bfly/.test(moveKindsOf(c))) ? /*#__PURE__*/React.createElement("input", {
+      className: "map-elev-box",
+      style: {
+        left: b.left + b.size + 3,
+        top: b.top + b.size / 2 - 8
+      },
+      "data-testid": "map-elev-box",
+      type: "number",
+      min: "0",
+      max: "9999",
+      step: "5",
+      value: +c.elev || 0,
+      title: "Feet above the ground (flying or climbing). The token's height changes with it; if it can't stay up, it falls.",
+      "aria-label": "".concat(c.name, ": feet above the ground"),
+      onPointerDown: function onPointerDown(e) {
+        return e.stopPropagation();
+      },
+      onClick: function onClick(e) {
+        return e.stopPropagation();
+      },
+      onChange: function onChange(e) {
+        return onFlag(c, {
+          elev: e.target.value
+        });
+      }
+    }) : +c.elev > 0 && /*#__PURE__*/React.createElement("em", {
       className: "map-elev",
+      style: {
+        left: b.left - 4,
+        top: b.top - 4
+      },
       "data-testid": "map-elev",
       title: "".concat(c.elev, " feet up")
     }, "\u2191", c.elev), (c.effects || []).some(function (e) {
       return e.burning;
     }) && /*#__PURE__*/React.createElement("em", {
       className: "map-burn",
+      style: {
+        left: b.left + b.size - 12,
+        top: b.top + b.size - 12
+      },
       "data-testid": "map-burn",
       title: "Burning"
-    }, "\uD83D\uDD25")), menu && menu.id === c.id && !pick && /*#__PURE__*/React.createElement("div", {
+    }, "\uD83D\uDD25"), menu && menu.id === c.id && !pick && /*#__PURE__*/React.createElement("div", {
       className: "tok-hbox",
       style: _objectSpread({
         left: b.left,
@@ -24288,14 +24322,16 @@ function App() {
     });
   };
   var flagToken = function flagToken(c, patch) {
-    return setCombatants(function (prev) {
+    if ('elev' in patch) {
+      setElev(c, patch.elev);
+      return;
+    }
+    setCombatants(function (prev) {
       return prev.map(function (x) {
-        return x.id !== c.id ? x : _objectSpread(_objectSpread(_objectSpread(_objectSpread({}, x), 'hideParty' in patch ? {
+        return x.id !== c.id ? x : _objectSpread(_objectSpread(_objectSpread({}, x), 'hideParty' in patch ? {
           hideParty: !!patch.hideParty
         } : {}), 'knockOut' in patch ? {
           knockOut: !!patch.knockOut
-        } : {}), 'elev' in patch ? {
-          elev: Math.max(0, Math.min(9999, Math.round(+patch.elev || 0)))
         } : {});
       });
     });
@@ -25438,11 +25474,35 @@ function App() {
     }
   };
   // Falling: 1d6 Bludgeoning per 10 feet (at most 20d6), and Prone on landing unless it took no damage
-  var fallNow = function fallNow(c, feet, why, noAsk) {
+  var fallNow = function fallNow(c, feet, why, stage) {
     var ft = Math.max(0, Math.min(9999, Math.round(+feet || 0))),
       n = Math.min(20, Math.floor(ft / 10)),
       rolls = [];
     for (var i = 0; i < n; i++) rolls.push(rollD(6));
+    var noAsk = stage === true;
+    // An automatic fall asks the DM first: does it fall, and how far?
+    if (!stage) {
+      setCombatants(function (prev) {
+        return prev.map(function (x) {
+          return x.id === c.id ? _objectSpread(_objectSpread({}, x), {}, {
+            falling: true
+          }) : x;
+        });
+      });
+      setPrompts(function (prev) {
+        return [].concat(_toConsumableArray(prev.filter(function (q) {
+          return !(q.kind === 'fallask' && q.targetId === c.id);
+        })), [plain({
+          id: newId(),
+          kind: 'fallask',
+          targetId: c.id,
+          feet: ft,
+          why: why || '',
+          by: myId
+        })]);
+      });
+      return;
+    }
     // A Reaction that fits: anyone who could cast Feather Fall (Reaction unused, within 60 feet) is asked first
     if (!noAsk && ft >= 10) {
       var CANT = ['Incapacitated', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious'],
@@ -25503,7 +25563,8 @@ function App() {
       return prev.map(function (x) {
         return x.id !== c.id ? x : _objectSpread(_objectSpread({}, x), {}, {
           elev: 0,
-          falling: false
+          falling: false,
+          carried: false
         }, rule && adj.total > 0 ? {
           conditions: _toConsumableArray(new Set([].concat(_toConsumableArray(x.conditions || []), ['Prone'])))
         } : {});
@@ -25574,6 +25635,31 @@ function App() {
     }
     removePrompt(q.id);
     fallNow(c, q.feet, q.why, true);
+  };
+  var fallAsk = function fallAsk(q, yes, feet) {
+    removePrompt(q.id);
+    var c = combatants.find(function (x) {
+      return x.id === q.targetId;
+    });
+    if (!c) return;
+    if (!yes) {
+      setCombatants(function (prev) {
+        return prev.map(function (x) {
+          return x.id === c.id ? _objectSpread(_objectSpread({}, x), {}, {
+            falling: 'held'
+          }) : x;
+        });
+      });
+      setLog(function (prev) {
+        return [].concat(_toConsumableArray(prev), [stamp({
+          type: 'roll',
+          forId: c.id,
+          html: "<strong>The DM</strong> rules that ".concat(esc(c.name), " does not fall")
+        })]);
+      });
+      return;
+    }
+    fallNow(c, feet != null ? feet : q.feet, q.why, 'dm');
   };
   // A form on a creature (Wild Shape, Polymorph) changes its numbers; when the form ends, its own come back. The creature's controller does it (the DM for creatures without a player).
   useEffect(function () {
@@ -25779,24 +25865,55 @@ function App() {
     });
   }, [combatants]);
   var setElev = function setElev(c, v) {
-    var ft = Math.max(0, Math.min(9999, Math.round(+v || 0)));
+    var ft = Math.max(0, Math.min(9999, Math.round(+v || 0))),
+      held = combatants.filter(function (o) {
+        return o.id !== c.id && hasCond(o, 'Grappled') && (condInfoOf(o, 'Grappled') || {}).src === c.name;
+      }).map(function (o) {
+        return o.id;
+      }); // a creature it grapples is carried up and down with it
     setCombatants(function (prev) {
       return prev.map(function (x) {
-        return x.id !== c.id ? x : _objectSpread(_objectSpread({}, x), {}, {
+        return x.id === c.id ? _objectSpread(_objectSpread({}, x), {}, {
           elev: ft
-        });
+        }, ft === 0 ? {
+          falling: false
+        } : {}) : held.includes(x.id) ? _objectSpread(_objectSpread({}, x), {}, {
+          elev: ft,
+          carried: ft > 0
+        }, ft === 0 ? {
+          falling: false
+        } : {}) : x;
       });
     });
   };
   // A creature up in the air falls when it is Incapacitated or Prone or its Speed drops to 0, unless it can hover (the DM's screen does this for everyone)
+  var carrierOf = function carrierOf(c) {
+    if (!hasCond(c, 'Grappled')) return null;
+    var src = (condInfoOf(c, 'Grappled') || {}).src;
+    return combatants.find(function (x) {
+      return x.name === src && x.id !== c.id && +x.elev > 0;
+    }) || null;
+  };
   useEffect(function () {
     if (!isDM || !ruleOn('flying')) return;
     combatants.forEach(function (c) {
-      if (!(+c.elev > 0) || c.dead || c.falling || canHover(c)) return;
-      var why = FALL_CONDS.find(function (n) {
-        return hasCond(c, n);
-      }) || (effectiveSpeed(c) <= 0 && !c.pending ? 'Speed 0' : '');
-      if (why) fallNow(c, c.elev, why === 'Speed 0' ? 'its Speed is 0' : "".concat(why));
+      if (!(+c.elev > 0) || c.dead || canHover(c)) return;
+      var held = carrierOf(c),
+        why = c.carried && !held ? 'nothing holds it up any more' : held ? '' : FALL_CONDS.find(function (n) {
+          return hasCond(c, n);
+        }) || (effectiveSpeed(c) <= 0 && !c.pending ? 'its Speed is 0' : '');
+      if (c.falling === 'held' && !why) {
+        setCombatants(function (prev) {
+          return prev.map(function (x) {
+            return x.id === c.id ? _objectSpread(_objectSpread({}, x), {}, {
+              falling: false
+            }) : x;
+          });
+        });
+        return;
+      }
+      if (c.falling) return;
+      if (why) fallNow(c, c.elev, why);
     });
   }, [combatants]);
   // A day passed: water and food for each character
@@ -40495,7 +40612,7 @@ function App() {
     return x.q.id;
   })));
   var sidePrompts = prompts.filter(function (q) {
-    return q.kind === 'fallrx' || q.kind === 'shovehaz' && isDM || q.kind === 'oa' || q.kind === 'swap' || q.kind === 'tell' || q.kind === 'note' && isDM || q.kind === 'askdm' || q.kind === 'form' || q.kind === 'time' || q.kind === 'escape' || q.kind === 'death' || q.kind === 'dawn';
+    return q.kind === 'fallask' && isDM || q.kind === 'fallrx' || q.kind === 'shovehaz' && isDM || q.kind === 'oa' || q.kind === 'swap' || q.kind === 'tell' || q.kind === 'note' && isDM || q.kind === 'askdm' || q.kind === 'form' || q.kind === 'time' || q.kind === 'escape' || q.kind === 'death' || q.kind === 'dawn';
   }).map(function (q) {
     return {
       q: q,
@@ -42619,7 +42736,7 @@ function App() {
       "data-testid": "menu-fall",
       onClick: function onClick() {
         var v = window.prompt("".concat(c.name, " falls how many feet?"), String(+c.elev > 0 ? c.elev : 10));
-        if (v != null) fallNow(c, v);
+        if (v != null) fallNow(c, v, '', 'dm');
         close();
       }
     }, "Fall\u2026"), isDM && !c.dead && /*#__PURE__*/React.createElement("button", {
@@ -43060,7 +43177,32 @@ function App() {
       onClick: function onClick() {
         return removePrompt(q.id);
       }
-    }, "No"))) : isDM ? null : null : q.kind === 'fallrx' ? function () {
+    }, "No"))) : isDM ? null : null : q.kind === 'fallask' ? /*#__PURE__*/React.createElement("div", {
+      key: q.id,
+      className: "prompt-item yours",
+      "data-testid": "prompt-fallask"
+    }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("strong", null, c.name), " would fall ", q.feet, " feet", q.why ? " (".concat(q.why, ")") : '', ": ", Math.min(20, Math.floor(q.feet / 10)), "d6 Bludgeoning damage, and it lands Prone. Does it fall?"), /*#__PURE__*/React.createElement("span", {
+      className: "p-btns"
+    }, /*#__PURE__*/React.createElement("button", {
+      className: "btn btn-primary btn-sm",
+      "data-testid": "fallask-yes",
+      onClick: function onClick() {
+        return fallAsk(q, true);
+      }
+    }, "Yes, it falls"), /*#__PURE__*/React.createElement("button", {
+      className: "btn btn-ghost btn-sm",
+      "data-testid": "fallask-no",
+      onClick: function onClick() {
+        return fallAsk(q, false);
+      }
+    }, "No"), /*#__PURE__*/React.createElement("button", {
+      className: "btn btn-ghost btn-sm",
+      "data-testid": "fallask-change",
+      onClick: function onClick() {
+        var v = window.prompt("How many feet does ".concat(c.name, " fall?"), String(q.feet));
+        if (v != null) fallAsk(q, true, v);
+      }
+    }, "Change the distance\u2026"))) : q.kind === 'fallrx' ? function () {
       var mine = (q.cands || []).map(function (id) {
         return combatants.find(function (x) {
           return x.id === id;

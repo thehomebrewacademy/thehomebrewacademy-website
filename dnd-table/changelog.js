@@ -10,6 +10,8 @@ window.HBA_CHANGELOG = [
     'Light and darkness now decide who can see whom on attacks (Disadvantage when you cannot see your target, Advantage when it cannot see you), along with heavy fog.',
     'Perception and light: a Wisdom (Perception) check on the map shows its result for something in clear view and, with Disadvantage, for something Lightly Obscured (Dim Light, light fog, or Darkness seen with Darkvision). Heavily Obscured things cannot be found by sight.',
     'Hiding: a hidden creature keeps its Stealth total. A Perception check that meets it finds the creature, which stops being hidden, and the DM privately sees who missed it and enemies whose Passive Perception (-5 when Lightly Obscured) notices it anyway.',
+    'Height box: a flying creature (or one already up in the air) has a small box on the right of its token with its feet above the ground; its controller changes it there. Hovering over the box says what it is.',
+    'Falling asks the DM: when a creature would fall by itself (Prone, Incapacitated or Speed 0 in the air, or let go while carried), the DM picks Yes, No, or Change the distance. A creature a flier grapples is carried up and down with it, and falls when the flier falls or lets go.',
     'Knock out instead of killing: a switch for each creature (on its sheet next to Actions, on the map\'s turn bar, and on its card menu). While it is on, every creature it drops to 0 Hit Points with a melee attack is knocked out instead, like Baldur\'s Gate; no more asking each time.',
     'Death Saving Throws are two choices: who rolls (the player or the DM) and who sees (everyone, or the roller and the DM).',
     'All Spells Require Concentration moved to The Homebrew Academy\'s rules (a pack rule the program plays).',
