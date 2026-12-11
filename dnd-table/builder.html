@@ -49,6 +49,8 @@ STEP 1. Ask the user for all of these before you write anything:
   d. The original rules text for each of those entries (from the homebrew document or the book), so the fix matches the source.
   Ask one short question at a time if something is missing. Do not guess at rules text you were not given.
 
+BEFORE YOU CHANGE AN ENTRY: decide whether the change is better as an option than as a replacement. If the original should stay available (a variant rule, an alternative version of a feature), add it as an option instead: for a rule, a new rule with "amends" (the existing rule's name) and an "option" adds one more choice the DM can pick, and the original stays. Replace an entry only when the original is simply wrong. A replacement is an override: the app keeps the original underneath, so the patch can be switched off, and the source document records what each patch changed.
+
 STEP 2. For each entry that needs fixing, write the WHOLE corrected entry in the Content Pack format described at the end of this file. A patch replaces an entry completely, so copy every field that was right and fix only what was wrong. Follow every rule of the Content Pack prompt (the feature tests, the field names, the consistency rules), exactly as if you were writing that entry for a new pack.
 
 STEP 3. Give back ONE file in this shape and nothing else:
@@ -946,7 +948,6 @@ Each rule has:
   "category"  one of: "Combat", "Movement and Position", "Equipment and Hands", "Spellcasting", "Sight and Hiding", "Exploration and Rest", "Social", "Other". Pick the one a DM would look in first. The DM sees the pack's rules grouped this way.
   "toggle"    ONLY for a rule the program already knows how to play. Then the rule changes how the Combat Resolver works, and the DM can switch it on or off. The program knows these, and only these:
                 "fullSwap"   swapping what is in a hand for another Medium or smaller item counts as one draw or stow (one free swap with each attack, otherwise the one object interaction), instead of the 2024 rules' two steps.
-                "castConc"   every spell takes Concentration to cast, so a creature can't cast a spell while it is concentrating on another.
               Use a toggle only when the rule says exactly what the toggle does. Every other rule has NO "toggle": it shows in the Rules Index and in the pack's own section of the DM's Rules, and the table plays it by hand. Never invent a toggle name; an unknown one does nothing.
   "amends"    when the rule is a different way to play a rule that already exists (a variant, not a new rule): the existing rule's name, for example "Critical Hit", "Death Saving Throw", "Flanking". Then it is not a rule of its own: it becomes one more choice for that rule, and the DM picks which choice the table uses. Give it an "option" too:
   "option"    { "name": the choice as the DM sees it, "id": a short id, "text": what it does }. The program plays these choice ids (any other id is played by hand):
@@ -6659,6 +6660,71 @@ function ContentPacksTab(_ref45) {
     } catch (e) {}
     window.location.reload();
   };
+  // One document per source: the pack with its patches applied, each changed entry noting which patch changed it (newest last), and removed entries kept and marked rather than erased
+  var annotatedSource = function annotatedSource(parts0) {
+    var P = window.HBA_PACKS,
+      pats = P.patchesOf(parts0[0]).filter(function (x) {
+        return !x.off;
+      }),
+      parts = parts0.map(function (p) {
+        var q = JSON.parse(JSON.stringify(p));
+        delete q.patches;
+        delete q.off;
+        delete q.batch;
+        return q;
+      });
+    var noteOn = function noteOn(sec, name, note) {
+      return parts.forEach(function (p) {
+        var v = p[sec];
+        if (Array.isArray(v)) v.forEach(function (x) {
+          if (x && _typeof(x) === "object" && String(P.entryName(x)).toLowerCase() === String(name).toLowerCase()) x._patches = [].concat(_toConsumableArray(x._patches || []), [note]);
+        });else if (v && _typeof(v) === "object") Object.keys(v).forEach(function (k) {
+          if (k.toLowerCase() === String(name).toLowerCase() && v[k] && _typeof(v[k]) === "object") v[k]._patches = [].concat(_toConsumableArray(v[k]._patches || []), [note]);
+        });
+      });
+    };
+    pats.forEach(function (pt) {
+      var before = JSON.parse(JSON.stringify(parts)),
+        log = P.applyPatch(parts, pt.data || {}),
+        note = function note(what) {
+          return _objectSpread({
+            patch: pt.name,
+            added: pt.added || "",
+            what: what
+          }, pt.notes ? {
+            notes: pt.notes
+          } : {});
+        };
+      log.replaced.forEach(function (x) {
+        var i = x.indexOf(": ");
+        noteOn(x.slice(0, i), x.slice(i + 2), note("overrides the earlier version"));
+      });
+      log.added.forEach(function (x) {
+        var i = x.indexOf(": ");
+        noteOn(x.slice(0, i), x.slice(i + 2), note("new"));
+      });
+      log.removed.forEach(function (x) {
+        var i = x.indexOf(": "),
+          sec = x.slice(0, i),
+          name = x.slice(i + 2);
+        before.forEach(function (p, pi) {
+          var v = p[sec];
+          var hit = Array.isArray(v) ? v.find(function (e) {
+            return e && String(P.entryName(e)).toLowerCase() === name.toLowerCase();
+          }) : v && _typeof(v) === "object" ? v[Object.keys(v).find(function (k) {
+            return k.toLowerCase() === name.toLowerCase();
+          })] : null;
+          if (hit && _typeof(hit) === "object") {
+            var kept = _objectSpread(_objectSpread({}, hit), {}, {
+              _removedBy: note("switched off by this patch; kept here so it is not lost")
+            });
+            if (Array.isArray(parts[pi][sec])) parts[pi][sec].push(kept);else if (parts[pi][sec]) parts[pi][sec][name] = kept;
+          }
+        });
+      });
+    });
+    return parts;
+  };
   var downloadPrompt = function downloadPrompt(patch, forPack) {
     var el = document.getElementById("pack-prompt"),
       pe = document.getElementById("patch-prompt");
@@ -6667,14 +6733,8 @@ function ContentPacksTab(_ref45) {
       var parts = storedPacks().filter(function (p) {
           return sameName(window.HBA_PACKS.groupOf(p), forPack);
         }),
-        eff = window.HBA_PACKS.effective(parts).map(function (p) {
-          var q = _objectSpread({}, p);
-          delete q.patches;
-          delete q.off;
-          delete q.batch;
-          return q;
-        });
-      text = "THE PACK TO PATCH: ".concat(forPack, "\nBelow the guides is everything this pack holds right now (with its current patches applied). Use it as the reference: read it, then ask the user what they want to change or add. Write the patch against this content, with \"patches\": \"").concat(forPack, "\".\n\n") + text + "\n\n==== THE PACK AS IT IS NOW: ".concat(forPack, " ====\n") + JSON.stringify(eff.length === 1 ? eff[0] : eff, null, 1) + "\n";
+        eff = annotatedSource(parts);
+      text = "THE PACK TO PATCH: ".concat(forPack, "\nBelow the guides is everything this pack holds right now, as one document: its patches are applied, an entry a patch changed or added carries \"_patches\" notes (which patch, when, and what it did), and an entry a patch removed is still listed with \"_removedBy\". Those notes are for you; never copy \"_patches\" or \"_removedBy\" into a patch. Use it as the reference: read it, then ask the user what they want to change or add. Write the patch against this content, with \"patches\": \"").concat(forPack, "\".\n\n") + text + "\n\n==== THE PACK AS IT IS NOW: ".concat(forPack, " ====\n") + JSON.stringify(eff.length === 1 ? eff[0] : eff, null, 1) + "\n";
     }
     var blob = new Blob([text], {
       type: "text/plain"
@@ -7153,6 +7213,31 @@ function ContentPacksTab(_ref45) {
       return downloadPrompt(true);
     }
   }, "Guide only"), /*#__PURE__*/React.createElement("button", {
+    style: _objectSpread(_objectSpread({}, ghost), {}, {
+      opacity: patchFor ? 1 : 0.45
+    }),
+    disabled: !patchFor,
+    "data-testid": "source-doc",
+    title: "The source as one document: its patches applied, with notes on what each patch changed",
+    onClick: function onClick() {
+      var parts = storedPacks().filter(function (p) {
+          return sameName(window.HBA_PACKS.groupOf(p), patchFor);
+        }),
+        d = annotatedSource(parts),
+        blob = new Blob([JSON.stringify(d.length === 1 ? d[0] : d, null, 1)], {
+          type: "application/json"
+        }),
+        a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "".concat(String(patchFor).toLowerCase().replace(/[^a-z0-9]+/g, "-"), "-with-patches.json");
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () {
+        return URL.revokeObjectURL(a.href);
+      }, 60000);
+    }
+  }, "Download the Source"), /*#__PURE__*/React.createElement("button", {
     style: ghost,
     "data-testid": "patch-upload",
     onClick: function onClick() {

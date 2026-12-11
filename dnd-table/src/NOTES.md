@@ -58,6 +58,9 @@ When something is deferred, add it here right away, with enough detail to pick i
 
 - Done Dec 7 2026: Select tool, Edit tray (copy, delete, turn, mirror), undo/redo, keyboard keys (listed by the ⌨ on the tray bar; add new keys there), Ready to Play keeps copies, full-size preview out of the box, Saved tray.
 - Done Dec 7 2026: lights drag straight from the Lights tray (and Light objects) onto the map or Ready to Play, with the tile's settings or the ones set up first. When Phase 2 objects, doors, traps and triggers arrive, make their tray tiles draggable the same way (startCarry with kind 'newlight' is the model) and let them go in Ready to Play and the Saved tray.
+- Done Dec 11 2026: battlefield setup, Reposition (right-click a token), off-grid partial moves, hiding choices, Stance on the sheet, Wild Shape rules and items (My Settings tab), reaction slot picker, Concentration ask, Knock out next/all, height box on the left with "height follows elevation", patches override with annotated Source document.
+- Waiting on Lincoln: where Unarmed Strike options go (damage, grapple, shove). Grapple and Shove are already their own actions.
+- Phase 2 objects: cover by height (a 5-ft object gives Total Cover to Small, Half to Medium unless Prone/crouching), using c.crouch.
 - Ready to Play must take every kind of map thing: creatures, spell areas and lights now; walls, doors, objects, traps and triggers when they exist.
 
 ## DM-discretion rules (toggles) and rulings
