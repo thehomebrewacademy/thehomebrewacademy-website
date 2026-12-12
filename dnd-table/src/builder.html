@@ -2430,7 +2430,7 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
   const [patchFor, setPatchFor] = useState(""); // the pack the patch document is made for
   const [writing, setWriting] = useState(""); // the pack a patch is being written for
   const [changed, setChanged] = useState(() => { try { const r = JSON.parse(window.sessionStorage.getItem("hba-pack-changed") || "null"); window.sessionStorage.removeItem("hba-pack-changed"); return r; } catch (e) { return null; } }), [keepPick, setKeepPick] = useState({}); // a new upload changed entries: keep any old ones?
-  const [fixing, setFixing] = useState(""); // the source whose conflicts are being fixed
+  const [fixing, setFixing] = useState(""), [csQ, setCsQ] = useState(""); // the source whose conflicts are being fixed; Search All Content // the source whose conflicts are being fixed
   const today = () => (d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)(new Date());
   const setMyPatches = (g, fn) => { const P = window.HBA_PACKS; if (storePacks(storedPacks().map((p) => sameName(P.groupOf(p), g) && !p.variant ? { ...p, patches: fn(P.patchesOf(p)) } : p))) reloadHere(); };
   const underValue = (g, pt, key) => { const P = window.HBA_PACKS; return P.valueOf(P.effective(storedPacks().filter((p) => sameName(P.groupOf(p), g)).map((p) => ({ ...p, patches: P.patchesOf(p).filter((x) => x.id !== pt.id) }))), key); };
@@ -2637,6 +2637,19 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
           {report.warnings.length > 0 && <div style={{ fontSize: 13, opacity: 0.85 }}><strong>Worth checking:</strong><ul style={{ marginLeft: 20 }}>{report.warnings.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
         </Section>
       )}
+      <Section title="Search All Content" colors={colors} fontDisplay={fontDisplay}>
+        <div style={{ fontSize: 12, opacity: 0.75, marginBottom: 6 }}>Find everything, in every source and every version, that is, changes or mentions something (Sneak Attack, Speed, a condition...). Switched-off entries are listed too, marked. Put it in quotes ("Sneak Attack") for only the things that name it, change it or have it in their text, without everything that changes all your attacks.</div>
+        <input data-testid="content-search" placeholder="Search, e.g. Sneak Attack" value={csQ} onChange={(e) => setCsQ(e.target.value)} style={{ width: 320 }} />
+        {csQ.trim().length >= 3 && (() => { const r = searchAllContent(csQ), row = (x, i) => (
+          <div key={i} data-testid="cs-result" data-status={x.status} style={{ fontSize: 13, padding: "4px 0", borderTop: `1px solid ${colors.brass}22`, opacity: x.status === "On" ? 1 : 0.6 }}>
+            <strong>{x.name}</strong> <span style={{ opacity: 0.7 }}>({x.kind}, {x.source})</span> · <span>{x.how}</span>{x.what && <span style={{ opacity: 0.85 }}>: {x.what}</span>} · <span style={{ color: x.status === "On" ? colors.brassLight : "#e8a87c" }}>{x.status}</span>
+            {x.group && <button style={{ ...ghost, padding: "0 8px", fontSize: 11, marginLeft: 6 }} data-testid="cs-open" onClick={() => { setReviewing(x.group); setRevQ(x.name); setTimeout(() => { const el = document.querySelector('[data-testid="pack-review-list"]'); if (el) el.scrollIntoView({ block: "center" }); }, 60); }}>Open</button>}</div>);
+          return <div data-testid="cs-results" style={{ marginTop: 8 }}>
+            {r.hits.length === 0 && r.related.length === 0 && <div style={{ fontSize: 13, opacity: 0.7 }}>Nothing found.</div>}
+            {r.hits.map(row)}
+            {r.related.length > 0 && <div data-testid="cs-related" style={{ marginTop: 10 }}><div style={{ fontSize: 13, color: colors.brass }}>Also affects it: things that change all your attacks or their damage</div>{r.related.map(row)}</div>}
+          </div>; })()}
+      </Section>
       <Section title="Installed Packs" colors={colors} fontDisplay={fontDisplay}>
         <div style={{ fontSize: 12, opacity: 0.7, marginBottom: 8 }}>Packs are kept on this computer only. Tick a pack to switch the whole pack on or off (built-in packs too), or switch a whole batch with Enable / Disable Content at the top of the page. Review entries switches single entries, house rules included.</div>
         {changed && changed.items && changed.items.length > 0 && <div data-testid="keep-old" style={{ padding: "8px 10px", marginBottom: 8, border: `1px solid ${colors.brass}`, borderRadius: 6, fontSize: 13 }}>
@@ -2743,6 +2756,41 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
 // Combat Resolver can run.
 const RULES = window.HBA_RULES || null;
 const BUILTIN_MECHANICS = window.HBA_MECHANICS || [];
+// Search all content: every entry from the SRD and from every pack (every version, switched on or off) that is, changes or mentions a thing, plus what changes all attacks when the thing is part of an attack
+const ATTACK_KEY = /^(?!.*(resist|immun|vuln|against|ward|reduc)).*(atk|dmg|damage|attack|crit|weapon|^d20$|minroll|smite)/i; // keys that change your own attacks or their damage (not defenses)
+const csWords = (k) => String(k).replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+function csFlat(v, path, out, depth) { if (depth > 6 || v == null) return out; if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") { out.push([path, String(v)]); return out; }
+  if (Array.isArray(v)) { v.forEach((x, i) => csFlat(x, path, out, depth + 1)); return out; } if (typeof v === "object") Object.keys(v).forEach((k) => { out.push([path ? path + "." + k : k, null]); csFlat(v[k], path ? path + "." + k : k, out, depth + 1); }); return out; }
+function searchAllContent(q0) {
+  const raw = String(q0 || "").trim(), exact = /^"[^"]+"$/.test(raw), q = raw.replace(/^"|"$/g, "").trim().toLowerCase(); if (q.length < 3) return { hits: [], related: [], exact }; // in quotes: only what names it, changes it or has it in its text
+  const P = window.HBA_PACKS, entries = [];
+  // the SRD, built in
+  Object.entries(CLASSES).forEach(([cl, c]) => Object.entries(c.features || {}).forEach(([lv, list]) => (list || []).forEach((f) => entries.push({ name: String(f), kind: "Class feature", source: `SRD: ${cl}, level ${lv}`, value: f, status: "On" }))));
+  BUILTIN_MECHANICS.forEach((m) => { const gb = m.grantedBy || {}; entries.push({ name: m.name, kind: "How it plays", source: `SRD: ${gb.name || gb.type || "rules"}${gb.level ? `, level ${gb.level}` : ""}`, value: m, status: "On" }); });
+  const srd = (kind, n) => !HB_SRC[kind + ":" + n]; // the builder also holds pack content: those are listed with their pack
+  Object.entries(SPECIES).forEach(([n, v]) => { if (srd("species", n)) entries.push({ name: n, kind: "Species", source: "SRD", value: v, status: "On" }); });
+  Object.entries(BACKGROUNDS).forEach(([n, v]) => { if (srd("background", n)) entries.push({ name: n, kind: "Background", source: "SRD", value: v, status: "On" }); });
+  Object.entries(FEATS).forEach(([n, v]) => { if (srd("feat", n)) entries.push({ name: n, kind: "Feat", source: "SRD", value: v, status: "On" }); });
+  (window.HBA_SPELLS || []).forEach((sp) => { if (srd("spell", sp.n)) entries.push({ name: sp.n, kind: "Spell", source: "SRD", value: sp, status: "On" }); });
+  (window.HBA_ITEMS || []).forEach((it) => entries.push({ name: it.name || it.n, kind: "Magic item", source: "SRD", value: it, status: "On" }));
+  // every pack: every version, switched on or off, and every patch
+  if (P) { const off = P.itemsOff(), sw = P.switches ? P.switches() : {}; const all = P.stored().concat(P.builtin());
+    all.forEach((p) => { const g = P.groupOf(p), use = P.using(g), offs = off[String(g).toLowerCase()] || [], kindOf = (k) => k.slice(0, k.indexOf(":"));
+      const packSt = !P.isOn(p, sw) ? "Off (the pack is switched off)" : String(p.variant || "") !== use ? `Not in use (this is the copy ${p.variant ? p.variant : "of your own"}; you use ${use || "your own copy"})` : null;
+      P.entries(p).forEach(([key, , label]) => entries.push({ name: label, kind: kindOf(key), source: g + (p.variant ? `, ${p.variant}` : ""), value: P.valueOf([p], key), status: packSt || (offs.includes(key) ? "Off (switched off in Manage versions)" : "On"), group: g, key }));
+      if (!p.variant) P.patchesOf(p).forEach((pt) => { const data = pt.data || {}; P.patchKeys(data).forEach((key) => { const v = P.valueOf([data.replace || {}], key); const dorm = (pt.dormant || []).includes(key), fl = P.flags(g).some((f) => f.patchId === pt.id && f.key === key);
+        entries.push({ name: key.slice(key.indexOf(":") + 1), kind: kindOf(key), source: `${g}, patch "${pt.name}"`, value: v === undefined ? "(taken out by this patch)" : v, status: pt.off ? "Off (the patch is switched off)" : dorm ? "Switched off for now" : fl ? "Needs attention (switched off)" : packSt || "On", group: g, key }); }); }); }); }
+  const hits = [], related = [], qWords = q.replace(/\s+/g, " ");
+  const attackish = !exact && /attack|damage|strike|smite|hit|crit|weapon/.test(q);
+  entries.forEach((e) => { const flat = csFlat(e.value, "", [], 0); let how = "", what = "", rel = "";
+    if (String(e.name || "").toLowerCase().includes(q)) { how = "Is it, or grants it"; }
+    const keyHit = flat.find(([path, v]) => v === null && csWords(path.split(".").pop()).includes(qWords)); if (keyHit) { const val = (flat.find(([p2, v2]) => p2 === keyHit[0] && v2 !== null) || [])[1]; how = how || "Changes it"; what = `${csWords(keyHit[0].split(".").pop())}${val !== undefined ? ": " + val : ""}`; }
+    if (!how) { const tx = flat.find(([, v]) => v && v.toLowerCase().includes(q)); if (tx) { const t = tx[1], i = t.toLowerCase().indexOf(q); how = "Mentions it"; what = (i > 60 ? "..." : "") + t.slice(Math.max(0, i - 60), i + q.length + 80) + (t.length > i + q.length + 80 ? "..." : ""); } }
+    if (!how && attackish) { const ak = flat.find(([path, v]) => v === null && ATTACK_KEY.test(path.split(".").pop())); if (ak) { const val = (flat.find(([p2, v2]) => p2 === ak[0] && v2 !== null) || [])[1]; rel = `${csWords(ak[0].split(".").pop())}${val !== undefined ? ": " + val : ""}`; } }
+    if (how) hits.push({ ...e, how, what }); else if (rel) related.push({ ...e, how: "Changes your attacks or their damage", what: rel }); });
+  const rank = (x) => (x.how.startsWith("Is") ? 0 : x.how.startsWith("Changes") ? 1 : 2) + (x.status === "On" ? 0 : 3);
+  return { hits: hits.sort((a, b) => rank(a) - rank(b)).slice(0, 150), related: related.slice(0, 150), exact };
+}
 if (RULES) { // the System Reference Document's class tables, features, species and lineages replace the short built-in lists
   Object.keys(RULES.classes).forEach(c => {
     if (!CLASSES[c]) return;
