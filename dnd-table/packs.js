@@ -90,7 +90,7 @@
     return o; }
   // The packs to load: patched, only those switched on, and without the entries switched off
   function active() { var sw = switches(), off = itemsOff(); return effective().filter(function (p) { return isOn(p, sw); }).map(function (p) { return trimmed(p, off); }); }
-  function stripLocal(p) { var o = clone(p); delete o.off; delete o.batch; delete o.patches; delete o.tableVersion; return o; }
+  function stripLocal(p) { var o = clone(p); delete o.off; delete o.batch; delete o.patches; delete o.tableVersion; delete o.obsolete; return o; }
   window.HBA_PACKS = { PACKS_KEY: PACKS_KEY, BATCHES_KEY: BATCHES_KEY, SECTIONS: SECTIONS, OBJ_KEYS: OBJ_KEYS, ARR_KEYS: ARR_KEYS,
     stored: stored, builtin: builtin, setBuiltinOff: setBuiltinOff, switches: switches, batchOf: batchOf, groupOf: groupOf, isOn: isOn, patchesOf: patchesOf, patchFits: patchFits,
     applyPatch: applyPatch, effective: effective, active: active, entryName: entryName, stripLocal: stripLocal,

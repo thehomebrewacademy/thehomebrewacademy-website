@@ -1338,6 +1338,7 @@
 <script src="monsters.js"></script>
 <script src="academy-pack.js"></script>
 <script src="packs.js"></script>
+<script src="legal.js"></script>
 <script src="tutorial.js" defer></script>
 <script src="glossary.js"></script>
 <script src="core-rules.js"></script>
@@ -4259,7 +4260,7 @@ function MapView({guess = null, onGuess = () => {}, onCancelGuess = () => {}, fi
         {pick.onList && <button className="btn btn-ghost btn-sm" data-testid="map-pick-list" onClick={pick.onList}>Pick from the list</button>}
         <button className="btn btn-ghost btn-sm" data-testid="map-pick-cancel" onClick={pick.onCancel}>Cancel</button>
       </div>}
-      {guess && <div className="map-row map-pickbar map-guess-bar" data-testid="map-guess-bar"><strong>{guess.name}:</strong> you don't know which space {guess.tName} is in. Click the space you attack (with Disadvantage; if it isn't there, the attack misses).
+      {guess && <div className="map-row map-pickbar map-guess-bar" data-testid="map-guess-bar"><strong>{guess.name}:</strong> {guess.free ? 'click the space you attack' : `you don't know which space ${guess.tName} is in. Click the space you attack`} (with Disadvantage if something unseen is there; if it isn't there, the attack misses).
         <button className="btn btn-ghost btn-sm" data-testid="map-guess-cancel" onClick={onCancelGuess}>Not now</button></div>}
       {land && <div className="map-row map-pickbar map-land-bar" data-testid="map-land-bar"><strong>{landFrom ? landFrom.name : 'The creature'}: {land.name}.</strong> Click an unoccupied square within {land.feet} feet to land there.
         <button className="btn btn-ghost btn-sm" data-testid="map-land-cancel" onClick={onCancelLand}>Not now</button></div>}
@@ -4733,6 +4734,7 @@ function App() {
   const [roundPick, setRoundPick] = useState(null); // the DM's round effect on a creature: what and until when
   const [dayAsk, setDayAsk] = useState(null); // a day or more passed: who had food and water
   const [customChk, setCustomChk] = useState({ab: 'Strength', sk: 'Intimidation'}); // a custom check: any ability with any skill
+  const [booksTick, setBooksTick] = useState(0); // a rulebook locked or unlocked on this computer
   const [speedPick, setSpeedPick] = useState(''); // the character window's Speed menu, open for this creature
   const [fieldSetup, setFieldSetup] = useState(false), [fieldAsk, setFieldAsk] = useState(false); // setting the battlefield before Initiative
   const [tieAsk, setTieAsk] = useState(null); // Initiative ties for the DM to order: {groups: [{init, ids}], first}
@@ -5692,7 +5694,7 @@ function App() {
     setLog(prev => [...prev, stamp({type: 'roll', forId: caster.id, html: `<strong>${esc(caster.name)}</strong> · ${esc(nm)}<div class="log-detail">Its area is on the map${z.difficult ? ' (Difficult Terrain)' : ''}${z.obscured ? ` (${z.obscured} obscured)` : ''}${z.enter || z.start || z.end ? '; the map says when a creature is caught in it' : ''}.</div>`})]); };
   // Teleporting: choose the landing square on the map (Misty Step, Thunder Step, Dimension Door...)
   const [land, setLand] = useState(null);
-  const [guess, setGuess] = useState(null); // a player attacking a creature whose space it doesn't know picks a space on the map
+  const [guess, setGuess] = useState(null), [guessNote, setGuessNote] = useState(''); // a player attacking a creature whose space it doesn't know picks a space on the map
   const preLandRef = useRef(null); // a teleport whose landing square was picked before it was cast
   const castMove = (action, caster) => { const mv = action.mv; if (!mv || mv.kind !== 'teleport' || !(+mv.feet > 0) || !/self/.test(mv.who || 'self') || !caster.pos) return;
     const slot = caster.mapSlot === 'b' && mapB ? 'b' : 'a'; if (!(slot === 'b' ? mapB : mapA)) return;
@@ -6017,7 +6019,10 @@ function App() {
   const setStance = (c, k) => { if (k === stanceOf(c)) return; if (k === 'prone') { if (c.crouch) setCombatants(prev => prev.map(x => x.id === c.id ? {...x, crouch: false} : x)); stance(c, 'prone'); } else { if (hasCond(c, 'Prone')) stance(c, 'stand'); setCombatants(prev => prev.map(x => x.id === c.id ? {...x, crouch: k === 'crouch'} : x)); } };
   const whereUnknown = (att, t) => !!t && hasCond(t, 'Invisible') && !effs(att).some(e => e.seeInvisible) && !SEES_INVIS(att, t) && !effs(t).some(e => e.noInvisibleVs && e.casterId === att.id) // the attacker can't tell which space it is in (2024: it hid, or it can't be heard)
     && ((condInfoOf(t, 'Invisible') || {}).src === 'Hide' || ruleOn('invisible-unknown') || silentOf(t) || hasCond(att, 'Deafened'));
-  const onGuess = cell => { const g = guess; if (!g) return; setGuess(null); const t = combatants.find(c => c.id === g.targetId), mp = t && (t.mapSlot === 'b' && mapB ? mapB : mapA), G0 = mp ? mapGeo(mp) : null;
+  const onGuess = cell => { const g = guess; if (!g) return; setGuess(null);
+    if (g.free) { const actor = combatants.find(c => c.id === g.actorId), mapOf = c => c.mapSlot === 'b' && mapB ? mapB : mapA; // Attack a space: whoever is really there becomes the target; an empty space is attacked as a place
+      const t = actor && inPlay.find(c => c.id !== actor.id && c.pos && (c.mapSlot === 'b') === (actor.mapSlot === 'b') && cellsOf(mapGeo(mapOf(c)), c).some(([x, y]) => x === cell.x && y === cell.y));
+      setGuessNote(''); if (t) { setFreeT(null); setTargetIds([t.id]); guessRef.current = {ok: `${actor.id}:${t.id}:${g.actionId}`, miss: ''}; } else { setTargetIds([]); setFreeT('the space it picked'); } endTargeting(); return; } const t = combatants.find(c => c.id === g.targetId), mp = t && (t.mapSlot === 'b' && mapB ? mapB : mapA), G0 = mp ? mapGeo(mp) : null;
     const right = !!(t && G0 && t.pos && cellsOf(G0, t).some(([x, y]) => x === cell.x && y === cell.y)); guessRef.current = right ? {ok: g.key, miss: ''} : {ok: '', miss: g.key};
     setTimeout(() => resolveRef.current && resolveRef.current(g.arg), 30); };
   const seesFall = (o, c) => { if (hasCond(o, 'Blinded') || (hasCond(c, 'Invisible') && !SEES_INVIS(o, c))) return false; if (!o.pos || !c.pos || (o.mapSlot === 'b') !== (c.mapSlot === 'b')) return true; const mp = c.mapSlot === 'b' && mapB ? mapB : mapA; if (!mp) return true; try { return fogSees(mapGeo(mp), mp, inPlay, o, c); } catch (e) { return true; } }; // Feather Fall: a creature you can see
@@ -6519,6 +6524,9 @@ function App() {
     { const ce0 = (((action.onUse || {}).effs) || []).find(e => e.conc), nm0 = action.concAs || (ce0 && ce0.name) || String(action.name || '').replace(/ \(Level \d slot\)$/, ''); // only one Concentration at a time: ask first
       if ((action.conc || ce0) && active.conc && canControl(active) && !window.confirm(`${active.name} is concentrating on ${active.conc.name}. Stop concentrating on ${active.conc.name} to concentrate on ${nm0} instead?`)) return; }
     { const ef = econForce.current === action.id; econForce.current = ''; if (!spendEconomy(active, action, !!re || !!forcedRef.current || ef)) return; } // already asked (a hotkey used anyway): no second question
+    if (!re && freeT === 'the space it picked' && (action.type === 'attack' || action.tag === 'attack')) { // Attack a space, and no one is there: it misses (the attacker isn't told why)
+      setLog(prev => [...prev, stamp({type: 'roll', forId: active.id, html: `<strong>${esc(active.name)}</strong> attacks a space with <span class="log-result">${esc(action.name)}</span><div class="log-detail">Miss</div>`})]);
+      setSelectedAction(null); setTargetIds([]); setFreeT(null); return; }
     if (!re && action.spell) trackerEvent(active.id, 'spell');
     undoRef.current = {combatants, logIds: new Set(log.map(e => e.id)), promptIds: new Set(prompts.map(q => q.id)), name: action.name, actorId: active.id, key: `${round}:${activeId}`}; setUndoTick(n => n + 1);
     { const cf = !re && action.spell && effs(active).find(e => e.castFail && String(action.comp || '').includes(e.castFail.comp));
@@ -9089,7 +9097,10 @@ function App() {
   };
   const selMax = selAction && selAction.secondary ? 99 : maxTargets(selAction, castOptions(viewed || {}, selAction).includes(castLevel) ? castLevel : (castOptions(viewed || {}, selAction)[0] || 0));
   // Picking targets: one at a time, or several when the chosen action allows it.
-  const toggleTarget = id => setTargetIds(prev => selAction && selAction.multi ? (prev.length < selMax ? [...prev, id] : prev) // several attacks or darts: the same creature can be picked more than once
+  const isAttackA = a => !!a && (a.type === 'attack' || a.tag === 'attack');
+  const lostTo = id => { const t = inPlay.find(c => c.id === id); return !isDM && viewed && viewed.pos && t && t.pos && isAttackA(selAction) && whereUnknown(viewed, t) ? t : null; }; // like Baldur's Gate: a creature you can't locate can't be picked from the tracker
+  const toggleTarget = id => { const lost = lostTo(id); if (lost) { setGuessNote(`You don't know where ${lost.name} is. Use Attack a space and pick the space on the map.`); return; } setGuessNote(''); toggleTarget0(id); };
+  const toggleTarget0 = id => setTargetIds(prev => selAction && selAction.multi ? (prev.length < selMax ? [...prev, id] : prev) // several attacks or darts: the same creature can be picked more than once
     : prev.includes(id) ? prev.filter(x => x !== id) : selMax > 1 ? [...prev, id].slice(-selMax) : [id]);
   const needsTarget = selAction && !['selfheal','info'].includes(selAction.type) && !selAction.self;
   // Choosing something that needs a target opens target picking on the Initiative tracker, starting from no target.
@@ -9105,7 +9116,7 @@ function App() {
     const fit = itemFits(viewed, selAction); if (fit.length && !fit.some(x => !x.inv)) { setInvHi(selAction.needItem.re); setSheetTab('inventory'); }
   }, [selectedAction]);
   const endTargeting = () => { setTargeting(false); setConfirmT(''); setFreeAsk(null); setMoveT(null); setPane('sheet'); };
-  const pickCard = (c) => { if (moveT) { if (c.id !== moveT.fromId && c.id !== moveT.casterId) setConfirmT(c.id); return; } if (viewed && c.id === viewed.id && !selfOk) return; if (isAway(c)) return; if (selMax > 1) toggleTarget(c.id); else { setFreeT(null); setTargetIds([c.id]); endTargeting(); } }; // no question: the card shows the target, with a button to take it back
+  const pickCard = (c) => { if (moveT) { if (c.id !== moveT.fromId && c.id !== moveT.casterId) setConfirmT(c.id); return; } if (viewed && c.id === viewed.id && !selfOk) return; if (isAway(c)) return; if (lostTo(c.id)) { toggleTarget(c.id); return; } if (selMax > 1) toggleTarget(c.id); else { setFreeT(null); setTargetIds([c.id]); endTargeting(); } }; // no question: the card shows the target, with a button to take it back
   // An effect its caster can move to another creature without casting again (Hunter's Mark, Hex, or one a Content Pack marks "movable").
   const isMovable = e => !!e && (e.movable || /^(Hunter's Mark|Hex)$/i.test(e.name || ''));
   const startMove = (caster, from, e) => { setSelectedAction(null); setTimeout(() => { setMoveT({fromId: from.id, effId: e.id, name: e.name, casterId: caster.id}); setConfirmT(''); setTargeting(true); setLeftTab('order'); setPane('order'); }, 0); };
@@ -9258,6 +9269,7 @@ function App() {
         <button className={`btn btn-sm ${explainOn ? 'btn-primary' : 'btn-ghost'}`} data-testid="explain-toggle" title="Explain: click anything to see where it comes from, instead of using it" onClick={() => { setExplainOn(!explainOn); setExplained(null); }}>❔ Explain{explainOn ? ': on' : ''}</button>
         {isDM && room && <button className={`btn btn-sm ${inboxNew ? 'btn-primary' : 'btn-ghost'}`} data-testid="inbox-open" title="Notification center: what players changed that is not normally changed in play" onClick={() => { setInboxOpen(true); }}>🔔{inboxNew ? ` ${inboxNew}` : ''}</button>}
         <button className="btn btn-ghost btn-sm" data-testid="notes-open" title="Your notes" onClick={() => setShowNotes(true)}>📝 Notes</button>
+        {window.parent === window && <button className="btn btn-ghost btn-sm" data-testid="legal-open" title="The SRD's license, what is unofficial, and using only content you own" onClick={() => window.HBA_LEGAL && window.HBA_LEGAL.show()}>Legal</button>}
         {isDM && <button className="btn btn-ghost btn-sm" data-testid="glossary-open" title="Rules Index: the rules and conditions (SRD 5.2.1), and homebrew rules from Content Packs. Send any of them to players." onClick={() => setShowGlossary(true)}>📖 Rules Index</button>}
         {combatStarted && <div className="round-badge">Round {round}</div>}
         {world && world.on && (isDM || world.show) && <div className="world-badge" data-testid="world-badge" title={isDM && !world.show ? 'Only you see this' : 'The time and weather'}>🕰 {clockText(world.t, world.cal)}{world.weather.now ? ` · ${world.weather.now}` : ''}{(world.trackers || []).filter(x => (isDM || x.show) && x.kind !== 'chance').map(x => ` · ${x.name} ${trackerText(x)}`).join('')}</div>}
@@ -9490,6 +9502,8 @@ function App() {
       {targeting && selAction && !moveT && !mapPick && (
         <div className="target-banner" data-testid="target-banner">
           <strong>{selMax > 1 ? `Select targets for ${selAction.name}` : `Select a target for ${selAction.name}`}</strong>
+          {guessNote && <span className="prompt-wait" data-testid="guess-note" style={{color: '#ffcc80'}}>{guessNote}</span>}
+          {!isDM && isAttackA(selAction) && map && viewed && viewed.pos && !PHONE_LINK && <button className="btn btn-ghost btn-sm" data-testid="target-guess" title="Attack a space on the map: for a creature you can't locate (it hid, or you can't hear it). With Disadvantage; if no one is there, the attack misses." onClick={() => { setGuessNote(''); endTargeting(); setGuess({actorId: viewed.id, actionId: selAction.id, name: selAction.name, free: true}); setMapOpen(true); }}>Attack a space</button>}
           {selAction.freeHand && viewed && canControl(viewed) && /free hand/.test(blockReason(viewed, selAction) || '') && <span className="prompt-wait" data-testid="free-hand-ask" style={{color: '#ffab91'}}>Both hands are full. {handsOf(viewed).map((h, i) => h ? <button key={i} className="btn btn-ghost btn-sm" data-testid={'free-hand-' + i} style={{marginLeft: 4}} title="Put it away to free that hand (your one free object interaction this turn, if you are in combat)" onClick={() => setHand(viewed.id, i, '')}>Put away {h}</button> : null)}</span>}
           <span className="prompt-wait">Click a creature on the Initiative tracker.{selAction.secondary ? ` The first one picked takes the attack; everyone picked is caught in the ${selAction.secondary.label}.` : ''}{selMax > 1 ? ` ${targetIds.length} chosen${selMax < 99 ? `, up to ${selMax}` : ''}.` : ''}</span>
           {selMax > 1 && selAction.multi && <span className="prompt-wait" data-testid="multi-note">Click the same creature again to send more than one at it.</span>}
@@ -10061,12 +10075,18 @@ function App() {
   return <>
     <input className="pp-input" data-testid="core-rules-q" placeholder="Find a rule" value={ruleQ} onChange={e => setRuleQ(e.target.value)} style={{width: '100%', marginBottom: 4}}/>
     <div className="buff-note" style={{margin: '0 0 4px'}}>Every rule has a switch, and some have choices. A rule in more than one book has the same switch in each. Common House Rules and the Dungeon Master's Guide's options start off. A Content Pack's rules get a section of their own, and a pack can add a choice to a rule that is already here.{rulesOff.length || Object.keys(ruleOpts).length ? <> <button className="btn btn-ghost btn-sm" data-testid="core-all-on" onClick={() => { setRulesOff([]); setRuleOpts({}); }}>Back to the rules as written</button></> : null}</div>
-    {BOOKS.map(([b, bt]) => { const list = ALL_RULES.filter(r => r.books.includes(b) && hit(r)); if (!list.length) return null; const cats = [...new Set(list.map(r => r.cat))], nCh = list.filter(r => ruleOn(r.id) === !!r.defOff).length;
+    <div className="buff-note" data-testid="srd-credit" style={{margin: '0 0 6px', fontSize: 11}}>{(window.HBA_LEGAL || {}).ATTRIBUTION} <a href="#" onClick={e => { e.preventDefault(); window.HBA_LEGAL && window.HBA_LEGAL.show(); }}>Legal</a></div>
+    {BOOKS.map(([b, bt]) => { const locked = (b === 'phb' || b === 'dmg') && !(window.HBA_LEGAL && window.HBA_LEGAL.owns(b));
+      if (locked) { const n = ALL_RULES.filter(r => r.books.includes(b)).length; return <div key={b} className="book-locked" data-testid="book-locked" data-book={b} style={{display: 'flex', alignItems: 'center', gap: 8, margin: '4px 0', padding: '6px 8px', border: '1px dashed #c9a25a66', borderRadius: 6, fontSize: 12}}>
+        <span style={{flex: 1}}>🔒 <strong>{bt}</strong> ({n}): locked. Its switches stay hidden and the program keeps playing these rules as they are set. Unlock it only if you own the book.</span>
+        <button className="pp-chip" data-testid="book-unlock" onClick={() => { if (window.HBA_LEGAL && window.HBA_LEGAL.askUnlock(b)) setBooksTick(t => t + 1); }}>I own this book</button></div>; }
+      const list = ALL_RULES.filter(r => r.books.includes(b) && hit(r)); if (!list.length) return null; const cats = [...new Set(list.map(r => r.cat))], nCh = list.filter(r => ruleOn(r.id) === !!r.defOff).length;
       return <DmSec key={b} id={'core-' + (b.startsWith('pack:') ? 'pack-' + slugR(b.slice(5)) : b)} sub title={`${bt} (${list.length})`} note={nCh ? `${nCh} changed` : ''} open={!!q || dmOpen.includes('core-' + (b.startsWith('pack:') ? 'pack-' + slugR(b.slice(5)) : b))} onToggle={dmToggle}>
         {(() => { const all = ALL_RULES.filter(r => r.books.includes(b)), nOn = all.filter(r => ruleOn(r.id)).length; return <div className="book-all" data-testid="book-all" data-book={b} style={{display: 'flex', alignItems: 'center', gap: 6, margin: '2px 0 6px', fontSize: 12}}>
           <span style={{opacity: .8, flex: 1}}>{nOn} of {all.length} on</span>
           <button className="pp-chip" data-testid="book-all-on" disabled={nOn === all.length} title={`Switch on every rule in ${bt}. A rule that is also in another book switches there too.`} onClick={() => flipRules(all.map(r => r.id), true)}>All on</button>
-          <button className="pp-chip" data-testid="book-all-off" disabled={nOn === 0} title={`Switch off every rule in ${bt}. A rule that is also in another book switches there too.`} onClick={() => { if (all.length < 6 || window.confirm(`Switch off all ${all.length} rules in ${bt}? A rule that is also in another book switches off there too.`)) flipRules(all.map(r => r.id), false); }}>All off</button></div>; })()}
+          {(b === 'phb' || b === 'dmg') && <button className="pp-chip" data-testid="book-lock" title="Lock this book again on this computer" onClick={() => { window.HBA_LEGAL.setOwned(b, false); setBooksTick(t => t + 1); }}>🔒 Lock</button>}
+          {b !== 'glossary' && <button className="pp-chip" data-testid="book-all-off" disabled={nOn === 0} title={`Switch off every rule in ${bt}. A rule that is also in another book switches there too.`} onClick={() => { if (all.length < 6 || window.confirm(`Switch off all ${all.length} rules in ${bt}? A rule that is also in another book switches off there too.`)) flipRules(all.map(r => r.id), false); }}>All off</button>}</div>; })()}
         {cats.map(ct => <div key={ct} className="core-cat"><div className="core-cat-h">{ct}</div>{list.filter(r => r.cat === ct).map(row)}</div>)}</DmSec>; })}</>; })()}</div>
 </DmSec>
 {room && <DmSec id="share" title="Sharing homebrew" open={dmOpen.includes('share')} onToggle={dmToggle}>
