@@ -5143,6 +5143,8 @@ function App() {
   // Outside a session this screen controls everything. In a session the DM (whoever created it) controls
   // everything, and each player controls only the characters and companions they brought.
   const isDM = !room || !dmId || dmId === myId;
+  useEffect(() => { if (isDM || !room || !window.HBA_PACKS) return; const list = Object.values(shared || {}).filter(p => p && p.allowCopy !== false && p.tableVersion); // the DM's versions a player may take home (the Character Builder offers them)
+    const by = (list.find(p => p.sharedBy) || {}).sharedBy; try { if (list.length) window.localStorage.setItem(window.HBA_PACKS.TABLE_KEY, JSON.stringify({table: by ? `${by}'s table` : `table ${room}`, room, at: Date.now(), packs: list})); else { const o = window.HBA_PACKS.tablePacks(); if (o && o.room === room) window.localStorage.removeItem(window.HBA_PACKS.TABLE_KEY); } } catch (e) {} }, [shared, room, isDM]);
   PACK_FULL_SWAP = PACK_FULL_SWAP0 && PACK_RULES.filter(r => r.toggle === 'fullSwap').some(r => ruleOn(r.id));
   FULL_SWAP = isDM || !fswapMeta ? PACK_FULL_SWAP : fswapMeta === 'on'; // the DM's rule for the table
   const noticesOn = isDM ? noticesDm : noticesPl;
@@ -7423,7 +7425,7 @@ function App() {
   const myPacks = () => { try { return (window.HBA_PACKS ? window.HBA_PACKS.effective().map(p => window.HBA_PACKS.trimmed(p)) : JSON.parse(window.localStorage.getItem(PACKS) || '[]')).filter(p => p && p.name); } catch (e) { return []; } }; // with their patches applied
   const packSame = (a, b) => !!a && !!b && stable(window.HBA_PACKS ? window.HBA_PACKS.stripLocal(a) : a) === stable(window.HBA_PACKS ? window.HBA_PACKS.stripLocal(b) : b);
   // What the DM shares is the pack as it is used on the DM's computer: its patches applied. Ticked as the table version, it is what this table uses.
-  const sharePack = (pack, on, table) => { if (!isDM || !room || !db) return; const val = on ? {...(window.HBA_PACKS ? window.HBA_PACKS.stripLocal(pack) : pack), ...(table ? {tableVersion: true} : {})} : null;
+  const sharePack = (pack, on, table, allow = true) => { if (!isDM || !room || !db) return; const val = on ? {...(window.HBA_PACKS ? window.HBA_PACKS.stripLocal(pack) : pack), ...(table ? {tableVersion: true} : {}), allowCopy: !!allow, ...(myName ? {sharedBy: String(myName).slice(0, 40)} : {})} : null;
     const ref = db.ref('rooms/' + room + '/shared/' + packKey(pack.name)); (on ? ref.set(plain(val)) : ref.remove()).catch(() => {});
     setShared(prev => { const n = {...prev}; if (on) n[packKey(pack.name)] = val; else delete n[packKey(pack.name)]; return n; }); };
   const installPack = (pack) => { let all = []; try { all = JSON.parse(window.localStorage.getItem(PACKS) || '[]') || []; } catch (e) {} const old = all.find(p => p && p.name === pack.name);
@@ -10098,9 +10100,10 @@ function App() {
                 <span className="label">Share Homebrew</span>
                 {mine.length === 0 ? <div className="buff-note" style={{margin: 0}}>No Content Packs are installed in your Character Builder on this computer.</div>
                   : mine.map(p => { const sh = shared[packKey(p.name)], stale = sh && !packSame(sh, p); return <div key={p.name} style={{margin: '2px 0'}}>
-                      <label className="rule-label" style={{display: 'inline', margin: 0}}><input type="checkbox" data-testid="share-pack" checked={!!sh} onChange={e => sharePack(p, e.target.checked, sh ? !!sh.tableVersion : false)}/> {p.name}{p.author ? ` (${p.author})` : ''}</label>
-                      {sh && <label className="rule-label" style={{display: 'inline', margin: '0 0 0 10px'}} title="Override: your version of this pack is the one used at this table, in place of the players' own copies"><input type="checkbox" data-testid="share-table" checked={!!sh.tableVersion} onChange={e => sharePack(p, true, e.target.checked)}/> Table version</label>}
-                      {stale && <button className="pp-chip on" data-testid="share-refresh" style={{marginLeft: 8}} title="Your copy changed (a patch, or a new upload) since you shared it" onClick={() => sharePack(p, true, !!sh.tableVersion)}>Share the update</button>}
+                      <label className="rule-label" style={{display: 'inline', margin: 0}}><input type="checkbox" data-testid="share-pack" checked={!!sh} onChange={e => sharePack(p, e.target.checked, sh ? !!sh.tableVersion : true, sh ? sh.allowCopy !== false : true)}/> {p.name}{p.author ? ` (${p.author})` : ''}</label>
+                      {sh && <label className="rule-label" style={{display: 'inline', margin: '0 0 0 10px'}} title="Override: your version of this pack is the one used at this table, in place of the players' own copies"><input type="checkbox" data-testid="share-table" checked={!!sh.tableVersion} onChange={e => sharePack(p, true, e.target.checked, sh.allowCopy !== false)}/> Table version</label>}
+                      {sh && <label className="rule-label" style={{display: 'inline', margin: '0 0 0 10px'}} title="Players who own this source may take your version home: in their Character Builder, Use the DM's version from now on"><input type="checkbox" data-testid="share-copy" checked={sh.allowCopy !== false} onChange={e => sharePack(p, true, !!sh.tableVersion, e.target.checked)}/> Players may copy it</label>}
+                      {stale && <button className="pp-chip on" data-testid="share-refresh" style={{marginLeft: 8}} title="Your copy changed (a patch, or a new upload) since you shared it" onClick={() => sharePack(p, true, !!sh.tableVersion, sh.allowCopy !== false)}>Share the update</button>}
                     </div>; })}
                 <div className="buff-note" style={{margin: '4px 0 0'}}>Players in this session can install what you tick into their own Character Builder. Tick Table version to override: your version is used at this table in place of the players' own copies (its stat blocks and rules). Characters already made keep what they have.</div>
               </div>); })()}

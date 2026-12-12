@@ -2429,6 +2429,38 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
   const [uploadAs, setUploadAs] = useState(""); // "": a new source; otherwise the installed pack a patch is for
   const [patchFor, setPatchFor] = useState(""); // the pack the patch document is made for
   const [writing, setWriting] = useState(""); // the pack a patch is being written for
+  const [changed, setChanged] = useState(() => { try { const r = JSON.parse(window.sessionStorage.getItem("hba-pack-changed") || "null"); window.sessionStorage.removeItem("hba-pack-changed"); return r; } catch (e) { return null; } }), [keepPick, setKeepPick] = useState({}); // a new upload changed entries: keep any old ones?
+  const [fixing, setFixing] = useState(""); // the source whose conflicts are being fixed
+  const today = () => (d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)(new Date());
+  const setMyPatches = (g, fn) => { const P = window.HBA_PACKS; if (storePacks(storedPacks().map((p) => sameName(P.groupOf(p), g) && !p.variant ? { ...p, patches: fn(P.patchesOf(p)) } : p))) reloadHere(); };
+  const underValue = (g, pt, key) => { const P = window.HBA_PACKS; return P.valueOf(P.effective(storedPacks().filter((p) => sameName(P.groupOf(p), g)).map((p) => ({ ...p, patches: P.patchesOf(p).filter((x) => x.id !== pt.id) }))), key); };
+  const resolveFlag = (g, f, how) => { const P = window.HBA_PACKS; setMyPatches(g, (list) => list.map((pt) => { if (pt.id !== f.patchId) return pt; const y = JSON.parse(JSON.stringify(pt));
+    if (how === "mine") y.base = { ...(y.base || {}), [f.key]: P.hash(underValue(g, pt, f.key)) }; // keep my change: it now goes on top of the new version
+    else if (how === "off") y.dormant = Array.from(new Set([...(y.dormant || []), f.key])); // kept, switched off for now (Manage versions turns it back on)
+    else { y.dropped = [...(y.dropped || []), { key: f.key, on: today(), value: P.valueOf([(y.data && y.data.replace) || {}], f.key), why: "the new version is used instead" }]; y.data = P.withoutKeys(y.data || {}, [f.key]); } // use the new one: my change is set aside, on record
+    return y; })); };
+  const wakeEntry = (g, pt, key) => setMyPatches(g, (list) => list.map((x) => x.id !== pt.id ? x : { ...x, dormant: (x.dormant || []).filter((k) => k !== key) }));
+  const deleteEntry = (g, key, label) => { const P = window.HBA_PACKS, i = key.indexOf(":"), sec = key.slice(0, i), nm = key.slice(i + 1), use = P.using(g);
+    if (!window.confirm(`Delete ${label} from ${g}?\n\nIt is taken out of this source. A record of it is kept (marked obsolete in Download the Source), but it is gone from the game. To just switch it off instead, untick it.`)) return;
+    const mine = storedPacks().find((p) => sameName(P.groupOf(p), g) && !p.variant), from = [...(mine ? P.patchesOf(mine) : [])].reverse().find((pt) => P.patchKeys(pt.data || {}).some((k) => k.toLowerCase() === key.toLowerCase()));
+    if (from) { setMyPatches(g, (list) => list.map((pt) => pt.id !== from.id ? pt : { ...pt, data: P.withoutKeys(pt.data || {}, [key]), dropped: [...(pt.dropped || []), { key, on: today(), value: P.valueOf([(pt.data && pt.data.replace) || {}], key), why: "deleted" }] })); return; }
+    storePacks(storedPacks().map((p) => { if (!sameName(P.groupOf(p), g) || String(p.variant || "") !== use) return p; const v = P.valueOf([p], key); if (v === undefined) return p; const q = JSON.parse(JSON.stringify(p));
+      if (sec === "subclasses") { const [cl, sc] = nm.split("/"); if (q.subclasses && q.subclasses[cl]) delete q.subclasses[cl][sc]; } else P.applyPatch([q], { remove: { [sec]: [nm] } });
+      q.obsolete = [...(q.obsolete || []), { key, sec, name: label, value: v, on: today(), why: "deleted" }]; return q; })); reloadHere(); };
+  const keepOld = () => { const P = window.HBA_PACKS, g = changed.group, pick = changed.items.filter((x) => keepPick[x.key]); if (!pick.length) { setChanged(null); return; }
+    const cur = P.effective(storedPacks().filter((p) => sameName(P.groupOf(p), g))), rep = {};
+    pick.forEach((x) => { const sec = x.sec; if (sec === "subclasses") { const [cl, sc] = String(x.key).slice(11).split("/"); rep.subclasses = rep.subclasses || {}; rep.subclasses[cl] = rep.subclasses[cl] || { ...(cur.map((p) => (p.subclasses || {})[cl]).find(Boolean) || {}) }; rep.subclasses[cl][sc] = x.value; }
+      else if (P.ARR_KEYS.includes(sec)) { rep[sec] = [...(rep[sec] || []), x.value]; } else { rep[sec] = { ...(rep[sec] || {}), [String(x.key).slice(sec.length + 1)]: x.value }; } });
+    setChanged(null); savePatch({ format: "homebrew-academy-patch", version: 1, patches: g, name: `Kept from before ${today()}`, notes: "The old versions of entries that a new upload changed, kept by choice.", replace: rep }); };
+  const adoptTable = (g, tp, tparts) => { const P = window.HBA_PACKS, label = `from ${tp.table}`, mineE = P.effective(storedPacks().filter((p) => sameName(P.groupOf(p), g) && !p.variant).map((p) => ({ ...p, patches: [] })));
+    const keys = new Set(), diff = []; [...mineE, ...tparts].forEach((p) => P.entries(p).forEach(([k, , nm]) => { if (keys.has(k)) return; keys.add(k); if (JSON.stringify(P.valueOf(mineE, k)) !== JSON.stringify(P.valueOf(tparts, k))) diff.push(nm + (P.valueOf(mineE, k) === undefined ? " (new)" : P.valueOf(tparts, k) === undefined ? " (left out)" : " (changed)")); }));
+    const bad = []; tparts.forEach((p) => { if (!p || typeof p !== "object") { bad.push("A part of it is not a pack."); return; } P.OBJ_KEYS.forEach((k) => { if (p[k] != null && (typeof p[k] !== "object" || Array.isArray(p[k]))) bad.push(`"${k}" is not in the right form.`); }); P.ARR_KEYS.forEach((k) => { if (p[k] != null && !Array.isArray(p[k])) bad.push(`"${k}" is not a list.`); }); });
+    if (!bad.length) try { const trial = P.effective([...tparts.map((p) => ({ ...P.stripLocal(p), group: g })), ...storedPacks().filter((q) => sameName(P.groupOf(q), g) && !q.variant).map((q) => ({ ...q, variant: "__mine" }))]); trial.forEach((q) => P.entries(q)); } catch (err) { bad.push("It could not be loaded: " + err.message); } // the check: it must load, with your own patches on top
+    if (bad.length) { alert(`The DM's version of ${g} did not pass the check, so you were not switched to it:\n\n${bad.slice(0, 6).join("\n")}`); return; }
+    if (!window.confirm(`Use ${tp.table}'s version of ${g} from now on?\n\n${diff.length ? `It differs from your copy in ${diff.length} ${diff.length === 1 ? "entry" : "entries"}: ${diff.slice(0, 12).join(", ")}${diff.length > 12 ? ", and more" : ""}.` : "It is the same as your copy."}\n\nYour own copy is kept exactly as it is: switch back to it any time with "Using". Your own patches go on top of the DM's version; any that clash are flagged for you to settle.`)) return;
+    const batch = (storedPacks().find((p) => sameName(P.groupOf(p), g)) || {}).batch;
+    if (!storePacks([...storedPacks().filter((p) => !(sameName(P.groupOf(p), g) && p.variant === label)), ...tparts.map((p) => ({ ...P.stripLocal(p), group: g, variant: label, ...(batch ? { batch } : {}) }))])) { alert("There is no room left on this computer for this version."); return; }
+    P.setUsing(g, label); reloadHere(); };
   const [reviewing, setReviewing] = useState(""), [revQ, setRevQ] = useState(""), [offMap, setOffMap] = useState(() => window.HBA_PACKS.itemsOff()), [revDirty, setRevDirty] = useState(false); // the uploads review: every entry of a pack, each switched on or off
   const patchRef = useRef(null);
   const batch = batchPick === "__new__" ? batchNew.trim().slice(0, 40) : batchPick;
@@ -2444,7 +2476,7 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
       log.added.forEach((x) => { const i = x.indexOf(": "); noteOn(x.slice(0, i), x.slice(i + 2), note("new")); });
       log.removed.forEach((x) => { const i = x.indexOf(": "), sec = x.slice(0, i), name = x.slice(i + 2); before.forEach((p, pi) => { const v = p[sec]; const hit = Array.isArray(v) ? v.find((e) => e && String(P.entryName(e)).toLowerCase() === name.toLowerCase()) : v && typeof v === "object" ? v[Object.keys(v).find((k) => k.toLowerCase() === name.toLowerCase())] : null;
         if (hit && typeof hit === "object") { const kept = { ...hit, _removedBy: note("switched off by this patch; kept here so it is not lost") }; if (Array.isArray(parts[pi][sec])) parts[pi][sec].push(kept); else if (parts[pi][sec]) parts[pi][sec][name] = kept; } }); }); });
-    (parts0[0].obsolete || []).forEach((o) => { if (!o || !o.sec || o.value === undefined) return; const mark = { version: o.on, what: o.why === "removed" ? `Obsolete: left out of the version uploaded on ${o.on}. Kept here so it is not lost.` : `Obsolete: replaced by the version uploaded on ${o.on}. The current ${o.name} is the entry without this note.` }; // older versions of entries, marked obsolete
+    (parts0[0].obsolete || []).forEach((o) => { if (!o || !o.sec || o.value === undefined) return; const mark = { version: o.on, what: o.why === "deleted" ? `Obsolete: deleted by choice on ${o.on}. Kept here as a record only.` : o.why === "removed" ? `Obsolete: left out of the version uploaded on ${o.on}. Kept here so it is not lost.` : `Obsolete: replaced by the version uploaded on ${o.on}. The current ${o.name} is the entry without this note.` }; // older versions of entries, marked obsolete
       const p = parts[0]; if (o.sec === "subclasses") { const [cl, sc] = String(o.key).slice(11).split("/"); p.subclasses = p.subclasses || {}; p.subclasses[cl] = p.subclasses[cl] || {}; p.subclasses[cl][`${sc} (obsolete, ${o.on})`] = typeof o.value === "object" ? { ...o.value, _obsolete: mark } : o.value; return; }
       if (Array.isArray(p[o.sec]) || (p[o.sec] === undefined && P.ARR_KEYS.includes(o.sec))) { p[o.sec] = p[o.sec] || []; p[o.sec].push(typeof o.value === "object" ? { ...o.value, _obsolete: mark } : o.value); } else { p[o.sec] = p[o.sec] || {}; p[o.sec][`${o.name} (obsolete, ${o.on})`] = typeof o.value === "object" ? { ...o.value, _obsolete: mark } : o.value; } });
     parts.forEach((p) => delete p.obsolete);
@@ -2487,6 +2519,7 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
         const gone = []; oldParts.forEach((p) => P.entries(p).forEach(([key, sec, label]) => { const was = valOf([p], key), now = valOf(newParts, key); if (was === undefined) return;
           if (now === undefined) gone.push({ key, sec, name: label, value: was, on: day, why: "removed" }); else if (JSON.stringify(now) !== JSON.stringify(was)) gone.push({ key, sec, name: label, value: was, on: day, why: "replaced" }); }));
         const prior = oldParts.flatMap((p) => Array.isArray(p.obsolete) ? p.obsolete : []); if (prior.length || gone.length) newParts[0].obsolete = [...prior, ...gone].slice(-400);
+        if (gone.length) try { window.sessionStorage.setItem("hba-pack-changed", JSON.stringify({ group: P.groupOf(newParts[0]), items: gone.slice(0, 60) })); } catch (err) {} // offered after the page reloads: keep the old version of any of them
       }
       results.forEach((r) => { r.pack.batch = batch || "Homebrew"; if (/^the homebrew academy$/i.test(String(r.pack.author || "").trim()) || /^the homebrew academy\b/i.test(String(r.pack.name || "").trim())) { r.pack.group = "The Homebrew Academy"; r.pack.batch = "The Homebrew Academy"; } /* The Homebrew Academy's content is one pack: a new upload joins it */ if (!addOn) r.pack.off = true; if (kept && window.HBA_PACKS.patchesOf(kept).length) r.pack.patches = window.HBA_PACKS.patchesOf(kept); });
       if (!storePacks([...list, ...results.map((r) => r.pack)])) { alert("There is no room left on this computer for this pack. Remove packs you no longer use, then try again."); return; }
@@ -2508,9 +2541,10 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
     const trial = P.effective(storedPacks().filter((p) => sameName(P.groupOf(p), g))), before = new Set(trial.flatMap((p) => checkPack(p).errors)), log = P.applyPatch(trial, raw);
     if (!log.replaced.length && !log.added.length && !log.removed.length) { alert(`The patch "${name}" changes nothing in ${g}.${log.missing.length ? ` These were not found: ${log.missing.join(", ")}.` : ""}`); return false; }
     const errors = [...conv, ...trial.flatMap((p) => checkPack(p).errors).filter((x) => !before.has(x))]; // only what the patch itself breaks
-    const old = P.patchesOf(parts[0]), entry = { id: Date.now().toString(36), name, notes: pStr(raw.notes, 400), added: (d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)(new Date()), data: raw };
+    const mineParts = parts.filter((p) => !p.variant), old = P.patchesOf(mineParts[0] || parts[0]), entry = { id: Date.now().toString(36), name, notes: pStr(raw.notes, 400), added: (d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)(new Date()), data: raw };
+    entry.base = P.baseFor(P.effective(storedPacks().filter((p) => sameName(P.groupOf(p), g)).map((p) => ({ ...p, patches: P.patchesOf(p).filter((x) => !sameName(x.name, name)) }))), raw); // what each entry looked like when the patch was made, so a later change underneath is noticed
     const list = [...old.filter((x) => !sameName(x.name, name)), entry];
-    if (!storePacks(storedPacks().map((p) => sameName(P.groupOf(p), g) ? { ...p, patches: list } : p))) { alert("There is no room left on this computer for this patch."); return false; }
+    if (!storePacks(storedPacks().map((p) => sameName(P.groupOf(p), g) && !p.variant ? { ...p, patches: list } : p))) { alert("There is no room left on this computer for this patch."); return false; }
     try { window.sessionStorage.setItem("hba-pack-report", JSON.stringify({ patch: true, name, pack: g, replacedOld: old.some((x) => sameName(x.name, name)), log, errors })); } catch (err) {}
     reloadHere(); return true;
   };
@@ -2605,6 +2639,10 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
       )}
       <Section title="Installed Packs" colors={colors} fontDisplay={fontDisplay}>
         <div style={{ fontSize: 12, opacity: 0.7, marginBottom: 8 }}>Packs are kept on this computer only. Tick a pack to switch the whole pack on or off (built-in packs too), or switch a whole batch with Enable / Disable Content at the top of the page. Review entries switches single entries, house rules included.</div>
+        {changed && changed.items && changed.items.length > 0 && <div data-testid="keep-old" style={{ padding: "8px 10px", marginBottom: 8, border: `1px solid ${colors.brass}`, borderRadius: 6, fontSize: 13 }}>
+          <div style={{ marginBottom: 4 }}>The new version of <strong>{changed.group}</strong> changes {changed.items.length} {changed.items.length === 1 ? "entry" : "entries"}. The old versions are kept on record either way. Tick any you want to keep playing the old way:</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 14px" }}>{changed.items.map((x) => <label key={x.key}><input type="checkbox" data-testid="keep-old-item" checked={!!keepPick[x.key]} onChange={(e) => setKeepPick({ ...keepPick, [x.key]: e.target.checked })} /> {x.name} <span style={{ opacity: 0.7 }}>({x.why === "removed" ? "left out of the new version" : "changed"})</span></label>)}</div>
+          <div style={{ marginTop: 6, display: "flex", gap: 8 }}><button style={{ ...ghost, padding: "3px 12px", fontSize: 12 }} data-testid="keep-old-go" onClick={keepOld}>Keep the ones I ticked</button><button style={{ ...ghost, padding: "3px 12px", fontSize: 12 }} data-testid="keep-old-none" onClick={() => setChanged(null)}>Use the new version for all</button></div></div>}
         {revDirty && <div data-testid="review-apply-bar" style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 10px", marginBottom: 8, border: `1px solid ${colors.brass}`, borderRadius: 6 }}><span style={{ fontSize: 13, flex: 1 }}>Entries switched. Apply the changes to load your content again with them (the Combat Resolver picks them up the next time it opens).</span><button style={{ ...ghost, padding: "4px 12px", fontSize: 12 }} data-testid="review-apply" onClick={reloadHere}>Apply changes</button></div>}
         {batchNames().map(bn => {
           const packs = [...window.HBA_PACKS.builtin(), ...storedPacks()].filter(p => batchOf(p) === bn), on = batchOn(bn);
@@ -2625,6 +2663,26 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
                     {p.builtin ? <span style={{ fontSize: 12, opacity: 0.75 }}>Built in</span> : <><button style={{ ...ghost, padding: "5px 12px", fontSize: 12 }} data-testid="patch-write" onClick={() => setWriting(writing === g ? "" : g)}>{writing === g ? "Close" : "Write a Patch"}</button>
                     <button style={{ ...ghost, padding: "5px 12px", fontSize: 12 }} onClick={() => removePack(p.name)}>Remove</button></>}
                   </div>
+                  {!p.builtin && (() => { const P = window.HBA_PACKS, vars = P.variantsOf(g, storedPacks()), use = P.using(g), tp = P.tablePacks(), tparts = tp ? tp.packs.filter((x) => sameName(P.groupOf(x), g) || parts.some((q) => sameName(q.name, x.name))) : [];
+                    const usedE = P.effective(storedPacks().filter((q) => sameName(P.groupOf(q), g)).map((q) => ({ ...q, patches: [] }))), differs = tparts.length && JSON.stringify(usedE.map((q) => P.stripLocal(q)).map((q) => { const { group, name, ...r } = q; return r; })) !== JSON.stringify(tparts.map((q) => P.stripLocal(q)).map((q) => { const { group, name, ...r } = q; return r; }));
+                    const fl = P.flags(g); if (vars.length < 2 && !differs && !fl.length) return null; return (
+                    <div style={{ margin: "6px 0 0 28px", fontSize: 13, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }} data-testid="pack-versions">
+                      {vars.length > 1 && <label>Using: <select data-testid="pack-using" value={use} onChange={(e) => { P.setUsing(g, e.target.value); reloadHere(); }}>{vars.map((v) => <option key={v} value={v}>{v ? `${g}, ${v}` : `${g}, my copy`}</option>)}</select></label>}
+                      {differs ? <span data-testid="pack-table-differs">{tp.table} plays a different version. <button style={{ ...ghost, padding: "2px 10px", fontSize: 12 }} data-testid="pack-use-dm" onClick={() => adoptTable(g, tp, tparts)}>{vars.includes(`from ${tp.table}`) ? "Update to the DM's version" : "Use the DM's version from now on"}</button></span> : null}
+                      {fl.length > 0 && <span data-testid="pack-flags" style={{ color: "#e8a87c" }}>⚠ {fl.length} {fl.length === 1 ? "entry needs" : "entries need"} attention <button style={{ ...ghost, padding: "2px 10px", fontSize: 12 }} data-testid="pack-fix" onClick={() => setFixing(fixing === g ? "" : g)}>{fixing === g ? "Close" : "Fix it"}</button></span>}
+                    </div>); })()}
+                  {fixing === g && (() => { const P = window.HBA_PACKS, fl = P.flags(g); return (
+                    <div data-testid="pack-fix-list" style={{ margin: "6px 0 0 28px", padding: 8, border: `1px solid #e8a87c66`, borderRadius: 6, fontSize: 13 }}>
+                      {fl.length === 0 && <div>All settled.</div>}
+                      {fl.map((f) => { const nm = f.key.slice(f.key.indexOf(":") + 1); return (
+                        <div key={f.patchId + f.key} data-testid="fix-item" style={{ padding: "4px 0", borderTop: `1px solid ${colors.brass}22` }}>
+                          <div>Your patch <strong>{f.patch}</strong> changes <strong>{nm}</strong>, but {f.variant ? `the version you use (${f.variant})` : "this source"} has changed it since your patch was made. Your change is switched off until you choose:</div>
+                          <div style={{ display: "flex", gap: 6, marginTop: 4, flexWrap: "wrap" }}>
+                            <button style={{ ...ghost, padding: "2px 10px", fontSize: 12 }} data-testid="fix-new" title="Use the source's version; your change is set aside (kept on record)" onClick={() => resolveFlag(g, f, "new")}>Use the new one</button>
+                            <button style={{ ...ghost, padding: "2px 10px", fontSize: 12 }} data-testid="fix-mine" title="Put your change back on top of the new version" onClick={() => resolveFlag(g, f, "mine")}>Keep mine</button>
+                            <button style={{ ...ghost, padding: "2px 10px", fontSize: 12 }} data-testid="fix-off" title="Leave your change switched off for now; Manage versions can turn it back on" onClick={() => resolveFlag(g, f, "off")}>Switch it off for now</button>
+                          </div></div>); })}
+                    </div>); })()}
                   {pats.length > 0 && <div style={{ margin: "6px 0 0 28px" }} data-testid="patch-list">
                     {pats.map(x => (
                       <div key={x.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, padding: "2px 0", opacity: x.off ? 0.55 : 1 }} data-testid="patch-row">
@@ -2633,7 +2691,7 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
                         <button style={{ ...ghost, padding: "2px 10px", fontSize: 11 }} onClick={() => dropPatch(g, x)}>Remove</button>
                       </div>))}
                   </div>}
-                  <div style={{ margin: "4px 0 0 28px" }}><button style={{ ...ghost, padding: "3px 10px", fontSize: 11 }} data-testid="pack-review" onClick={() => { setReviewing(reviewing === g ? "" : g); setRevQ(""); }}>{reviewing === g ? "Close the review" : "Review entries"}</button>
+                  <div style={{ margin: "4px 0 0 28px" }}><button style={{ ...ghost, padding: "3px 10px", fontSize: 11 }} data-testid="pack-review" onClick={() => { setReviewing(reviewing === g ? "" : g); setRevQ(""); }}>{reviewing === g ? "Close Manage versions" : "Manage versions"}</button>
                     {(() => { const n = (offMap[g.toLowerCase()] || []).length; return n ? <span style={{ fontSize: 12, opacity: 0.8, marginLeft: 8 }} data-testid="pack-off-count">{n} {n === 1 ? "entry" : "entries"} switched off</span> : null; })()}</div>
                   {reviewing === g && (() => {
                     const SEC = { classes: "Classes", subclasses: "Subclasses", species: "Species", backgrounds: "Backgrounds", feats: "Feats", spells: "Spells", items: "Items", abilities: "Features", monsters: "Monsters", rules: "Rules", slotTypes: "Spell slot kinds" };
@@ -2644,13 +2702,17 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
                     <div data-testid="pack-review-list" style={{ margin: "6px 0 4px 28px", padding: 8, border: `1px solid ${colors.brass}33`, borderRadius: 6 }}>
                       <div style={{ fontSize: 12, opacity: 0.8, marginBottom: 6 }}>Switch any single entry on or off, including house rules. An entry switched off is gone everywhere: the Character Builder, the Combat Resolver and what you share with your table.</div>
                       <input data-testid="pack-review-q" placeholder="Find an entry" value={revQ} onChange={e => setRevQ(e.target.value)} style={{ width: 220, marginBottom: 6 }} />
+                      {pats.some((pt) => (pt.dormant || []).length) && <div data-testid="dormant-list" style={{ fontSize: 12, margin: "2px 0 6px" }}>Patch changes switched off for now: {pats.flatMap((pt) => (pt.dormant || []).map((k) => <span key={pt.id + k} style={{ marginRight: 10 }}>{k.slice(k.indexOf(":") + 1)} <span style={{ opacity: 0.7 }}>({pt.name})</span> <button style={{ ...ghost, padding: "0 8px", fontSize: 10 }} data-testid="dormant-wake" onClick={() => wakeEntry(g, pt, k)}>Turn back on</button></span>))}</div>}
                       {Object.keys(SEC).map(sec => { const list = shown.filter(e => e[1] === sec); if (!list.length) return null; const nOff = list.filter(e => off.includes(e[0])).length; return (
                         <div key={sec} style={{ marginTop: 6 }}>
                           <div style={{ fontFamily: fontDisplay, fontSize: 12, color: colors.brassLight }}>{SEC[sec]} <span style={{ fontWeight: 400, opacity: 0.7 }}>{list.length - nOff} of {list.length} on</span>
                             <button style={{ ...ghost, padding: "1px 8px", fontSize: 10, marginLeft: 8 }} onClick={() => { list.forEach(e => window.HBA_PACKS.setItemOff(g, e[0], false)); setOffMap(window.HBA_PACKS.itemsOff()); setRevDirty(true); }}>All on</button>
                             <button style={{ ...ghost, padding: "1px 8px", fontSize: 10, marginLeft: 4 }} onClick={() => { list.forEach(e => window.HBA_PACKS.setItemOff(g, e[0], true)); setOffMap(window.HBA_PACKS.itemsOff()); setRevDirty(true); }}>All off</button></div>
                           <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 14px" }}>{list.map(e => { const on = !off.includes(e[0]); return (
-                            <label key={e[0]} data-testid="review-item" data-key={e[0]} style={{ fontSize: 13, cursor: "pointer", opacity: on ? 1 : 0.55, textDecoration: on ? "none" : "line-through" }}><input type="checkbox" data-testid="review-item-on" checked={on} onChange={ev => flip(e[0], ev.target.checked)} /> {e[2]}</label>); })}</div>
+                            <span key={e[0]} style={{ display: "inline-flex", alignItems: "center", gap: 3 }}><label data-testid="review-item" data-key={e[0]} style={{ fontSize: 13, cursor: "pointer", opacity: on ? 1 : 0.55, textDecoration: on ? "none" : "line-through" }}><input type="checkbox" data-testid="review-item-on" checked={on} onChange={ev => flip(e[0], ev.target.checked)} /> {e[2]}</label>
+                              {(() => { const P = window.HBA_PACKS, fromPt = [...pats].reverse().find((pt) => P.patchKeys(pt.data || {}).some((k) => k.toLowerCase() === e[0].toLowerCase())), flagged = P.flags(g).some((f) => f.key.toLowerCase() === e[0].toLowerCase());
+                                return <>{fromPt && <span style={{ fontSize: 10, opacity: 0.7 }} title={`Changed or added by your patch "${fromPt.name}"`}>· patched</span>}{flagged && <span style={{ fontSize: 11, color: "#e8a87c" }} title="Needs attention: see Fix it">⚠</span>}
+                                  {!p.builtin && <button style={{ ...ghost, padding: "0 6px", fontSize: 10, lineHeight: "16px" }} data-testid="entry-delete" title="Delete this entry from the source (a record is kept, marked obsolete)" onClick={() => deleteEntry(g, e[0], e[2])}>✕</button>}</>; })()}</span>); })}</div>
                         </div>); })}
                       {!shown.length && <div style={{ fontSize: 13, opacity: 0.7 }}>Nothing matches.</div>}
                     </div>); })()}

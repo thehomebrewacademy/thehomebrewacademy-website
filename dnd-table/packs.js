@@ -11,6 +11,37 @@
   function clone(v) { return JSON.parse(JSON.stringify(v)); }
   function low(s) { return String(s == null ? '' : s).trim().toLowerCase(); }
   function entryName(x) { return String((x && (x.name != null ? x.name : x.n)) || '').trim(); }
+  var USING_KEY = 'hba-pack-using', TABLE_KEY = 'hba-table-packs';
+  // A short fingerprint of an entry's content, so a patch can tell whether what it changes is still what it was made for
+  function hash(v) { var t = v === undefined ? '' : JSON.stringify(v), h = 5381; for (var i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return t ? h.toString(36) : '0'; }
+  // Versions of one source: "my copy" (no variant) and copies taken from a table ("variant": "Dave's table"). One is used at a time.
+  function usingMap() { try { var o = JSON.parse(ls(USING_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+  function using(group) { return String(usingMap()[low(group)] || ''); }
+  function setUsing(group, variant) { var o = usingMap(); if (variant) o[low(group)] = variant; else delete o[low(group)]; try { window.localStorage.setItem(USING_KEY, JSON.stringify(o)); } catch (e) {} }
+  function variantsOf(group, list) { var seen = {}, out = []; (list || stored()).forEach(function (p) { if (low(groupOf(p)) !== low(group)) return; var v = String(p.variant || ''); if (!seen[v]) { seen[v] = 1; out.push(v); } }); return out; }
+  // The versions of other sources a DM's table uses, as the Combat Resolver last saw them: { table, packs: [...] }
+  function tablePacks() { try { var o = JSON.parse(ls(TABLE_KEY) || 'null'); return o && Array.isArray(o.packs) ? o : null; } catch (e) { return null; } }
+  // Read one entry's value from the parts of a pack, by key ("spells:Fireball", "subclasses:Ranger/Hunter")
+  function valueOf(parts, key) { var i = key.indexOf(':'), sec = key.slice(0, i), nm = key.slice(i + 1);
+    for (var j = 0; j < parts.length; j++) { var v = parts[j][sec]; if (!v) continue;
+      if (sec === 'subclasses' && !Array.isArray(v)) { var cs = nm.split('/'); if (v[cs[0]] && v[cs[0]][cs[1]] !== undefined) return v[cs[0]][cs[1]]; continue; }
+      if (Array.isArray(v)) { for (var a = 0; a < v.length; a++) if (low(entryName(v[a])) === low(nm)) return v[a]; }
+      else if (typeof v === 'object') { var ks = Object.keys(v); for (var b = 0; b < ks.length; b++) if (low(ks[b]) === low(nm)) return v[ks[b]]; } }
+    return undefined; }
+  // The entries one patch touches, as keys
+  function patchKeys(patch) { var out = [], rep = (patch && patch.replace) || {}, rem = (patch && patch.remove) || {};
+    SECTIONS.forEach(function (k) { var a = rep[k]; if (a) { if (OBJ_KEYS.indexOf(k) >= 0 && !Array.isArray(a)) Object.keys(a).forEach(function (n) { out.push(k + ':' + n); }); else if (Array.isArray(a)) a.forEach(function (x) { var n = entryName(x); if (n) out.push(k + ':' + n); }); }
+      (Array.isArray(rem[k]) ? rem[k] : []).forEach(function (n) { if (n) out.push(k + ':' + String(n).trim()); }); });
+    return out; }
+  // What each entry a patch touches looked like when the patch was added (so a later change underneath is noticed)
+  function baseFor(parts, patch) { var o = {}; patchKeys(patch).forEach(function (key) { o[key] = hash(valueOf(parts, key)); }); return o; }
+  // The patch without some entries (dormant or in conflict)
+  function withoutKeys(patch, keys) { if (!keys.length) return patch; var p = clone(patch), set = {}; keys.forEach(function (k) { set[low(k)] = 1; });
+    SECTIONS.forEach(function (k) { var a = p.replace && p.replace[k]; if (a) { if (OBJ_KEYS.indexOf(k) >= 0 && !Array.isArray(a)) Object.keys(a).forEach(function (n) { if (set[low(k + ':' + n)]) delete a[n]; }); else if (Array.isArray(a)) p.replace[k] = a.filter(function (x) { return !set[low(k + ':' + entryName(x))]; }); }
+      if (p.remove && Array.isArray(p.remove[k])) p.remove[k] = p.remove[k].filter(function (n) { return !set[low(k + ':' + String(n).trim())]; }); });
+    return p; }
+  var FLAGS = []; // entries left out because what they change is no longer what they were made for: [{ group, patchId, patch, key, variant }]
+  function flags(group) { return FLAGS.filter(function (f) { return !group || low(f.group) === low(group); }); }
   var BUILTIN_OFF_KEY = 'hba-builtin-packs-off';
   function builtinOff() { try { var a = JSON.parse(ls(BUILTIN_OFF_KEY) || '[]'); return Array.isArray(a) ? a.map(low) : []; } catch (e) { return []; } }
   function setBuiltinOff(group, off) { var a = builtinOff().filter(function (x) { return x !== low(group); }); if (off) a.push(low(group)); try { window.localStorage.setItem(BUILTIN_OFF_KEY, JSON.stringify(a)); } catch (e) {} }
@@ -62,12 +93,17 @@
   // Every stored pack with its switched-on patches applied, as the pages should use it. The patches and the
   // on/off switch are left off the result, so two tables with the same patched content compare equal.
   function effective(list) {
-    var src = (list || stored().concat(builtin())).map(clone), groups = {}, order = [];
+    var src = (list || stored().concat(builtin())).map(clone), groups = {}, order = [], use = usingMap();
     src.forEach(function (p) { var g = low(groupOf(p)); if (!groups[g]) { groups[g] = []; order.push(g); } groups[g].push(p); });
-    var out = [];
+    var out = []; if (!list) FLAGS = FLAGS.filter(function () { return false; });
     order.forEach(function (g) {
-      var parts = groups[g], pats = patchesOf(parts[0]);
-      pats.forEach(function (pt) { if (!pt.off) applyPatch(parts, pt.data || {}); });
+      var all = groups[g], want = String(use[g] || ''), mine = all.filter(function (p) { return !p.variant; }), pick = all.filter(function (p) { return String(p.variant || '') === want; });
+      var parts = pick.length ? pick : (mine.length ? mine : all), variant = pick.length ? want : '';
+      // my own patches (kept on my copy) go on top of whichever version is used; a version's own patches first
+      var pats = (variant ? patchesOf(parts[0]) : []).concat(patchesOf((mine[0] || parts[0]))), seenP = {}; pats = pats.filter(function (x) { var k = x.id || x.name; if (seenP[k]) return false; seenP[k] = 1; return true; });
+      pats.forEach(function (pt) { if (pt.off) return; var data = pt.data || {}, skip = (Array.isArray(pt.dormant) ? pt.dormant : []).slice();
+        if (pt.base && typeof pt.base === 'object') patchKeys(data).forEach(function (key) { if (skip.indexOf(key) >= 0) return; if (pt.base[key] !== undefined && pt.base[key] !== hash(valueOf(parts, key))) { skip.push(key); if (!list || list === 'flag') FLAGS.push({ group: groupOf(parts[0]), patchId: pt.id, patch: pt.name, key: key, variant: variant }); } });
+        applyPatch(parts, withoutKeys(data, skip)); });
       parts.forEach(function (p) { delete p.patches; out.push(p); });
     });
     return out;
@@ -90,9 +126,10 @@
     return o; }
   // The packs to load: patched, only those switched on, and without the entries switched off
   function active() { var sw = switches(), off = itemsOff(); return effective().filter(function (p) { return isOn(p, sw); }).map(function (p) { return trimmed(p, off); }); }
-  function stripLocal(p) { var o = clone(p); delete o.off; delete o.batch; delete o.patches; delete o.tableVersion; delete o.obsolete; return o; }
+  function stripLocal(p) { var o = clone(p); delete o.off; delete o.batch; delete o.patches; delete o.tableVersion; delete o.obsolete; delete o.variant; delete o.allowCopy; return o; }
   window.HBA_PACKS = { PACKS_KEY: PACKS_KEY, BATCHES_KEY: BATCHES_KEY, SECTIONS: SECTIONS, OBJ_KEYS: OBJ_KEYS, ARR_KEYS: ARR_KEYS,
     stored: stored, builtin: builtin, setBuiltinOff: setBuiltinOff, switches: switches, batchOf: batchOf, groupOf: groupOf, isOn: isOn, patchesOf: patchesOf, patchFits: patchFits,
     applyPatch: applyPatch, effective: effective, active: active, entryName: entryName, stripLocal: stripLocal,
-    ITEMS_KEY: ITEMS_KEY, itemsOff: itemsOff, setItemOff: setItemOff, entries: entries, trimmed: trimmed };
+    ITEMS_KEY: ITEMS_KEY, itemsOff: itemsOff, setItemOff: setItemOff, entries: entries, trimmed: trimmed,
+    hash: hash, valueOf: valueOf, patchKeys: patchKeys, baseFor: baseFor, withoutKeys: withoutKeys, flags: flags, using: using, setUsing: setUsing, variantsOf: variantsOf, tablePacks: tablePacks, TABLE_KEY: TABLE_KEY, USING_KEY: USING_KEY };
 })();

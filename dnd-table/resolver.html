@@ -21525,6 +21525,26 @@ function App() {
   // Outside a session this screen controls everything. In a session the DM (whoever created it) controls
   // everything, and each player controls only the characters and companions they brought.
   var isDM = !room || !dmId || dmId === myId;
+  useEffect(function () {
+    if (isDM || !room || !window.HBA_PACKS) return;
+    var list = Object.values(shared || {}).filter(function (p) {
+      return p && p.allowCopy !== false && p.tableVersion;
+    }); // the DM's versions a player may take home (the Character Builder offers them)
+    var by = (list.find(function (p) {
+      return p.sharedBy;
+    }) || {}).sharedBy;
+    try {
+      if (list.length) window.localStorage.setItem(window.HBA_PACKS.TABLE_KEY, JSON.stringify({
+        table: by ? "".concat(by, "'s table") : "table ".concat(room),
+        room: room,
+        at: Date.now(),
+        packs: list
+      }));else {
+        var o = window.HBA_PACKS.tablePacks();
+        if (o && o.room === room) window.localStorage.removeItem(window.HBA_PACKS.TABLE_KEY);
+      }
+    } catch (e) {}
+  }, [shared, room, isDM]);
   PACK_FULL_SWAP = PACK_FULL_SWAP0 && PACK_RULES.filter(function (r) {
     return r.toggle === 'fullSwap';
   }).some(function (r) {
@@ -32542,9 +32562,14 @@ function App() {
   };
   // What the DM shares is the pack as it is used on the DM's computer: its patches applied. Ticked as the table version, it is what this table uses.
   var sharePack = function sharePack(pack, on, table) {
+    var allow = arguments.length > 3 && arguments[3] !== undefined ? arguments[3] : true;
     if (!isDM || !room || !db) return;
-    var val = on ? _objectSpread(_objectSpread({}, window.HBA_PACKS ? window.HBA_PACKS.stripLocal(pack) : pack), table ? {
+    var val = on ? _objectSpread(_objectSpread(_objectSpread({}, window.HBA_PACKS ? window.HBA_PACKS.stripLocal(pack) : pack), table ? {
       tableVersion: true
+    } : {}), {}, {
+      allowCopy: !!allow
+    }, myName ? {
+      sharedBy: String(myName).slice(0, 40)
     } : {}) : null;
     var ref = db.ref('rooms/' + room + '/shared/' + packKey(pack.name));
     (on ? ref.set(plain(val)) : ref.remove())["catch"](function () {});
@@ -46848,7 +46873,7 @@ function App() {
         "data-testid": "share-pack",
         checked: !!sh,
         onChange: function onChange(e) {
-          return sharePack(p, e.target.checked, sh ? !!sh.tableVersion : false);
+          return sharePack(p, e.target.checked, sh ? !!sh.tableVersion : true, sh ? sh.allowCopy !== false : true);
         }
       }), " ", p.name, p.author ? " (".concat(p.author, ")") : ''), sh && /*#__PURE__*/React.createElement("label", {
         className: "rule-label",
@@ -46862,9 +46887,23 @@ function App() {
         "data-testid": "share-table",
         checked: !!sh.tableVersion,
         onChange: function onChange(e) {
-          return sharePack(p, true, e.target.checked);
+          return sharePack(p, true, e.target.checked, sh.allowCopy !== false);
         }
-      }), " Table version"), stale && /*#__PURE__*/React.createElement("button", {
+      }), " Table version"), sh && /*#__PURE__*/React.createElement("label", {
+        className: "rule-label",
+        style: {
+          display: 'inline',
+          margin: '0 0 0 10px'
+        },
+        title: "Players who own this source may take your version home: in their Character Builder, Use the DM's version from now on"
+      }, /*#__PURE__*/React.createElement("input", {
+        type: "checkbox",
+        "data-testid": "share-copy",
+        checked: sh.allowCopy !== false,
+        onChange: function onChange(e) {
+          return sharePack(p, true, !!sh.tableVersion, e.target.checked);
+        }
+      }), " Players may copy it"), stale && /*#__PURE__*/React.createElement("button", {
         className: "pp-chip on",
         "data-testid": "share-refresh",
         style: {
@@ -46872,7 +46911,7 @@ function App() {
         },
         title: "Your copy changed (a patch, or a new upload) since you shared it",
         onClick: function onClick() {
-          return sharePack(p, true, !!sh.tableVersion);
+          return sharePack(p, true, !!sh.tableVersion, sh.allowCopy !== false);
         }
       }, "Share the update"));
     }), /*#__PURE__*/React.createElement("div", {
