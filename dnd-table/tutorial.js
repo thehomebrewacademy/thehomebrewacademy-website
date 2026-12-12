@@ -6,11 +6,14 @@
   var KEY = 'hba-tutorial';
   var page = /resolver/.test(location.pathname) ? 'resolver' : 'builder';
   if (/[#&]as=/.test(location.hash)) return; // a phone opened from a QR code plays characters; no tutorial there
+  if (/[#&]packs-only\b/.test(location.hash)) return; // the Content Packs tab: the tour points at it from the Character Builder
   function load() { try { var s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') return s; } catch (e) {} return { status: 'new', step: { builder: 0, resolver: 0 }, tips: {} }; }
   function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
   var st = load(); st.step = st.step || { builder: 0, resolver: 0 }; st.tips = st.tips || {};
 
   // ---- what the tour shows, page by page ----
+  var packsTab = function () { try { var b = window.parent !== window ? window.parent.document.querySelector('.bar button[data-tab="packs"]') : null; return b || document.querySelector('[data-tut=tab-packs]'); } catch (e) { return document.querySelector('[data-tut=tab-packs]'); } };
+  var EMBEDDED = (function () { try { return window.parent !== window && !!window.parent.document.querySelector('.bar button[data-tab="packs"]'); } catch (e) { return false; } })();
   var parentTab = function () { try { return window.parent !== window ? window.parent.document.querySelector('.bar button[data-tab="resolver"]') : null; } catch (e) { return null; } };
   var TOUR = {
     builder: [
@@ -18,7 +21,7 @@
       { sel: '[data-testid=player-code]', title: 'Your player code', text: 'This code opens your characters. There is no account and no login: keep the code to open your characters on another device.' },
       { sel: '[data-tut=tab-identity]', wide: true, title: 'Work through the tabs', text: 'Go left to right. Identity is your species, background and class. Then Abilities, Skills & Saves, Combat, Features, Spellcasting, Inventory and Journal. The game rules are built in, so choices only offer what you can actually take.' },
       { sel: '[data-testid=custom-toggle]', wide: true, title: 'Bend the rules', text: 'Your table plays differently? Turn on Further Customization. Anything beyond the rules is marked in red, so your DM can see exactly what changed.' },
-      { sel: '[data-tut=tab-packs]', title: 'Bring your own content', text: 'Homebrew, or a book you already own: an AI turns it into a Content Pack that you upload here. Every pack can be switched on and off, and fixed with a patch if the AI got something wrong.' },
+      { sel: packsTab, parent: EMBEDDED, title: 'Bring your own content', text: 'Homebrew, or a book you already own: an AI turns it into a Content Pack that you upload in Content Packs. Every pack can be switched on and off, and fixed with a patch if the AI got something wrong.' },
       { sel: '[data-tut=tab-sheet]', title: 'Your character sheet', text: 'See, print or share the finished sheet here.' },
       { sel: parentTab, parent: true, next: 'I opened it', title: 'Now, to the table', text: 'When your character is ready, open the Combat Resolver at the top. Your character comes with you, every feature already worked out.', waitResolver: true }
     ],
@@ -105,7 +108,7 @@
   function addCss(doc) { if (doc.getElementById('hbat-css')) return; var el = doc.createElement('style'); el.id = 'hbat-css'; el.textContent = css + '.hbat-pulse{outline:3px solid #D4A017 !important;box-shadow:0 0 16px #D4A017 !important}'; (doc.head || doc.documentElement).appendChild(el); }
   addCss(document);
   var ring = null, card = null, tipEl = null;
-  function clear() { [ring, card].forEach(function (e) { if (e && e.parentNode) e.parentNode.removeChild(e); }); ring = card = null; try { var pt = parentTab(); if (pt) pt.classList.remove('hbat-pulse'); } catch (e) {} }
+  function clear() { [ring, card].forEach(function (e) { if (e && e.parentNode) e.parentNode.removeChild(e); }); ring = card = null; try { window.parent.document.querySelectorAll('.hbat-pulse').forEach(function (x) { x.classList.remove('hbat-pulse'); }); } catch (e) {} }
   function btn(label, cls, fn) { var b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (cls) b.className = cls; b.addEventListener('click', fn); return b; }
   function makeCard(title, text, buttons, count) {
     var c = document.createElement('div'); c.className = 'hbat-card'; c.setAttribute('role', 'dialog'); c.setAttribute('data-testid', 'tutorial-card');
