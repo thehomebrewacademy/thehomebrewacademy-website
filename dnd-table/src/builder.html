@@ -2447,6 +2447,7 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
   const [patchFor, setPatchFor] = useState(""); // the pack the patch document is made for
   const [writing, setWriting] = useState(""); // the pack a patch is being written for
   const [changed, setChanged] = useState(() => { try { const r = JSON.parse(window.sessionStorage.getItem("hba-pack-changed") || "null"); window.sessionStorage.removeItem("hba-pack-changed"); return r; } catch (e) { return null; } }), [keepPick, setKeepPick] = useState({}); // a new upload changed entries: keep any old ones?
+  const [depAsk, setDepAsk] = useState(null); // switching off a patch that later ones build on
   const [patchOpen, setPatchOpen] = useState({}); // patches shown open in the list
   const [fixing, setFixing] = useState(""), [csQ, setCsQ] = useState(""), [csShowF, setCsShowF] = useState(false), [csSrc, setCsSrc] = useState([]), [csType, setCsType] = useState([]), [csHow, setCsHow] = useState([]), [csStatus, setCsStatus] = useState("all"); // the source whose conflicts are being fixed; Search All Content // the source whose conflicts are being fixed
   const today = () => (d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)(new Date());
@@ -2577,8 +2578,13 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
   const groupWith = (g, fn) => { if (storePacks(storedPacks().map((p) => sameName(window.HBA_PACKS.groupOf(p), g) ? fn({ ...p }) : p))) reloadHere(); };
   const switchPack = (g, on) => groupWith(g, (p) => { if (on) delete p.off; else p.off = true; return p; });
   const laterUsing = (g, id) => { const P = window.HBA_PACKS, list = P.patchesOf(storedPacks().find((p) => sameName(P.groupOf(p), g) && !p.variant) || {}), i = list.findIndex((x) => x.id === id); if (i < 0) return []; const mine = P.patchKeys(list[i].data || {}).map((k) => k.toLowerCase());
-    return list.slice(i + 1).filter((x) => !x.off).map((x) => ({ name: x.name, keys: P.patchKeys(x.data || {}).filter((k) => mine.includes(k.toLowerCase())) })).filter((x) => x.keys.length); }; // later patches that change the same entries: they were made on top of this one
-  const switchPatch0 = (g, id, on) => { if (!on) { const dep = laterUsing(g, id); if (dep.length && !window.confirm(`A later patch builds on this one:\n\n${dep.map((d) => `${d.name}: ${d.keys.map((k) => k.slice(k.indexOf(":") + 1)).join(", ")}`).join("\n")}\n\nIf you switch this one off, those entries of the later patch are switched off too and flagged ("needs attention"), so nothing breaks quietly. Switch it off?`)) return; } switchPatch(g, id, on); };
+    return list.slice(i + 1).filter((x) => !x.off).map((x) => ({ id: x.id, name: x.name, keys: P.patchKeys(x.data || {}).filter((k) => mine.includes(k.toLowerCase())) })).filter((x) => x.keys.length); }; // later patches that change the same entries: they were made on top of this one
+  const switchPatch0 = (g, id, on) => { if (!on) { const dep = laterUsing(g, id); if (dep.length) { setDepAsk({ g, id, dep }); return; } } switchPatch(g, id, on); }; // switching off a patch that later ones build on: ask what to do
+  const depDo = (how) => { const q = depAsk; setDepAsk(null); if (!q || how === "cancel") return; const P = window.HBA_PACKS, need = new Set(q.dep.flatMap((d) => d.keys.map((k) => k.toLowerCase())));
+    if (how === "keep") { setMyPatches(q.g, (list) => list.map((x) => { if (x.id !== q.id) return x; const rest = P.patchKeys(x.data || {}).filter((k) => !need.has(k.toLowerCase())); return { ...x, dormant: Array.from(new Set([...(x.dormant || []).filter((k) => !need.has(k.toLowerCase())), ...rest])) }; })); return; } // keep only what the later patches need; the rest is switched off for now
+    if (how === "cascade") { const off = new Set([q.id]); let grew = true; while (grew) { grew = false; [...off].forEach((pid) => laterUsing(q.g, pid).forEach((d) => { if (!off.has(d.id)) { off.add(d.id); grew = true; } })); } // the later patches, and any that build on them
+      setMyPatches(q.g, (list) => list.map((x) => off.has(x.id) ? { ...x, off: true } : x)); return; }
+    switchPatch(q.g, q.id, false); };
   const switchPatch = (g, id, on) => groupWith(g, (p) => ({ ...p, patches: window.HBA_PACKS.patchesOf(p).map((x) => x.id !== id ? x : (() => { const y = { ...x }; if (on) delete y.off; else y.off = true; return y; })()) }));
   const dropPatch = (g, x) => { if (window.confirm(`Remove the patch "${x.name}"? ${g} goes back to how it was without it.`)) groupWith(g, (p) => ({ ...p, patches: window.HBA_PACKS.patchesOf(p).filter((y) => y.id !== x.id) })); };
   const removePack = (name) => {
@@ -2685,6 +2691,16 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
       </Section>
       <Section title="Installed Packs" colors={colors} fontDisplay={fontDisplay}>
         <div style={{ fontSize: 12, opacity: 0.7, marginBottom: 8 }}>Packs are kept on this computer only. Tick a pack to switch the whole pack on or off (built-in packs too), or switch a whole batch with Enable / Disable Content at the top of the page. Review entries switches single entries, house rules included.</div>
+        {depAsk && (() => { const P = window.HBA_PACKS, me = (P.patchesOf(storedPacks().find((p) => sameName(P.groupOf(p), depAsk.g) && !p.variant) || {}).find((x) => x.id === depAsk.id) || {}), needNames = Array.from(new Set(depAsk.dep.flatMap((d) => d.keys.map((k) => k.slice(k.indexOf(":") + 1))))), btn = { ...ghost, padding: "4px 12px", fontSize: 12 };
+          return <div data-testid="dep-ask" style={{ position: "fixed", inset: 0, background: "#000a", zIndex: 50, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}><div style={{ maxWidth: 560, background: colors.ink, color: colors.parchment, border: `1px solid ${colors.brass}`, borderRadius: 8, padding: 16, fontSize: 14 }}>
+            <div style={{ fontFamily: fontDisplay, color: colors.brassLight, fontSize: 17, marginBottom: 6 }}>A later patch builds on {me.name}</div>
+            {depAsk.dep.map((d) => <div key={d.id}><strong>{d.name}</strong> was made on top of its {d.keys.map((k) => k.slice(k.indexOf(":") + 1)).join(", ")}.</div>)}
+            <div style={{ margin: "8px 0" }}>If {me.name} is switched off, those entries of the later patch stop working. What do you want to do?</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <button style={btn} data-testid="dep-keep" onClick={() => depDo("keep")}>Keep on only what the later patch needs ({needNames.join(", ")}) and switch the rest of {me.name} off</button>
+              <button style={btn} data-testid="dep-cascade" onClick={() => depDo("cascade")}>Switch off the later {depAsk.dep.length === 1 ? "patch" : "patches"} too</button>
+              <button style={btn} data-testid="dep-anyway" onClick={() => depDo("anyway")}>Switch {me.name} off anyway (the later entries are switched off and flagged)</button>
+              <button style={btn} data-testid="dep-cancel" onClick={() => depDo("cancel")}>Cancel</button></div></div></div>; })()}
         {changed && changed.items && changed.items.length > 0 && <div data-testid="keep-old" style={{ padding: "8px 10px", marginBottom: 8, border: `1px solid ${colors.brass}`, borderRadius: 6, fontSize: 13 }}>
           <div style={{ marginBottom: 4 }}>The new version of <strong>{changed.group}</strong> changes {changed.items.length} {changed.items.length === 1 ? "entry" : "entries"}. The old versions are kept on record either way. Tick any you want to keep playing the old way:</div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 14px" }}>{changed.items.map((x) => <label key={x.key}><input type="checkbox" data-testid="keep-old-item" checked={!!keepPick[x.key]} onChange={(e) => setKeepPick({ ...keepPick, [x.key]: e.target.checked })} /> {x.name} <span style={{ opacity: 0.7 }}>({x.why === "removed" ? "left out of the new version" : "changed"})</span></label>)}</div>
