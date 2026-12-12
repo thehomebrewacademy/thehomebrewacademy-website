@@ -11,7 +11,10 @@
   function clone(v) { return JSON.parse(JSON.stringify(v)); }
   function low(s) { return String(s == null ? '' : s).trim().toLowerCase(); }
   function entryName(x) { return String((x && (x.name != null ? x.name : x.n)) || '').trim(); }
-  function builtin() { return (window.HBA_ACADEMY_PACKS || []).map(clone); } // The Homebrew Academy's own content, built in
+  var BUILTIN_OFF_KEY = 'hba-builtin-packs-off';
+  function builtinOff() { try { var a = JSON.parse(ls(BUILTIN_OFF_KEY) || '[]'); return Array.isArray(a) ? a.map(low) : []; } catch (e) { return []; } }
+  function setBuiltinOff(group, off) { var a = builtinOff().filter(function (x) { return x !== low(group); }); if (off) a.push(low(group)); try { window.localStorage.setItem(BUILTIN_OFF_KEY, JSON.stringify(a)); } catch (e) {} }
+  function builtin() { var off = builtinOff(); return (window.HBA_ACADEMY_PACKS || []).map(function (p) { var c = clone(p); if (off.indexOf(low(groupOf(c))) >= 0) c.off = true; return c; }); } // The Homebrew Academy's own content, built in (each can be switched off on this computer)
   function stored() { try { var a = JSON.parse(ls(PACKS_KEY) || '[]'); return Array.isArray(a) ? a.filter(function (p) { return p && typeof p === 'object'; }) : []; } catch (e) { return []; } }
   function switches() { try { var o = JSON.parse(ls(BATCHES_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
   function batchOf(p) { return String((p && p.batch) || '').trim().slice(0, 40) || 'Homebrew'; }
@@ -89,7 +92,7 @@
   function active() { var sw = switches(), off = itemsOff(); return effective().filter(function (p) { return isOn(p, sw); }).map(function (p) { return trimmed(p, off); }); }
   function stripLocal(p) { var o = clone(p); delete o.off; delete o.batch; delete o.patches; delete o.tableVersion; return o; }
   window.HBA_PACKS = { PACKS_KEY: PACKS_KEY, BATCHES_KEY: BATCHES_KEY, SECTIONS: SECTIONS, OBJ_KEYS: OBJ_KEYS, ARR_KEYS: ARR_KEYS,
-    stored: stored, builtin: builtin, switches: switches, batchOf: batchOf, groupOf: groupOf, isOn: isOn, patchesOf: patchesOf, patchFits: patchFits,
+    stored: stored, builtin: builtin, setBuiltinOff: setBuiltinOff, switches: switches, batchOf: batchOf, groupOf: groupOf, isOn: isOn, patchesOf: patchesOf, patchFits: patchFits,
     applyPatch: applyPatch, effective: effective, active: active, entryName: entryName, stripLocal: stripLocal,
     ITEMS_KEY: ITEMS_KEY, itemsOff: itemsOff, setItemOff: setItemOff, entries: entries, trimmed: trimmed };
 })();
