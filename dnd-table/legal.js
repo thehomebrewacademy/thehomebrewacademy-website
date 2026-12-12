@@ -17,6 +17,7 @@
   function confirmText(book) {
     return 'Unlock the ' + BOOKS[book] + ' rules?\n\nOnly unlock this if you personally own a copy of the ' + BOOKS[book] + ' (print or digital).\n\n' +
       'The Proving Grounds exists to help you use what you own. We do not support using content you do not own, and we will not be part of piracy of any kind.\n\n' +
+      'What you get: the book\'s rules show in Rules with short summaries in our own words. The rules play exactly the same. To see the book\'s own wording, upload the rules from your copy as a Content Pack.\n\n' +
       'By choosing OK you confirm that you own the ' + BOOKS[book] + '.';
   }
   // Ask, and unlock on a yes. Returns true when the book is unlocked.
