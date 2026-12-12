@@ -2275,6 +2275,7 @@ var RULE_OPTS = {
   'flanking': [['adv', 'Advantage'], ['plus2', '+2 to the attack roll']],
   'hide-action': [['nodim', 'Hide in Dim Light: no (2024 rules)'], ['dim', 'Hide in Dim Light: yes']],
   'hide-action:light': [['no', 'Hide when Lightly Obscured (light fog, foliage): no (2024 rules)'], ['yes', 'Hide when Lightly Obscured: yes']],
+  'hide-action:open': [['ends', 'Moving where an enemy can plainly see it ends hiding'], ['stays', 'Moving into view doesn\'t end hiding (only being found, attacking, casting or noise does)']],
   'hide-action:pp': [['search', 'Passive Perception: only an active search finds a hidden creature'], ['seen', 'Passive Perception: a high enough score sees the hider (it stays hidden from the rest)'], ['ends', 'Passive Perception: a high enough score finds the hider, ending its hiding']]
 };
 var DEF_OFF = new Set(HOUSE_RULES.filter(function (r) {
@@ -2353,6 +2354,7 @@ var RULE_MECH = {
   'flanking': ['adv', 'plus2'],
   'hide-action': ['nodim', 'dim'],
   'hide-action:light': ['no', 'yes'],
+  'hide-action:open': ['ends', 'stays'],
   'hide-action:pp': ['search', 'seen', 'ends']
 }; // choices the program plays
 // Full Swap: a house rule a Content Pack can carry (The Homebrew Academy's does). On, a swap of what is in hand is one draw or stow; off, the 2024 rules: stowing one weapon and drawing another are two
@@ -2856,7 +2858,7 @@ var BUFFS = [{
   hpMax: 5
 }, {
   name: 'Silenced',
-  note: 'Inside a Silence spell: no sound, so no spell with a Verbal component can be cast. Immune to Thunder damage and has the Deafened condition while there.'
+  note: 'Inside a Silence spell: no sound, so no spell with a Verbal component can be cast. Immune to Thunder damage and has the Deafened condition while there. It makes no sound, so if it is also Invisible its enemies can\'t tell which space it is in.'
 }, {
   name: 'Darkvision',
   sense: 'Darkvision 150 ft.'
@@ -25039,6 +25041,26 @@ function App() {
         } : {});
       });
     });
+    if (hasCond(c, 'Invisible') && (condInfoOf(c, 'Invisible') || {}).src === 'Hide' && ruleOn('hide-action') && ruleOpt('hide-action:open') !== 'stays') {
+      var sb = seenByAt(_objectSpread(_objectSpread({}, c), {}, {
+        pos: {
+          x: to.x,
+          y: to.y
+        }
+      })); // stepping into plain view ends hiding
+      if (sb.length) {
+        removeCondition(c.id, 'Invisible');
+        setLog(function (prev) {
+          return [].concat(_toConsumableArray(prev), [stamp({
+            type: 'roll',
+            forId: c.id,
+            html: "<strong>".concat(esc(c.name), "</strong> steps into the open and is no longer hidden<div class=\"log-detail\">").concat(esc(sb.map(function (v) {
+              return v.name;
+            }).join(', ')), " can plainly see it there.</div>")
+          })]);
+        });
+      }
+    }
     var grabbed = dragged.filter(function (id) {
       return !(combatants.find(function (x) {
         return x.id === id;
@@ -34482,6 +34504,34 @@ function App() {
       })]);
     });
   };
+  var seenByAt = function seenByAt(c) {
+    // the enemies that could plainly see this creature where it is (not Heavily Obscured, not behind Three-Quarters Cover; Dim Light or Lightly Obscured count as the table chose)
+    var mp = c.mapSlot === 'b' && mapB ? mapB : mapA,
+      G0 = mp ? mapGeo(mp) : null,
+      dimOk = ruleOpt('hide-action') === 'dim',
+      lightOk = ruleOpt('hide-action:light') === 'yes';
+    if (!c.pos || !G0) return [];
+    var fogLight = cellsOf(G0, c).some(function (_ref409) {
+      var _ref410 = _slicedToArray(_ref409, 2),
+        a = _ref410[0],
+        b = _ref410[1];
+      var o = fogOf((mp.fogs || {})[cellKey(a, b)]);
+      return !!o && o.l != null;
+    });
+    return inPlay.filter(function (v) {
+      return v.id !== c.id && v.pos && v.currentHP > 0 && v.mapSlot === 'b' === (c.mapSlot === 'b') && sideOf(v) !== sideOf(c) && !hasCond(v, 'Blinded') && !['Incapacitated', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious'].some(function (k) {
+        return hasCond(v, k);
+      });
+    }).filter(function (v) {
+      var how = howSeen(sightOf(v), c);
+      if (how === 'heavy') return false;
+      if (coverOn && ruleOn('cover') && coverFrom(G0, mp, inPlay.map(function (x) {
+        return x.id === c.id ? c : x;
+      }), v, c) >= 5) return false;
+      if (how === 'light' && (fogLight ? lightOk : dimOk)) return false;
+      return true;
+    });
+  };
   var hideWhere = function hideWhere(c) {
     // Where it can hide (2024): Heavily Obscured or behind Three-Quarters or Total Cover from every enemy that could see it; the table can add Dim Light and Lightly Obscured
     if (c.pos && ruleOn('hide-action')) {
@@ -34489,24 +34539,7 @@ function App() {
         G0 = mp ? mapGeo(mp) : null,
         dimOk = ruleOpt('hide-action') === 'dim',
         lightOk = ruleOpt('hide-action:light') === 'yes';
-      var fogLight = G0 && cellsOf(G0, c).some(function (_ref409) {
-        var _ref410 = _slicedToArray(_ref409, 2),
-          a = _ref410[0],
-          b = _ref410[1];
-        var o = fogOf((mp.fogs || {})[cellKey(a, b)]);
-        return !!o && o.l != null;
-      }); // light fog there: Lightly Obscured by fog, not just Dim Light
-      var seenBy = G0 ? inPlay.filter(function (v) {
-        return v.id !== c.id && v.pos && v.currentHP > 0 && v.mapSlot === 'b' === (c.mapSlot === 'b') && sideOf(v) !== sideOf(c) && !hasCond(v, 'Blinded') && !['Incapacitated', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious'].some(function (k) {
-          return hasCond(v, k);
-        });
-      }).filter(function (v) {
-        var how = howSeen(sightOf(v), c);
-        if (how === 'heavy') return false;
-        if (coverOn && ruleOn('cover') && coverFrom(G0, mp, inPlay, v, c) >= 5) return false;
-        if (how === 'light' && (fogLight ? lightOk : dimOk)) return false;
-        return true;
-      }) : [];
+      var seenBy = seenByAt(c);
       if (seenBy.length && !window.confirm("".concat(seenBy.map(function (v) {
         return v.name;
       }).join(', '), " can see ").concat(c.name, " where it is: to hide it needs to be Heavily Obscured or behind Three-Quarters Cover from them").concat(dimOk || lightOk ? " (or ".concat([dimOk && 'in Dim Light', lightOk && 'Lightly Obscured'].filter(Boolean).join(' or '), ")") : '', ".\n\nTry to hide anyway? It will be flagged in the log."))) return false;
