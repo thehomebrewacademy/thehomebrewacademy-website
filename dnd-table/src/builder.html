@@ -62,6 +62,7 @@ STEP 3. Give back ONE file in this shape and nothing else:
   "version": 1,
   "patches": "<the pack name from step 1a, exactly>",
   "name": "<a short name for this patch, e.g. Fix Shield Bash damage>",
+  "author": "<who the patch is for or by, if the user says (shown in the patch list); otherwise leave it out>",
   "notes": "<one or two sentences: what was wrong and what this patch changes>",
   "replace": {
     "<section>": <entries, in the same shape that section has in a Content Pack>
@@ -2446,6 +2447,7 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
   const [patchFor, setPatchFor] = useState(""); // the pack the patch document is made for
   const [writing, setWriting] = useState(""); // the pack a patch is being written for
   const [changed, setChanged] = useState(() => { try { const r = JSON.parse(window.sessionStorage.getItem("hba-pack-changed") || "null"); window.sessionStorage.removeItem("hba-pack-changed"); return r; } catch (e) { return null; } }), [keepPick, setKeepPick] = useState({}); // a new upload changed entries: keep any old ones?
+  const [patchOpen, setPatchOpen] = useState({}); // patches shown open in the list
   const [fixing, setFixing] = useState(""), [csQ, setCsQ] = useState(""), [csShowF, setCsShowF] = useState(false), [csSrc, setCsSrc] = useState([]), [csType, setCsType] = useState([]), [csHow, setCsHow] = useState([]), [csStatus, setCsStatus] = useState("all"); // the source whose conflicts are being fixed; Search All Content // the source whose conflicts are being fixed
   const today = () => (d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)(new Date());
   const setMyPatches = (g, fn) => { const P = window.HBA_PACKS; if (storePacks(storedPacks().map((p) => sameName(P.groupOf(p), g) && !p.variant ? { ...p, patches: fn(P.patchesOf(p)) } : p))) reloadHere(); };
@@ -2557,7 +2559,7 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
     const trial = P.effective(storedPacks().filter((p) => sameName(P.groupOf(p), g))), before = new Set(trial.flatMap((p) => checkPack(p).errors)), log = P.applyPatch(trial, raw);
     if (!log.replaced.length && !log.added.length && !log.removed.length) { alert(`The patch "${name}" changes nothing in ${g}.${log.missing.length ? ` These were not found: ${log.missing.join(", ")}.` : ""}`); return false; }
     const errors = [...conv, ...trial.flatMap((p) => checkPack(p).errors).filter((x) => !before.has(x))]; // only what the patch itself breaks
-    const mineParts = parts.filter((p) => !p.variant), old = P.patchesOf(mineParts[0] || parts[0]), entry = { id: Date.now().toString(36), name, notes: pStr(raw.notes, 400), added: (d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)(new Date()), data: raw };
+    const mineParts = parts.filter((p) => !p.variant), old = P.patchesOf(mineParts[0] || parts[0]), entry = { id: Date.now().toString(36), name, by: pStr(raw.author || raw.by || "", 60), notes: pStr(raw.notes, 400), added: (d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)(new Date()), data: raw };
     entry.base = P.baseFor(P.effective(storedPacks().filter((p) => sameName(P.groupOf(p), g)).map((p) => ({ ...p, patches: P.patchesOf(p).filter((x) => !sameName(x.name, name)) }))), raw); // what each entry looked like when the patch was made, so a later change underneath is noticed
     const list = [...old.filter((x) => !sameName(x.name, name)), entry];
     if (!storePacks(storedPacks().map((p) => sameName(P.groupOf(p), g) && !p.variant ? { ...p, patches: list } : p))) { alert("There is no room left on this computer for this patch."); return false; }
@@ -2574,6 +2576,9 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
   };
   const groupWith = (g, fn) => { if (storePacks(storedPacks().map((p) => sameName(window.HBA_PACKS.groupOf(p), g) ? fn({ ...p }) : p))) reloadHere(); };
   const switchPack = (g, on) => groupWith(g, (p) => { if (on) delete p.off; else p.off = true; return p; });
+  const laterUsing = (g, id) => { const P = window.HBA_PACKS, list = P.patchesOf(storedPacks().find((p) => sameName(P.groupOf(p), g) && !p.variant) || {}), i = list.findIndex((x) => x.id === id); if (i < 0) return []; const mine = P.patchKeys(list[i].data || {}).map((k) => k.toLowerCase());
+    return list.slice(i + 1).filter((x) => !x.off).map((x) => ({ name: x.name, keys: P.patchKeys(x.data || {}).filter((k) => mine.includes(k.toLowerCase())) })).filter((x) => x.keys.length); }; // later patches that change the same entries: they were made on top of this one
+  const switchPatch0 = (g, id, on) => { if (!on) { const dep = laterUsing(g, id); if (dep.length && !window.confirm(`A later patch builds on this one:\n\n${dep.map((d) => `${d.name}: ${d.keys.map((k) => k.slice(k.indexOf(":") + 1)).join(", ")}`).join("\n")}\n\nIf you switch this one off, those entries of the later patch are switched off too and flagged ("needs attention"), so nothing breaks quietly. Switch it off?`)) return; } switchPatch(g, id, on); };
   const switchPatch = (g, id, on) => groupWith(g, (p) => ({ ...p, patches: window.HBA_PACKS.patchesOf(p).map((x) => x.id !== id ? x : (() => { const y = { ...x }; if (on) delete y.off; else y.off = true; return y; })()) }));
   const dropPatch = (g, x) => { if (window.confirm(`Remove the patch "${x.name}"? ${g} goes back to how it was without it.`)) groupWith(g, (p) => ({ ...p, patches: window.HBA_PACKS.patchesOf(p).filter((y) => y.id !== x.id) })); };
   const removePack = (name) => {
@@ -2725,12 +2730,22 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
                           </div></div>); })}
                     </div>); })()}
                   {pats.length > 0 && <div style={{ margin: "6px 0 0 28px" }} data-testid="patch-list">
-                    {pats.map(x => (
-                      <div key={x.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, padding: "2px 0", opacity: x.off ? 0.55 : 1 }} data-testid="patch-row">
-                        <input type="checkbox" data-testid="patch-on" checked={!x.off} title={x.off ? "Switch this patch on" : "Switch this patch off"} onChange={e => switchPatch(g, x.id, e.target.checked)} />
-                        <span style={{ flex: 1 }}><strong>Patch: {x.name}</strong>{x.added ? <span style={{ opacity: 0.7 }}> · {x.added}</span> : null}{x.notes ? <span style={{ opacity: 0.8 }}> · {x.notes}</span> : null}</span>
-                        <button style={{ ...ghost, padding: "2px 10px", fontSize: 11 }} onClick={() => dropPatch(g, x)}>Remove</button>
-                      </div>))}
+                    <div style={{ fontSize: 11, opacity: 0.7, marginBottom: 2 }}>Patches apply in the order they were made, each on top of the ones before it.</div>
+                    {pats.map((x, xi) => { const P = window.HBA_PACKS, keys = P.patchKeys(x.data || {}), open = !!patchOpen[x.id], fl = P.flags(g).filter((f) => f.patchId === x.id), dorm = x.dormant || [], rem = new Set(Object.values((x.data && x.data.remove) || {}).flat().map((n) => String(n).toLowerCase()));
+                      return (<div key={x.id} data-testid="patch-row" style={{ fontSize: 13, padding: "2px 0", opacity: x.off ? 0.55 : 1 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                          <button style={{ ...ghost, padding: "0 6px", fontSize: 11, minWidth: 22 }} data-testid="patch-toggle" title={open ? "Collapse" : "Show what it changes"} onClick={() => setPatchOpen({ ...patchOpen, [x.id]: !open })}>{open ? "▾" : "▸"}</button>
+                          <input type="checkbox" data-testid="patch-on" checked={!x.off} title={x.off ? "Switch this whole patch on" : "Switch this whole patch off"} onChange={e => switchPatch0(g, x.id, e.target.checked)} />
+                          <span style={{ flex: 1 }}><strong>Patch {xi + 1}: {x.name}</strong><span style={{ opacity: 0.7 }}> · by {x.by || (/^Kept from before/.test(x.name) ? "you (kept from before an update)" : "you")}{x.added ? ` · ${x.added}` : ""} · {keys.length} {keys.length === 1 ? "entry" : "entries"}</span>{fl.length ? <span style={{ color: "#e8a87c" }}> · ⚠ {fl.length} {fl.length === 1 ? "needs" : "need"} attention</span> : null}{x.notes ? <span style={{ opacity: 0.8 }}> · {x.notes}</span> : null}</span>
+                          <button style={{ ...ghost, padding: "2px 10px", fontSize: 11 }} onClick={() => dropPatch(g, x)}>Remove</button>
+                        </div>
+                        {open && <div data-testid="patch-entries" style={{ margin: "2px 0 4px 54px", display: "flex", flexDirection: "column", gap: 1 }}>
+                          {keys.map((k) => { const nm = k.slice(k.indexOf(":") + 1), sec = k.slice(0, k.indexOf(":")), isRem = rem.has(nm.toLowerCase()), isNew = x.base && x.base[k] === "0", isFl = fl.some((f) => f.key === k), isDorm = dorm.includes(k);
+                            return <div key={k} data-testid="patch-entry" data-key={k} style={{ opacity: isDorm ? 0.55 : 1 }}>{isRem ? "Takes out" : isNew ? "Adds" : "Changes"} <strong>{nm}</strong> <span style={{ opacity: 0.7 }}>({sec})</span>{isFl ? <span style={{ color: "#e8a87c" }}> · needs attention (switched off)</span> : isDorm ? " · switched off for now" : ""}</div>; })}
+                          {(x.dropped || []).map((d, di) => <div key={"d" + di} style={{ opacity: 0.55 }}>Set aside: <strong>{String(d.key).slice(String(d.key).indexOf(":") + 1)}</strong> <span>({d.why}, {d.on})</span></div>)}
+                          {keys.length === 0 && !(x.dropped || []).length && <div style={{ opacity: 0.7 }}>No entries left in this patch.</div>}
+                        </div>}
+                      </div>); })}
                   </div>}
                   <div style={{ margin: "4px 0 0 28px" }}><button style={{ ...ghost, padding: "3px 10px", fontSize: 11 }} data-testid="pack-review" onClick={() => { setReviewing(reviewing === g ? "" : g); setRevQ(""); }}>{reviewing === g ? "Close Manage versions" : "Manage versions"}</button>
                     {(() => { const n = (offMap[g.toLowerCase()] || []).length; return n ? <span style={{ fontSize: 12, opacity: 0.8, marginLeft: 8 }} data-testid="pack-off-count">{n} {n === 1 ? "entry" : "entries"} switched off</span> : null; })()}</div>
