@@ -1673,6 +1673,12 @@ function coinLbOf(c, only) { if (!c) return 0; const co = c.coins || {}, n = v =
   (Array.isArray(c.funds) ? c.funds : []).filter(f => f.coinWeight && (!only || only === f.id)).forEach(f => { coins += ['cp', 'sp', 'ep', 'gp', 'pp'].reduce((t, k) => t + n((f.coins || {})[k]), 0); (f.custom || []).forEach(d => { lb += n(d.n) * n(d.wt); }); });
   return Math.round((coins / 50 + lb) * 10) / 10; }
 function carriedOf(c) { return (((c && c.sheet) || {}).itemsFull || []).reduce((t, it) => t + (parseFloat(String(it.weight || '').replace(/[^\d.]/g, '')) || 0), 0) + coinLbOf(c); }
+// Armor Training and the armor table (2024): armor worn without training gives Disadvantage on D20 Tests with Strength or Dexterity and stops spellcasting;
+// heavy armor whose Strength score the wearer lacks takes 10 feet off Speed; armor marked for Stealth gives Disadvantage on Dexterity (Stealth) checks.
+// Identifying a Magic Item (2024): until it is identified, an item handed over this way shows only what kind of thing it is
+function unidLabel(it) { const k = String((it && it.type) || 'Magic Item').replace(/\s*\(.*$/, '').trim() || 'Magic Item'; return `Unidentified ${/^(wondrous item|item)$/i.test(k) ? 'Magic Item' : k}`.slice(0, 40); }
+function armorPen(c) { const sh = c && c.sheet; if (!sh || c.formOf || !Array.isArray(sh.armorOptions)) return null; const o = sh.armorOptions.find(x => (x.name || '') === (sh.armor || '')); if (!o || !o.name) return null;
+  const st = +((c.scores || {}).Strength) || 10, out = {name: o.name, untrained: !!o.untrained, slow: +o.str > 0 && st < +o.str ? +o.str : 0, stealth: !!o.stealth}; return out.untrained || out.slow || out.stealth ? out : null; }
 function encOf(c) { if (!c || !c.sheet || c.type !== 'player') return null; const mode = ENC_TABLE || c.enc || 'off'; if (mode === 'off') return null;
   const st = (c.scores || {}).Strength || 10, w = carriedOf(c), mult = {Tiny: 7.5, Small: 15, Medium: 15, Large: 30, Huge: 60, Gargantuan: 120}[sizeOf(c)] || 15;
   if (mode === 'on') return w > st * mult ? {level: 'over', text: `Carrying ${Math.round(w)} lb., more than ${st * mult} lb.: Speed at most 5 feet`} : null;
@@ -2466,6 +2472,7 @@ function d20Test(c, kind, ctx) {
   es.forEach(e => { if (e.name === 'Exhaustion' && !ruleOn('exhaustion-condition')) return; addFlat(e.d20, e.name); }); // Exhaustion: -2 per level to every D20 Test
   const abNow = kind === 'attack' ? ctx.abil : ctx.ability; // a score set by an effect: the difference in modifier counts
   { const en = encOf(c); if (en && en.level === 'heavy' && ['Strength', 'Dexterity', 'Constitution'].includes(abNow || (kind === 'attack' ? 'Strength' : ''))) dis.push('heavily encumbered'); }
+  { const ap = armorPen(c); if (ap && ap.untrained && ['Strength', 'Dexterity'].includes(abNow || (kind === 'attack' ? 'Strength' : ''))) dis.push(`${ap.name} without training`); if (ap && ap.stealth && kind === 'check' && ctx.skill === 'Stealth') dis.push(`${ap.name}: Stealth Disadvantage`); }
   if (abNow) es.forEach(e => { const v = +((e.abilMin || {})[abNow]); const sc = +((c.scores || {})[abNow]); if (v > 0 && Number.isFinite(sc) && v > sc) addFlat(Math.floor((v - 10) / 2) - Math.floor((sc - 10) / 2), e.name); });
   if (kind === 'attack') {
     dice = effectDice(c, 'atk');
@@ -2573,7 +2580,8 @@ function effectiveSpeed(c) {
   if (SPEED_ZERO.some(n => hasCond(c, n)) || effs(c).some(e => e.speedZero && !free)) return 0;
   const mult = effs(c).filter(e => !(free && +e.speedMult < 1)).reduce((t, e) => t * (Number.isFinite(+e.speedMult) && +e.speedMult > 0 ? Math.min(4, +e.speedMult) : 1), 1);
   const sp = Math.max(0, Math.floor(((+c.speed || 0) + (free ? effs(c).reduce((t, e) => t + Math.max(0, +e.speed || 0), 0) : sumEff(c, 'speed'))) * mult));
-  const en = encOf(c); return !en ? sp : en.level === 'over' ? Math.min(sp, 5) : Math.max(0, sp - (en.level === 'heavy' ? 20 : 10));
+  const ap = armorPen(c), sp2 = ap && ap.slow ? Math.max(0, sp - 10) : sp; // heavy armor without its Strength score: Speed -10
+  const en = encOf(c); return !en ? sp2 : en.level === 'over' ? Math.min(sp2, 5) : Math.max(0, sp2 - (en.level === 'heavy' ? 20 : 10));
 }
 function slotKinds(sh, items) { // the kinds of item slots this character uses: Attunement, then any a Content Pack added
   const list = (sh.slots && sh.slots.length ? sh.slots : [{name: 'Attunement', on: 'Attuned', max: sh.attuneMax || 3}]).map(t => t.name === 'Attunement' ? {...t, max: sh.attuneMax || t.max} : t);
@@ -2643,7 +2651,8 @@ function sheetToFields(data) {
     attuneMax: Math.max(0, Math.min(12, num(data.attuneMax, 3))),
     slots: (Array.isArray(data.slots) ? data.slots : []).slice(0, 10).filter(t => t && t.name).map(t => ({name: str(t.name, 30), on: str(t.on, 20) || 'In use', max: Math.max(0, Math.min(12, num(t.max, 0)))})),
     armor: str(data.armor, 80),
-    armorOptions: (Array.isArray(data.armorOptions) ? data.armorOptions : []).slice(0, 20).filter(o => o && typeof o === 'object' && Number.isFinite(+o.ac)).map(o => ({name: str(o.name, 80), ac: num(o.ac, 10), cat: str(o.cat, 10), don: Math.max(0, num(o.don, 0)), doff: Math.max(0, num(o.doff, 0))})),
+    armorOptions: (Array.isArray(data.armorOptions) ? data.armorOptions : []).slice(0, 20).filter(o => o && typeof o === 'object' && Number.isFinite(+o.ac)).map(o => ({name: str(o.name, 80), ac: num(o.ac, 10), cat: str(o.cat, 10), don: Math.max(0, num(o.don, 0)), doff: Math.max(0, num(o.doff, 0)), ...(o.untrained ? {untrained: true} : {}), ...(num(o.str, 0) > 0 ? {str: Math.min(30, num(o.str, 0))} : {}), ...(o.stealth ? {stealth: true} : {})})),
+    ...(data.shieldUntrained ? {shieldUntrained: true} : {}),
     why: (() => { const w = data.why && typeof data.why === 'object' ? data.why : {}, out = {}; ['ac', 'speed', 'initiative', 'saves', 'hp'].forEach(k => { out[k] = (Array.isArray(w[k]) ? w[k] : []).filter(x => Array.isArray(x) && x.length === 2 && Number.isFinite(+x[1])).slice(0, 12).map(x => [str(x[0], 60), +x[1]]); }); return out; })(),
     itemsFull: (Array.isArray((data.builder || {}).characterItems) ? data.builder.characterItems : []).slice(0, 80).filter(i => i && typeof i === 'object' && i.name).map(i => ({name: str(i.name, 80), type: str(i.type || i.category, 60), rarity: str(i.rarity, 20), attune: !!(i.attunement || i.slot), slot: str(i.slot || (i.attunement ? 'Attunement' : ''), 30), attuned: !!i.attuned, d: str(i.description, 3000), cost: str(i.cost, 20), weight: str(i.weight, 20)})),
     shield: !!data.shield, boons: (Array.isArray(data.boons) ? data.boons : []).slice(0, 4).filter(b => b && b.name).map(b => ({name: str(b.name, 60), text: str(b.text, 600)})), feats: list(data.feats, 40, 60), components: list(data.components, 80, 60),
@@ -2823,7 +2832,12 @@ function monsterActions(m) {
   const spells = ((window.HBA_MONSTER_SPELLS || {})[m.n] || []).map((a, i) => { const o = cleanAction(a, i); return o ? {...o, id: 'ms' + i, detail: [a.usesMax ? `${a.usesMax}/Day` : 'At Will', a.atLvl ? `Level ${a.atLvl} version` : a.baseLvl ? `Level ${a.baseLvl}` : '', a.baseLvl ? String(o.detail || '').replace(/^Cantrip( · )?/, '') : o.detail].filter(Boolean).join(' · ')} : null; }).filter(Boolean);
   return (m.a || []).flatMap((a, i) => { const one = monsterAction(a, i); return /Spellcasting/.test(a.n) && spells.length ? [one, ...spells] : [one]; }).concat((m.a || []).some(a => /Spellcasting/.test(a.n)) ? [] : spells);
 }
-function monsterAction(a, i) {
+// A stat block's limited uses, read from the action's name (2024 Monster rules): Recharge X-Y (once, then a d6 at the start of each of its turns; any rest brings it back),
+// X/Day (back after a Long Rest), Recharge after a Short or Long Rest
+function monsterLimit(name) { const n = String(name || ''); let m = n.match(/\(Recharge (\d)(?:\s*[-\u2013]\s*\d)?\)/i); if (m) return {usesMax: 1, recharge: 'roll', rechMin: +m[1]};
+  if (/\(Recharge after a Short or Long Rest\)/i.test(n)) return {usesMax: 1, recharge: 'short'}; m = n.match(/\((\d+)\/Day\b/i); if (m) return {usesMax: +m[1], recharge: 'long'}; return null; }
+function monsterAction(a, i) { const o = monsterAction0(a, i), lim = o && monsterLimit(a.n); return lim ? {...o, ...lim, detail: [o.detail, lim.recharge === 'roll' ? `Recharge ${lim.rechMin}${lim.rechMin < 6 ? '-6' : ''}` : lim.recharge === 'short' ? 'Once per rest' : `${lim.usesMax}/Day`].filter(Boolean).join(' · ')} : o; }
+function monsterAction0(a, i) {
   {
     const base = {id: 'm' + i, name: a.n, desc: a.d};
     if (a.ab != null && a.dm) {
@@ -3290,6 +3304,48 @@ const lightName = k => { const b = LIGHT_BOXES.find(x => x[0] === k); return b ?
 const BT_ROW = 92; // one row of tray boxes
 // the little pictures on the tray's boxes
 // Static items (Phase 2, the first twelve): [key, name, group, rooms, [width, height] in squares]. Drawn from above, on a 100 x 100 square.
+// The SRD's sample poisons and example traps (Gameplay Toolbox), in our own words. tiers: for traps that scale, [levels 1-4, 5-10, 11-16, 17-20].
+// A save: {save, dc, dmg: [[dice, type]], half, fail: {conds, effs}}; no save (a pit): {fall: [[dice, type]]}. Darts: 1d3 darts, each doing the dice.
+const H_HOUR = 3600, H_MIN = 60;
+const POISONS = [
+  {n: 'Assassin\'s Blood', cost: '150 GP', kind: 'Ingested', save: 'Constitution', dc: 10, dmg: [['1d12', 'Poison']], half: true, fail: {conds: [{name: 'Poisoned', left: 24 * H_HOUR}]}, note: 'On a failed save, Poisoned for 24 hours. On a success, half damage only.'},
+  {n: 'Burnt Othur Fumes', cost: '500 GP', kind: 'Inhaled', save: 'Constitution', dc: 13, dmg: [['3d6', 'Poison']], note: 'After a failed save, it repeats the save at the start of each of its turns: 1d6 Poison damage on each failure, and the poison ends after three successes. The DM rolls those as they come.'},
+  {n: 'Crawler Mucus', cost: '200 GP', kind: 'Contact', save: 'Constitution', dc: 13, fail: {conds: [{name: 'Poisoned', left: H_MIN, src: 'Poison: Crawler Mucus'}, {name: 'Paralyzed', left: H_MIN, when: 'end'}]}, note: 'Poisoned for 1 minute, and Paralyzed while Poisoned. It repeats the save at the end of each of its turns; a success ends it.'},
+  {n: 'Essence of Ether', cost: '300 GP', kind: 'Inhaled', save: 'Constitution', dc: 15, fail: {conds: [{name: 'Poisoned', left: 8 * H_HOUR, src: 'Poison: Essence of Ether'}, {name: 'Unconscious', left: 8 * H_HOUR}], effs: [{name: 'Essence of Ether', endsOnDamage: true, shakeOff: true, left: 8 * H_HOUR, note: 'Asleep while Poisoned. Wakes if it takes damage or someone takes an action to shake it awake.'}]}, note: 'Poisoned for 8 hours, and Unconscious while Poisoned. It wakes if it takes damage or is shaken awake.'},
+  {n: 'Malice', cost: '250 GP', kind: 'Inhaled', save: 'Constitution', dc: 15, fail: {conds: [{name: 'Poisoned', left: H_HOUR}, {name: 'Blinded', left: H_HOUR}]}, note: 'Poisoned for 1 hour, and Blinded while Poisoned.'},
+  {n: 'Midnight Tears', cost: '1,500 GP', kind: 'Ingested', save: 'Constitution', dc: 17, dmg: [['9d6', 'Poison']], half: true, note: 'Nothing happens until midnight: roll this then. Anything that ends the Poisoned condition before midnight neutralizes it.'},
+  {n: 'Oil of Taggit', cost: '400 GP', kind: 'Contact', save: 'Constitution', dc: 13, fail: {conds: [{name: 'Poisoned', left: 24 * H_HOUR, src: 'Poison: Oil of Taggit'}, {name: 'Unconscious', left: 24 * H_HOUR}], effs: [{name: 'Oil of Taggit', endsOnDamage: true, left: 24 * H_HOUR, note: 'Asleep while Poisoned. Wakes if it takes damage.'}]}, note: 'Poisoned for 24 hours, and Unconscious while Poisoned. It wakes if it takes damage.'},
+  {n: 'Pale Tincture', cost: '250 GP', kind: 'Ingested', save: 'Constitution', dc: 16, dmg: [['1d6', 'Poison']], fail: {conds: [{name: 'Poisoned', src: 'Poison: Pale Tincture'}]}, note: 'Poisoned until it ends. It repeats the save every 24 hours: 1d6 Poison damage on each failure, and it ends after seven successes. Damage from it can\'t be healed while it lasts.'},
+  {n: 'Purple Worm Poison', cost: '2,000 GP', kind: 'Injury', save: 'Constitution', dc: 21, dmg: [['10d6', 'Poison']], half: true, note: 'Half damage on a success.'},
+  {n: 'Serpent Venom', cost: '200 GP', kind: 'Injury', save: 'Constitution', dc: 11, dmg: [['3d6', 'Poison']], half: true, note: 'Half damage on a success.'},
+  {n: 'Spider\'s Sting', cost: '200 GP', kind: 'Injury', save: 'Constitution', dc: 13, fail: {conds: [{name: 'Poisoned', left: H_HOUR}]}, note: 'Poisoned for 1 hour. If it fails by 5 or more, it is also Unconscious while Poisoned, waking if it takes damage or is shaken awake (the DM applies that).'},
+  {n: 'Torpor', cost: '600 GP', kind: 'Ingested', save: 'Constitution', dc: 15, fail: {conds: [{name: 'Poisoned', hours: '4d6', src: 'Poison: Torpor'}], effs: [{name: 'Torpor', hours: '4d6', speedMult: 0.5, note: 'Speed halved while Poisoned.'}]}, note: 'Poisoned for 4d6 hours, with its Speed halved while Poisoned.'},
+  {n: 'Truth Serum', cost: '150 GP', kind: 'Ingested', save: 'Constitution', dc: 11, fail: {conds: [{name: 'Poisoned', left: H_HOUR, src: 'Poison: Truth Serum'}], effs: [{name: 'Truth Serum', left: H_HOUR, note: 'It can\'t knowingly speak a lie while Poisoned.'}]}, note: 'Poisoned for 1 hour, and it can\'t knowingly lie while Poisoned.'},
+  {n: 'Wyvern Poison', cost: '1,200 GP', kind: 'Injury', save: 'Constitution', dc: 14, dmg: [['7d6', 'Poison']], half: true, note: 'Half damage on a success.'},
+];
+const TRAPS = [
+  {n: 'Collapsing Roof', how: 'A trip wire brings the ceiling down on everyone under it.', tiers: [{dc: 13, dmg: [['2d10', 'Bludgeoning']]}, {dc: 15, dmg: [['4d10', 'Bludgeoning']]}, {dc: 17, dmg: [['10d10', 'Bludgeoning']]}, {dc: 19, dmg: [['18d10', 'Bludgeoning']]}], save: 'Dexterity', half: true,
+    find: 'Search: DC 11 Wisdom (Perception) spots the trip wire.', stop: 'Once it is found, cut the wire or step over it; no check. Afterward the rubble is Difficult Terrain.'},
+  {n: 'Falling Net', how: 'A trip wire drops a weighted net over a 10-foot square.', tiers: [{dc: 10}, {dc: 12}, {dc: 14}, {dc: 16}], save: 'Dexterity', fail: {conds: [{name: 'Restrained'}]}, escape: true, hugeSafe: true,
+    find: 'Search: DC 11 Wisdom (Perception) spots the trip wire.', stop: 'Cut or avoid the wire once found. A Huge or larger creature succeeds automatically. Escaping (for itself or someone in reach) is an action and a Strength (Athletics) check against the same DC; the net can also be destroyed.'},
+  {n: 'Fire-Casting Statue', how: 'Stepping on a pressure plate makes a statue breathe fire in a Cone.', tiers: [{dc: 15, dmg: [['2d10', 'Fire']], cone: 15}, {dc: 15, dmg: [['4d10', 'Fire']], cone: 30}, {dc: 15, dmg: [['10d10', 'Fire']], cone: 60}, {dc: 15, dmg: [['18d10', 'Fire']], cone: 120}], save: 'Dexterity', half: true,
+    find: 'Detect Magic shows an Evocation aura. Search within 5 feet, DC 10 Wisdom (Perception), finds the glyph; Study and DC 15 Intelligence (Arcana) reads it. The plate: Search, DC 15 Wisdom (Perception).', stop: 'An action with a sharp tool defaces the glyph, or an Iron Spike under the plate stops it. It resets at the start of the next turn.'},
+  {n: 'Hidden Pit', how: 'A false lid gives way. There is no save.', tiers: [{fall: [['1d6', 'Bludgeoning']], deep: 10}, {fall: [['3d6', 'Bludgeoning']], deep: 30}, {fall: [['6d6', 'Bludgeoning']], deep: 60}, {fall: [['12d6', 'Bludgeoning']], deep: 120}],
+    find: 'Study: DC 15 Intelligence (Investigation) on that part of the floor.', stop: 'An Iron Spike or Arcane Lock keeps the lid shut. Getting out takes a Climb Speed, climbing gear, or Spider Climb.'},
+  {n: 'Poisoned Darts', how: 'A pressure plate shoots poisoned darts along a path.', tiers: [{dc: 13, dart: '1d6'}, {dc: 13, dart: '2d6'}, {dc: 13, dart: '4d6'}, {dc: 13, dart: '7d6'}], save: 'Dexterity',
+    find: 'Search: DC 15 Wisdom (Perception) finds the holes or the plate.', stop: 'Plugging the holes or an Iron Spike under the plate stops it. It resets at the start of the next turn, up to three times.'},
+  {n: 'Poisoned Needle', how: 'Opening the lock without its key (or a failed disarm) pricks with a needle.', tiers: [{dc: 11, dmg: [['1d10', 'Poison']]}, {dc: 13, dmg: [['2d10', 'Poison']]}, {dc: 15, dmg: [['4d10', 'Poison']]}, {dc: 17, dmg: [['10d10', 'Poison']]}], save: 'Constitution', half: true, fail: {conds: [{name: 'Poisoned', left: H_HOUR}]},
+    find: 'Search: DC 15 Wisdom (Perception).', stop: 'An action and DC 15 Dexterity (Sleight of Hand) disarms it; failing springs it. Knock or similar magic gets past it.'},
+  {n: 'Rolling Stone', how: 'A hidden plate releases a great stone ball that rolls 60 feet each turn (+8 Initiative).', tiers: [{dc: 15, dmg: [['10d10', 'Bludgeoning']]}], save: 'Dexterity', fail: {conds: [{name: 'Prone'}]},
+    find: 'Study: DC 15 Intelligence (Investigation) finds the plate.', stop: 'An Iron Spike under the plate. To slow it, an action and DC 20 Strength (Athletics) takes 15 feet off its movement. The stone: AC 17, 100 HP, Damage Threshold 10, immune to Poison and Psychic. The save comes each time it rolls into a creature, or a creature moves into it.'},
+  {n: 'Spiked Pit', how: 'A false lid over spikes gives way. There is no save.', tiers: [{fall: [['1d6', 'Bludgeoning'], ['2d8', 'Piercing']], deep: 10}, {fall: [['3d6', 'Bludgeoning'], ['3d8', 'Piercing']], deep: 30}, {fall: [['6d6', 'Bludgeoning'], ['8d8', 'Piercing']], deep: 60}, {fall: [['12d6', 'Bludgeoning'], ['13d8', 'Piercing']], deep: 120}],
+    find: 'Study: DC 15 Intelligence (Investigation).', stop: 'An Iron Spike or Arcane Lock keeps the lid shut. Getting out takes a Climb Speed, climbing gear, or Spider Climb.'},
+];
+const TRAP_TIERS = ['Levels 1-4', 'Levels 5-10', 'Levels 11-16', 'Levels 17-20'];
+function hazText(def, t, isTrap) { const d = l => (l || []).map(x => `${x[0]} ${x[1]}`).join(' + ');
+  if (t.fall) return `${t.deep}-foot fall: ${d(t.fall)} damage, no save.`;
+  const dmg = t.dart ? `1d3 darts, each ${t.dart} Poison` : d(t.dmg || def.dmg), fail = ((t.fail || def.fail || {}).conds || []).map(k => k.name);
+  return `DC ${t.dc || def.dc} ${def.save} save.${dmg ? ` ${dmg} damage${def.half ? ', half on a success' : ' on a failure'}.` : ''}${fail.length ? ` On a failure: ${fail.join(', ')}.` : ''}${t.cone ? ` ${t.cone}-foot Cone.` : ''}${isTrap ? '' : ' ' + def.note}`; }
 const OBJ_KINDS = [
   ['table', 'Long table', 'Furniture', ['Tavern', 'Home'], [2, 1]], ['chair', 'Chair', 'Furniture', ['Tavern', 'Home', "Wizard's study"], [1, 1]], ['bed', 'Bed', 'Furniture', ['Home'], [1, 2]], ['bookshelf', 'Bookshelf', 'Furniture', ["Wizard's study", 'Temple'], [1, 1]],
   ['barrel', 'Barrel', 'Containers', ['Tavern', 'Dungeon', 'Camp'], [1, 1]], ['crate', 'Crate', 'Containers', ['Dungeon', 'Camp', 'Tavern'], [1, 1]],
@@ -4792,6 +4848,7 @@ function App() {
   const [rxPick, setRxPick] = useState({}); // the slot level picked in a Reaction prompt
   const [concAsk, setConcAsk] = useState(null); // {cId, now, next, arg}: this ends Concentration on now; cast next? // the Knock out switch being turned on: "next" or "all"?
   const [mountAsk, setMountAsk] = useState(null); // {r: rider, m: mount}: controlled or independent?
+  const [legNow, setLegNow] = useState(null); useEffect(() => { setLegNow(null); }, [activeId]); // a Legendary Action being taken off its turn: {by}; that creature may use one of its actions
   const [oaNow, setOaNow] = useState(null); useEffect(() => { setOaNow(null); }, [activeId]); const oaPick = useRef(null); // the attack and target an Opportunity Attack opens with // an Opportunity Attack being made: {by, mover}; that creature may make one melee attack off its turn
   const [cardMenu, setCardMenu] = useState(null);    // the right-click menu on a tracker card: {id, x, y}
   const [followTurn, setFollowTurn] = useState(() => { try { return window.localStorage.getItem('hba-follow-turn') === 'on'; } catch (e) { return false; } }); // open each creature's sheet when its turn starts
@@ -4918,6 +4975,7 @@ function App() {
   const [xpPick, setXpPick] = useState({off: {}, extra: ''}); // DM: creatures left out of the Experience Points pool, and extra points
   const [dmAsk, setDmAsk] = useState(null);         // DM: roll, or choose the total. {kind:'attack'|'prompt', q, label, mod, total}
   const [dmChoose, setDmChoose] = useState(() => { try { return window.localStorage.getItem('hba-dm-choose') !== 'off'; } catch (e) { return true; } });
+  const [haz, setHaz] = useState({kind: 'trap', n: 'Collapsing Roof', tier: 0, who: []}); // Traps and Poisons in DM Controls
   const [callRoll, setCallRoll] = useState({targetId: '', kind: 'save', ability: 'Constitution', skill: '', dc: '10', why: ''});
   const actingRef = useRef('');
   const actionRef = useRef(null);                    // the action whose damage is being dealt                     // whose action is being resolved, for the fight summary
@@ -5005,6 +5063,22 @@ function App() {
   const [, setPicVer] = useState(0);
   const [floatsOn, setFloatsOn] = useState(() => { try { return JSON.parse(window.localStorage.getItem('hba-floats') || 'null') || {}; } catch (e) { return {}; } });
   const MONSTERS = useMemo(() => tableMonsters(BASE_MONSTERS, shared), [shared]);
+  // Legendary Actions and Legendary Resistance, read from the creature's stat block: uses per round (Legendary Actions) and per day (Legendary Resistance), more in its lair
+  const legOf = c => { if (!c || c.formOf || c.type !== 'monster') return null; const m = MONSTERS.find(x => x.n === c.base); if (!m) return null;
+    const lu = String(m.lu || '').match(/^(\d+)(?:\s*\((\d+) in Lair\))?/i), tr = (m.tr || []).map(t => String(t[0] || '')).join(' | ').match(/Legendary Resistance \((\d+)\/Day(?:, or (\d+)\/Day in Lair)?\)/i);
+    const acts = Array.isArray(m.la) ? m.la.filter(x => Array.isArray(x) && x[0]) : [], max = lu ? (c.lair && lu[2] ? +lu[2] : +lu[1]) : 0, lrMax = tr ? (c.lair && tr[2] ? +tr[2] : +tr[1]) : 0;
+    if (!max && !lrMax) return null; return {max: acts.length ? max : 0, acts, lrMax, lair: !!((lu && lu[2]) || (tr && tr[2]))}; };
+  const LEG_CANT = ['Incapacitated', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious'];
+  const legWhy = (c, name) => { const g = legOf(c); if (!g || !g.max) return 'No Legendary Actions'; if (!combatStarted) return 'Only in combat'; if (c.id === activeId) return 'Only after another creature\'s turn';
+    if (c.currentHP <= 0) return 'It is down'; if (LEG_CANT.some(n => hasCond(c, n))) return 'It can\'t take actions'; if ((+c.legUsed || 0) >= g.max) return 'No uses left until the start of its turn';
+    if (name && (c.legOnce || []).includes(name)) return 'Not again until the start of its turn'; return ''; };
+  // Taking a Legendary Action: a use is spent and the log says what it does. When it names one of the creature's own actions (Rend, a spell), that action is picked, so the DM can roll it now.
+  const takeLegendary = (c, name, desc) => { if (legWhy(c, name)) return; const once = /can.t take this action again until the start of its next turn/i.test(desc || '');
+    setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, legUsed: (+x.legUsed || 0) + 1, ...(once ? {legOnce: [...(x.legOnce || []), name]} : {})}));
+    const g = legOf(c), left = g.max - (+c.legUsed || 0) - 1, txt = String(desc || '');
+    const own = buildActions(c).filter(a => !/^(multiattack|spellcasting)/i.test(a.name || '')).map(a => ({a, k: String(a.name || '').replace(/\s*\(.*$/, '').trim()})).filter(x => x.k.length > 2 && new RegExp('\\b' + x.k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(txt)).sort((p, q) => q.k.length - p.k.length)[0];
+    setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> takes a Legendary Action: <span class="log-result">${esc(name)}</span> <span class="pp-muted">(${left} of ${g.max} left this round)</span>${txt ? `<div class="log-detail">${esc(txt)}</div>` : ''}`})]);
+    if (own) { setLegNow({by: c.id}); setViewId(c.id); setPane('sheet'); setSelectedAction(own.a.id); setTargetIds([]); } };
   const [packTick, setPackTick] = useState(0); // kinds of "move time forward?" reminders the DM has stopped
   const [world, setWorld] = useState(null);        // the DM's world tracker (time of day, weather, trackers, timers), shared with the session     // the name the DM gave this session
   const [sessions, setSessions] = useState(() => mySessions());
@@ -5127,6 +5201,7 @@ function App() {
   const [condList, setCondList] = useState(false);
   const [giveSel, setGiveSel] = useState(null); // what the DM picked while typing in the Active box: {kind, name}
   const [giveDur, setGiveDur] = useState({n: '', unit: 'minutes'});
+  const [giveUnid, setGiveUnid] = useState(false); // a magic item handed over without saying what it is
   const [giveOpt, setGiveOpt] = useState(''); const [giveConc, setGiveConc] = useState(null); const [giveMore, setGiveMore] = useState(false); const [giveCustom, setGiveCustom] = useState({name: '', ac: '', speed: '', init: '', atk: '', save: '', sense: '', note: ''});
   const [sheetTab, setSheetTab] = useState('main');
   const [invHi, setInvHi] = useState(''); // items picked out on the Inventory tab, as a name pattern
@@ -5434,6 +5509,7 @@ function App() {
       if (k === 'speed' && +e.speed) out.push([e.name, signed(+e.speed)]); if (k === 'speed' && e.speedMult && +e.speedMult !== 1) out.push([e.name, `× ${e.speedMult}`]); if (k === 'speed' && e.speedZero) out.push([e.name, 'Speed 0']);
       if (k === 'init' && e.init) out.push([e.name, signed(+e.init)]); if (k === 'hp' && +e.hpMax) out.push([e.name, `${signed(+e.hpMax)} maximum`]); });
       if (k === 'ac' && shieldOff(c)) out.push(['Shield not held', '-2']);
+      if (k === 'speed' && armorPen(c) && armorPen(c).slow) out.push([`${armorPen(c).name} (needs Strength ${armorPen(c).slow})`, '-10']);
       if (k === 'speed' && encOf(c)) out.push(['Encumbrance', encOf(c).level === 'over' ? 'at most 5 ft.' : encOf(c).level === 'heavy' ? '-20' : '-10']);
       if (k === 'speed') (c.conditions || []).filter(n => ['Grappled', 'Restrained', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious'].includes(n)).forEach(n => out.push([n, 'Speed 0']));
       return out; };
@@ -5625,6 +5701,13 @@ function App() {
       turnFx(activeId, 'end'); turnFx(upId, 'start');
     }
     if (work.some(c => c.id === upId && c.prowessUsed)) work = work.map(c => c.id === upId ? {...c, prowessUsed: false} : c);
+    { const up0 = work.find(c => c.id === upId); // the start of its turn: Recharge rolls, and its Legendary Action uses come back
+      if (up0 && up0.currentHP > 0) { const back = [], lines = [];
+        buildActions(up0).forEach(a => { if (a.recharge !== 'roll' || !(+((up0.used || {})[a.id]) > 0)) return; const r = rollD(6), ok = r >= (+a.rechMin || 6); if (ok) back.push(a.id);
+          lines.push(`${String(a.name).replace(/\s*\(Recharge[^)]*\)/i, '')}: rolled ${r}, ${ok ? 'it recharges' : `not yet (needs ${+a.rechMin || 6}${(+a.rechMin || 6) < 6 ? ' or higher' : ''})`}`); });
+        if (back.length) work = work.map(c => c.id !== upId ? c : {...c, used: Object.fromEntries(Object.entries(c.used || {}).filter(([k]) => !back.includes(k)))});
+        if (lines.length) entries.push(stamp({type: 'roll', forId: upId, ...(up0.owner ? {} : {dmOnly: true}), html: `<strong>${esc(up0.name)}</strong> · <span class="log-result">Recharge</span>${lines.map(l => `<div class="log-detail" data-recharge="1">${esc(l)}</div>`).join('')}`})); }
+      if (up0 && (+up0.legUsed || (up0.legOnce || []).length)) work = work.map(c => c.id === upId ? {...c, legUsed: 0, legOnce: []} : c); }
     const up = work.find(c => c.id === upId) || inPlay[idx];
     if (up.currentHP <= 0 && up.sheet && !up.dead && !isStable(up)) setPrompts(prev => prev.some(q => q.kind === 'death' && q.targetId === up.id) ? prev : [...prev, plain({id: newId(), kind: 'death', targetId: up.id})]);
     { const ec = (up.conditions || []).map(k => ({k, es: (condInfoOf(up, k) || {}).escape})).find(x => x.es), ee = (up.effects || []).find(e => e.escape), es = ec ? ec.es : ee ? ee.escape : null;
@@ -5952,7 +6035,7 @@ function App() {
       const fromType = actor && effs(tgt).find(e => e.condImmuneFrom && e.condImmuneFrom.conds.includes(k.name) && e.condImmuneFrom.types.join('|').split('|').includes(creatureType(actor)));
       const why = immuneTo(tgt, k.name) || (fromType ? fromType.name : '');
       if (why) { notes.push(`Immune to ${k.name} (${why})`); return; }
-      const info = {src: String(action.name || '').slice(0, 40)};
+      const info = {src: String(k.src || action.name || '').slice(0, 40)};
       if (action.conc && actor) info.concBy = actor.id;
       if (actor) info.by = actor.id;
       ['endsOnDamageBy','failDmg','failCond','tally','resistRemoval'].forEach(f => { if (k[f]) info[f] = k[f]; }); if (k.resistRemoval) { info.dc = info.dc || action.dc; }
@@ -6018,7 +6101,11 @@ function App() {
     if (+action.coverBonus) { saveTotal += +action.coverBonus; t.bonusText = [t.bonusText, `${+action.coverBonus === 5 ? 'Three-Quarters' : 'Half'} Cover +${action.coverBonus}`].filter(Boolean).join(', '); }
     const sleepless = /^Sleep( \(|$)/.test(String(action.spellName || action.name || '')) && ((tgt.passives || {}).noSleep || String(tgt.ci || '').includes('Exhaustion')); // the Sleep spell: creatures that don't sleep or are immune to Exhaustion succeed
     if (sleepless) t.bonusText = [t.bonusText, 'does not sleep: succeeds automatically'].filter(Boolean).join(', ');
-    const passed = action.sculpted || sleepless ? true : ruled ? ruled === 'pass' : (!t.autoFail && saveTotal >= action.dc); // Sculpt Spells: it succeeds, and takes no damage
+    let passed = action.sculpted || sleepless ? true : ruled ? ruled === 'pass' : (!t.autoFail && saveTotal >= action.dc); // Sculpt Spells: it succeeds, and takes no damage
+    let lrNote = ''; // Legendary Resistance: a failed save can become a success, so many times a day
+    { const lg = !passed && !ruled && isDM && canControl(tgt) ? legOf(tgt) : null, lrLeft = lg ? lg.lrMax - (+tgt.lrUsed || 0) : 0;
+      if (lg && lg.lrMax > 0 && lrLeft > 0 && window.confirm(`${tgt.name} failed the DC ${action.dc} ${saveAbility} save${t.autoFail ? '' : ` (${saveTotal})`} against ${action.name}.\n\nUse Legendary Resistance to succeed instead? ${lrLeft} of ${lg.lrMax} left today.`)) {
+        passed = true; setCombatants(prev => prev.map(c => c.id === tgt.id ? {...c, lrUsed: (+c.lrUsed || 0) + 1} : c)); lrNote = `<div class="log-detail" data-lr="1" style="color:#fff176">Legendary Resistance: it chooses to succeed (${lrLeft - 1} of ${lg.lrMax} left today)</div>`; } }
     const hasDmg = (action.dmgList && action.dmgList.length) || (action.dmg && action.dmg !== '0');
     let dmgHtml = '';
     const evade = (tgt.passives || {}).evasion && saveAbility === 'Dexterity' && action.halfOnSave && !hasCond(tgt, 'Incapacitated'); // Evasion: none on a success, half on a failure
@@ -6039,7 +6126,7 @@ function App() {
               ? `<strong style="color:var(--danger)">Fails automatically (${esc(t.autoFail)})</strong>`
               : `${sec(`Roll: ${rollsTxt(roll)} ${signed(saveMod)}${extras ? ` (${extras})` : ''} = <strong>${saveTotal}</strong> · `)}<strong style="color:${passed?'var(--success)':'var(--danger)'}">${passed?'Saved!':'Failed!'}</strong>`}
             ${modeText(t) && !t.autoFail ? `<div class="log-detail">${modeText(t)}</div>` : ''}
-            ${ruled ? `<div class="log-detail" style="color:#fff176">${rulingBy ? esc(rulingBy) : 'The DM ruled'} that it ${ruled === 'pass' ? 'succeeds' : 'fails'}.</div>` : ''}
+            ${ruled ? `<div class="log-detail" style="color:#fff176">${rulingBy ? esc(rulingBy) : 'The DM ruled'} that it ${ruled === 'pass' ? 'succeeds' : 'fails'}.</div>` : ''}${lrNote}
             ${dmgHtml}${condHtml}
             ${action.desc?`<div class="log-detail">${esc(action.desc)}</div>`:''}`
     };
@@ -6451,6 +6538,7 @@ function App() {
       if (i < 0) return `${base} is not in hand.`;
       if (a.twoHanded) { const other = hands[1 - i]; if (other && other !== base) return `${base} needs both hands, and the other hand holds ${other}.`; }
     }
+    if (a.spell && !a.item && armorPen(c) && armorPen(c).untrained) return `${c.name} is wearing ${armorPen(c).name} without training and can't cast spells.`;
     if (a.extraCost && poolLeft(c, a.extraCost.pool) < a.extraCost.cost) return `It needs ${a.extraCost.cost} ${a.extraCost.pool}, and ${poolLeft(c, a.extraCost.pool)} ${poolLeft(c, a.extraCost.pool) === 1 ? 'is' : 'are'} left.`;
     if (a.spell && (c.blocks || []).some(b => b.kind === 'form' && /wild shape/i.test(String(b.source || b.name || '')))) { if (!(c.passives || {}).castInForm) return "Spells can't be cast in Wild Shape."; if (a.matCost || a.matConsumed) return 'Beast Spells: not a spell whose Material component has a cost or is used up.'; }
     if (a.spendSlot && !(a.spendSlot === 'pact' ? ((c.sheet || {}).pact && slotsLeft(c, c.sheet.pact.level) > 0) : a.spendSlot === 'any' ? [1, 2, 3, 4, 5, 6, 7, 8, 9].some(l => slotsLeft(c, l) > 0) : slotsLeft(c, +a.spendSlot) > 0)) return 'It costs a spell slot, and none is left.';
@@ -6683,6 +6771,7 @@ function App() {
       setTimeout(() => notes.length && setLog(prev => [...prev, stamp({type: 'roll', forId: active.id, html: `<strong>${esc(active.name)}</strong> · ${esc(action.name)}<div class="log-detail">${esc(notes.join(' · '))}</div>`})]), 0); }
     let entries = [];
     const actorName = esc(active.name);
+    if (!re && legNow && legNow.by === active.id) setLegNow(null); // the Legendary Action is taken
     const baseSlot = (actions.find(a => a.id === selectedAction) || {}).slot || 0;
     // A self feature lands on its user. Otherwise every picked target is resolved in turn, up to what the action allows.
     const freeName = !re && !action.self && freeT != null ? (freeT.trim() || 'something not on the tracker') : null;
@@ -7285,9 +7374,10 @@ function App() {
     if (c.used) {
       const used = {};
       const clock = world && world.on;
-      buildActions(c).forEach(a => { if (!c.used[a.id]) return; const keep = a.recharge === 'none' || a.recharge === 'after' || (a.recharge === 'dawn' && clock) || (!longRest && a.recharge !== 'short'); if (keep) used[a.id] = c.used[a.id]; });
+      buildActions(c).forEach(a => { if (!c.used[a.id]) return; const keep = a.recharge === 'none' || a.recharge === 'after' || (a.recharge === 'dawn' && clock) || (!longRest && a.recharge !== 'short' && a.recharge !== 'roll'); if (keep) used[a.id] = c.used[a.id]; });
       c = {...c, used};
     }
+    if (longRest && +c.lrUsed) c = {...c, lrUsed: 0}; // Legendary Resistance: X/Day, back after a Long Rest
     return c;
   };
   // A player finishing a rest for their own character: sets what comes back and says what changed.
@@ -7501,9 +7591,10 @@ function App() {
   const giveTag = (to, tg, secs, more) => { const mo = more || {}, who = isDM ? 'The DM' : esc(to.name) + "'s player"; if (!to || !tg || !String(tg.name || '').trim()) return; const name = String(tg.name).trim().slice(0, 40), left = secs > 0 ? Math.min(MAX_SECONDS, secs) : 0, when = left ? ` for ${timeText(left)}` : '';
     if (tg.kind === 'condition') { addCondition(to.id, name, {...(left ? {left} : {}), src: isDM ? 'the DM' : 'its player'}); setLog(prev => [...prev, stamp({type: 'roll', forId: to.id, html: `<strong>${who}</strong> applies to <strong>${esc(to.name)}</strong> the <span class="log-result">${esc(name)}</span> condition${esc(when)}`})]); return; }
     if (tg.kind === 'item' && !isDM) return;
-    if (tg.kind === 'item' && to.sheet) { const ii = itemInfo(name), magic = (window.HBA_ITEMS || []).find(x => x.name === name);
-      setCombatants(prev => prev.map(c => c.id !== to.id ? c : {...c, sheet: {...c.sheet, items: [...(c.sheet.items || []), name], itemsFull: [...(c.sheet.itemsFull || []), {name, type: (magic && magic.type) || ((window.HBA_EQUIP_FIND && window.HBA_EQUIP_FIND(name)) || {}).c || 'Item', rarity: (magic && magic.rarity) || '', attune: !!(magic && magic.attunement), d: ii.text.slice(0, 3000)}]}}));
-      setLog(prev => [...prev, stamp({type: 'roll', forId: to.id, html: `<strong>The DM</strong> gives <strong>${esc(to.name)}</strong> <span class="log-result">${esc(name)}</span><div class="log-detail">It is in the Inventory tab.</div>`})]); return; }
+    if (tg.kind === 'item' && to.sheet) { const ii = itemInfo(name), magic = (window.HBA_ITEMS || []).find(x => x.name === name), unid = !!(mo.unid && magic), label = unid ? unidLabel({type: magic.type}) : name;
+      setCombatants(prev => prev.map(c => c.id !== to.id ? c : {...c, sheet: {...c.sheet, items: [...(c.sheet.items || []), label], itemsFull: [...(c.sheet.itemsFull || []), {name, type: (magic && magic.type) || ((window.HBA_EQUIP_FIND && window.HBA_EQUIP_FIND(name)) || {}).c || 'Item', rarity: (magic && magic.rarity) || '', attune: !!(magic && magic.attunement), d: ii.text.slice(0, 3000), ...(unid ? {unid: true} : {})}]}}));
+      setLog(prev => [...prev, stamp({type: 'roll', forId: to.id, html: `<strong>The DM</strong> gives <strong>${esc(to.name)}</strong> <span class="log-result">${esc(unid ? 'an ' + label.toLowerCase() : name)}</span><div class="log-detail">It is in the Inventory tab.${unid ? ' Focus on it during a Short Rest, or cast Identify on it, to learn what it is.' : ''}</div>`}),
+        ...(unid ? [stamp({type: 'roll', forId: to.id, dmOnly: true, html: `<strong>Only you see this:</strong> the unidentified item is <span class="log-result">${esc(name)}</span>`})] : [])]); return; }
     const preset = tg.kind === 'buff' ? BUFFS.find(b => b.name === tg.name) : null, eff = {id: newId(), name, by: myId, byName: isDM ? 'the DM' : to.name, tag: {kind: tg.kind === 'condition' ? 'custom' : tg.kind, name: tg.name}};
     if (preset) EFFECT_KEYS.forEach(k => { if (preset[k] != null) eff[k] = preset[k]; });
     if (preset && preset.opt && mo.opt !== '' && mo.opt != null) { if (preset.opt.number) eff[preset.opt.key] = Math.max(0, Math.min(99, parseInt(mo.opt, 10) || 0)); else if (preset.opt.choices.includes(mo.opt)) eff[preset.opt.key] = mo.opt; if (preset.opt.key === 'lvl') { const l = +eff.lvl || 1; eff.d20 = -2 * l; eff.speed = -5 * l; } }
@@ -8098,18 +8189,38 @@ function App() {
     </div>; };
   const renameCreature = (c, raw) => { const nm = String(raw || '').trim().slice(0, 40); if (!isDM || !c || !nm || nm === c.name) return;
     setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, name: nm})); setLog(prev => [...prev, stamp({type: 'info', sys: true, html: `<strong>The DM</strong> renames ${esc(c.name)} to <strong>${esc(nm)}</strong>`})]); };
+  // Learning what an unidentified magic item is: focusing on it during a Short Rest, or the Identify spell (cast as a Ritual)
+  const identifyItem = (c, idx, how) => { const it = (((c.sheet || {}).itemsFull) || [])[idx]; if (!it || !it.unid) return; const label = unidLabel(it);
+    setCombatants(prev => prev.map(x => { if (x.id !== c.id) return x; const full = (x.sheet.itemsFull || []).slice(); if (!full[idx] || !full[idx].unid) return x; full[idx] = (({unid, ...rest}) => rest)(full[idx]);
+      const items = (x.sheet.items || []).slice(), k = items.indexOf(label); if (k >= 0) items[k] = full[idx].name; return {...x, sheet: {...x.sheet, itemsFull: full, items}}; }));
+    if (how === 'rest') setRest(r => r ? {...r, chars: {...r.chars, [c.id]: {...(r.chars[c.id] || {used: 0}), ided: true}}} : r);
+    setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> ${how === 'rest' ? 'focuses on the ' + esc(label.toLowerCase()) + ' during the Short Rest' : 'casts Identify on the ' + esc(label.toLowerCase()) + ' as a Ritual'}: it is <span class="log-result">${esc(it.name)}</span>`})]); };
+  // Springing a trap or using a poison on the creatures the DM ticked: a save for each (rolled by whoever controls it), or a pit's fall damage at once
+  const springHazard = () => { const isTrap = haz.kind === 'trap', def = (isTrap ? TRAPS : POISONS).find(x => x.n === haz.n); if (!def || !isDM) return;
+    const t = isTrap ? def.tiers[Math.min(haz.tier, def.tiers.length - 1)] : def, who = haz.who.map(id => inPlay.find(c => c.id === id)).filter(Boolean); if (!who.length) return;
+    const label = isTrap && def.tiers.length > 1 ? `${def.n} (${TRAP_TIERS[haz.tier]})` : def.n, entries = [stamp({type: 'roll', html: `<strong>The DM</strong> ${isTrap ? 'springs' : 'uses'} <span class="log-result">${esc(label)}</span> on ${who.map(c => esc(c.name)).join(', ')}<div class="log-detail">${esc(isTrap ? def.how : def.note)}</div>`})];
+    if (t.fall) { who.forEach(c => { const parts = rollDamageParts({name: def.n, dmgList: t.fall}, false), r = dealDamage(c, parts, false); entries.push(stamp({type: 'attack', forId: c.id, html: `<strong>${esc(c.name)}</strong> falls ${t.deep} feet into the ${esc(def.n.toLowerCase())}${r.html}`})); }); setLog(prev => [...prev, ...entries]); return; }
+    const rollHours = o => o ? {...o, conds: (o.conds || []).map(k => k.hours ? (({hours, ...k2}) => ({...k2, left: parseDamage(hours).total * 3600}))(k) : k), effs: (o.effs || []).map(e => e.hours ? (({hours, ...e2}) => ({...e2, left: parseDamage(hours).total * 3600}))(e) : e)} : null;
+    const fail = rollHours(t.fail || def.fail), base = {name: def.n, dc: t.dc || def.dc, saveAbility: def.save, desc: isTrap ? def.how : def.note, ...(fail ? {onFail: fail} : {}), ...(def.escape ? {escape: {ability: 'Strength', skill: 'Athletics', dc: t.dc}} : {})};
+    const shared = !t.dart && (t.dmg || def.dmg) ? {...base, dmgList: t.dmg || def.dmg, halfOnSave: !!def.half} : null; if (shared) shared.rolled = rollDamageParts(shared, false); // one damage roll for everyone it catches
+    const asks = [];
+    who.forEach(c => { if (def.hugeSafe && ['Huge', 'Gargantuan'].includes(sizeOf(c))) { entries.push(stamp({type: 'save-pass', forId: c.id, html: `<strong>${esc(c.name)}</strong> is too big for the ${esc(def.n.toLowerCase())}: it succeeds automatically`})); return; }
+      const action = shared || (t.dart ? (() => { const n = rollD(3), m = String(t.dart).match(/(\d+)d(\d+)/); return {...base, name: `${def.n} (${n} dart${n > 1 ? 's' : ''})`, dmgList: [[`${n * +m[1]}d${m[2]}`, 'Poison']], halfOnSave: false, noDmgOnSave: true}; })() : base);
+      asks.push(plain({id: newId(), kind: 'save', by: myId, targetId: c.id, actorId: '', actorName: isTrap ? 'The trap' : 'The poison', action})); });
+    setLog(prev => [...prev, ...entries]); if (asks.length) setPrompts(prev => [...prev, ...asks]); };
   const giveControls = (c) => <>
                     <span style={{position: 'relative', display: 'inline-block'}}><input aria-label="Apply something" data-testid="active-input" value={trackerDraft} onChange={e => { setTrackerDraft(e.target.value); setGiveSel(null); }} placeholder={isDM ? "Apply a condition, spell, item..." : "Apply a condition or effect..."} className="pp-input"/>
                       {!giveSel && tagOptions(trackerDraft).filter(o => isDM || o.kind !== 'item').length > 0 && <span className="tag-menu" data-testid="tag-menu">{tagOptions(trackerDraft).filter(o => isDM || o.kind !== 'item').map(o => <button key={o.kind + o.name} className="tag-opt" data-testid="tag-option" onClick={() => { setGiveSel(o); setTrackerDraft(o.name); }}><span>{o.name}</span><em>{o.kind}</em></button>)}</span>}</span>
                     <><input type="number" min="0" aria-label="How long it lasts" data-testid="give-n" placeholder="until removed" className="pp-input" style={{width: 110}} value={giveDur.n} onChange={e => setGiveDur({...giveDur, n: e.target.value})}/>
                       <select aria-label="Duration unit" value={giveDur.unit} onChange={e => setGiveDur({...giveDur, unit: e.target.value})}>{['rounds', 'minutes', 'hours', 'days'].map(u => <option key={u} value={u}>{u}</option>)}</select>
                       <button className="pp-chip on" data-testid="give-tag" disabled={!trackerDraft.trim()} title={giveSel ? `Apply ${giveSel.kind} ${giveSel.name}` : 'Apply a custom effect'} onClick={() => { const pre = giveSel ? BUFFS.find(b => b.name === giveSel.name) : null, dt = defaultTime(giveSel ? giveSel.name : ''), n = giveDur.n !== '' ? giveDur : (giveSel ? dt : giveDur);
-                        giveTag(c, giveSel || {kind: 'custom', name: trackerDraft.trim()}, Math.round((parseFloat(n.n) || 0) * (UNIT_SECONDS[n.unit] || 60)), {opt: pre && pre.opt ? (giveOpt !== '' ? giveOpt : defaultOpt(pre)) : '', conc: giveConc != null ? giveConc : !!(giveSel && dt.conc), custom: giveSel ? null : giveCustom});
-                        setTrackerDraft(''); setGiveSel(null); setGiveOpt(''); setGiveConc(null); setGiveDur({n: '', unit: 'minutes'}); setGiveCustom(emptyCustom); setGiveMore(false); }}>Apply{giveSel ? ` (${giveSel.kind})` : ' (custom)'}</button>
+                        giveTag(c, giveSel || {kind: 'custom', name: trackerDraft.trim()}, Math.round((parseFloat(n.n) || 0) * (UNIT_SECONDS[n.unit] || 60)), {opt: pre && pre.opt ? (giveOpt !== '' ? giveOpt : defaultOpt(pre)) : '', conc: giveConc != null ? giveConc : !!(giveSel && dt.conc), custom: giveSel ? null : giveCustom, unid: giveUnid});
+                        setTrackerDraft(''); setGiveSel(null); setGiveOpt(''); setGiveConc(null); setGiveDur({n: '', unit: 'minutes'}); setGiveCustom(emptyCustom); setGiveMore(false); setGiveUnid(false); }}>Apply{giveSel ? ` (${giveSel.kind})` : ' (custom)'}</button>
                       {(() => { const pre = giveSel ? BUFFS.find(b => b.name === giveSel.name) : null, dt = defaultTime(giveSel ? giveSel.name : ''); return <>
                         {pre && pre.opt && (pre.opt.number ? <input type="number" min="0" aria-label={pre.opt.label} className="pp-input" style={{width: 80}} value={giveOpt !== '' ? giveOpt : defaultOpt(pre)} onChange={e => setGiveOpt(e.target.value)}/>
                           : <select aria-label={pre.opt.label} value={giveOpt !== '' ? giveOpt : defaultOpt(pre)} onChange={e => setGiveOpt(e.target.value)}>{pre.opt.choices.map(x => <option key={x} value={x}>{x}</option>)}</select>)}
                         <label className="rule-label conc-label" style={{margin: 0}}><input type="checkbox" aria-label="Concentration" checked={giveConc != null ? giveConc : !!(giveSel && dt.conc)} onChange={e => setGiveConc(e.target.checked)}/> Concentration</label>
+                        {isDM && giveSel && giveSel.kind === 'item' && (window.HBA_ITEMS || []).some(x => x.name === giveSel.name) && <label className="rule-label" style={{margin: 0}} title="The player sees only what kind of item it is, until they focus on it during a Short Rest or cast Identify on it"><input type="checkbox" data-testid="give-unid" checked={giveUnid} onChange={e => setGiveUnid(e.target.checked)}/> Unidentified</label>}
                         {giveSel && giveDur.n === '' && dt.n && <span className="pp-muted" data-testid="give-default">lasts {dt.n} {dt.unit} unless you set it</span>}
                         {!giveSel && <button className="pp-chip" data-testid="give-more" onClick={() => setGiveMore(!giveMore)}>{giveMore ? 'Fewer' : 'Numbers…'}</button>}
                         {!giveSel && giveMore && <span className="custom-grid" data-testid="give-custom">{[['ac', 'AC', '+1'], ['speed', 'Speed (ft.)', '+10'], ['init', 'Initiative', '+2'], ['atk', 'Attack rolls', '1d4'], ['save', 'Saving throws', '1d4'], ['sense', 'Sense granted', ''], ['note', 'Note', 'What else it does']].map(([k, l, ph]) => k === 'sense' ? (() => { const m = /^(\w+) (\d+) ft\.$/.exec(giveCustom.sense || '') || [], kind = m[1] || '', ft = m[2] || '60', put = (a, b) => setGiveCustom({...giveCustom, sense: a ? `${a} ${Math.max(5, Math.round((+b || 60) / 5) * 5)} ft.` : ''});
@@ -8549,7 +8660,7 @@ function App() {
                 {ctl && customPick('sheet', (ab, sk) => rollTest(c, 'check', ab, sk), true)}
               </div>
               <div className="pp-h3">Important Items</div>
-              {(() => { const list = allItems.filter(isImportant), names = new Set(list.map(it => it.name)), extra = Array.from(new Set(actions.filter(a => a.item && !a.weapon).map(a => a.item))).filter(n => !names.has(n) && !allItems.some(it => it.name.replace(/ \(.*$/, '') === n) && !impOff.includes(n)).map(n => ({name: n}));
+              {(() => { const list = allItems.filter(it => !it.unid && isImportant(it)), names = new Set(list.map(it => it.name)), extra = Array.from(new Set(actions.filter(a => a.item && !a.weapon).map(a => a.item))).filter(n => !names.has(n) && !allItems.some(it => it.name.replace(/ \(.*$/, '') === n) && !impOff.includes(n)).map(n => ({name: n}));
                 const rows = [...list, ...extra];
                 return rows.length ? <div className="item-list">{allItems.some(it => it.attune) && <div className="attune-line" data-testid="attune-main">{slotKinds(sh, allItems).map(t => `${t.on} ${allItems.filter(it => it.slot === t.name && it.attuned).length} of ${t.max}${t.name === 'Attunement' ? '' : ` (${t.name})`}`).join(' · ')}</div>}{rows.map(it => itemRow(it, 'main'))}</div>
                   : <div className="pp-center pp-muted">Magic items and items that do something show here. Add others with the star on the Inventory tab.</div>; })()}
@@ -8740,7 +8851,8 @@ function App() {
               <div className="pp-card" data-testid="inv-money-side" style={{flex: '1 1 340px', minWidth: 0, margin: 0}}>{moneyBox(c, ctl)}</div>
               <div className="pp-card" data-testid="inv-carry" style={{flex: '0 1 260px', margin: 0}}><strong>Carrying capacity</strong> {cap} lb.{wtAll ? ` · carrying ${Math.round(wtAll * 10) / 10} lb.` : ''}{coinLb ? <span className="pp-muted" data-testid="carry-coins" style={{display: 'block'}}>{coinLb} lb. of it is coins</span> : null}
                 <label className="rule-label" data-ex="enc" style={{margin: '6px 0 0', display: 'block'}} title={encTable ? 'The DM set this for the table' : 'Encumbrance for this character'}>Encumbrance <select data-testid="enc-mode" disabled={!ctl || !!encTable} value={encTable || c.enc || 'off'} onChange={e => setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, enc: e.target.value}))}><option value="off">Off</option><option value="on">On (2024)</option><option value="variant">Variant (2014)</option></select></label>
-                {encOf(c) && <span className="pp-muted" data-testid="enc-note" style={{display: 'block', color: '#ff8a80'}}>{encOf(c).text}</span>}</div>
+                {encOf(c) && <span className="pp-muted" data-testid="enc-note" style={{display: 'block', color: '#ff8a80'}}>{encOf(c).text}</span>}
+                {armorPen(c) && <span className="pp-muted" data-testid="armor-pen-note" style={{display: 'block', color: '#ff8a80'}}>{[armorPen(c).untrained && `No training with ${armorPen(c).name}: Disadvantage on Strength and Dexterity checks, saves and attack rolls, and no spellcasting`, armorPen(c).slow && `${armorPen(c).name} needs Strength ${armorPen(c).slow}: Speed -10`, armorPen(c).stealth && `${armorPen(c).name}: Disadvantage on Dexterity (Stealth) checks`].filter(Boolean).join('. ')}</span>}</div>
             </div>; })()}
           {Object.values(sh.pools || {}).some(q => q.recharge === 'dawn') && <label className="rule-label" style={{display: 'block', margin: '0 0 6px'}} title="Off: the app rolls each item's charges at dawn. On: you get a prompt with a Roll button for each."><input type="checkbox" data-testid="manual-charges" disabled={!ctl} checked={!!c.manualCharges} onChange={e => setCombatants(prev => prev.map(x => x.id === c.id ? {...x, manualCharges: e.target.checked} : x))}/> Roll my items' charges myself at dawn</label>}
           {allItems.some(it => it.attune) && <div className="attune-line" data-testid="attune-inv">{slotKinds(sh, allItems).map((t, i) => <span key={t.name}>{i ? ' · ' : ''}{t.on}{t.name === 'Attunement' ? '' : ` (${t.name})`}: <strong>{allItems.filter(it => it.slot === t.name && it.attuned).length} of {t.max}</strong>{allItems.filter(it => it.slot === t.name && it.attuned).length ? ` (${allItems.filter(it => it.slot === t.name && it.attuned).map(it => it.name).join(', ')})` : ''}</span>)}<span className="pp-muted"> (attune or end it in the Character Builder)</span></div>}
@@ -8754,7 +8866,11 @@ function App() {
           {full.length === 0 && <div className="pp-center pp-muted">Nothing listed. Items come from the Character Builder's inventory.</div>}
           <div className="item-list">{full.map((it, i) => { const base = it.name.replace(/ \(.*$/, ''), inHand = held.includes(base), lit = hi && hi.test(it.name); return (
             <div key={it.name + i} className="inv-wrap" data-testid="inv-item" data-hot={'item:' + it.name} style={lit ? {outline: '3px solid var(--gold)', borderRadius: 6} : undefined}>
-              {itemRow(it, 'inv')}
+              {it.unid ? <div className="item-row magic" data-testid="item-unid"><div className="item-main"><span className="item-name">{unidLabel(it)}{isDM ? <span className="pp-muted"> ({it.name}, only you see this)</span> : null}</span>
+                  <span className="item-tag"> not identified</span></div>
+                <div className="pp-muted" style={{fontSize: 12}}>You don't know what it does yet. Focus on it during a Short Rest (in the rest window), or cast Identify on it.</div>
+                {ctl && buildActions(c).some(a => /^identify\b/i.test(a.spellName || a.name || '')) && <button className="pp-chip on" data-testid="identify-spell" onClick={() => identifyItem(c, i, 'spell')}>Cast Identify on it (Ritual)</button>}</div>
+                : itemRow(it, 'inv')}
               {ctl && !wsOffNow(c, it.name) && ((lit && selAction && selAction.needItem) || (/weapon|shield|armor \(shield\)/i.test(it.type || '') && !inHand && handsOn) || inHand) && <div className="item-sub">
                 {inHand && <span className="pp-muted">in hand</span>}
                 {lit && selAction && selAction.needItem && <button className="pp-chip on" data-testid="inv-target" onClick={() => { const w = actions.find(x => x.weapon && x.name.replace(/ \(.*$/, '') === base); setWeaponPick({...weaponPick, [selAction.id]: w ? w.id : 'inv:' + base}); setInvHi(''); setSheetTab('main'); }}>Cast {selAction.name} on this</button>}
@@ -9059,7 +9175,7 @@ function App() {
     return a; };
   const selAction = withMode(actions.find(a => a.id === selectedAction));
   const needsTargetNow = selAction && !['selfheal','info'].includes(selAction.type) && !selAction.self;
-  const actorNow = viewed && canControl(viewed) && (!fight || (active && (viewed.id === active.id || sharesTurn(viewed))) || (selAction && selAction.activation === 'reaction') || (oaNow && oaNow.by === viewed.id && selAction && selAction.type === 'attack' && !selAction.ranged)) ? viewed : null;
+  const actorNow = viewed && canControl(viewed) && (!fight || (active && (viewed.id === active.id || sharesTurn(viewed))) || (selAction && selAction.activation === 'reaction') || (legNow && legNow.by === viewed.id) || (oaNow && oaNow.by === viewed.id && selAction && selAction.type === 'attack' && !selAction.ranged)) ? viewed : null;
   // Why the chosen action cannot be done right now, in words, or '' when it can.
   const effectBlock = (c, a) => { if (!c || !a) return ''; const nc = a.spell && effs(c).find(e => e.noCast), na = (['action', 'bonus'].includes(a.activation || 'action') && effs(c).find(e => e.noAct)) || (a.activation === 'bonus' && effs(c).find(e => e.noBonus));
     if (nc) return `${c.name} can't cast spells (${nc.name}).`; if (na) return `${c.name} can't take ${na.noBonus && !na.noAct ? 'Bonus Actions' : 'actions'} (${na.name}).`;
@@ -9215,7 +9331,7 @@ function App() {
   const charC = (() => { const meC = inPlay.find(c => c.owner === myId && c.type === 'player'), act0 = combatants.find(c => c.id === activeId), vw0 = [viewId, infoId].map(id => combatants.find(c => c.id === id)).find(c => c && c.type === 'player' && canControl(c));
     return act0 && act0.type === 'player' && canControl(act0) ? act0 : meC || vw0 || null; })(); // the DM: the character whose turn it is, or the one being looked at
   // Why a creature cannot use this right now ('' when it can), shown by greying it out while Track actions is on
-  const spentWhy = (c, a) => { if (!actTrack || !c || !a) return '';
+  const spentWhy = (c, a) => { if (!actTrack || !c || !a) return ''; if (legNow && legNow.by === c.id && !(a.usesMax && !a.pool && usesLeft(c, a) <= 0)) return ''; // a Legendary Action is under way
     if (a.usesMax && !a.pool && usesLeft(c, a) <= 0) return 'No uses left';
     if (a.pool && poolLeft(c, a.pool) < (a.pointCosts ? Math.min(...a.pointCosts.filter(n => n > 0)) : (a.cost || 1))) return `No ${a.pool} left`;
     if (a.slot && !a.innate && !a.pointCosts && !castOptions(c, a).length) return 'No spell slots left';
@@ -9820,6 +9936,17 @@ function App() {
           <Float id="init" title="Initiative" show={docked('init') ? 'dock' : floatShow('init')} side="left" min={!!dockMin.init} onMin={v => setDockMin('init', v)}
             mini={<div className="init-mini"><RoundTable list={inPlay.filter(c => c.currentHP > 0 || c.type === 'player')} activeId={combatStarted ? activeId : ''} picOf={picOf}/>{infoRef.current.turnLine}</div>}>
           {infoRef.current.turnLine}
+          {isDM && combatStarted && (() => { const L = inPlay.filter(c => c.currentHP > 0 && !isAway(c) && legOf(c)); if (!L.length) return null;
+            return <div className="leg-strip" data-testid="leg-strip" style={{margin: '4px 0 6px'}}>{L.map(c => { const g = legOf(c), left = Math.max(0, g.max - (+c.legUsed || 0)), lrLeft = Math.max(0, g.lrMax - (+c.lrUsed || 0)), why = legWhy(c);
+              return <div key={c.id} className="pp-card" data-testid="leg-row" data-leg-id={c.id} style={{padding: '4px 8px', marginBottom: 4, fontSize: 13}}>
+                <strong>{c.name}</strong>
+                {g.max > 0 && <span data-testid="leg-left" style={{marginLeft: 8}} title="Legendary Action uses. They all come back at the start of its turn.">Legendary Actions {left}/{g.max}</span>}
+                {g.lrMax > 0 && <span data-testid="leg-res-left" style={{marginLeft: 8}} title="Legendary Resistance: when it fails a saving throw, you are asked whether it succeeds instead. Back after a Long Rest.">Legendary Resistance {lrLeft}/{g.lrMax}</span>}
+                {g.lair && <label style={{marginLeft: 8}} title="In its lair it has more uses"><input type="checkbox" data-testid="leg-lair" checked={!!c.lair} onChange={e => { const on = e.target.checked; setCombatants(prev => prev.map(x => x.id === c.id ? {...x, lair: on} : x)); }}/> In its lair</label>}
+                {g.max > 0 && <div style={{display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 3}}>{g.acts.map(([n, d], i) => { const w = legWhy(c, n); return <button key={i} className="pp-chip" data-testid="leg-act" disabled={!!w} title={w || String(d || '')} onClick={() => takeLegendary(c, n, d)}>{n}</button>; })}</div>}
+                {g.max > 0 && why && c.id !== activeId && <div className="pp-muted" data-testid="leg-why" style={{fontSize: 11}}>{why}</div>}
+                {legNow && legNow.by === c.id && <div className="buff-note" data-testid="leg-now">Roll the action it takes from its sheet, then go on. <button className="il-btn" data-testid="leg-now-done" onClick={() => { setLegNow(null); setSelectedAction(null); setTargetIds([]); if (targeting) endTargeting(); }}>Done</button></div>}
+              </div>; })}</div>; })()}
           {isDM
             ? <div className="left-tabs" role="tablist"><button data-testid="left-order" className={leftTab === 'order' ? 'on' : ''} onClick={() => setLeftTab('order')}>Initiative</button><button data-testid="left-dm" className={leftTab === 'dm' ? 'on' : ''} onClick={() => setLeftTab('dm')}>DM Controls</button><button data-testid="left-mine" className={leftTab === 'mine' ? 'on' : ''} onClick={() => setLeftTab('mine')}>Characters</button>{leftTab === 'dm' && <button data-testid="dm-wide" title={dmWide ? 'Make the DM controls narrow again' : 'Widen the DM controls to the right'} onClick={() => setDmWide(!dmWide)}>{dmWide ? '⇤' : '⇥'}</button>}</div>
             : <div className="left-tabs" role="tablist"><button data-testid="left-order" className={leftTab !== 'mine' ? 'on' : ''} onClick={() => setLeftTab('order')}>Initiative</button><button data-testid="left-mine" className={leftTab === 'mine' ? 'on' : ''} onClick={() => setLeftTab('mine')}>My Settings</button></div>}
@@ -9862,6 +9989,8 @@ function App() {
                   <div key={c.id} className="rest-who" data-testid="rest-who">
                     <RestRing left={left} total={len} size={big} label={c.name}/>
                     <div className="rest-name"><strong>{c.name}</strong>{me.len != null && me.len !== rest.len ? <span className="pp-muted"> · own clock {timeText(len)}</span> : null}</div>
+                    {canControl(c) && rest.kind === 'short' && (me.ided ? <span className="pp-muted" data-testid="rest-ided">Focused on an item this rest</span>
+                      : (((c.sheet || {}).itemsFull) || []).map((x, k) => x.unid ? <button key={k} className="btn btn-ghost btn-sm" data-testid="rest-identify" onClick={() => identifyItem(c, k, 'rest')}>Focus on the {unidLabel(x).toLowerCase()}</button> : null))}
                     {canControl(c) && rest.kind === 'short' && <button className="btn btn-ghost btn-sm" data-testid="rest-hd" disabled={!(c.level - (+c.hitDiceUsed || 0))} onClick={() => setHdPick({cId: c.id, n: 1})}>Spend Hit Point Dice</button>}
                   </div>); })}</div>
                 <div className="time-row" style={{gridTemplateColumns: '1fr auto', margin: '8px 0 4px'}}>
@@ -10010,6 +10139,18 @@ function App() {
                   <div style={{marginTop: 4}}><button className="btn btn-ghost btn-sm" data-testid="held-end" onClick={() => { setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, made: (x.made || []).filter(y => y.id !== b.id)})); setLog(prev => [...prev, stamp({type:'roll', html:`<strong>${esc(b.name)}</strong> from ${esc(c.name)} is ended by the DM`})]); }}>End or cancel it</button></div></div>)}
               </div>
             )}
+            {isDM && leftTab === 'dm' && (() => { const isTrap = haz.kind === 'trap', list = isTrap ? TRAPS : POISONS, def = list.find(x => x.n === haz.n) || list[0], t = isTrap ? def.tiers[Math.min(haz.tier, def.tiers.length - 1)] : def; return (
+              <div className="manual-roll" data-testid="hazard-panel"><span className="label">Traps and Poisons</span>
+                <div className="buff-row" style={{flexWrap: 'wrap', gap: 6}}>
+                  <select aria-label="Trap or poison" data-testid="haz-kind" value={haz.kind} onChange={e => { const k = e.target.value; setHaz({...haz, kind: k, n: (k === 'trap' ? TRAPS : POISONS)[0].n, tier: 0}); }}><option value="trap">Trap</option><option value="poison">Poison</option></select>
+                  <select aria-label={isTrap ? 'Which trap' : 'Which poison'} data-testid="haz-pick" value={def.n} onChange={e => setHaz({...haz, n: e.target.value, tier: 0})}>{list.map(x => <option key={x.n} value={x.n}>{x.n}{x.cost ? ` (${x.kind}, ${x.cost})` : ''}</option>)}</select>
+                  {isTrap && def.tiers.length > 1 && <select aria-label="Character levels" data-testid="haz-tier" value={haz.tier} onChange={e => setHaz({...haz, tier: +e.target.value})}>{TRAP_TIERS.map((x, i) => <option key={i} value={i}>{x}</option>)}</select>}
+                </div>
+                <div className="buff-note" data-testid="haz-info" style={{margin: '4px 0'}}>{isTrap ? def.how + ' ' : ''}{hazText(def, t, isTrap)}</div>
+                {isTrap && <div className="pp-muted" data-testid="haz-find" style={{fontSize: 12, marginBottom: 4}}><strong>Finding it.</strong> {def.find} <strong>Stopping it.</strong> {def.stop}</div>}
+                <div style={{display: 'flex', flexWrap: 'wrap', gap: '2px 10px', fontSize: 13}}>{inPlay.map(c => <label key={c.id}><input type="checkbox" data-testid="haz-who" data-name={c.name} checked={haz.who.includes(c.id)} onChange={e => setHaz({...haz, who: e.target.checked ? [...haz.who, c.id] : haz.who.filter(x => x !== c.id)})}/> {c.name}</label>)}</div>
+                <button className="btn btn-primary btn-sm" data-testid="haz-go" style={{marginTop: 4}} disabled={!haz.who.some(id => inPlay.some(c => c.id === id))} onClick={springHazard}>{isTrap ? 'Spring it on them' : 'Use it on them'}</button>
+              </div>); })()}
             {isDM && leftTab === 'dm' && (
               <div className="manual-roll" data-testid="call-panel">
                 <span className="label">Call for a Roll</span>
