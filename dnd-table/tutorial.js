@@ -94,8 +94,8 @@
       { sel: '[data-testid=bt-grid-objects]', title: 'Static items', text: 'Furniture, crates, trees, rocks and more. Drag one onto the map, or click it and then click a square.', wait: function () { return count('[data-testid=map-object]') > base.objects; } },
       { sel: '[data-testid=map-object]', title: 'Change it', text: 'Click the item on the map.', wait: function () { return !!find('[data-testid=obj-picked]'); } },
       { sel: '[data-testid=obj-picked]', title: 'Its options', text: 'Turn it, set its length, depth and height (in steps of 2.5 ft), or remove it. Done puts it down.' },
-      { sel: '[data-testid=obj-sub-view]', title: 'How items look', text: 'View (above the tray tabs): Top-down, Three-quarter or Oblique, and Detailed on or off. The tray pictures change with it. This only changes your own screen.' },
-      { sel: '[data-testid=obj-sub-sort]', title: 'Sorting', text: 'Sort lists the items by type or by room. Item shows the options for the item in hand, or the one you clicked on the map. Drag an item on the map to move it, and Delete removes the one you clicked.' },
+      { sel: '[data-testid=bt-subtab]', title: 'Sorting', text: 'Above the tray tabs: sort the items by type or by room, and pick a group.' },
+      { sel: '[data-testid=obj-sub-view]', optional: true, title: 'How items look', text: 'The settings box has Item and View. View: Top-down, Three-quarter or Oblique, and Detailed. The tray pictures change with it. Drag an item on the map to move it, click it for its handles, and Delete removes it.' },
       { sel: '[data-testid=obj-inhand]', optional: true, title: 'The next one', text: 'Set the turn and size here before you put the next one down.' }
     ] },
     'tray-structures': { page: 'resolver', view: 'map', mode: 'build', tray: 'structures', name: 'Map: walls and doors', steps: [
