@@ -80,51 +80,45 @@
       { sel: '[data-testid=add-spell]', optional: true, title: 'Add a spell or a creature (DM)', text: 'Put down any spell’s effect, or any creature from the roster.' },
       { sel: '[data-testid=map-mode-build]', optional: true, title: 'Build', text: 'Switch to Build to change the map. Build, and each tray in it, has its own short tutorial the first time you open it.' }
     ] },
-    'map-build': { page: 'resolver', view: 'map', mode: 'build', name: 'Map: Build mode', steps: [
+    'map-build': { page: 'resolver', view: 'map', mode: 'build', name: 'Map: Build mode and the tray', steps: [
       { sel: '[data-testid=map-mode-build]', title: 'Build', text: 'Here you change the map itself. The players keep playing on it while you work, and the play windows step aside.' },
-      { sel: '[data-testid=map-setup]', title: 'Map settings', text: 'The grid, how distance is counted, fog of war and who may move tokens.' },
-      { sel: '[data-testid=map-lib]', title: 'Maps', text: 'Your saved maps, with everything on them. Up to two are up at once.' },
+      { sel: ['[data-testid=bt-open]', '[data-testid=build-tray]'], title: 'The tray', text: 'Everything you build with is in the tray along the bottom. Open it if it is folded.', wait: function () { return !!find('[data-testid=bt-body]'); } },
+      { sel: '[data-testid=bt-mode-full]', title: 'Keep it open', text: 'These three buttons set how the tray behaves: \u25a3 keeps it open, \u25c8 opens it when the pointer is over it, \u25be folds it away. Click \u25a3 to keep it open.', wait: function () { var b = document.querySelector('[data-testid=bt-mode-full]'); return b && b.classList.contains('on'); } },
+      { sel: '[data-testid=bt-keys-btn]', title: 'Keyboard shortcuts', text: 'Point at the keyboard to see every shortcut: Ctrl+Z undo, Ctrl+C and Ctrl+V copy and paste, Delete, Escape and more.', wait: function () { return !!document.querySelector('[data-testid=bt-keys-btn]:hover'); } },
+      { sel: '[data-testid=bt-tab-edit]', title: 'Edit', text: 'Click Edit.', wait: '[data-testid=bt-tab-edit]' },
+      { sel: '[data-testid=bt-grid-edit]', title: 'Selecting', text: 'Select picks things on the map (click, Shift+click, or drag over an area). Then drag them to move them, or onto Delete, Turn, Mirror or Save.' },
+      { sel: '[data-testid=bt-tab-objects]', title: 'Static items', text: 'Click Static items.', wait: '[data-testid=bt-tab-objects]' },
+      { sel: '[data-testid=bt-subtab]', title: 'Items, sorted', text: 'Furniture, containers, trees, rocks and more. The row above the tabs sorts them by type or by room. The box on the right has the settings of the item in hand (Item) and how items are drawn (View).' },
+      { sel: '[data-testid=bt-tab-structures]', title: 'Structures', text: 'Click Structures: walls, doors and locked doors, drawn along the grid lines.', wait: '[data-testid=bt-tab-structures]' },
+      { sel: '[data-testid=bt-tab-terrain]', title: 'Terrain', text: 'Click Terrain: Difficult Terrain and other ground, painted onto squares.', wait: '[data-testid=bt-tab-terrain]' },
+      { sel: '[data-testid=bt-tab-lights]', title: 'Lights', text: 'Click Lights: bright and dim light, darkness, sunlight, and light from spells and objects.', wait: '[data-testid=bt-tab-lights]' },
+      { sel: '[data-testid=bt-tab-weather]', title: 'Weather', text: 'Click Weather: light and heavy fog, painted or over the whole map.', wait: '[data-testid=bt-tab-weather]' },
+      { sel: '[data-testid=bt-tab-saved]', title: 'Saved', text: 'Click Saved: your own things, kept for every map. Drag a selection onto this tab to save it, and drag a saved thing out to place a copy.', wait: '[data-testid=bt-tab-saved]' },
+      { sel: '[data-testid=ready-box]', optional: true, title: 'Ready to Play', text: 'Drag anything from the map onto the box to keep a copy for later in the game.' },
+      { sel: '[data-testid=map-setup]', title: 'Map settings and Maps', text: 'Map settings has the grid, distance and who may move tokens. Maps (beside it) keeps your saved maps.' },
       { sel: '[data-testid=map-undo]', title: 'Undo and Redo', text: 'Take back a change (Ctrl+Z) or put it back (Ctrl+Y).' },
-      { sel: '[data-testid=build-tray]', title: 'The trays', text: 'Each tab is a set of things to build with: Edit, Static items, Structures, Terrain, Lights, Weather and Saved. Each one shows you how it works the first time you open it.' },
-      { sel: '[data-testid=bt-keys-btn]', optional: true, title: 'Keys', text: 'Point at this for every keyboard key.' },
-      { sel: '[data-testid=ready-box]', optional: true, title: 'Ready to Play', text: 'Drag anything from the map onto the box to keep a copy for later. Drag it out again whenever you want it.' },
-      { sel: '[data-testid=map-mode-play]', title: 'Back to Play', text: 'Switch back to Play to run the game.' }
+      { sel: '[data-testid=map-mode-play]', title: 'Back to Play', text: 'Switch back to Play to run the game. Static items, and walls, terrain, lights and weather, each have a short hands-on tutorial the first time you open them.' }
     ] },
     'tray-objects': { page: 'resolver', view: 'map', mode: 'build', tray: 'objects', name: 'Map: static items', steps: [
-      { sel: '[data-testid=bt-grid-objects]', title: 'Static items', text: 'Furniture, crates, trees, rocks and more. Drag one onto the map, or click it and then click a square.', wait: function () { return count('[data-testid=map-object]') > base.objects; } },
-      { sel: '[data-testid=map-object]', title: 'Change it', text: 'Click the item on the map.', wait: function () { return !!find('[data-testid=obj-picked]'); } },
-      { sel: '[data-testid=obj-picked]', title: 'Its options', text: 'Turn it, set its length, depth and height (in steps of 2.5 ft), or remove it. Done puts it down.' },
-      { sel: '[data-testid=bt-subtab]', title: 'Sorting', text: 'Above the tray tabs: sort the items by type or by room, and pick a group.' },
-      { sel: '[data-testid=obj-sub-view]', optional: true, title: 'How items look', text: 'The settings box has Item and View. View: Top-down, Three-quarter or Oblique, and Detailed. The tray pictures change with it. Drag an item on the map to move it, click it for its handles, and Delete removes it.' },
-      { sel: '[data-testid=obj-inhand]', optional: true, title: 'The next one', text: 'Set the turn and size here before you put the next one down.' }
+      { sel: '[data-testid=bt-grid-objects]', title: 'Put one down', text: 'Drag an item onto the map, or click it and then click a square.', wait: function () { return count('[data-testid=map-object]') > base.objects; } },
+      { sel: '[data-testid=map-object]', title: 'Pick it', text: 'Press Escape to put the item in hand down, then click the item on the map.', wait: function () { return !!find('[data-testid=obj-picked-mark]'); } },
+      { sel: '[data-testid=obj-picked-mark]', title: 'Move it', text: 'Drag it somewhere else.', start: function () { base.pos = objsNow().map(function (o) { return o[0] + ',' + o[1]; }).join(';'); }, wait: function () { return objsNow().map(function (o) { return o[0] + ',' + o[1]; }).join(';') !== base.pos; } },
+      { sel: '[data-testid=obj-h-size]', title: 'Change its size', text: 'Drag the little square on its corner to make it bigger or smaller. (If the handles are gone, click the item first.)', start: function () { base.dims = objsNow().map(function (o) { return o.slice(3, 7).join(','); }).join(';'); }, wait: function () { return objsNow().map(function (o) { return o.slice(3, 7).join(','); }).join(';') !== base.dims; } },
+      { sel: '[data-testid=obj-picked]', title: 'Its settings', text: 'The settings box has the rest: turn it, its length, depth and height, and the pin to use this one\u2019s size for new ones. The handles on the map turn (\u27f3) and flip (\u21cb) it too.' },
+      { sel: '[data-testid=obj-sub-view]', optional: true, title: 'How items look', text: 'View: Top-down, Three-quarter or Oblique, and Detailed. The tray pictures change with it. Only your screen changes.' },
+      { sel: '[data-testid=obj-h-del]', title: 'Remove it', text: 'Click the \u2715 (or press Delete) to remove it.', start: function () { base.cnt = objsNow().length; }, wait: function () { return objsNow().length < base.cnt; } }
     ] },
-    'tray-structures': { page: 'resolver', view: 'map', mode: 'build', tray: 'structures', name: 'Map: walls and doors', steps: [
-      { sel: '[data-testid=map-wall-wall]', title: 'Walls', text: 'Click Wall.', wait: '[data-testid=map-wall-wall]' },
-      { sel: '[data-testid=map-board]', title: 'Draw one', text: 'Drag from one grid corner to another to draw a wall along the grid lines.', wait: function () { return count('[data-testid=map-wall]') > base.walls; } },
-      { sel: '[data-testid=map-wall-door]', title: 'Doors', text: 'Doors and locked doors are drawn the same way. In Play, click a door to open or close it. Walls and closed doors block sight, light and movement.' },
-      { sel: '[data-testid=map-wall-erase]', optional: true, title: 'Erase', text: 'Erase walls, then click a wall or door to take it away.' }
-    ] },
-    'tray-terrain': { page: 'resolver', view: 'map', mode: 'build', tray: 'terrain', name: 'Map: terrain', steps: [
-      { sel: '[data-testid=map-tool-terrain]', title: 'Difficult Terrain', text: 'Click Difficult Terrain, then click or drag on the map to paint it. The mouse wheel sizes the brush.', wait: '[data-testid=map-tool-terrain]' },
-      { sel: '[data-testid=bt-grid-terrain]', title: 'Other ground', text: 'Water, ice, cover and more paint the same way. Moving through Difficult Terrain costs double.' }
-    ] },
-    'tray-lights': { page: 'resolver', view: 'map', mode: 'build', tray: 'lights', name: 'Map: lights', steps: [
-      { sel: '[data-testid=map-light-bright]', title: 'Put down a light', text: 'Click Bright light, then click the map. The mouse wheel makes it bigger or smaller while it is in hand.', wait: function () { return lightsNow() > base.lights; } },
-      { sel: '[data-testid=map-light-spells]', optional: true, title: 'Spells and light objects', text: 'Light from spells and from torches, lanterns and the like are in their own lists. Drag a light onto a token and it carries it.' }
-    ] },
-    'tray-weather': { page: 'resolver', view: 'map', mode: 'build', tray: 'weather', name: 'Map: fog and weather', steps: [
-      { sel: '[data-testid=map-fog-l]', title: 'Fog', text: 'Light fog (lightly obscured) and heavy fog (heavily obscured). Pick one and paint it on the map, or cover the whole map.' },
-      { sel: '[data-testid=map-fog-erase]', optional: true, title: 'Clearing it', text: 'Erase fog where you paint, or clear it all at once.' }
-    ] },
-    'tray-edit': { page: 'resolver', view: 'map', mode: 'build', tray: 'edit', name: 'Map: selecting and editing', steps: [
-      { sel: '[data-testid=map-select]', title: 'Select', text: 'Click Select, then click things on the map (Shift+click adds more) or drag over an area to take everything in it.', wait: '[data-testid=map-select]' },
-      { sel: '[data-testid=bt-grid-edit]', title: 'Then', text: 'Drag what you selected to move it (Ctrl+drag drops a copy), or drag it onto Copy, Delete, Turn, Mirror or Save.' }
-    ] },
-    'tray-saved': { page: 'resolver', view: 'map', mode: 'build', tray: 'saved', name: 'Map: saved things', steps: [
-      { sel: '[data-testid=bt-grid-saved]', title: 'Saved', text: 'Your own things, kept on this computer for every map: a room, a trap, a favorite NPC. Drag a selection onto the Saved tab to keep it, and drag a saved thing out to place a copy. Export and Import move them to another computer.' }
+    'tray-world': { page: 'resolver', view: 'map', mode: 'build', tray: 'structures', name: 'Map: walls, terrain, lights and weather', steps: [
+      { sel: '[data-testid=bt-tab-structures]', title: 'Walls', text: 'Click Structures, then Wall.', wait: '[data-testid=map-wall-wall]' },
+      { sel: '[data-testid=map-board]', title: 'Draw a wall', text: 'Drag from one grid corner to another to draw a wall along the grid lines. Doors draw the same way; in Play, click a door to open or close it.', wait: function () { return count('[data-testid=map-wall]') > base.walls; } },
+      { sel: '[data-testid=bt-tab-terrain]', title: 'Terrain', text: 'Click Terrain, then Difficult Terrain, and click or drag on the map to paint it. The mouse wheel sizes the brush.', wait: function () { return terrNow() > base.terr; } },
+      { sel: '[data-testid=bt-tab-lights]', title: 'Lights', text: 'Click Lights, then Bright light, and click the map. Drag a light onto a token and it carries it.', wait: function () { return lightsNow() > base.lights; } },
+      { sel: '[data-testid=bt-tab-weather]', title: 'Weather', text: 'Click Weather: light and heavy fog, painted on or over the whole map, and ways to clear it.', wait: '[data-testid=bt-tab-weather]' },
+      { sel: '[data-testid=bt-tab-edit]', title: 'Clean up', text: 'Click Edit, then Select, and drag over what you made. Drag it onto Delete, or press Delete. (Drag it onto the Saved tab instead to keep it for any map.)', wait: function () { return count('[data-testid=map-wall]') <= base.walls && lightsNow() <= base.lights; } }
     ] }
   };
-  var PART_ORDER = ['builder-upload', 'builder-build', 'sheet', 'map', 'map-build', 'tray-edit', 'tray-objects', 'tray-structures', 'tray-terrain', 'tray-lights', 'tray-weather', 'tray-saved'];
+  var PART_ORDER = ['builder-upload', 'builder-build', 'sheet', 'map', 'map-build', 'tray-objects', 'tray-world'];
+  var TRAY_OF = { 'tray-world': ['structures', 'terrain', 'lights', 'weather'] }; // a tutorial offered the first time any of these trays is opened
 
   // tips the first time something happens
   var TIPS = {
@@ -150,8 +144,10 @@
   };
 
   // ---------------------------------------------------------------- helpers the steps use
-  var base = { objects: 0, walls: 0, lights: 0 };
+  var base = { objects: 0, walls: 0, lights: 0, terr: 0 };
   function count(sel) { return document.querySelectorAll(sel).length; }
+  function objsNow() { try { return (JSON.parse(localStorage.getItem('hba-map')) || {}).objects || []; } catch (e) { return []; } }
+  function terrNow() { try { return Object.keys((JSON.parse(localStorage.getItem('hba-map')) || {}).terrain || {}).length; } catch (e) { return 0; } }
   function lightsNow() { try { return ((JSON.parse(localStorage.getItem('hba-map')) || {}).lights || []).length; } catch (e) { return 0; } }
   var loadedAt = null; function loadedChar() { var n = document.querySelector('input[placeholder="Character Name"]'); var v = n ? n.value : ''; if (loadedAt === null) loadedAt = v; return v !== loadedAt && v.trim() !== ''; }
 
@@ -204,7 +200,7 @@
   // ---------------------------------------------------------------- one step, on this page
   // opts: {count, onNext, onBack, onEnd, endLabel, last}
   function showStep(s, opts) {
-    clear(); var el = s.sel ? find(s.sel) : null, waiting = !!s.wait;
+    clear(); if (s.start) try { s.start(); } catch (e) {} var el = s.sel ? find(s.sel) : null, waiting = !!s.wait;
     var buttons = [];
     if (opts.onBack) buttons.push(btn('Back', '', function () { clear(); opts.onBack(); }));
     buttons.push(btn(opts.endLabel || 'End', '', function () { clear(); opts.onEnd(); }));
@@ -255,7 +251,7 @@
     var p = PARTS[id]; if (!p) return;
     var start = function () {
       running = id; st = load(); st.parts[id] = 1; save(st);
-      base = { objects: count('[data-testid=map-object]'), walls: count('[data-testid=map-wall]'), lights: lightsNow() }; loadedAt = null; loadedChar();
+      base = { objects: count('[data-testid=map-object]'), walls: count('[data-testid=map-wall]'), lights: lightsNow(), terr: terrNow() }; loadedAt = null; loadedChar();
       runSteps(p.steps, p.name, function (finished) {
         running = null; partDone(id);
         if (finished && p.after === 'build') { // uploaded: offer the build tutorial too
@@ -281,7 +277,7 @@
       if (!inView(p)) continue;
       if (p.mode === 'build' && !find('[data-testid=map-mode-build].on')) continue;
       if (p.mode !== 'build' && p.view === 'map' && find('[data-testid=map-mode-build].on') && id === 'map') continue; // the overview is offered in Play
-      if (p.tray && !find('[data-testid=bt-grid-' + p.tray + ']')) continue;
+      if (p.tray && !(TRAY_OF[id] || [p.tray]).some(function (t) { return find('[data-testid=bt-grid-' + t + ']'); })) continue;
       if (id === 'map-build' || !p.tray || st.parts['map-build']) { offerPart(id); return true; }
     }
     return false;
