@@ -1610,7 +1610,11 @@ const PACK_RULES = (() => { const out = []; try { const all = [...CORE_RULES, ..
   (window.HBA_PACKS ? window.HBA_PACKS.active() : []).forEach(p => (Array.isArray(p.rules) ? p.rules : []).forEach(r => { if (!r || typeof r !== 'object') return; const name = String(r.name || r.n || '').trim().slice(0, 80), text = String(r.text || r.t || '').slice(0, 2000), from = String(p.group || p.name || 'Homebrew'); if (!name) return;
     if (r.amends) { const id = find(r.amends); if (id) { const o = r.option && typeof r.option === 'object' ? r.option : {}; (PACK_OPTS[id] = PACK_OPTS[id] || []).push([slugR(o.id || o.name || name), String(o.name || name).slice(0, 80), String(o.text || text).slice(0, 2000), from]); return; } }
     { const same = find(name), sr = same && all.find(r => r.id === same); if (same && text && sr && !(sr.books || []).every(b => b === 'house')) { OFFICIAL_WORDS[same] = {text, from}; return; } } // the same rule from the person's own book: its wording replaces our summary
-    if (!out.some(x => x.id === 'pack-' + slugR(name))) out.push({id: 'pack-' + slugR(name), name, text, cat: String(r.category || 'Other').slice(0, 40), books: ['pack:' + from], pack: from, toggle: String(r.toggle || '')}); })); } catch (e) {} return out; })();
+    if (!out.some(x => x.id === 'pack-' + slugR(name))) { out.push({id: 'pack-' + slugR(name), name, text, cat: String(r.category || 'Other').slice(0, 40), books: ['pack:' + from], pack: from, toggle: String(r.toggle || ''), ...(r.defOff ? {defOff: true} : {})});
+      if (Array.isArray(r.options) && r.options.length) PACK_OPTS['pack-' + slugR(name)] = r.options.slice(0, 8).filter(o => o && o.id && o.name).map(o => [slugR(o.id), String(o.name).slice(0, 80), String(o.text || '').slice(0, 600), from]); } })); } catch (e) {} return out; })();
+PACK_RULES.filter(r => r.defOff).forEach(r => DEF_OFF.add(r.id)); // a pack's optional rule starts switched off
+const packRuleOn = tog => PACK_RULES.some(r => r.toggle === tog && ruleOn(r.id));
+const packRuleOpt = tog => { const r = PACK_RULES.find(x => x.toggle === tog); return r && ruleOn(r.id) ? ruleOpt(r.id) : ''; };
 const ALL_RULES = [...CORE_RULES, ...HOUSE_RULES, ...PACK_RULES];
 const optsOf = id => [...(RULE_OPTS[id] || []), ...(PACK_OPTS[id] || []).map(o => [o[0], o[1], o[2], o[3]])];
 let RULES_OFF = new Set(); // rules switched away from how they start: core rules switched off, optional rules switched on
@@ -2548,6 +2552,7 @@ function adjustDamage(target, parts, turnKey, ignoreRes) { // ignoreRes: damage 
   });
   { const hv = ((target.effects) || []).find(e => e.halveNext && !usedEffects.includes(e.id)); if (hv && total > 0) { total = Math.floor(total / 2); notes.push(`${esc(hv.name)} halves it`); usedEffects.push(hv.id); spent.push(hv.id); } // Uncanny Dodge
     const rd = ((target.effects) || []).find(e => e.reduceNext && !usedEffects.includes(e.id) && (!e.reduceNext.types || parts.some(pt => e.reduceNext.types.includes(pt.type)))); if (rd && total > 0) { const r = parseDamage(rd.reduceNext.dice); const cut = Math.min(total, r.total); total -= cut; notes.push(`${esc(rd.name)} reduces it by ${r.total}${total === 0 ? ' (to 0)' : ''}`); usedEffects.push(rd.id); spent.push(rd.id); } } // Deflect Attacks, Slow Fall
+  if (+target.dmgThreshold > 0 && total > 0 && total < +target.dmgThreshold) { notes.push(`${total} is below its Damage Threshold (${+target.dmgThreshold}): no damage`); total = 0; } // a vehicle or object ignores damage below its threshold
   return {total, notes, usedEffects, spent};
 }
 // Stats as they stand right now: the sheet's own value plus whatever effects are on the creature.
@@ -3341,6 +3346,28 @@ const TRAPS = [
   {n: 'Spiked Pit', how: 'A false lid over spikes gives way. There is no save.', tiers: [{fall: [['1d6', 'Bludgeoning'], ['2d8', 'Piercing']], deep: 10}, {fall: [['3d6', 'Bludgeoning'], ['3d8', 'Piercing']], deep: 30}, {fall: [['6d6', 'Bludgeoning'], ['8d8', 'Piercing']], deep: 60}, {fall: [['12d6', 'Bludgeoning'], ['13d8', 'Piercing']], deep: 120}],
     find: 'Study: DC 15 Intelligence (Investigation).', stop: 'An Iron Spike or Arcane Lock keeps the lid shut. Getting out takes a Climb Speed, climbing gear, or Spider Climb.'},
 ];
+// Crafting (2024 SRD): nonmagical items with the tool that makes them, Potions of Healing, Spell Scrolls and magic items
+const CRAFT_NORM = x => String(x || '').toLowerCase().replace(/[^a-z]/g, '');
+const gpOfCost = x => { const m = String(x || '').replace(/,/g, '').match(/([\d.]+)\s*(cp|sp|ep|gp|pp)/i); return m ? +m[1] * ({cp: 0.01, sp: 0.1, ep: 0.5, gp: 1, pp: 10}[m[2].toLowerCase()]) : 0; };
+const CRAFT_TOOLS = (() => { const out = {}; try { (((window.HBA_EQUIPMENT || {}).items) || []).forEach(t => { const line = (t.stats || []).find(x => /^Craft:/.test(x)); if (!line) return; const parts = line.replace(/^Craft:\s*/, '').split(/,\s*/), keys = new Set();
+  parts.forEach((q, i) => { keys.add(CRAFT_NORM(q)); if (parts[i + 1]) keys.add(CRAFT_NORM(q + parts[i + 1])); }); out[t.n] = keys; }); } catch (e) {} return out; })();
+const toolsToCraft = name => { const k = CRAFT_NORM(name), k2 = CRAFT_NORM(String(name).replace(/\s*\(.*\)$/, '')); return Object.keys(CRAFT_TOOLS).filter(t => CRAFT_TOOLS[t].has(k) || CRAFT_TOOLS[t].has(k2)); };
+const SCROLL_COST = [[1, 15], [1, 25], [3, 100], [5, 150], [10, 1000], [25, 1500], [40, 10000], [50, 12500], [60, 15000], [120, 50000]]; // days and GP, by spell level (cantrip first)
+const MAGIC_COST = {'Common': [5, 50], 'Uncommon': [10, 200], 'Rare': [50, 2000], 'Very Rare': [125, 20000], 'Legendary': [250, 100000]};
+const magicTools = type => { const t = String(type || ''); return /^Armor/i.test(t) ? ["Leatherworker's Tools", "Smith's Tools", "Weaver's Tools"] : /^Potion/i.test(t) ? ["Alchemist's Supplies", 'Herbalism Kit'] : /^Ring/i.test(t) ? ["Jeweler's Tools"]
+  : /^(Rod|Staff|Wand)/i.test(t) ? ["Woodcarver's Tools"] : /^Scroll/i.test(t) ? ["Calligrapher's Supplies"] : /^Weapon/i.test(t) ? ["Leatherworker's Tools", "Smith's Tools", "Woodcarver's Tools"] : ["Tinker's Tools"]; };
+const hasToolProf = (c, tool) => (((c && c.sheet) || {}).tools || []).some(t => CRAFT_NORM(t) === CRAFT_NORM(tool));
+const hasArcana = c => (((c && c.sheet) || {}).skillProfs || []).includes('Arcana');
+const CRAFT_KINDS = [['item', 'A mundane item'], ['potion', 'A Potion of Healing'], ['scroll', 'A Spell Scroll'], ['magic', 'A magic item']];
+// Vehicles (SRD 5.2.1). Ships: travel speed, crew, passengers, AC, HP, Damage Threshold. Drawn vehicles have no other numbers: the DM says how many it holds.
+const VEHICLES = [
+  {n: 'Airship', mph: 8, crew: 10, pass: 20, ac: 13, hp: 300, dt: 0, ship: true}, {n: 'Galley', mph: 4, crew: 80, pass: 0, ac: 15, hp: 500, dt: 20, ship: true},
+  {n: 'Keelboat', mph: 1, crew: 1, pass: 6, ac: 15, hp: 100, dt: 10, ship: true}, {n: 'Longship', mph: 3, crew: 40, pass: 150, ac: 15, hp: 300, dt: 15, ship: true},
+  {n: 'Rowboat', mph: 1.5, crew: 1, pass: 3, ac: 11, hp: 50, dt: 0, ship: true}, {n: 'Sailing Ship', mph: 2, crew: 20, pass: 20, ac: 15, hp: 300, dt: 15, ship: true},
+  {n: 'Warship', mph: 2.5, crew: 60, pass: 60, ac: 15, hp: 500, dt: 20, ship: true},
+  {n: 'Carriage'}, {n: 'Cart'}, {n: 'Chariot'}, {n: 'Sled'}, {n: 'Wagon'}];
+const helmOf = (v, list) => (list || []).find(x => x.aboard === v.id && x.station === 'helm' && !x.dead) || null;
+const stationMode = () => packRuleOpt('stationTiming') || 'any'; // when creatures aboard may change station in combat (a Homebrew Academy rule with four choices)
 const TRAP_TIERS = ['Levels 1-4', 'Levels 5-10', 'Levels 11-16', 'Levels 17-20'];
 function hazText(def, t, isTrap) { const d = l => (l || []).map(x => `${x[0]} ${x[1]}`).join(' + ');
   if (t.fall) return `${t.deep}-foot fall: ${d(t.fall)} damage, no save.`;
@@ -3477,7 +3504,7 @@ function oaThreats(map, G, mover, others, from, to) {
   const CANT = ['Incapacitated', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious', 'Blinded'];
   return others.filter(o => o.id !== mover.id && o.pos && o.currentHP > 0 && !o.dead && sideOfC(o) !== sideOfC(mover) && sideOfC(o) !== 'neutral' && !(o.turn || {}).r && !effs(o).some(e => e.noOA || e.noReact) && !CANT.some(n => hasCond(o, n)) && !(hasCond(mover, 'Invisible') && !SEES_INVIS(o, mover)) && (o.mapSlot === 'b') === (mover.mapSlot === 'b'))
     .filter(o => { const r = reachOfC(o) / MAP_FT; let inR = false; for (const p of path) { const g = gapCells(G, {...mover, pos: p}, o); if (g <= r) inR = true; else if (inR) return true; } return false; }); }
-function MapView({guess = null, onGuess = () => {}, onCancelGuess = () => {}, fieldSetup = false, onGiveBuff = () => {}, pickColor = '#b8860b', seeKeys = [], onAddCreature = () => null, spellsHere = () => [], castersOf = () => [], onCastAs = () => {}, hideHands = false, onReadyIn = () => false, onReadyOut = () => {}, map, img, set, isDM, onTokSize, onZoneEnd = () => {}, onSaveLook = () => {}, myId, list, players, canControl, relOf, activeId, combatStarted, speedOf, picOf, onFlag, onSetMap: onSetMapRaw, onSetImg, onSetSet, onMove, onView, onTarget, onShape, shrink, pick, floatsOn, onFloats, lib, monsters, onLibAdd, onLibSave, onPic, onFollow, onRally,
+function MapView({onBoard = () => {}, guess = null, onGuess = () => {}, onCancelGuess = () => {}, fieldSetup = false, onGiveBuff = () => {}, pickColor = '#b8860b', seeKeys = [], onAddCreature = () => null, spellsHere = () => [], castersOf = () => [], onCastAs = () => {}, hideHands = false, onReadyIn = () => false, onReadyOut = () => {}, map, img, set, isDM, onTokSize, onZoneEnd = () => {}, onSaveLook = () => {}, myId, list, players, canControl, relOf, activeId, combatStarted, speedOf, picOf, onFlag, onSetMap: onSetMapRaw, onSetImg, onSetSet, onMove, onView, onTarget, onShape, shrink, pick, floatsOn, onFloats, lib, monsters, onLibAdd, onLibSave, onPic, onFollow, onRally,
   slot = 'a', slots = {a: null, b: null}, onSlot = () => {}, onSend = () => {}, onPutUp = () => {}, seenKey = 'hba-seen', everyone = [], onLight = () => {}, land = null, onLand = () => {}, onCancelLand = () => {}, round = 0, zoneHits = [], onZoneHit = () => {}}) {
   const rDownRef = useRef(null); // where a right-click began: a click (not a pan) on a token opens its menu
   const [zoom, setZoom] = useState(() => { try { return +window.localStorage.getItem('hba-map-zoom') || 1; } catch (e) { return 1; } });
@@ -3752,8 +3779,9 @@ function MapView({guess = null, onGuess = () => {}, onCancelGuess = () => {}, fi
   const byId = id => list.find(c => c.id === id);
   const neutral = c => c.type === 'monster' && c.rel === 'neutral';
   const granted = c => { const g = set.grant[c.id]; return g === 'all' || (Array.isArray(g) && g.includes(myId)); };
-  const mayMove = c => isDM || (!set.lock && (canControl(c) || granted(c) || (neutral(c) && set.neutralAll)));
-  const placedAll = list.filter(c => c.pos).sort((a, b) => (a.mountedOn ? 1 : 0) - (b.mountedOn ? 1 : 0)), unplaced = list.filter(c => !c.pos && mayMove(c));
+  const steerNow = v => { if (!v || v.type !== 'vehicle') return false; const h = helmOf(v, list); if (!combatStarted) return !!h; return !!h && (activeId === h.id || (stationMode() === 'vehicle' && activeId === v.id)); }; // the creature at the helm moves the vehicle on its turn
+  const mayMove = c => isDM || (!set.lock && (canControl(c) || granted(c) || (neutral(c) && set.neutralAll) || (c.type === 'vehicle' && !!helmOf(c, list) && canControl(helmOf(c, list)))));
+  const placedAll = list.filter(c => c.pos && !c.aboard).sort((a, b) => (a.mountedOn ? 1 : 0) - (b.mountedOn ? 1 : 0)), unplaced = list.filter(c => !c.pos && mayMove(c));
   // who looks, for invisibility: the viewers above, or (fog of war off) the player's own creatures here
   const seers = viewers.length || isDM ? viewers : list.filter(c => c.pos && canControl(c));
   const nearS = (c, key) => seers.some(v => { const r = sensesOf(v)[key]; return r > 0 && gapCells(G, v, c) * MAP_FT <= r; });
@@ -3797,17 +3825,19 @@ function MapView({guess = null, onGuess = () => {}, onCancelGuess = () => {}, fi
   const tryMove = (c0, to, free, alt) => { const mt = c0.mountedOn && !free ? list.find(o => o.id === c0.mountedOn && o.pos) : null, c = mt && c0.mountCtl ? mt : c0; // a rider on a controlled mount moves the mount
     if (mt && !c0.mountCtl && !window.confirm(`${c0.name} is riding ${mt.name}, which moves on its own. Move ${c0.name} off it? That dismounts (half its Speed).`)) return;
     if (!to) return; const fits = (G.hex ? [[to.x, to.y]] : cellsOf(G, {...c, pos: to})).every(([x, y]) => G.inside(x, y)); if (!fits) return;
+    { const veh = c0.type !== 'vehicle' && !c0.aboard && list.find(v => v.type === 'vehicle' && v.pos && (v.mapSlot === 'b') === (c0.mapSlot === 'b') && cellsOf(G, v).some(([x, y]) => x === Math.round(to.x) && y === Math.round(to.y))); // moved onto a vehicle: get on it
+      if (veh) { if (window.confirm(`Board ${veh.name}?`)) onBoard(c0, veh); return; } }
     if ((repo && repo === c0.id) || (alt && (isDM || canControl(c0)))) { setRepo(''); onMove(c0, free || {x: Math.round(to.x), y: Math.round(to.y)}, 0, '', [], '', true); return; } // Reposition: no movement, no reactions, no hazards
     if (fieldSetup && !isDM && c0.pos && !window.confirm(`Is this where ${c0.name} starts?`)) return; // setting the battlefield: players confirm where their creature starts
     const cell = {x: Math.round(to.x), y: Math.round(to.y)}; if (c.pos && Math.round(c.pos.x) === cell.x && Math.round(c.pos.y) === cell.y && !free) return;
     const issues = []; let ft = 0;
-    const over = list.some(o => o.id !== c.id && o.pos && o.currentHP > 0 && cellsOf(G, o).some(([x, y]) => cellsOf(G, {...c, pos: cell}).some(([a, b]) => a === x && b === y)));
+    const over = list.some(o => o.id !== c.id && o.pos && !o.aboard && o.currentHP > 0 && cellsOf(G, o).some(([x, y]) => cellsOf(G, {...c, pos: cell}).some(([a, b]) => a === x && b === y)));
     if (over) issues.push(`${c.name} would end its move in another creature's space.`);
     if (combatStarted && c.pos) {
-      if (c.id !== activeId && !isDM) issues.push(`It is not ${c.name}'s turn.`);
+      if (c.id !== activeId && !isDM && !(c.type === 'vehicle' && steerNow(c))) issues.push(c.type === 'vehicle' ? `${c.name} moves on the turn of whoever is at its helm.` : `It is not ${c.name}'s turn.`);
       const cost = moveCost(mapPlus, G, c, list, c.pos, cell);
       if (cost == null) { issues.push(`There is no way through for ${c.name}: enemies or the edge of the map are in the way.`); ft = G.dist({x: Math.round(c.pos.x), y: Math.round(c.pos.y)}, cell) * MAP_FT; } else ft = cost;
-      const left = budget(c) - used(c), mineNow = c.id === activeId || (c.shareTurn && c.after === activeId);
+      const left = budget(c) - used(c), mineNow = c.id === activeId || (c.shareTurn && c.after === activeId) || (c.type === 'vehicle' && steerNow(c));
       if (free && cost != null) { const d = Math.hypot(free.x - c.pos.x, free.y - c.pos.y) * MAP_FT * (cost / Math.max(1, G.dist({x: Math.round(c.pos.x), y: Math.round(c.pos.y)}, cell) * MAP_FT) || 1); ft = Math.round(d * 10) / 10; // off the grid: the straight distance (with any extra cost)
         if (mineNow && ft > left && left > 0) { const r = left / ft; free = {x: c.pos.x + (free.x - c.pos.x) * r, y: c.pos.y + (free.y - c.pos.y) * r}; ft = left; } } // not enough movement: it goes as far as it can (7.5 feet, say)
       if (mineNow && ft > left) issues.push(`That is ${ft} feet, and ${c.name} has ${Math.max(0, left)} feet of movement left.`);
@@ -4847,6 +4877,8 @@ function App() {
   const [koAsk, setKoAsk] = useState('');
   const [rxPick, setRxPick] = useState({}); // the slot level picked in a Reaction prompt
   const [concAsk, setConcAsk] = useState(null); // {cId, now, next, arg}: this ends Concentration on now; cast next? // the Knock out switch being turned on: "next" or "all"?
+  const [vehAdd, setVehAdd] = useState({n: 'Rowboat', name: '', cap: ''}); // DM Controls: adding a vehicle
+  const [actDraft, setActDraft] = useState({}); // a station action being written, by station
   const [mountAsk, setMountAsk] = useState(null); // {r: rider, m: mount}: controlled or independent?
   const [legNow, setLegNow] = useState(null); useEffect(() => { setLegNow(null); }, [activeId]); // a Legendary Action being taken off its turn: {by}; that creature may use one of its actions
   const [oaNow, setOaNow] = useState(null); useEffect(() => { setOaNow(null); }, [activeId]); const oaPick = useRef(null); // the attack and target an Opportunity Attack opens with // an Opportunity Attack being made: {by, mover}; that creature may make one melee attack off its turn
@@ -4900,6 +4932,10 @@ function App() {
   const [buffOpt, setBuffOpt] = useState('');
   const [buffTime, setBuffTime] = useState(null); // how long the effect lasts; null = the preset's own duration
   const [lapse, setLapse] = useState({n:'10', unit:'minutes'});
+  const [dtAsk, setDtAsk] = useState(true); // passing a day or more asks each player what their character did
+  const [dtHelpMax, setDtHelpMax] = useState(1); // how many may help one crafter (normally one; the DM can allow more)
+  const [dt, setDt] = useState({step: 'menu', kind: 'item', pick: '', projId: '', helpers: [], askPay: false}); // the downtime window
+  const [dtLater, setDtLater] = useState([]); // downtime questions put off for now
   const [prompts, setPromptsRaw] = useState([]); // rolls waiting for someone to press the button
   const setPrompts = u => { if (deferRef.current) deferRef.current.push(['p', u]); else setPromptsRaw(u); };
   const [armed, setArmed] = useState(null);          // an attack I have declared and not rolled yet: {actionId, promptId}
@@ -4943,6 +4979,7 @@ function App() {
     setCombatants(prev => prev.filter(c => !gone.some(x => x.id === c.id)));
     setLog(prev => [...prev, ...gone.map(x => stamp({type:'roll', html:`<strong>${esc(x.name)}</strong> is gone.<div class="log-detail">What brought it here has ended.</div>`}))]);
   }, [combatants]);
+  const [restNote, setRestNote] = useState({}); // what each character does during a Long Rest, before it goes in the log
   const [rest, setRest] = useState(null); // the party's rest in progress, run by the DM: {kind, len, chars, paused}
   const [restStd, setRestStd] = useState({short: 3600, long: 8 * 3600}); // this table's rest lengths: 1 hour and 8 hours unless the DM changes them
   const [turnPaused, setTurnPaused] = useState(false); const pauseEl = useRef(0); // the DM can pause the turn timer
@@ -5325,7 +5362,10 @@ function App() {
   const improvActions = c => { if (!c || !c.sheet || !c.ownActions || !ruleOn('improvised-weapons')) return []; const sm = mod((c.scores || {}).Strength ?? 10), base = {type: 'attack', tag: 'attack', activation: 'action', weapon: true, improvised: true, fromSheet: true, abil: 'Strength', atk: sm, dmgList: [[`1d4${sm ? (sm > 0 ? '+' : '') + sm : ''}`, 'Bludgeoning']]};
     return [{...base, id: 'imp-m', name: 'Improvised Weapon (melee)', range: {kind: 'touch', feet: 0}, detail: `${signed(sm)} to hit (no Proficiency Bonus) · 1d4${sm ? signed(sm) : ''} · change the damage type to suit the object`, desc: 'An object that is not a weapon, used as one. The DM can let it count as a similar weapon instead.'},
       {...base, id: 'imp-t', name: 'Improvised Weapon (thrown)', ranged: true, range: {kind: 'feet', feet: 20, long: 60}, detail: `${signed(sm)} to hit (no Proficiency Bonus) · 1d4${sm ? signed(sm) : ''} · 20/60 feet`, desc: 'An object thrown as a weapon: normal range 20 feet, long range 60 feet.'}]; };
-  const actions = viewed ? [...buildActions(viewed), ...grabActions(viewed), ...improvActions(viewed), ...runActions(viewed)] : [];
+  // A station on a vehicle can give whoever is at it an action (a ballista, a ram); it is made from the vehicle
+  const stationActs = c => { const v = c && c.aboard ? combatants.find(x => x.id === c.aboard) : null, st = v && ((v.vehicle || {}).stations || []).find(x => x.id === c.station); if (!st) return [];
+    return (st.acts || []).filter(a => a && a.name).map(a => ({id: `va-${v.id}-${a.id}`, name: `${a.name} (${v.name})`, type: 'attack', tag: 'attack', activation: 'action', ranged: +a.range > 10, atk: +a.atk || 0, dmgList: [[String(a.dmg || '1d10'), a.type || 'Bludgeoning']], detail: `${signed(+a.atk || 0)} to hit · ${a.dmg} ${String(a.type || '').toLowerCase()}${+a.range ? ` · ${+a.range} ft.` : ''} · ${st.name}`, desc: `From ${st.name} on ${v.name}.`})); };
+  const actions = viewed ? [...buildActions(viewed), ...stationActs(viewed), ...grabActions(viewed), ...improvActions(viewed), ...runActions(viewed)] : [];
   const pendingList = isDM ? combatants.filter(c => c.pending) : [];
 
   useEffect(() => { // when the turn passes to someone this screen controls, show them
@@ -5441,6 +5481,64 @@ function App() {
     ['res','imm','vul','ci'].forEach(k => { if (m[k]) c[k] = m[k]; });
     return c;
   };
+  // ── Vehicles: an object with its own numbers that creatures board. Those aboard are at its stations (the helm, a ballista, the deck) and move with it ──
+  const addVehicle = () => { if (!isDM) return; const d = VEHICLES.find(x => x.n === vehAdd.n); if (!d) return; const cap = d.ship ? d.crew + d.pass : Math.max(1, Math.min(200, parseInt(vehAdd.cap, 10) || 0));
+    if (!d.ship && !(parseInt(vehAdd.cap, 10) > 0)) { window.alert(`How many creatures does the ${d.n.toLowerCase()} hold? The SRD doesn't say, so you set it.`); return; }
+    const n = combatants.filter(c => c.base === d.n).length, ft = d.ship ? Math.max(5, Math.round(d.mph * 8.8 / 5) * 5) : 0;
+    const v = {id: newId(), name: String(vehAdd.name || '').trim().slice(0, 40) || (n ? `${d.n} ${n + 1}` : d.n), base: d.n, type: 'vehicle', sub: d.ship ? `Vehicle (ship) · ${d.mph} mph` : 'Vehicle (drawn)', size: d.ship ? 'Gargantuan' : 'Large', level: 1,
+      maxHP: d.hp || 1, currentHP: d.hp || 1, ac: d.ac || 10, ...(d.dt ? {dmgThreshold: d.dt} : {}), initiative: stationMode() === 'vehicle' && combatStarted ? rollD(20) : 0, initBonus: 0, scores: {Strength: 10, Dexterity: 10, Constitution: 10, Intelligence: 10, Wisdom: 10, Charisma: 10}, saves: {},
+      speed: ft, senses: [], conditions: [], effects: [], imm: 'Poison, Psychic', rel: 'neutral',
+      vehicle: {kind: d.n, mph: d.mph || 0, crew: d.crew || 0, pass: d.pass || 0, cap, ship: !!d.ship, stations: [{id: 'helm', name: d.ship ? 'Helm' : "Driver's seat", cap: 1, acts: []}, {id: 'deck', name: d.ship ? 'Deck' : 'Seats', cap: Math.max(0, cap - 1), acts: []}]}};
+    setCombatants(prev => placeByInitiative(prev, v)); setVehAdd({...vehAdd, name: '', cap: ''});
+    setLog(prev => [...prev, stamp({type: 'roll', html: `<strong>The DM</strong> adds <span class="log-result">${esc(v.name)}</span> (holds ${cap})`})]); };
+  const aboardOf = v => combatants.filter(x => x.aboard === v.id);
+  const stOcc = (v, sid) => combatants.filter(x => x.aboard === v.id && x.station === sid);
+  const boardVehicle = (c, v) => { if (!c || !v || c.aboard) return; const vv = v.vehicle || {}, list0 = aboardOf(v);
+    if (list0.length >= (+vv.cap || 0)) { window.alert(`${v.name} is full: it holds ${+vv.cap || 0}.`); return; }
+    const st = (vv.stations || []).find(x => x.id !== 'helm' && stOcc(v, x.id).length < (+x.cap || 0)) || (vv.stations || []).find(x => stOcc(v, x.id).length < (+x.cap || 0)); if (!st) { window.alert(`${v.name} has no free station.`); return; }
+    const inFight = combatStarted && c.id === activeId, half = Math.floor(effectiveSpeed(c) / 2);
+    setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, aboard: v.id, station: st.id, ...(v.pos ? {pos: {...v.pos}} : {}), ...(v.mapSlot === 'b' ? {mapSlot: 'b'} : {}), ...(inFight ? {turn: {...(x.turn || {}), moved: (+((x.turn || {}).moved) || 0) + half}} : {})}));
+    setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> boards ${esc(v.name)} (${esc(st.name)})${inFight ? `<div class="log-detail">Getting on costs half its Speed (${half} feet).</div>` : ''}`})]); };
+  const leaveVehicle = c => { const v = combatants.find(x => x.id === c.aboard); if (!v) { setCombatants(prev => prev.map(x => x.id !== c.id ? x : (({aboard, station, ...r}) => r)(x))); return; }
+    const big = sizeIndex(v) >= 5 ? 4 : sizeIndex(v) >= 4 ? 3 : 2, at = v.pos ? {x: v.pos.x + big, y: v.pos.y} : null, inFight = combatStarted && c.id === activeId, half = Math.floor(effectiveSpeed(c) / 2);
+    setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...(({aboard, station, ...r}) => r)(x), ...(at ? {pos: at} : {}), ...(inFight ? {turn: {...(x.turn || {}), moved: (+((x.turn || {}).moved) || 0) + half}} : {})}));
+    setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> gets off ${esc(v.name)}${inFight ? `<div class="log-detail">Getting off costs half its Speed (${half} feet).</div>` : ''}`})]); };
+  // Changing station: when it may happen in combat is the Vehicle Stations rule's choice; the DM can always move creatures
+  const stationWhy = (v, c) => { if (isDM || !combatStarted) return ''; const m = stationMode(), h = helmOf(v, combatants);
+    if (m === 'any') return ''; if (m === 'own') return activeId === c.id ? '' : `${c.name} can change station on its own turn.`; if (m === 'helm') return h && activeId === h.id ? '' : "Stations change on the helmsman's turn."; return activeId === v.id ? '' : `Stations change on ${v.name}'s own turn.`; };
+  const moveStation = (v, c, sid, swapWith) => { const st = ((v.vehicle || {}).stations || []).find(x => x.id === sid); if (!st || !c) return; const why = stationWhy(v, c); if (why) { window.alert(why); return; }
+    const o = swapWith ? combatants.find(x => x.id === swapWith) : null;
+    if (!o && stOcc(v, sid).filter(x => x.id !== c.id).length >= (+st.cap || 0)) { window.alert(`${st.name} is full (${+st.cap || 0}). Pick someone there to swap with.`); return; }
+    const from = c.station; setCombatants(prev => prev.map(x => x.id === c.id ? {...x, station: sid} : o && x.id === o.id ? {...x, station: from} : x));
+    const fromN = (((v.vehicle || {}).stations || []).find(x => x.id === from) || {}).name || 'its place';
+    setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: o ? `<strong>${esc(c.name)}</strong> and <strong>${esc(o.name)}</strong> swap places on ${esc(v.name)} (${esc(st.name)} and ${esc(fromN)})` : `<strong>${esc(c.name)}</strong> moves to ${esc(st.name)} on ${esc(v.name)}`})]); };
+  const setVeh = (v, f) => setCombatants(prev => prev.map(x => x.id !== v.id ? x : {...x, vehicle: f(x.vehicle || {})}));
+  const vehiclePanel = v => { if (!v || !v.vehicle) return null; const vv = v.vehicle, abd = aboardOf(v), mode = stationMode(), mine = abd.filter(canControl);
+    return <div className="pp-card" data-testid="veh-panel" style={{margin: '6px 0'}}>
+      <div><strong>{v.name}</strong> <span className="pp-muted">{vv.kind}{vv.ship ? ` · travels ${vv.mph} mph` : ''} · AC {v.ac} · {v.currentHP}/{v.maxHP} HP{+v.dmgThreshold ? ` · Damage Threshold ${v.dmgThreshold}` : ''} · aboard <span data-testid="veh-count">{abd.length}/{vv.cap}</span>{vv.ship ? ` (crew ${vv.crew}, passengers ${vv.pass})` : ''}</span></div>
+      <div className="pp-muted" style={{fontSize: 12}}>In combat it moves <span data-testid="veh-ft">{+v.speed || 0}</span> feet a round on {mode === 'vehicle' ? 'its own turn' : 'the turn of whoever is at its helm'}{packRuleOn('steerAction') ? ', and steering takes their Action' : ', and steering costs nothing (like a controlled mount)'}.
+        {isDM && <> Speed in combat: <input type="number" min="0" max="500" step="5" className="pp-input" data-testid="veh-ft-input" style={{width: 60}} value={+v.speed || 0} onChange={e => { const n = Math.max(0, Math.min(500, parseInt(e.target.value, 10) || 0)); setCombatants(prev => prev.map(x => x.id === v.id ? {...x, speed: n} : x)); }}/> feet</>}
+        {' '}Stations change {mode === 'any' ? 'any time' : mode === 'own' ? "on each creature's own turn" : mode === 'helm' ? "on the helmsman's turn" : `on ${v.name}'s own turn`} (Vehicle Stations rule).</div>
+      {(vv.stations || []).map((st, si) => { const occ = stOcc(v, st.id); return <div key={st.id} className="roster-row" data-testid="veh-station" data-st={st.id} style={{display: 'block', padding: '4px 0'}}
+        onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const id = e.dataTransfer.getData('text/hba-aboard'), c = combatants.find(x => x.id === id); if (!c || c.station === st.id) return; const full = occ.filter(x => x.id !== c.id).length >= (+st.cap || 0); if (full && occ.length === 1 && window.confirm(`Swap ${c.name} and ${occ[0].name}?`)) moveStation(v, c, st.id, occ[0].id); else if (!full) moveStation(v, c, st.id); else window.alert(`${st.name} is full. Drag ${c.name} onto the one to swap with.`); }}>
+        <strong>{st.name}</strong> <span className="pp-muted">{occ.length}/{st.cap}</span>
+        {isDM && <> <input type="number" min="0" max="500" aria-label={`How many ${st.name} holds`} className="pp-input" data-testid="veh-st-cap" style={{width: 50}} value={st.cap} onChange={e => { const n = Math.max(st.id === 'helm' ? 1 : 0, Math.min(500, parseInt(e.target.value, 10) || 0)); setVeh(v, x => ({...x, stations: x.stations.map(y => y.id === st.id ? {...y, cap: n} : y)})); }}/>{st.id !== 'helm' && st.id !== 'deck' && <button className="item-star" aria-label={`Remove ${st.name}`} onClick={() => setVeh(v, x => ({...x, stations: x.stations.filter(y => y.id !== st.id)}))}>✕</button>}</>}
+        {(st.acts || []).map(a => <div key={a.id} className="pp-muted" data-testid="veh-st-act" style={{fontSize: 12}}>Action: {a.name} {signed(+a.atk || 0)} to hit, {a.dmg} {a.type}{+a.range ? `, ${a.range} ft.` : ''}{isDM && <button className="item-star" aria-label={`Remove ${a.name}`} onClick={() => setVeh(v, x => ({...x, stations: x.stations.map(y => y.id !== st.id ? y : {...y, acts: (y.acts || []).filter(z => z.id !== a.id)})}))}>✕</button>}</div>)}
+        <div style={{display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 2}}>{occ.map(c => <span key={c.id} className="pp-chip" data-testid="veh-occ" data-name={c.name} draggable={canControl(c) || isDM} onDragStart={e => e.dataTransfer.setData('text/hba-aboard', c.id)}
+          onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); e.stopPropagation(); const id = e.dataTransfer.getData('text/hba-aboard'), d = combatants.find(x => x.id === id); if (d && d.id !== c.id && window.confirm(`Swap ${d.name} and ${c.name}?`)) moveStation(v, d, st.id, c.id); }}>{c.name}
+          {(canControl(c) || isDM) && <select aria-label={`Move ${c.name}`} data-testid="veh-move" value="" onChange={e => { const [sid, sw] = e.target.value.split('|'); if (sid === 'off') leaveVehicle(c); else if (sid) moveStation(v, c, sid, sw || ''); }} style={{marginLeft: 4, maxWidth: 120}}>
+            <option value="">Move…</option>{(vv.stations || []).filter(y => y.id !== st.id).flatMap(y => { const o2 = stOcc(v, y.id); return [<option key={y.id} value={y.id} disabled={o2.length >= (+y.cap || 0)}>To {y.name}{o2.length >= (+y.cap || 0) ? ' (full)' : ''}</option>, ...o2.map(o => <option key={y.id + o.id} value={y.id + '|' + o.id}>Swap with {o.name} ({y.name})</option>)]; })}<option value="off">Get off</option></select>}</span>)}</div>
+        {isDM && <div style={{display: 'flex', gap: 3, flexWrap: 'wrap', marginTop: 3, fontSize: 12}}>{(() => { const d0 = actDraft[st.id] || {}, set = (k, val) => setActDraft({...actDraft, [st.id]: {...d0, [k]: val}}); return <>
+          <input className="pp-input" placeholder="Action (Ballista)" aria-label="Action name" data-testid="veh-act-name" style={{width: 110}} value={d0.name || ''} onChange={e => set('name', e.target.value)}/>
+          <input className="pp-input" type="number" placeholder="+hit" aria-label="Attack bonus" data-testid="veh-act-atk" style={{width: 50}} value={d0.atk || ''} onChange={e => set('atk', e.target.value)}/>
+          <input className="pp-input" placeholder="3d10" aria-label="Damage dice" data-testid="veh-act-dmg" style={{width: 55}} value={d0.dmg || ''} onChange={e => set('dmg', e.target.value)}/>
+          <input className="pp-input" placeholder="Piercing" aria-label="Damage type" data-testid="veh-act-type" style={{width: 75}} value={d0.type || ''} onChange={e => set('type', e.target.value)}/>
+          <input className="pp-input" type="number" placeholder="ft." aria-label="Range in feet" data-testid="veh-act-range" style={{width: 50}} value={d0.range || ''} onChange={e => set('range', e.target.value)}/>
+          <button className="pp-chip on" data-testid="veh-act-add" disabled={!String(d0.name || '').trim() || !/^\d+d\d+([+-]\d+)?$|^\d+$/.test(String(d0.dmg || '').replace(/\s/g, ''))} onClick={() => { setVeh(v, x => ({...x, stations: x.stations.map(y => y.id !== st.id ? y : {...y, acts: [...(y.acts || []), {id: newId().slice(0, 8), name: String(d0.name).trim().slice(0, 40), atk: parseInt(d0.atk, 10) || 0, dmg: String(d0.dmg).replace(/\s/g, ''), type: String(d0.type || 'Bludgeoning').trim().slice(0, 20) || 'Bludgeoning', range: Math.max(0, parseInt(d0.range, 10) || 0)}].slice(0, 6)})})); setActDraft({...actDraft, [st.id]: {}}); }}>Add the action here</button></>; })()}</div>}
+      </div>; })}
+      {isDM && <button className="pp-chip" data-testid="veh-st-new" style={{marginTop: 4}} onClick={() => { const nm = (window.prompt('Name of the new station (Ballista, Rigging, Oars...)') || '').trim().slice(0, 30); if (!nm) return; const cap = Math.max(1, Math.min(500, parseInt(window.prompt(`How many creatures can be at ${nm}?`, '1'), 10) || 1)); setVeh(v, x => ({...x, stations: [...(x.stations || []), {id: newId().slice(0, 8), name: nm, cap, acts: []}].slice(0, 16)})); }}>+ Station</button>}
+      {!mine.length && !isDM && inPlay.some(c => canControl(c) && !c.aboard && c.pos && v.pos && GAP_FT(c, v) != null && GAP_FT(c, v) <= 5) && <div className="buff-note">Drag your token onto {v.name} on the map, or use Board in your creature's menu, to get on.</div>}
+    </div>; };
   const addMonster = (m, opt) => { const o = opt || {};
     const n = combatants.filter(c => c.base === m.n).length;
     const init = rosterInit.mode === 'avg' ? 10 + monInit(m) : rosterInit.mode === 'type' && String(rosterInit.val).trim() !== '' && Number.isFinite(+rosterInit.val) ? Math.round(+rosterInit.val) : rollD(20) + monInit(m); // rolled, its average, or what the DM typed
@@ -5662,7 +5760,7 @@ function App() {
         entries.push(stamp({type:'round',text:`Round ${newRound}`}));
       }
       safety++;
-    } while (((inPlay[idx].currentHP <= 0 && !(inPlay[idx].sheet && !inPlay[idx].dead && !isStable(inPlay[idx]))) || isAway(inPlay[idx]) || inPlay[idx].shareTurn) && safety <= inPlay.length); // a companion that acts on its owner's turn has no turn of its own
+    } while (((inPlay[idx].currentHP <= 0 && !(inPlay[idx].sheet && !inPlay[idx].dead && !isStable(inPlay[idx]))) || isAway(inPlay[idx]) || inPlay[idx].shareTurn || (inPlay[idx].type === 'vehicle' && stationMode() !== 'vehicle')) && safety <= inPlay.length); // a vehicle has a turn of its own only by the Vehicle Stations rule // a companion that acts on its owner's turn has no turn of its own
     // A new round takes 6 seconds off everything that is timed
     if (wrapped) { const t = passTime(work, ROUND_SECONDS); work = t.list; entries.push(...endedEntries(t.ended)); }
     if (wrapped && world && world.on && world.trackers.some(x => x.per === 'round')) { const lines = []; // trackers that move every so many turns (rounds)
@@ -5718,7 +5816,7 @@ function App() {
       work = work.map(c => c.id === up.id ? {...c, tempHP: Math.max(+c.tempHP || 0, n)} : c);
       entries.push(stamp({type:'heal', html:`<strong>${esc(up.name)}</strong> has ${n} Temporary Hit Points from <span class="log-result">${esc(hero[0].name)}</span>`}));
     }
-    { const starts = c => c.id === up.id || (c.shareTurn && (c.after === up.id || c.palOf === up.id)); // a new turn: its own and its companions' actions come back, and what lasts until the start of its next turn ends (Dodge)
+    { const starts = c => c.id === up.id || (c.shareTurn && (c.after === up.id || c.palOf === up.id)) || (c.type === 'vehicle' && work.some(h => h.aboard === c.id && h.station === 'helm' && h.id === up.id)); // a vehicle's movement comes back on its helmsman's turn // a new turn: its own and its companions' actions come back, and what lasts until the start of its next turn ends (Dodge)
       work = work.map(c => (c.effects || []).some(e => e.untilStartOf === up.id) ? {...c, effects: c.effects.filter(e => e.untilStartOf !== up.id)} : c);
       work = work.map(c => !starts(c) ? c : {...c, ...(c.turn && Object.keys(c.turn).length ? {turn: {}} : {}), ...((c.effects || []).some(e => e.endStart) ? {effects: c.effects.filter(e => !e.endStart)} : {})}); }
     if (work !== combatants) setCombatants(reorder(work));
@@ -5916,21 +6014,22 @@ function App() {
     for (let r = 1; r < 8 && spots.length < ids.length; r++) for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !leader.pos) continue; const x = Math.round(leader.pos.x) + dx, y = Math.round(leader.pos.y) + dy, k = x + ',' + y; if (x < 0 || y < 0 || (map && (x >= map.cols || y >= map.rows)) || taken.has(k)) continue; taken.add(k); spots.push({x, y}); }
     let i = 0; return prev.map(x => ids.includes(x.id) && x.id !== leader.id && spots[i] ? {...x, pos: spots[i++]} : x); });
   const moveToken = (c, to, ft, flag, oaIds, offOf, repo) => {
-    if (repo) { setCombatants(prev => prev.map(x => x.id === c.id || x.mountedOn === c.id ? {...x, pos: {x: to.x, y: to.y}} : x)); setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> is repositioned${isDM ? ' by the DM' : myName ? ` by ${esc(myName)}` : ''}<div class="log-detail">Put back in place: no movement used.</div>`})]); return; }
+    if (repo) { setCombatants(prev => prev.map(x => x.id === c.id || x.mountedOn === c.id || x.aboard === c.id ? {...x, pos: {x: to.x, y: to.y}} : x)); setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> is repositioned${isDM ? ' by the DM' : myName ? ` by ${esc(myName)}` : ''}<div class="log-detail">Put back in place: no movement used.</div>`})]); return; }
     if (offOf) { const r = combatants.find(x => x.id === offOf); if (r) { mountAct(r, 'off'); setTimeout(() => moveToken({...r, mountedOn: ''}, to, 0, flag), 50); } return; }
     if (to && Array.isArray(oaIds) && oaIds.length) { const qs = oaIds.map(id => plain({id: newId(), kind: 'oa', targetId: id, moverId: c.id, moverName: c.name, by: myId, at: Date.now()})); setPrompts(prev => [...prev.filter(q => !(q.kind === 'oa' && oaIds.includes(q.targetId))), ...qs]);
       setLog(prev => [...prev, stamp({type: 'roll', html: `<strong>${esc(c.name)}</strong> leaves the reach of ${esc(oaIds.map(id => (combatants.find(x => x.id === id) || {}).name || '?').join(' and '))}<div class="log-detail">An Opportunity Attack can be made with a Reaction.</div>`})]); }
     if (to && c.pos && !combatStarted) { const dx = to.x - c.pos.x, dy = to.y - c.pos.y; setCombatants(prev => prev.map(x => x.follow === c.id && x.pos && x.id !== c.id ? {...x, pos: {x: Math.max(0, x.pos.x + dx), y: Math.max(0, x.pos.y + dy)}} : x)); } // followers keep their places around the leader
     if (!to) { setCombatants(prev => prev.map(x => x.id !== c.id ? x : (({pos, ...rest}) => rest)(x))); return; } // taken off the map
     const dragged = c.pos && ruleOn('grappled-condition') ? combatants.filter(o => o.pos && o.id !== c.id && hasCond(o, 'Grappled') && (condInfoOf(o, 'Grappled') || {}).src === c.name && (o.mapSlot === 'b') === (c.mapSlot === 'b')).map(o => o.id) : [];
-    if (c.pos) combatants.filter(o => o.mountedOn === c.id && o.pos).forEach(o => { if (!dragged.includes(o.id)) dragged.push(o.id); }); // its rider comes along
+    if (c.pos) combatants.filter(o => (o.mountedOn === c.id || o.aboard === c.id) && o.pos).forEach(o => { if (!dragged.includes(o.id)) dragged.push(o.id); }); // its rider (or everyone aboard) comes along
+    if (c.type === 'vehicle' && combatStarted && +ft > 0 && packRuleOn('steerAction')) { const h = helmOf(c, combatants); if (h && !((h.turn || {}).steered)) { setCombatants(prev => prev.map(x => x.id !== h.id ? x : {...x, turn: {...(x.turn || {}), a: true, steered: true}})); setLog(prev => [...prev, stamp({type: 'roll', forId: h.id, html: `<strong>${esc(h.name)}</strong> steers ${esc(c.name)}<div class="log-detail">Steering a Vehicle Takes Your Action: that is ${esc(h.name)}'s Action this turn.</div>`})]); } }
     const dx = c.pos ? to.x - c.pos.x : 0, dy = c.pos ? to.y - c.pos.y : 0, ev = ENV_OF({...c, pos: to}), burns = (c.effects || []).some(e => e.burning);
     const catches = ev.fire && !burns && ruleOn('burning-hazard'), doused = burns && (ev.water || ev.under) && ruleOn('burning-hazard');
     setCombatants(prev => prev.map(x => dragged.includes(x.id) ? {...x, pos: {x: Math.max(0, x.pos.x + dx), y: Math.max(0, x.pos.y + dy)}} : x.id !== c.id ? x : {...x, pos: {x: to.x, y: to.y}, movedAt: Date.now(), movedRound: round, ...(+ft > 0 ? {turn: {...(x.turn || {}), moved: (+((x.turn || {}).moved) || 0) + (+ft)}} : {}),
       ...(catches ? {effects: [...(x.effects || []), BURNING()]} : doused ? {effects: (x.effects || []).filter(e => !e.burning)} : {})}));
     if (hasCond(c, 'Invisible') && (condInfoOf(c, 'Invisible') || {}).src === 'Hide' && ruleOn('hide-action') && ruleOpt('hide-action:open') !== 'stays') { const sb = seenByAt({...c, pos: {x: to.x, y: to.y}}); // stepping into plain view ends hiding
       if (sb.length) { removeCondition(c.id, 'Invisible'); setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> steps into the open and is no longer hidden<div class="log-detail">${esc(sb.map(v => v.name).join(', '))} can plainly see it there.</div>`})]); } }
-    const grabbed = dragged.filter(id => !(combatants.find(x => x.id === id) || {}).mountedOn);
+    const grabbed = dragged.filter(id => { const o = combatants.find(x => x.id === id) || {}; return !o.mountedOn && !o.aboard; });
     if (grabbed.length) setLog(prev => [...prev, stamp({type: 'roll', html: `<strong>${esc(c.name)}</strong> drags ${esc(grabbed.map(id => (combatants.find(x => x.id === id) || {}).name).join(' and '))} along<div class="log-detail">Grappled: every foot costs 1 extra foot (not for a Tiny creature or one two sizes smaller). To let go instead, remove the Grappled condition first.</div>`})]);
     if (catches) setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> catches fire (Burning)<div class="log-detail">1d4 Fire damage at the start of each of its turns until it is put out.</div>`})]);
     if (doused) setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> goes into the water: the fire is out`})]);
@@ -7464,6 +7563,9 @@ function App() {
     const secs = Math.min(MAX_SECONDS, Math.round(n * (UNIT_SECONDS[lapse.unit] || 60)));
     if (!(secs > 0)) return;
     advanceTime(secs, `${timeText(secs)} pass`);
+    const days = Math.floor(secs / DAY);
+    if (days >= 1 && dtAsk) { const pcs = combatants.filter(c => c.type === 'player' && !c.pending && c.sheet && !c.dead && !c.palOf && !c.summonOf); // downtime: what did each character do?
+      if (pcs.length) setPrompts(prev => [...prev.filter(q => !(q.kind === 'downtime' && pcs.some(c => c.id === q.targetId))), ...pcs.map(c => plain({id: newId(), kind: 'downtime', targetId: c.id, by: myId, days, helpMax: dtHelpMax}))]); }
   };
   // Ending combat: the automatic things are done, a summary is kept for everyone, then monsters, the turn order and the log are cleared.
   const endEncounter = () => {
@@ -8208,6 +8310,59 @@ function App() {
       const action = shared || (t.dart ? (() => { const n = rollD(3), m = String(t.dart).match(/(\d+)d(\d+)/); return {...base, name: `${def.n} (${n} dart${n > 1 ? 's' : ''})`, dmgList: [[`${n * +m[1]}d${m[2]}`, 'Poison']], halfOnSave: false, noDmgOnSave: true}; })() : base);
       asks.push(plain({id: newId(), kind: 'save', by: myId, targetId: c.id, actorId: '', actorName: isTrap ? 'The trap' : 'The poison', action})); });
     setLog(prev => [...prev, ...entries]); if (asks.length) setPrompts(prev => [...prev, ...asks]); };
+  // ── Downtime and crafting ──
+  const craftDaily = () => packRuleOn('craftDaily'); // Homebrew Academy rule: materials are paid day by day, not all at the start
+  const r2 = n => Math.round(n * 100) / 100;
+  const craftPlan = (c, kind, pick) => { const out = {kind, name: '', tool: '', cost: 0, days: 0, why: '', note: ''};
+    if (kind === 'potion') { Object.assign(out, {name: 'Potion of Healing', tool: 'Herbalism Kit', cost: 25, days: 1}); if (!hasToolProf(c, 'Herbalism Kit')) out.why = 'It needs proficiency with an Herbalism Kit.'; return out; }
+    if (!String(pick || '').trim()) { out.why = 'Pick what to make.'; return out; }
+    if (kind === 'item') { const e = (((window.HBA_EQUIPMENT || {}).items) || []).find(x => x.n.toLowerCase() === String(pick).trim().toLowerCase()); if (!e) { out.why = 'That is not on the equipment list.'; return out; }
+      const price = gpOfCost(e.cost), tools = toolsToCraft(e.n), mine = tools.find(t => hasToolProf(c, t)); Object.assign(out, {name: e.n, cost: Math.floor(price / 2), days: Math.max(1, Math.ceil(price / 10)), tool: mine || tools[0] || ''});
+      if (!tools.length) out.note = 'No tool is listed for it: the DM decides which one it takes.'; else if (!mine) out.why = `It needs proficiency with ${tools.join(' or ')}.`; return out; }
+    if (kind === 'scroll') { const sp = (window.HBA_SPELLS || []).find(x => x.n.toLowerCase() === String(pick).trim().toLowerCase()); if (!sp) { out.why = 'That is not a spell on the list.'; return out; }
+      const [d, g] = SCROLL_COST[Math.max(0, Math.min(9, +sp.l || 0))]; Object.assign(out, {name: `Spell Scroll (${sp.n})`, spell: sp.n, lvl: +sp.l || 0, cost: g, days: d, tool: hasToolProf(c, "Calligrapher's Supplies") ? "Calligrapher's Supplies" : 'Arcana'});
+      if (!hasArcana(c) && !hasToolProf(c, "Calligrapher's Supplies")) out.why = "It needs proficiency in Arcana or with Calligrapher's Supplies.";
+      else if (!buildActions(c).some(a => a.spell && String(a.spellName || a.name || '').replace(/\s*\(.*$/, '').toLowerCase() === sp.n.toLowerCase())) out.why = `${c.name} needs ${sp.n} prepared on each day of the work.`;
+      out.note = 'Any Material components must be at hand; ones the spell uses up are used up when the scroll is finished. The scroll uses your spell save DC and attack bonus.'; return out; }
+    const it = (window.HBA_ITEMS || []).find(x => x.name.toLowerCase() === String(pick).trim().toLowerCase()); if (!it) { out.why = 'That is not a magic item on the list.'; return out; }
+    if (/^Scroll/i.test(it.type || '')) { out.why = 'Spell Scrolls are made with "A Spell Scroll".'; return out; }
+    const tc = MAGIC_COST[it.rarity]; if (!tc) { out.why = `${it.rarity || 'That rarity'} items can't be crafted.`; return out; }
+    const cons = /^(Potion|Ammunition)/i.test(it.type || '') || /consumable/i.test(it.type || ''), tools = magicTools(it.type), mine = tools.find(t => hasToolProf(c, t));
+    Object.assign(out, {name: it.name, cost: cons ? Math.floor(tc[1] / 2) : tc[1], days: cons ? Math.ceil(tc[0] / 2) : tc[0], tool: mine || tools[0]});
+    if (!hasArcana(c)) out.why = 'Crafting a magic item needs proficiency in Arcana.'; else if (!mine) out.why = `It needs proficiency with ${tools.join(' or ')}.`;
+    out.note = `Raw materials: the DM decides whether they can be found (about a 75% chance in a city, 25% elsewhere). If it lets its user cast spells, you need them prepared every day you work.${/^(Armor|Weapon)/i.test(it.type || '') ? ' Its base armor or weapon is paid for in full, or crafted first.' : ''}`; return out; };
+  const canHelpCraft = (h, proj) => proj.kind === 'scroll' ? (hasArcana(h) || hasToolProf(h, "Calligrapher's Supplies")) : (!proj.tool || proj.tool === 'Arcana' ? true : hasToolProf(h, proj.tool)) && (proj.kind !== 'magic' || hasArcana(h));
+  // Days of work go on a project; it is finished when the days add up, and the item goes into the crafter's inventory
+  const applyCraft = (cId, pjIn, add, paidAdd, who) => { const c = combatants.find(x => x.id === cId); if (!c) return; const pj = typeof pjIn === 'string' ? (c.projects || []).find(x => x.id === pjIn) : pjIn; if (!pj) return; const pId = pj.id;
+    const done = Math.min(pj.days, (+pj.done || 0) + add), fin = done >= pj.days;
+    setCombatants(prev => prev.map(x => { if (x.id !== cId) return x; const base = (x.projects || []).some(y => y.id === pId) ? (x.projects || []) : [...(x.projects || []), pj];
+      const projects = base.map(y => y.id !== pId ? y : {...y, done, paid: r2((+y.paid || 0) + paidAdd)}).filter(y => !(fin && y.id === pId)).slice(-20);
+      if (!fin || !x.sheet) return {...x, projects}; const it = (window.HBA_ITEMS || []).find(i => i.name === pj.name), eq = (((window.HBA_EQUIPMENT || {}).items) || []).find(i => i.n === pj.name);
+      return {...x, projects, sheet: {...x.sheet, items: [...(x.sheet.items || []), pj.name], itemsFull: [...(x.sheet.itemsFull || []), {name: pj.name, type: it ? it.type : pj.kind === 'scroll' ? 'Scroll' : pj.kind === 'potion' ? 'Potion' : (eq ? eq.c : 'Item'), rarity: it ? it.rarity : pj.kind === 'potion' ? 'Common' : '', attune: !!(it && it.attunement), d: it ? String(it.description || '').slice(0, 3000) : String((eq && eq.d) || '').slice(0, 3000)}]}}; }));
+    setLog(prev => [...prev, stamp({type: 'roll', forId: cId, html: `<strong>${esc(who || c.name)}</strong> works ${add} day${add === 1 ? '' : 's'} on <span class="log-result">${esc(pj.name)}</span>${paidAdd > 0 ? ` (${paidAdd} GP of materials)` : ''}<div class="log-detail">${fin ? `Finished: ${esc(pj.name)} is in ${esc(c.name)}'s inventory.` : `${done} of ${pj.days} days done.`}</div>`})]); };
+  const workDowntime = (q, c) => { const daily = craftDaily(); let pj = dt.projId ? (c.projects || []).find(x => x.id === dt.projId) : null, made = false;
+    if (!pj) { const plan = craftPlan(c, dt.kind, dt.pick); if (plan.why) return; if (!daily && (+c.gold || 0) < plan.cost) { window.alert(`${plan.name} needs ${plan.cost} GP of raw materials, paid when the work starts. ${c.name} has ${+c.gold || 0} GP.`); return; }
+      pj = {id: newId(), kind: plan.kind, name: plan.name, tool: plan.tool, cost: plan.cost, days: plan.days, done: 0, paid: 0}; made = true; }
+    const left = pj.days - (+pj.done || 0), mine = Math.min(q.days, left), perDay = pj.cost / pj.days, pay = daily ? r2(Math.min(pj.cost - (+pj.paid || 0), perDay * mine)) : Math.max(0, r2(pj.cost - (+pj.paid || 0)));
+    if (pay > (+c.gold || 0)) { window.alert(`That needs ${pay} GP of materials, and ${c.name} has ${+c.gold || 0} GP.`); return; }
+    const helpers = dt.helpers.map(id => combatants.find(x => x.id === id)).filter(h => h && canHelpCraft(h, pj)).slice(0, Math.max(0, +q.helpMax || 1)), hDays = Math.max(0, Math.min(q.days, left - mine));
+    setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, gold: r2((+x.gold || 0) - pay), goldAt: Date.now()}));
+    applyCraft(c.id, pj, mine, pay);
+    if (hDays > 0) setPrompts(prev => [...prev, ...helpers.map((h, i) => plain({id: newId(), kind: 'crafthelp', targetId: h.id, by: myId, crafterId: c.id, crafter: c.name, projId: pj.id, proj: pj.name, days: Math.min(q.days, Math.max(0, left - mine - i * q.days)), share: daily ? r2(perDay * Math.min(q.days, Math.max(0, left - mine - i * q.days))) : 0, askPay: !!(daily && dt.askPay)})).filter(x => x.days > 0)]);
+    removePrompt(q.id); setDt({step: 'menu', kind: 'item', pick: '', projId: '', helpers: [], askPay: false}); };
+  const answerHelp = (q, ans) => { const h = combatants.find(x => x.id === q.targetId), cr = combatants.find(x => x.id === q.crafterId); removePrompt(q.id); if (!h || !cr) return;
+    if (ans === 'no') { setLog(prev => [...prev, stamp({type: 'roll', forId: cr.id, html: `<strong>${esc(h.name)}</strong> doesn't help ${esc(cr.name)} with ${esc(q.proj)}`})]); return; }
+    setPrompts(prev => prev.filter(x => !(x.kind === 'downtime' && x.targetId === h.id))); if (room && db) prompts.filter(x => x.kind === 'downtime' && x.targetId === h.id).forEach(x => db.ref('rooms/' + room + '/prompts/' + x.id).remove()); // the helper spends those days helping
+    if (ans === 'pay' || !(q.share > 0)) { if (q.share > 0 && (+h.gold || 0) < q.share) { window.alert(`${h.name} has ${+h.gold || 0} GP, and the share is ${q.share} GP.`); return; }
+      if (q.share > 0) setCombatants(prev => prev.map(x => x.id !== h.id ? x : {...x, gold: r2((+x.gold || 0) - q.share), goldAt: Date.now()})); applyCraft(cr.id, q.projId, q.days, q.share, `${h.name} (helping ${cr.name})`); return; }
+    setPrompts(prev => [...prev, plain({id: newId(), kind: 'craftpay', targetId: cr.id, by: myId, helperId: h.id, helper: h.name, projId: q.projId, proj: q.proj, days: q.days, share: q.share})]);
+    setLog(prev => [...prev, stamp({type: 'roll', forId: cr.id, html: `<strong>${esc(h.name)}</strong> will help ${esc(cr.name)} with ${esc(q.proj)}, but won't pay the ${q.share} GP for the extra materials`})]); };
+  const answerPay = (q, yes) => { const cr = combatants.find(x => x.id === q.targetId); removePrompt(q.id); if (!cr) return;
+    if (!yes) { setLog(prev => [...prev, stamp({type: 'roll', forId: cr.id, html: `${esc(q.helper)} doesn't help with ${esc(q.proj)} after all: ${esc(cr.name)} won't pay for the extra materials`})]); return; }
+    if ((+cr.gold || 0) < q.share) { window.alert(`${cr.name} has ${+cr.gold || 0} GP, and the extra materials cost ${q.share} GP.`); return; }
+    setCombatants(prev => prev.map(x => x.id !== cr.id ? x : {...x, gold: r2((+x.gold || 0) - q.share), goldAt: Date.now()})); applyCraft(cr.id, q.projId, q.days, q.share, `${q.helper} (helping ${cr.name})`); };
+  const recuperate = (q, c) => { removePrompt(q.id); setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> spends 3 days recuperating`})]);
+    setPrompts(prev => [...prev, plain({id: newId(), kind: 'save', by: myId, targetId: c.id, actorId: '', actorName: 'Recuperating', action: {name: 'Recuperating', dc: 15, saveAbility: 'Constitution', desc: 'On a success, it has Advantage on saving throws against one contagion affecting it for the next 24 hours.', onSuccess: {effs: [{name: 'Recuperated', left: DAY, note: 'Advantage on saving throws against a contagion for 24 hours.'}]}}})]); };
   const giveControls = (c) => <>
                     <span style={{position: 'relative', display: 'inline-block'}}><input aria-label="Apply something" data-testid="active-input" value={trackerDraft} onChange={e => { setTrackerDraft(e.target.value); setGiveSel(null); }} placeholder={isDM ? "Apply a condition, spell, item..." : "Apply a condition or effect..."} className="pp-input"/>
                       {!giveSel && tagOptions(trackerDraft).filter(o => isDM || o.kind !== 'item').length > 0 && <span className="tag-menu" data-testid="tag-menu">{tagOptions(trackerDraft).filter(o => isDM || o.kind !== 'item').map(o => <button key={o.kind + o.name} className="tag-opt" data-testid="tag-option" onClick={() => { setGiveSel(o); setTrackerDraft(o.name); }}><span>{o.name}</span><em>{o.kind}</em></button>)}</span>}</span>
@@ -8320,7 +8475,12 @@ function App() {
   const startRest = (kind) => { if (!isDM || rest) return; const L = restStd[kind] || (kind === 'long' ? LONG_REST : SHORT_REST); setRest({kind, len: L, chars: {}, ...(combatStarted ? {paused: true} : {})}); setRestCards(false);
     setLog(prev => [...prev, stamp({type: 'round', text: `The party starts a ${kind === 'long' ? 'Long' : 'Short'} Rest (${timeText(L)})${combatStarted ? '. Initiative is paused' : ''}`})]); };
   const finishRest = () => { if (!isDM || !rest) return; const r = rest; setRest(null); if (r.paused) setTurnStart(Date.now()); advanceTime(r.len, `${r.kind === 'long' ? 'Long' : 'Short'} Rest: ${timeText(r.len)} pass`, r.kind); };
+  const restPP = c => { const sh0 = c.sheet || {}; return sh0.pp != null ? +sh0.pp : 10 + mod((c.scores || {}).Wisdom ?? 10); };
+  // The Character Builder, for what is changed there (prepared spells, attunement): its tab in the Proving Grounds, or a new page
+  const openBuilder = tab => { try { if (window.parent && window.parent !== window) { window.parent.postMessage({type: 'hba-open-builder', tab}, window.location.origin); return; } } catch (e) {} window.open('builder.html#tab=' + tab, '_blank'); };
   const stopRest = () => { if (!isDM || !rest || !window.confirm('Stop the rest without its benefits? The time already spent still passes.')) return; const r = rest, spent = Math.max(0, ...Object.values(r.chars).map(x => x.used || 0)); setRest(null);
+    if (r.kind === 'long') { const pcs = combatants.filter(c => c.type === 'player' && !c.pending), w = pcs.filter(c => (r.watch || []).includes(c.id)), asleep = pcs.filter(c => !(r.watch || []).includes(c.id));
+      setLog(prev => [...prev, stamp({type: 'roll', html: `<span class="log-result">The Long Rest is interrupted</span><div class="log-detail">${w.length ? `On watch and awake: ${w.map(c => `${esc(c.name)} (Passive Perception ${restPP(c)})`).join(', ')}.` : 'Nobody was on watch.'}${asleep.length ? ` Resting: ${asleep.map(c => esc(c.name)).join(', ')}.` : ''}</div>`})]); }
     if (spent > 0) advanceTime(spent, `The ${r.kind === 'long' ? 'Long' : 'Short'} Rest is cut short: ${timeText(spent)} pass`); else setLog(prev => [...prev, stamp({type: 'round', text: `The ${r.kind === 'long' ? 'Long' : 'Short'} Rest is cut short`})]); };
   const restSecs = () => Math.round((parseFloat(restSet.n) || 0) * (restSet.unit === 'hours' ? HOUR : 60));
   const setMyRestClock = (c) => { const secs = restSecs(); if (!rest || restSet.n === '' || secs < 0) return; const me = rest.chars[c.id] || {used: 0}, len = me.used + secs;
@@ -8862,6 +9022,8 @@ function App() {
           {madeItems.map(b => <div key={b.id} className="pp-entry" data-testid="inv-made"><div className="pp-ename">{b.name}{b.count > 0 ? ` × ${b.count}` : ''}<span className="pp-tag">{[b.src, +b.left > 0 ? (b.spoil ? `spoils in ${timeText(b.left)}` : `${timeText(b.left)} left`) : '', b.spoiled ? 'spoiled' : ''].filter(Boolean).join(' · ')}</span>
               {ctl && <span className="pp-use">{inPlay.find(x => x.id === targetIds[0] && x.id !== c.id) && <button className="pp-chip on" onClick={() => giveMade(c, b, inPlay.find(x => x.id === targetIds[0]))}>Give {b.count > 1 ? 'one' : 'it'} to {(inPlay.find(x => x.id === targetIds[0]) || {}).name}</button>}{b.use && <button className="pp-chip on" onClick={() => useMade(c, b)}>Use one</button>}</span>}</div>
             {b.note && <div className="pp-etext">{b.note}</div>}</div>)}
+          {(c.projects || []).length > 0 && <><div className="pp-h2">Crafting projects</div>{(c.projects || []).map(x => <div key={x.id} className="pp-entry" data-testid="inv-project"><div className="pp-ename">{x.name}<span className="pp-tag">{+x.done || 0} of {x.days} days{x.tool ? ` · ${x.tool}` : ''}{+x.paid < x.cost ? ` · ${Math.round((x.cost - (+x.paid || 0)) * 100) / 100} GP of materials left to pay` : ''}</span>
+            {isDM && <button className="item-star" aria-label={`Delete the ${x.name} project`} onClick={() => { if (window.confirm(`Delete the ${x.name} project? Its progress is lost.`)) setCombatants(prev => prev.map(y => y.id !== c.id ? y : {...y, projects: (y.projects || []).filter(z => z.id !== x.id)})); }}>✕</button>}</div></div>)}</>}
           <div className="pp-h2">Carried</div>
           {full.length === 0 && <div className="pp-center pp-muted">Nothing listed. Items come from the Character Builder's inventory.</div>}
           <div className="item-list">{full.map((it, i) => { const base = it.name.replace(/ \(.*$/, ''), inHand = held.includes(base), lit = hi && hi.test(it.name); return (
@@ -9641,6 +9803,40 @@ function App() {
         <div className="phone-ended" data-testid="phone-ended"><div><h2>📱 Phone link closed</h2><p>{phoneEnded}</p></div></div>
       )}
       {showNotes && <NotesPanel who={isDM ? 'dm-' + playerCode : playerCode} version={notesVer} onClose={() => setShowNotes(false)}/>}
+      {(() => { const mine = prompts.filter(q => ['downtime', 'crafthelp', 'craftpay'].includes(q.kind)).map(q => ({q, c: combatants.find(x => x.id === q.targetId)})).filter(x => x.c && canControl(x.c)).sort((a, b) => (a.q.kind === 'downtime') - (b.q.kind === 'downtime')), open = mine.find(x => !dtLater.includes(x.q.id)); // a request from someone else comes first
+        if (!mine.length || (dayAsk && isDM)) return null; if (!open) return <button className="pp-chip on" data-testid="dt-chip" style={{position: 'fixed', left: 12, bottom: 12, zIndex: 60}} onClick={() => setDtLater([])}>Downtime: {mine.length} waiting</button>;
+        const {q, c} = open, later = <button className="btn btn-ghost btn-sm" data-testid="dt-later" onClick={() => setDtLater(v => [...v, q.id])}>Later</button>;
+        if (q.kind === 'crafthelp') return <div className="modal-overlay" data-testid="dt-help"><div className="modal"><div className="modal-header">{q.crafter} asks {c.name} to help</div><div className="modal-body">
+          <p>{q.crafter} is crafting <strong>{q.proj}</strong> and asks for {q.days} day{q.days === 1 ? '' : 's'} of {c.name}'s work.{q.askPay ? ` They also ask ${c.name} to pay for the extra materials: ${q.share} GP.` : ''}</p>
+          <div className="buff-row" style={{gap: 6, flexWrap: 'wrap'}}>{q.askPay ? <><button className="btn btn-primary btn-sm" data-testid="dt-help-pay" onClick={() => answerHelp(q, 'pay')}>Help, and pay {q.share} GP</button><button className="btn btn-ghost btn-sm" data-testid="dt-help-nopay" onClick={() => answerHelp(q, 'nopay')}>Help, but don't pay</button></>
+            : <button className="btn btn-primary btn-sm" data-testid="dt-help-yes" onClick={() => answerHelp(q, 'yes')}>Help</button>}<button className="btn btn-ghost btn-sm" data-testid="dt-help-no" onClick={() => answerHelp(q, 'no')}>No</button>{later}</div></div></div></div>;
+        if (q.kind === 'craftpay') return <div className="modal-overlay" data-testid="dt-pay"><div className="modal"><div className="modal-header">{q.helper} won't pay</div><div className="modal-body">
+          <p>{q.helper} will help with <strong>{q.proj}</strong> for {q.days} day{q.days === 1 ? '' : 's'}, but won't pay the {q.share} GP for the extra materials. Pay it yourself? {c.name} has {+c.gold || 0} GP.</p>
+          <div className="buff-row" style={{gap: 6}}><button className="btn btn-primary btn-sm" data-testid="dt-pay-yes" onClick={() => answerPay(q, true)}>Pay {q.share} GP</button><button className="btn btn-ghost btn-sm" data-testid="dt-pay-no" onClick={() => answerPay(q, false)}>No: they don't help</button>{later}</div></div></div></div>;
+        const daily = craftDaily(), pj = dt.projId ? (c.projects || []).find(x => x.id === dt.projId) : null, plan = pj ? null : craftPlan(c, dt.kind, dt.pick), cur = pj || (plan && !plan.why ? plan : null);
+        const helpers = cur ? combatants.filter(h => h.id !== c.id && h.type === 'player' && !h.pending && h.sheet && canHelpCraft(h, cur)) : [];
+        const picks = dt.kind === 'item' ? (((window.HBA_EQUIPMENT || {}).items) || []).filter(e => gpOfCost(e.cost) > 0).map(e => e.n) : dt.kind === 'scroll' ? Array.from(new Set(buildActions(c).filter(a => a.spell).map(a => String(a.spellName || a.name || '').replace(/\s*\(.*$/, '')))) : dt.kind === 'magic' ? (window.HBA_ITEMS || []).filter(i => MAGIC_COST[i.rarity] && !/^Scroll/i.test(i.type || '')).map(i => i.name) : [];
+        return <div className="modal-overlay" data-testid="dt-modal"><div className="modal" style={{maxWidth: 560}}><div className="modal-header">What did {c.name} do? ({q.days} day{q.days === 1 ? '' : 's'})</div><div className="modal-body">
+          {dt.step === 'menu' && <div className="buff-row" style={{gap: 6, flexWrap: 'wrap'}}>
+            <button className="btn btn-primary btn-sm" data-testid="dt-craft" onClick={() => setDt({...dt, step: 'craft', projId: '', helpers: []})}>Crafting</button>
+            <button className="btn btn-ghost btn-sm" data-testid="dt-recup" disabled={q.days < 3} title="3 days with nothing that would interrupt a Long Rest, then a DC 15 Constitution save: on a success, Advantage on saves against a contagion for 24 hours" onClick={() => recuperate(q, c)}>Recuperating{q.days < 3 ? ' (needs 3 days)' : ''}</button>
+            <button className="btn btn-ghost btn-sm" data-testid="dt-nothing" onClick={() => { removePrompt(q.id); setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> spends ${q.days} day${q.days === 1 ? '' : 's'} without a downtime activity`})]); }}>Nothing in particular</button></div>}
+          {dt.step === 'menu' && <div className="buff-row" style={{gap: 6, marginTop: 8, flexWrap: 'wrap'}}><span className="pp-muted" style={{fontSize: 12}}>Something else:</span>
+            <input className="pp-input" data-testid="dt-other" aria-label="Another downtime activity" placeholder="Worked at the tavern, studied at the library..." style={{width: 260}} value={dt.other || ''} onChange={e => setDt({...dt, other: e.target.value})}/>
+            <button className="btn btn-ghost btn-sm" data-testid="dt-other-go" disabled={!String(dt.other || '').trim()} onClick={() => { const t = String(dt.other || '').trim().slice(0, 200); removePrompt(q.id); setDt({...dt, other: ''}); setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> spends ${q.days} day${q.days === 1 ? '' : 's'}: ${esc(t)}<div class="log-detail">The DM decides what comes of it.</div>`})]); }}>Spend the days on it</button>{later}</div>}
+          {dt.step === 'craft' && <div data-testid="dt-craft-box">
+            {(c.projects || []).length > 0 && <><div className="pp-h3">Continue a project</div>{(c.projects || []).map(x => <label key={x.id} className="rule-label" data-testid="dt-proj" style={{display: 'block', margin: '2px 0'}}><input type="radio" name="dtproj" checked={dt.projId === x.id} onChange={() => setDt({...dt, projId: x.id, helpers: []})}/> {x.name}: {+x.done || 0} of {x.days} days{daily ? ` · ${r2(x.cost - (+x.paid || 0))} GP of materials left to pay` : ''}
+              <span style={{display: 'inline-block', width: 80, height: 6, background: '#333', marginLeft: 6, verticalAlign: 'middle'}}><span style={{display: 'block', height: 6, width: `${Math.round(100 * (+x.done || 0) / x.days)}%`, background: 'var(--gold)'}}/></span></label>)}</>}
+            <div className="pp-h3">Start something new</div>
+            <label className="rule-label" style={{display: 'block'}}><input type="radio" name="dtproj" data-testid="dt-new" checked={!dt.projId} onChange={() => setDt({...dt, projId: '', helpers: []})}/> <select aria-label="What kind of crafting" data-testid="dt-kind" value={dt.kind} onChange={e => setDt({...dt, projId: '', kind: e.target.value, pick: '', helpers: []})}>{CRAFT_KINDS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
+              {dt.kind !== 'potion' && <><input className="pp-input" list="dt-picks" data-testid="dt-pick" aria-label="What to make" placeholder={dt.kind === 'scroll' ? 'Which spell' : 'Which item'} style={{marginLeft: 6, width: 200}} value={dt.pick} onChange={e => setDt({...dt, projId: '', pick: e.target.value, helpers: []})}/><datalist id="dt-picks">{picks.slice(0, 600).map(n => <option key={n} value={n}/>)}</datalist></>}</label>
+            {!pj && plan && <div className="buff-note" data-testid="dt-plan" style={{margin: '6px 0'}}>{plan.name ? `${plan.name}: ${plan.days} day${plan.days === 1 ? '' : 's'} of work, ${plan.cost} GP of raw materials${daily ? ` (${r2(plan.cost / plan.days)} GP a day, paid as you work)` : ', paid when you start'}${plan.tool ? `, using ${plan.tool}` : ''}. ` : ''}{plan.why ? <strong style={{color: '#ff8a80'}}>{plan.why}</strong> : plan.note}</div>}
+            {cur && helpers.length > 0 && <div data-testid="dt-helpers" style={{margin: '6px 0'}}><div className="pp-muted" style={{fontSize: 12}}>Ask someone to help (they need the same proficiency; the time is split between those working{(+q.helpMax || 1) > 1 ? `; up to ${q.helpMax}` : '; normally one helper'}):</div>
+              {helpers.map(h => <label key={h.id} style={{marginRight: 10}}><input type="checkbox" data-testid="dt-helper" data-name={h.name} checked={dt.helpers.includes(h.id)} onChange={e => setDt({...dt, helpers: e.target.checked ? [...dt.helpers, h.id].slice(-(+q.helpMax || 1)) : dt.helpers.filter(x => x !== h.id)})}/> {h.name}</label>)}
+              {daily && dt.helpers.length > 0 && <label style={{display: 'block'}}><input type="checkbox" data-testid="dt-askpay" checked={dt.askPay} onChange={e => setDt({...dt, askPay: e.target.checked})}/> Ask them to pay for the extra materials their days use</label>}</div>}
+            <div className="buff-row" style={{gap: 6, marginTop: 6}}><button className="btn btn-primary btn-sm" data-testid="dt-go" disabled={!cur} onClick={() => workDowntime(q, c)}>Work {q.days} day{q.days === 1 ? '' : 's'} on it</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => setDt({...dt, step: 'menu'})}>Back</button>{later}</div></div>}
+        </div></div></div>; })()}
       {restSummary && (
         <div className="modal-overlay" onClick={()=>setRestSummary(null)} data-testid="rest-summary">
           <div className="modal" onClick={e=>e.stopPropagation()}>
@@ -9746,8 +9942,10 @@ function App() {
             {isDM && combatStarted && c.id !== activeId && !c.shareTurn && !c.pending && <button data-testid="menu-turn" onClick={() => { setTurnTo(c.id); close(); }}>Jump to this creature's turn (skips the ones before it)</button>}
             {isDM && !combatStarted && <button data-testid="menu-surprised" onClick={() => { setCombatants(prev => prev.map(x => x.id === c.id ? {...x, surprised: !x.surprised} : x)); close(); }}>{c.surprised ? 'Not Surprised' : 'Surprised (Disadvantage on Initiative)'}</button>}
             {ctl && c.pos && !c.dead && (hasCond(c, 'Prone') ? <button data-testid="menu-stand" onClick={() => { stance(c, 'stand'); close(); }}>Stand up (half its Speed)</button> : <button data-testid="menu-prone" onClick={() => { stance(c, 'prone'); close(); }}>Drop Prone</button>)}
+            {ctl && c.type !== 'vehicle' && !c.dead && (c.aboard ? <button data-testid="menu-getoff" onClick={() => { leaveVehicle(c); close(); }}>Get off {(combatants.find(x => x.id === c.aboard) || {}).name || 'the vehicle'}</button>
+              : c.pos && inPlay.filter(o => o.type === 'vehicle' && o.pos && GAP_FT(c, o) != null && GAP_FT(c, o) <= 5).slice(0, 3).map(o => <button key={o.id} data-testid="menu-board" onClick={() => { boardVehicle(c, o); close(); }}>Board {o.name} ({aboardOf(o).length}/{(o.vehicle || {}).cap})</button>))}
             {ctl && c.pos && !c.dead && (c.mountedOn ? <button data-testid="menu-dismount" onClick={() => { mountAct(c, 'off'); close(); }}>Dismount (half its Speed)</button>
-              : inPlay.filter(o => o.id !== c.id && o.pos && o.currentHP > 0 && !o.riderId && !o.mountedOn && sizeIndex(o) > sizeIndex(c) && GAP_FT(c, o) != null && GAP_FT(c, o) <= 5).slice(0, 3).map(o =>
+              : inPlay.filter(o => o.id !== c.id && o.type !== 'vehicle' && o.pos && o.currentHP > 0 && !o.riderId && !o.mountedOn && sizeIndex(o) > sizeIndex(c) && GAP_FT(c, o) != null && GAP_FT(c, o) <= 5).slice(0, 3).map(o =>
                 <button key={o.id} data-testid="menu-mount" onClick={() => { setMountAsk({r: c.id, m: o.id}); close(); }}>Mount {o.name}…</button>))}
             {ctl && ruleOn('knocking-out-a-creature') && <>{c.knockOut ? <button data-testid="menu-ko" onClick={() => { flagToken(c, {knockOut: false}); close(); }}>Knock out creatures: on ({c.knockOut === 'next' ? 'the next one' : 'all'}); switch it off</button>
               : <><button data-testid="menu-ko-next" onClick={() => { flagToken(c, {knockOut: 'next'}); close(); }}>Knock out the next creature</button><button data-testid="menu-ko-all" onClick={() => { flagToken(c, {knockOut: 'all'}); close(); }}>Knock out all creatures</button></>}</>}
@@ -9984,13 +10182,21 @@ function App() {
             {rest && (() => { const mine = combatants.filter(c => c.type === 'player' && !c.pending && (isDM ? true : canControl(c))), big = mine.length === 1 ? 150 : isDM ? 92 : 120; return (
               <div className="rest-panel" data-testid="rest-panel">
                 <div className="rest-title">{rest.kind === 'long' ? 'Long Rest' : 'Short Rest'} · {timeText(rest.len)}</div>
+                {rest.kind === 'long' && <div className="buff-note" data-testid="rest-long-note" style={{margin: '2px 0 4px', textAlign: 'center'}}>Up to 2 hours of it can be light activity: standing watch, reading, talking or eating. {isDM ? ((rest.watch || []).length ? `On watch: ${(rest.watch || []).map(id => { const w = combatants.find(x => x.id === id); return w ? `${w.name} (Passive Perception ${restPP(w)})` : ''; }).filter(Boolean).join(', ')}.` : 'Nobody is on watch.') : ''}</div>}
                 {rest.paused && <div className="buff-note" data-testid="rest-paused" style={{margin: '4px 0', textAlign: 'center'}}>Initiative is paused until the rest is over.</div>}
                 <div className="rest-clocks">{mine.map(c => { const me = rest.chars[c.id] || {used: 0}, len = me.len ?? restLenFor(c), left = len - me.used; return (
                   <div key={c.id} className="rest-who" data-testid="rest-who">
                     <RestRing left={left} total={len} size={big} label={c.name}/>
                     <div className="rest-name"><strong>{c.name}</strong>{me.len != null && me.len !== rest.len ? <span className="pp-muted"> · own clock {timeText(len)}</span> : null}</div>
-                    {canControl(c) && rest.kind === 'short' && (me.ided ? <span className="pp-muted" data-testid="rest-ided">Focused on an item this rest</span>
+                    {canControl(c) && (me.ided ? <span className="pp-muted" data-testid="rest-ided">Focused on an item this rest</span>
                       : (((c.sheet || {}).itemsFull) || []).map((x, k) => x.unid ? <button key={k} className="btn btn-ghost btn-sm" data-testid="rest-identify" onClick={() => identifyItem(c, k, 'rest')}>Focus on the {unidLabel(x).toLowerCase()}</button> : null))}
+                    {rest.kind === 'long' && (canControl(c) || isDM) && <div className="rest-light" data-testid="rest-light" style={{display: 'flex', flexDirection: 'column', gap: 3, alignItems: 'center', fontSize: 13}}>
+                      <label title="Standing watch is light activity. If something comes, those on watch are already awake, and their Passive Perception is what notices it"><input type="checkbox" data-testid="rest-watch" disabled={!canControl(c)} checked={(rest.watch || []).includes(c.id)} onChange={e => { const on = e.target.checked; setRest(r => r ? {...r, watch: on ? [...(r.watch || []).filter(x => x !== c.id), c.id] : (r.watch || []).filter(x => x !== c.id)} : r); if (on) setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> takes a turn on watch`})]); }}/> On watch{(rest.watch || []).includes(c.id) ? ` (Passive Perception ${restPP(c)})` : ''}</label>
+                      {canControl(c) && buildActions(c).some(a => a.spell && +a.slot > 0) && <button className="pp-chip" data-testid="rest-spells" title="After a Long Rest a caster that prepares spells can change them. This opens the Character Builder's Spellcasting tab" onClick={() => openBuilder('spells')}>Change prepared spells</button>}
+                      {canControl(c) && (((c.sheet || {}).itemsFull) || []).some(x => x.attune && !x.attuned && !x.unid) && <button className="pp-chip" data-testid="rest-attune" title="Attuning takes a Short Rest's worth of focus, which fits inside a Long Rest. This opens the Character Builder's Inventory tab" onClick={() => openBuilder('inventory')}>Attune to an item</button>}
+                      {canControl(c) && <span style={{display: 'inline-flex', gap: 4}}><input className="pp-input" data-testid="rest-note" aria-label="What they do" placeholder="Read, study, talk..." style={{width: 140}} value={restNote[c.id] || ''} onChange={e => setRestNote({...restNote, [c.id]: e.target.value})} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.nextSibling.click(); }}/>
+                        <button className="pp-chip on" data-testid="rest-note-go" disabled={!String(restNote[c.id] || '').trim()} onClick={() => { const t = String(restNote[c.id] || '').trim().slice(0, 200); if (!t) return; setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> during the Long Rest: ${esc(t)}`})]); setRestNote({...restNote, [c.id]: ''}); }}>Log it</button></span>}
+                    </div>}
                     {canControl(c) && rest.kind === 'short' && <button className="btn btn-ghost btn-sm" data-testid="rest-hd" disabled={!(c.level - (+c.hitDiceUsed || 0))} onClick={() => setHdPick({cId: c.id, n: 1})}>Spend Hit Point Dice</button>}
                   </div>); })}</div>
                 <div className="time-row" style={{gridTemplateColumns: '1fr auto', margin: '8px 0 4px'}}>
@@ -10074,7 +10280,7 @@ function App() {
                 {more && ctl && !c.pending && (
                   <div className="hp-edit" onClick={e=>e.stopPropagation()}>
                     <input type="number" min="0" placeholder="amt" aria-label={`HP amount for ${c.name}`} id={'amt-'+c.id}/>
-                    <button className="btn btn-sm btn-danger" title="Damage by the typed amount" onClick={()=>{ const el=document.getElementById('amt-'+c.id); const n=Math.abs(+el.value||0); if(n){updateHP(c.id,-n); el.value=''; handLog(c, `takes ${n} damage`); if (isDM && c.type !== 'monster') offerReactions('damage', [c.id], 'The DM dealt damage to', null);} }}>Dmg</button>
+                    <button className="btn btn-sm btn-danger" title="Damage by the typed amount" onClick={()=>{ const el=document.getElementById('amt-'+c.id); const n=Math.abs(+el.value||0); if (n && +c.dmgThreshold > n) { el.value=''; handLog(c, `takes no damage: ${n} is below its Damage Threshold (${c.dmgThreshold})`); return; } if(n){updateHP(c.id,-n); el.value=''; handLog(c, `takes ${n} damage`); if (isDM && c.type !== 'monster') offerReactions('damage', [c.id], 'The DM dealt damage to', null);} }}>Dmg</button>
                     <button className="btn btn-sm btn-success" title="Heal by the typed amount" onClick={()=>{ const el=document.getElementById('amt-'+c.id); const n=Math.abs(+el.value||0); if(n){updateHP(c.id,n,true); el.value=''; handLog(c, `regains ${n} Hit Points`);} }}>Heal</button>
                     <button className="btn btn-sm btn-ghost" title="Set Temporary Hit Points to the typed amount (0 clears them)" onClick={()=>{ const el=document.getElementById('amt-'+c.id); if(el.value!==''){setTempHP(c.id,Math.abs(+el.value||0)); handLog(c, `Temporary Hit Points set to ${Math.abs(+el.value||0)}`); el.value='';} }}>Temp</button>
                   </div>
@@ -10151,6 +10357,13 @@ function App() {
                 <div style={{display: 'flex', flexWrap: 'wrap', gap: '2px 10px', fontSize: 13}}>{inPlay.map(c => <label key={c.id}><input type="checkbox" data-testid="haz-who" data-name={c.name} checked={haz.who.includes(c.id)} onChange={e => setHaz({...haz, who: e.target.checked ? [...haz.who, c.id] : haz.who.filter(x => x !== c.id)})}/> {c.name}</label>)}</div>
                 <button className="btn btn-primary btn-sm" data-testid="haz-go" style={{marginTop: 4}} disabled={!haz.who.some(id => inPlay.some(c => c.id === id))} onClick={springHazard}>{isTrap ? 'Spring it on them' : 'Use it on them'}</button>
               </div>); })()}
+            {isDM && leftTab === 'dm' && <div className="manual-roll" data-testid="veh-add-panel"><span className="label">Vehicles</span>
+              <div className="buff-row" style={{flexWrap: 'wrap', gap: 6}}>
+                <select aria-label="Which vehicle" data-testid="veh-kind" value={vehAdd.n} onChange={e => setVehAdd({...vehAdd, n: e.target.value})}>{VEHICLES.map(d => <option key={d.n} value={d.n}>{d.n}{d.ship ? ` (holds ${d.crew + d.pass})` : ''}</option>)}</select>
+                <input className="pp-input" aria-label="Its name" data-testid="veh-name" placeholder="Its name (optional)" style={{width: 130}} value={vehAdd.name} onChange={e => setVehAdd({...vehAdd, name: e.target.value})}/>
+                {!(VEHICLES.find(d => d.n === vehAdd.n) || {}).ship && <input className="pp-input" type="number" min="1" aria-label="How many it holds" data-testid="veh-cap" placeholder="Holds" style={{width: 70}} value={vehAdd.cap} onChange={e => setVehAdd({...vehAdd, cap: e.target.value})}/>}
+                <button className="btn btn-primary btn-sm" data-testid="veh-add" onClick={addVehicle}>Add it</button></div>
+              <div className="buff-note" style={{margin: '4px 0 0'}}>It joins the creature list; put it on the map like a creature. Creatures board it from the map (drag onto it) or their menu, up to the number it holds, and those aboard are shown in its stations panel (click it to see it). Whoever is at the helm moves it on their turn. Ships come with their SRD numbers; their combat speed starts at their travel speed in feet per round, and you can change it.</div></div>}
             {isDM && leftTab === 'dm' && (
               <div className="manual-roll" data-testid="call-panel">
                 <span className="label">Call for a Roll</span>
@@ -10180,6 +10393,8 @@ function App() {
                   </select>
                   <button className="btn btn-primary btn-sm" disabled={!(parseFloat(lapse.n) > 0)} onClick={advanceCustom}>Advance Time</button>
                 </div>
+                <label className="rule-label" style={{margin: '4px 0 0'}} title="When a day or more passes, each player is asked what their character did: Crafting or Recuperating"><input type="checkbox" data-testid="dt-ask" checked={dtAsk} onChange={e => setDtAsk(e.target.checked)}/> A day or more: ask players what they did (downtime)</label>
+                <label className="rule-label" style={{margin: '2px 0 0'}} title="By the rules one other character can help a crafter; the DM can allow more">Helpers one crafter may have <input type="number" min="0" max="6" data-testid="dt-helpmax" className="pp-input" style={{width: 50}} value={dtHelpMax} onChange={e => setDtHelpMax(Math.max(0, Math.min(6, parseInt(e.target.value, 10) || 0)))}/></label>
                 <div className="buff-note" style={{margin:'6px 0 0'}}>Timed effects count down and end when their time runs out. Hit Points and spell slots are restored on each player's own sheet.</div>
 </div>
             {isDM && leftTab === 'dm' && <div className="manual-roll"><span className="label">Trackers</span><button className="btn btn-primary btn-sm btn-full" data-testid="trackers-open" onClick={() => setTrackPage('open')}>Open the Trackers page</button><div className="buff-note" style={{margin: '4px 0 0'}}>Time, calendar, weather, world trackers and timers, and every creature's trackers.</div></div>}
@@ -10260,7 +10475,7 @@ function App() {
 <div className="manual-roll" data-testid="core-rules">{(() => { const q = ruleQ.trim().toLowerCase(), hit = r => !q || r.name.toLowerCase().includes(q) || (r.cat || '').toLowerCase().includes(q) || optsOf(r.id).some(o => o[1].toLowerCase().includes(q));
   const packs = [...new Set(PACK_RULES.map(r => r.pack))];
   const BOOKS = [['glossary', 'System Reference Document (SRD 5.2.1)'], ['phb', "Player's Handbook"], ['dmg', "Dungeon Master's Guide"], ['house', 'Common House Rules'], ...packs.map(pk => ['pack:' + pk, pk])];
-  const plays = r => RULES_WIRED.has(r.id) || ['fullSwap', 'castConc'].includes(r.toggle);
+  const plays = r => RULES_WIRED.has(r.id) || ['fullSwap', 'castConc', 'craftDaily', 'steerAction', 'stationTiming'].includes(r.toggle);
   const row = r => { const on = ruleOn(r.id), g = (window.HBA_GLOSSARY || []).find(e => e.n === r.gloss), ow = OFFICIAL_WORDS[r.id], tip = String((ow && ow.text) || (g && g.t) || r.text || '').replace(/[*_]/g, '').slice(0, ow ? 1200 : 400), opts = optsOf(r.id), cur = ruleOpt(r.id), co = opts.find(o => o[0] === cur);
     return <div key={r.id} className={`core-rule ${on ? '' : 'off'}`} data-testid="core-rule" data-id={r.id} title={tip}><label style={{display: 'inline'}}><input type="checkbox" data-testid="core-rule-on" checked={on} onChange={e => flipRule(r.id, e.target.checked)}/> <span className="cr-n">{r.name}</span></label>{ow && <span className="cr-b" data-testid="rule-own-words" title={`The wording is from your own copy, uploaded in ${ow.from}`}> 📖 your book's wording</span>} <span className={`cr-b ${plays(r) ? 'plays' : ''}`}>{plays(r) ? 'the program plays it' : 'by hand'}</span>
       {opts.length > 1 && on && <div className="cr-opt"><select data-testid="core-rule-opt" value={cur} onChange={e => setRuleOpts({...ruleOpts, [r.id]: e.target.value})}>{opts.map(o => <option key={o[0]} value={o[0]}>{o[1]}{o[3] ? ` (${o[3]})` : ''}{(RULE_MECH[r.id] || []).includes(o[0]) ? '' : ' · by hand'}</option>)}</select>{co && co[2] ? <div className="pp-muted" style={{fontSize: 11}}>{co[2]}</div> : null}</div>}
@@ -10336,7 +10551,7 @@ function App() {
           </div>}
           {mapOpen && !PHONE_LINK && (() => { const meC = inPlay.find(c => c.owner === myId && c.type === 'player');
             const slot = (isDM ? dmSlot : (meC && meC.mapSlot === 'b' ? 'b' : 'a')) === 'b' && mapB ? 'b' : 'a';
-            return <MapView fieldSetup={fieldSetup} hideHands={!!room} onReadyIn={(c, o = {}) => { if (c.type === 'player') { if (!o.quiet) window.alert(`${c.name} is a player's character: only the DM's creatures go in the Ready to Play box.`); return false; }
+            return <MapView onBoard={(c, v) => boardVehicle(c, v)} fieldSetup={fieldSetup} hideHands={!!room} onReadyIn={(c, o = {}) => { if (c.type === 'player') { if (!o.quiet) window.alert(`${c.name} is a player's character: only the DM's creatures go in the Ready to Play box.`); return false; }
                 if (o.copy) { const {id, turn, pending, ...snap0} = c, p = picOf(c); setLog(prev => [...prev, stamp({type: 'info', sys: true, dmOnly: true, html: `<strong>The DM</strong> puts a copy of ${esc(c.name)} in the Ready to Play box`})]); return {...snap0, ...(p && p.thumb ? {pic: p.thumb} : {})}; } // dropping on the box keeps a copy; the creature stays
                 const reset = 'reset' in o ? !!o.reset : window.confirm(`Reset ${c.name} as it goes into the box? It gets back all its Hit Points and every use of its features, and its conditions and effects are cleared.\n\nOK: reset it. Cancel: keep it as it is now.`);
                 const {id, turn, pending, ...snap0} = c, snap = reset ? {...snap0, currentHP: totalHP(c), tempHP: 0, used: {}, poolUsed: {}, conditions: [], effects: [], conc: null, spellLights: [], sneakAt: '', itemCharges: {}} : snap0, p = picOf(c); removeCombatant(c.id); setLog(prev => [...prev, stamp({type: 'info', sys: true, dmOnly: true, html: `<strong>The DM</strong> puts ${esc(c.name)} into the Ready to Play box`})]);
@@ -10443,6 +10658,7 @@ function App() {
                     <input aria-label="Dice to roll (optional)" data-testid="custom-act-dice" placeholder="dice (optional)" value={customAct.dice} onChange={e => setCustomAct({...customAct, dice: e.target.value})} style={{width: 110}}/>
                     <button className="pp-chip on" data-testid="custom-act-go" disabled={!customAct.text.trim()} onClick={() => doCustomAct(viewed)}>Do it</button></div>}
                   {(isDM || canControl(viewed)) && !paper && <div className="senses-line" data-testid="give-row"><strong>Apply</strong> {giveControls(viewed)}</div>}
+                  {viewed.type === 'vehicle' ? vehiclePanel(viewed) : viewed.aboard ? vehiclePanel(combatants.find(x => x.id === viewed.aboard)) : null}
                   {isDM && <div className="senses-line" data-testid="rename-row"><strong>Name</strong> <input aria-label="Creature name" data-testid="rename-input" defaultValue={viewed.name} key={viewed.id + viewed.name} onBlur={e => renameCreature(viewed, e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); }} style={{width: 180}}/></div>}
                   {isDM && viewed.type !== 'player' && <div className="senses-line" data-testid="see-row">
                     {(() => { const cur = Array.isArray(viewed.see) ? viewed.see : null, set = v => setCombatants(prev => prev.map(x => x.id !== viewed.id ? x : {...x, see: v}));

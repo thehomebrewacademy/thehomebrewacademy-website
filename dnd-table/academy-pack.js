@@ -17,6 +17,32 @@ window.HBA_ACADEMY_PACKS = [{
    "text": "Casting any spell takes your Concentration, so you can't cast a spell while you are concentrating on another one. (By the 2024 rules, only a spell with Concentration in its duration needs it, and casting one ends the spell you were concentrating on.)"
   },
   {
+   "name": "Crafting: Pay for Materials Day by Day",
+   "category": "Downtime",
+   "toggle": "craftDaily",
+   "defOff": true,
+   "text": "You don't have to pay for all of a crafting project's raw materials when you start. The cost is split over its days of work, and each day of work pays its share. A helper's days use materials too, so with help you pay faster: the crafter can ask the helper to pay for their own days, and if the helper won't, the crafter is asked to pay or go without the help. (By the 2024 rules, the raw materials are paid in full when the work starts.)"
+  },
+  {
+   "name": "Steering a Vehicle Takes Your Action",
+   "category": "Vehicles",
+   "toggle": "steerAction",
+   "defOff": true,
+   "text": "Moving a vehicle on your turn takes your Action. (Without this rule it works like riding a controlled mount: steering costs nothing, the vehicle moves at its own speed on the driver's turn, and the driver still has their Action.)"
+  },
+  {
+   "name": "Vehicle Stations: When Creatures Change Station",
+   "category": "Vehicles",
+   "toggle": "stationTiming",
+   "text": "When a creature aboard a vehicle can move from one station to another (the helm, a ballista, the rigging) in combat. Out of combat they can move whenever they like.",
+   "options": [
+    {"id": "own", "name": "On their own turn", "text": "Each creature changes station on its own turn."},
+    {"id": "helm", "name": "On the helmsman's turn", "text": "Everyone aboard changes station when the creature at the helm takes its turn."},
+    {"id": "any", "name": "Any time", "text": "Creatures change station whenever they like, even on someone else's turn."},
+    {"id": "vehicle", "name": "On the vehicle's own turn", "text": "The vehicle has its own place in the Initiative order, and everyone aboard changes station on that turn."}
+   ]
+  },
+  {
    "name": "Full Swap",
    "category": "Equipment and Hands",
    "toggle": "fullSwap",
