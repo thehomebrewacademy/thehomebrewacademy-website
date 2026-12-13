@@ -1,42 +1,130 @@
 // Copyright (c) 2025-2026 The Homebrew Academy. All rights reserved. See COPYRIGHT.md. SRD 5.2.1 content is CC BY 4.0.
-// The Proving Grounds tutorial: a short tour of the Character Builder and the Combat Resolver, then tips the first
-// time things happen at the table. Once the tour is done and every tip has been shown (or the player says stop),
-// it stops for good. It can be started again with Tutorial at the top of the Proving Grounds.
+// The Proving Grounds tutorial.
+// 1. The main tour (run from the Proving Grounds page itself): Content Packs, the Character Builder, the Combat Resolver and the Map,
+//    each opened by clicking its tab, with an overview of its main parts; then back to the Character Builder to upload or build a character.
+// 2. A tutorial for each part, offered the first time that part is opened: the Combat Resolver sheet, the map, Build mode and each build tray.
+//    They are interactive: a step can wait for you to click the real thing (or skip it).
+// 3. Tips the first time things happen at the table.
+// Tutorial at the top of the Proving Grounds lists every tutorial (to take any of them again) and can reset them all.
+// The state is shared by every page of this browser through localStorage ('hba-tutorial').
 (function () {
   var KEY = 'hba-tutorial';
-  var page = /resolver/.test(location.pathname) ? 'resolver' : 'builder';
-  if (/[#&]as=/.test(location.hash)) return; // a phone opened from a QR code plays characters; no tutorial there
-  if (/[#&]packs-only\b/.test(location.hash)) return; // the Content Packs tab: the tour points at it from the Character Builder
-  function load() { try { var s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') return s; } catch (e) {} return { status: 'new', step: { builder: 0, resolver: 0 }, tips: {} }; }
+  var TABS = document.querySelector('.bar button[role=tab][data-tab]') ? true : false; // this is the Proving Grounds page (the tab bar), not one of its pages
+  var PACKS = /[#&]packs-only\b/.test(location.hash);
+  var page = TABS ? 'top' : PACKS ? 'packs' : /resolver/.test(location.pathname) ? 'resolver' : 'builder';
+  if (!TABS && /[#&]as=/.test(location.hash)) return; // a phone opened from a QR code plays characters; no tutorial there
+  var EMBEDDED = (function () { try { return window.parent !== window && !!window.parent.document.querySelector('.bar button[role=tab][data-tab]'); } catch (e) { return false; } })();
+  function fresh() { return { status: 'new', main: 0, parts: {}, tips: {} }; }
+  function load() { try { var s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') { s.parts = s.parts || {}; s.tips = s.tips || {}; if (s.main == null) s.main = 0; return s; } } catch (e) {} return fresh(); }
   function save(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
-  var st = load(); st.step = st.step || { builder: 0, resolver: 0 }; st.tips = st.tips || {};
+  var st = load();
 
-  // ---- what the tour shows, page by page ----
-  var packsTab = function () { try { var b = window.parent !== window ? window.parent.document.querySelector('.bar button[data-tab="packs"]') : null; return b || document.querySelector('[data-tut=tab-packs]'); } catch (e) { return document.querySelector('[data-tut=tab-packs]'); } };
-  var EMBEDDED = (function () { try { return window.parent !== window && !!window.parent.document.querySelector('.bar button[data-tab="packs"]'); } catch (e) { return false; } })();
-  var parentTab = function () { try { return window.parent !== window ? window.parent.document.querySelector('.bar button[data-tab="resolver"]') : null; } catch (e) { return null; } };
-  var TOUR = {
-    builder: [
-      { sel: 'input[placeholder="Character Name"]', title: 'Make a character', text: 'Start by naming your character. Everything you do here saves itself on this computer as you go.' },
-      { sel: '[data-testid=player-code]', title: 'Your player code', text: 'This code opens your characters. There is no account and no login: keep the code to open your characters on another device.' },
-      { sel: '[data-tut=tab-identity]', wide: true, title: 'Work through the tabs', text: 'Go left to right. Identity is your species, background and class. Then Abilities, Skills & Saves, Combat, Features, Spellcasting, Inventory and Journal. The game rules are built in, so choices only offer what you can actually take.' },
-      { sel: '[data-testid=custom-toggle]', wide: true, title: 'Bend the rules', text: 'Your table plays differently? Turn on Further Customization. Anything beyond the rules is marked in red, so your DM can see exactly what changed.' },
-      { sel: packsTab, parent: EMBEDDED, title: 'Bring your own content', text: 'Homebrew, or a book you already own: an AI turns it into a Content Pack that you upload in Content Packs. Every pack can be switched on and off, and fixed with a patch if the AI got something wrong.' },
-      { sel: '[data-tut=tab-sheet]', title: 'Your character sheet', text: 'See, print or share the finished sheet here.' },
-      { sel: parentTab, parent: true, next: 'I opened it', title: 'Now, to the table', text: 'When your character is ready, open the Combat Resolver at the top. Your character comes with you, every feature already worked out.', waitResolver: true }
-    ],
-    resolver: [
-      { sel: ['[data-tut=join]', '[data-testid=session-code]'], title: 'Join a game', text: 'Players: type the session code your DM sent you and press Join, or just open the invite link. DMs: press Create Session as DM, then Copy Invite Link and send it to the players.' },
-      { sel: '[data-tut=add-me]', title: 'Bring in your character', text: 'Add My Character Sheet brings in the character you built. At a shared table the DM approves each player before they join.' },
-      { sel: '[data-tut=roster]', title: 'Monsters (DM)', text: 'The DM adds creatures from the Monster Roster: every stat block in the SRD, plus any from Content Packs.' },
-      { sel: '[data-tut=map]', title: 'The battle map', text: 'Switch between the sheet and the map here. The DM puts up a map and lines up the grid; everyone\u2019s tokens go on it, and in combat moving a token uses that creature\u2019s movement for the turn.' },
-      { sel: '[data-tut=start]', optional: true, title: 'Start the fight', text: 'With everyone in, the DM presses Start Combat. Everyone rolls Initiative, and the tracker shows whose turn it is.' },
-      { sel: '[data-testid=dice-roll]', title: 'Roll anything', text: 'Type any dice and roll. The buttons under it change your next roll, like rolling twice and keeping the highest.' },
-      { sel: '[data-testid=fold-effects]', title: 'Active Effects', text: 'Spells and conditions on your creatures show here with the time they have left, and end on their own.' },
-      { sel: '[data-testid=fold-log]', title: 'The Combat Log', text: 'Every roll and everything that uses a resource or affects another creature is written here.' },
-      { sel: '[data-testid=explain-toggle]', title: 'Explain', text: 'Not sure where a number comes from? Turn on Explain and click it. Turn it off again to use things.' }
-    ]
+  // ---------------------------------------------------------------- what the tutorials show
+  // A step: {sel, title, text, wait (a selector to click, or a function that turns true), next (button label), dm (only when that is on screen), wide}
+  var MAIN = [ // the main tour; {tab} steps happen on the Proving Grounds page, {frame} steps inside that tab's page
+    { tab: 'packs', title: 'Content Packs', text: 'The Proving Grounds has four parts, along the top. Start with Content Packs: click it.' },
+    { frame: 'packs', sel: '[data-tut=pack-prompt]', title: 'Bring your own content', text: 'Homebrew, or a book you own: download this prompt and give it to an AI assistant with your content. It turns it into a Content Pack.' },
+    { frame: 'packs', sel: '[data-tut=pack-upload]', title: 'Upload a pack', text: 'Upload what the AI gives back. Each pack goes in a batch you can switch on and off, and a wrong entry can be fixed with a patch instead of redoing the pack.' },
+    { frame: 'packs', sel: '[data-testid=content-search]', title: 'Search everything', text: 'Search every spell, monster, item and rule you have, built in or from your packs.' },
+    { tab: 'builder', title: 'Character Builder', text: 'Next, the Character Builder: click it.' },
+    { frame: 'builder', sel: 'input[placeholder="Character Name"]', title: 'Make a character', text: 'Here you build characters. Everything saves itself on this computer as you go.' },
+    { frame: 'builder', sel: '[data-tut=tab-identity]', wide: true, title: 'Left to right', text: 'Work through these tabs: Identity (species, background and class), Abilities, Skills and Saves, Combat, Features, Spellcasting, Inventory and Journal. The rules are built in, so you are only offered what you can take.' },
+    { frame: 'builder', sel: '[data-tut=act-load]', title: 'Save and load', text: 'Save a character to a file, load one from a file, or open My Characters. Send to Combat Resolver takes it to the table.' },
+    { frame: 'builder', sel: '[data-testid=player-code]', title: 'Your player code', text: 'There is no account: this code opens your characters on another device.' },
+    { tab: 'resolver', title: 'Combat Resolver', text: 'Next, the Combat Resolver, where the game is played: click it.' },
+    { frame: 'resolver', sel: ['[data-tut=join]', '[data-testid=session-code]', '[data-testid=left-dm]'], title: 'Play together', text: 'To play online, the DM creates a session and sends the invite link; players open it, or type the session code. The DM\u2019s tools are under DM Controls.' },
+    { frame: 'resolver', sel: '[data-tut=add-me]', title: 'Your character', text: 'Add My Character Sheet brings in the character you built, every feature worked out.' },
+    { frame: 'resolver', sel: '[data-tut=roster]', title: 'Monsters', text: 'The DM adds creatures from the Monster Roster: every SRD stat block, plus any from Content Packs.' },
+    { frame: 'resolver', sel: ['[data-testid=dice-roll]', '[data-testid=dice-simple]'], title: 'Dice and the log', text: 'Roll any dice here. Every roll, and everything that uses a resource or affects someone, goes in the Combat Log.' },
+    { tab: 'map', title: 'Map', text: 'Last, the Map: click it.' },
+    { frame: 'resolver', sel: ['[data-testid=map-board]', '[data-testid=map-blank]'], title: 'The battle map', text: 'The same game on a battle map: tokens, movement, spell areas, light and fog. The DM builds the map in Build mode and runs the game in Play mode.' },
+    { frame: 'resolver', sel: ['[data-testid=map-mode-build]', '[data-testid=map-blank]'], title: 'Build and Play', text: 'Each part of the map, like Build mode and each tray in it, gives you its own short tutorial the first time you open it.' },
+    { tab: 'builder', title: 'Your first character', text: 'Now back to the Character Builder: click it.' },
+    { choose: true }
+  ];
+  var PARTS = { // the tutorials for each part; page: where it runs
+    'builder-upload': { page: 'builder', name: 'Character Builder: upload a character', steps: [
+      { sel: '[data-tut=act-load]', title: 'Upload a character', text: 'Click Load Character File, then pick the character file (a .json file you saved, or one someone sent you).', wait: function () { return loadedChar(); }, next: 'Done' },
+      { sel: '[data-tut=tab-sheet]', title: 'It is loaded', text: 'Your character is in. Look it over on the Character Sheet, then Send to Combat Resolver takes it to the table.' }
+    ], after: 'build' },
+    'builder-build': { page: 'builder', name: 'Character Builder: build a character', steps: [
+      { sel: 'input[placeholder="Character Name"]', title: 'Name', text: 'Give your character a name. Type it in.', wait: function () { var i = document.querySelector('input[placeholder="Character Name"]'); return i && i.value.trim().length > 0 && document.activeElement !== i; } },
+      { sel: '[data-tut=tab-identity]', title: 'Identity', text: 'Click Identity.', wait: '[data-tut=tab-identity]' },
+      { sel: '[data-tut=tab-identity]', title: 'Species, background, class', text: 'Pick a species, a background and a class here. Each choice shows what it gives you. Pick them now, then press Next.' },
+      { sel: '[data-tut=tab-abilities]', title: 'Abilities', text: 'Click Abilities, and set your six ability scores (Standard Array is the quickest). Your background adds its increases.', wait: '[data-tut=tab-abilities]' },
+      { sel: '[data-tut=tab-skills]', title: 'Skills and saves', text: 'Click Skills & Saves to choose the skills your class and background let you pick.', wait: '[data-tut=tab-skills]' },
+      { sel: '[data-tut=tab-combat]', title: 'Combat', text: 'Click Combat: Hit Points, Armor Class, weapons and Weapon Mastery.', wait: '[data-tut=tab-combat]' },
+      { sel: '[data-tut=tab-features]', title: 'Features', text: 'Click Features: what your class and species let you do, with any choices they ask for.', wait: '[data-tut=tab-features]' },
+      { sel: '[data-tut=tab-spells]', title: 'Spellcasting', text: 'Click Spellcasting. Spellcasters pick their spells here; for anyone else it stays empty.', wait: '[data-tut=tab-spells]' },
+      { sel: '[data-tut=tab-inventory]', title: 'Inventory', text: 'Click Inventory: your starting equipment, or gold to buy it, and everything you carry.', wait: '[data-tut=tab-inventory]' },
+      { sel: '[data-tut=tab-sheet]', title: 'Character Sheet', text: 'Click Character Sheet to see the finished character, ready to print or share.', wait: '[data-tut=tab-sheet]' },
+      { sel: '[data-tut=act-send]', title: 'To the table', text: 'When you are ready, Send to Combat Resolver takes your character to the game.' }
+    ] },
+    'sheet': { page: 'resolver', view: 'sheet', name: 'Combat Resolver: your character', steps: [
+      { sel: '[data-tut=add-me]', optional: true, title: 'Bring in your character', text: 'Click Add My Character Sheet.', wait: '[data-tut=add-me]' },
+      { sel: '.combatant-card', title: 'Open the sheet', text: 'Click a character’s card to open its sheet.', wait: '.combatant-card' },
+      { sel: '.pp-mod', title: 'Roll a check', text: 'Try it: click one of the ability numbers to roll a check.', wait: '.pp-mod' },
+      { sel: '[data-testid=fold-log]', optional: true, title: 'The Combat Log', text: 'There is your roll, in the Combat Log, with everything that went into it.' },
+      { sel: '.action-btn', optional: true, title: 'Actions', text: 'Your attacks, spells and other actions are here. Click one to use it: pick a target, and it rolls and applies the result.' },
+      { sel: ['[data-testid=dice-simple]', '[data-testid=dice-roll]'], title: 'Any dice', text: 'Click a die, like d20, to roll it. Type a number in the box next to them first to add it to the roll.', wait: '[data-testid=dice-simple] button, [data-testid=dice-roll]' },
+      { sel: '[data-testid=explain-toggle]', title: 'Where a number comes from', text: 'Click Explain, then click any number on the sheet to see how it was worked out. Click Explain again to go back.', wait: '[data-testid=explain-toggle]' }
+    ] },
+    'map': { page: 'resolver', view: 'map', name: 'Map: overview', steps: [
+      { sel: '[data-testid=map-board]', title: 'The battle map', text: 'Left-click does things: drag a token to move it, click a token or a spell area to work with it. Right-drag or Alt-drag moves the map, and the mouse wheel zooms. In combat a move uses that creature’s movement.' },
+      { sel: '[data-testid=map-tray]', optional: true, title: 'Waiting to be placed', text: 'Creatures not on the map yet wait in the tray at the bottom. Drag one onto the map.' },
+      { sel: '.hba-dock.dock-left', optional: true, title: 'Initiative', text: 'Whose turn it is and who is next. On your turn, End turn passes it on.' },
+      { sel: '[data-testid=map-tool-ruler]', optional: true, title: 'Measure', text: 'Drag from one square to another to see how far it is.' },
+      { sel: '[data-testid=map-panels]', optional: true, title: 'Windows', text: 'Your Character window (Hit Points, AC, saves, hands and what is left of your turn), Hotkeys and Summons. Drag a window anywhere.' },
+      { sel: '[data-testid=right-dock]', optional: true, title: 'Dice, Information and the Log', text: 'Roll dice, look up a creature you clicked, and read the Combat Log without leaving the map.' },
+      { sel: '[data-testid=ready-box]', optional: true, title: 'Ready to Play (DM)', text: 'Things set aside for this map. Drag one out onto the map, or drag something from the map onto the box to keep a copy.' },
+      { sel: '[data-testid=add-spell]', optional: true, title: 'Add a spell or a creature (DM)', text: 'Put down any spell’s effect, or any creature from the roster.' },
+      { sel: '[data-testid=map-mode-build]', optional: true, title: 'Build', text: 'Switch to Build to change the map. Build, and each tray in it, has its own short tutorial the first time you open it.' }
+    ] },
+    'map-build': { page: 'resolver', view: 'map', mode: 'build', name: 'Map: Build mode', steps: [
+      { sel: '[data-testid=map-mode-build]', title: 'Build', text: 'Here you change the map itself. The players keep playing on it while you work, and the play windows step aside.' },
+      { sel: '[data-testid=map-setup]', title: 'Map settings', text: 'The grid, how distance is counted, fog of war and who may move tokens.' },
+      { sel: '[data-testid=map-lib]', title: 'Maps', text: 'Your saved maps, with everything on them. Up to two are up at once.' },
+      { sel: '[data-testid=map-undo]', title: 'Undo and Redo', text: 'Take back a change (Ctrl+Z) or put it back (Ctrl+Y).' },
+      { sel: '[data-testid=build-tray]', title: 'The trays', text: 'Each tab is a set of things to build with: Edit, Static items, Structures, Terrain, Lights, Weather and Saved. Each one shows you how it works the first time you open it.' },
+      { sel: '[data-testid=bt-keys-btn]', optional: true, title: 'Keys', text: 'Point at this for every keyboard key.' },
+      { sel: '[data-testid=ready-box]', optional: true, title: 'Ready to Play', text: 'Drag anything from the map onto the box to keep a copy for later. Drag it out again whenever you want it.' },
+      { sel: '[data-testid=map-mode-play]', title: 'Back to Play', text: 'Switch back to Play to run the game.' }
+    ] },
+    'tray-objects': { page: 'resolver', view: 'map', mode: 'build', tray: 'objects', name: 'Map: static items', steps: [
+      { sel: '[data-testid=bt-grid-objects]', title: 'Static items', text: 'Furniture, crates, trees, rocks and more. Drag one onto the map, or click it and then click a square.', wait: function () { return count('[data-testid=map-object]') > base.objects; } },
+      { sel: '[data-testid=map-object]', title: 'Change it', text: 'Click the item on the map.', wait: function () { return !!find('[data-testid=obj-picked]'); } },
+      { sel: '[data-testid=obj-picked]', title: 'Its options', text: 'Turn it, set its length, depth and height (in steps of 2.5 ft), or remove it. Done puts it down.' },
+      { sel: '[data-testid=obj-look]', title: 'How items look', text: 'Top-down, Three-quarter or Oblique, and Detailed on or off. This only changes your own screen.' },
+      { sel: '[data-testid=obj-inhand]', optional: true, title: 'The next one', text: 'Set the turn and size here before you put the next one down.' }
+    ] },
+    'tray-structures': { page: 'resolver', view: 'map', mode: 'build', tray: 'structures', name: 'Map: walls and doors', steps: [
+      { sel: '[data-testid=map-wall-wall]', title: 'Walls', text: 'Click Wall.', wait: '[data-testid=map-wall-wall]' },
+      { sel: '[data-testid=map-board]', title: 'Draw one', text: 'Drag from one grid corner to another to draw a wall along the grid lines.', wait: function () { return count('[data-testid=map-wall]') > base.walls; } },
+      { sel: '[data-testid=map-wall-door]', title: 'Doors', text: 'Doors and locked doors are drawn the same way. In Play, click a door to open or close it. Walls and closed doors block sight, light and movement.' },
+      { sel: '[data-testid=map-wall-erase]', optional: true, title: 'Erase', text: 'Erase walls, then click a wall or door to take it away.' }
+    ] },
+    'tray-terrain': { page: 'resolver', view: 'map', mode: 'build', tray: 'terrain', name: 'Map: terrain', steps: [
+      { sel: '[data-testid=map-tool-terrain]', title: 'Difficult Terrain', text: 'Click Difficult Terrain, then click or drag on the map to paint it. The mouse wheel sizes the brush.', wait: '[data-testid=map-tool-terrain]' },
+      { sel: '[data-testid=bt-grid-terrain]', title: 'Other ground', text: 'Water, ice, cover and more paint the same way. Moving through Difficult Terrain costs double.' }
+    ] },
+    'tray-lights': { page: 'resolver', view: 'map', mode: 'build', tray: 'lights', name: 'Map: lights', steps: [
+      { sel: '[data-testid=map-light-bright]', title: 'Put down a light', text: 'Click Bright light, then click the map. The mouse wheel makes it bigger or smaller while it is in hand.', wait: function () { return lightsNow() > base.lights; } },
+      { sel: '[data-testid=map-light-spells]', optional: true, title: 'Spells and light objects', text: 'Light from spells and from torches, lanterns and the like are in their own lists. Drag a light onto a token and it carries it.' }
+    ] },
+    'tray-weather': { page: 'resolver', view: 'map', mode: 'build', tray: 'weather', name: 'Map: fog and weather', steps: [
+      { sel: '[data-testid=map-fog-l]', title: 'Fog', text: 'Light fog (lightly obscured) and heavy fog (heavily obscured). Pick one and paint it on the map, or cover the whole map.' },
+      { sel: '[data-testid=map-fog-erase]', optional: true, title: 'Clearing it', text: 'Erase fog where you paint, or clear it all at once.' }
+    ] },
+    'tray-edit': { page: 'resolver', view: 'map', mode: 'build', tray: 'edit', name: 'Map: selecting and editing', steps: [
+      { sel: '[data-testid=map-select]', title: 'Select', text: 'Click Select, then click things on the map (Shift+click adds more) or drag over an area to take everything in it.', wait: '[data-testid=map-select]' },
+      { sel: '[data-testid=bt-grid-edit]', title: 'Then', text: 'Drag what you selected to move it (Ctrl+drag drops a copy), or drag it onto Copy, Delete, Turn, Mirror or Save.' }
+    ] },
+    'tray-saved': { page: 'resolver', view: 'map', mode: 'build', tray: 'saved', name: 'Map: saved things', steps: [
+      { sel: '[data-testid=bt-grid-saved]', title: 'Saved', text: 'Your own things, kept on this computer for every map: a room, a trap, a favorite NPC. Drag a selection onto the Saved tab to keep it, and drag a saved thing out to place a copy. Export and Import move them to another computer.' }
+    ] }
   };
+  var PART_ORDER = ['builder-upload', 'builder-build', 'sheet', 'map', 'map-build', 'tray-edit', 'tray-objects', 'tray-structures', 'tray-terrain', 'tray-lights', 'tray-weather', 'tray-saved'];
+
   // tips the first time something happens
   var TIPS = {
     builder: [
@@ -55,197 +143,269 @@
       { id: 'r-end', sel: '[data-testid=end-panel]', text: 'The encounter is over: award Experience Points and clean up. Players keep their characters and their active effects.' },
       { id: 'r-explain', sel: '[data-testid=explain-box]', text: 'This is where that number comes from. Turn Explain off at the top to use things again.' },
       { id: 'r-shared', sel: '[data-testid=shared-panel]', text: 'Your DM shared homebrew. Install it to use it in your Character Builder. A pack marked Table version is used at this table either way.' },
-      { id: 'r-map', sel: '[data-testid=map-board]', text: 'The battle map. Left-click does things: drag a token to move it, click a token or a spell area to work with it. Right-click and drag moves the map, and the scroll wheel zooms (on a phone: two fingers move it, pinch to zoom). In combat the feet a move costs come off that creature\u2019s movement, and Difficult Terrain costs double.' },
-      { id: 'r-map-build', sel: '[data-testid=map-mode-build].on', text: 'Build: set the map up. Draw walls and doors, mark Difficult Terrain, fog areas and darkness, place lights, and change the map\u2019s settings. Players never see Build; switch to Play to run the game.' },
-      { id: 'r-map-play', sel: '[data-testid=map-mode-play].on', text: 'Play: the map as everyone uses it. Measure distances here, and switch back to Build any time to change the map.' },
       { id: 'r-map-hand', sel: '[data-testid=map-brush]', text: 'You have something in hand. While you do, the scroll wheel changes its size instead of zooming. Press Escape to put it down.' },
-      { id: 'r-map-light', sel: '[data-testid=map-tool-light].btn-primary', text: 'Click to place a light. While it is in hand, the scroll wheel makes it bigger or smaller. Drag a light onto a token and it carries it. Escape puts the tool down.' },
       { id: 'r-phone', sel: '[data-testid=phone-modal]', text: 'Anyone with this QR code can play your characters, so do not post it anywhere public.' }
     ]
   };
-  var ALL_TIPS = TIPS.builder.concat(TIPS.resolver).map(function (t) { return t.id; });
-  // the map's own tours: one for Play, one for Build (steps for things that are not on the screen, like the DM's tools for a player, are skipped)
-  var MAP_TOURS = {
-    play: [
-      { sel: '[data-testid=map-board]', title: 'The battle map', text: 'Left-click does things: drag your token to move it, click a token or a spell area to work with it. In combat a move uses your movement, and what you have left shows at the top. Right-drag or Alt-drag moves the map, and the mouse wheel zooms.' },
-      { sel: '[data-testid=map-tray]', title: 'Waiting to be placed', text: 'Creatures that are not on the map yet wait in the tray at the bottom. Drag one onto the map to put it down.' },
-      { sel: '.hba-dock.dock-left', title: 'Initiative', text: 'Whose turn it is, and who is next. On your turn, End turn passes it on. Outside a fight the DM starts one with Begin combat. Fold it away with the arrow at its top.' },
-      { sel: '[data-testid=map-tool-ruler]', title: 'Measure', text: 'Drag from one square to another to see how far it is, by the table\u2019s rule for distance.' },
-      { sel: '[data-testid=map-avoid-haz]', title: 'Avoid hazards', text: 'When a move is planned for you, it goes around fire and other harmful areas. Turn it off to take the shortest way.' },
-      { sel: '[data-testid=map-panels]', title: 'Windows', text: 'Open your Character window (Hit Points, AC, saves, what is in your hands and the actions you have left), Hotkeys and Summons. Drag a window anywhere, even over the side panels.' },
-      { sel: '[data-testid=right-dock]', title: 'Dice, Information and the Log', text: 'Roll any dice, look up a creature you clicked, and read the Combat Log, all without leaving the map.' },
-      { sel: '[data-testid=ready-box]', dm: true, title: 'Ready to Play (DM)', text: 'Things set aside for this map: creatures, lights, spell areas, whole rooms. Drag one out onto the map, or drag something from the map onto the box to keep a copy of it.' },
-      { sel: '[data-testid=add-spell]', dm: true, title: 'Add a spell or a creature (DM)', text: 'Put down any spell\u2019s effect (with no spell slot and no Concentration when the DM casts it), or any creature from the roster.' },
-      { sel: '[data-testid=map-scale]', title: 'How big a square is', text: 'Each square is 5 feet. Distances, areas and movement all count by it.' },
-      { sel: '[data-testid=map-mode-build]', dm: true, title: 'Build', text: 'Switch to Build to change the map: walls, doors, terrain, lights, fog and more. Build has its own tour.' }
-    ],
-    build: [
-      { sel: '[data-testid=map-mode-build]', title: 'Build', text: 'Here you change the map itself. The players keep playing on it while you work.' },
-      { sel: '[data-testid=map-setup]', title: 'Map settings', text: 'The picture, the grid (square, diamond or hex) and its size, how the map is lit, fog of war, and how distance is counted.' },
-      { sel: '[data-testid=map-lib]', title: 'Maps', text: 'Your saved maps, kept on this computer with everything on them. Up to two are up at once, and maps can be exported and imported.' },
-      { sel: '[data-testid=map-undo]', title: 'Undo and Redo', text: 'Take back a change to the map (Ctrl+Z) or put it back (Ctrl+Y). A whole drag or brush stroke is one step.' },
-      { sel: '[data-testid=bt-tab-edit]', title: 'Edit', text: 'Select things (click, Shift+click, or drag over an area), then drag them to move them, or onto Copy, Delete, Turn, Mirror or Save. Ctrl+drag drops a copy.' },
-      { sel: '[data-testid=bt-tab-structures]', title: 'Structures', text: 'Walls, doors and locked doors, drawn along the grid lines, and an eraser. Walls and closed doors block sight, light and movement.' },
-      { sel: '[data-testid=bt-tab-terrain]', title: 'Terrain', text: 'Difficult Terrain and cover, painted onto the squares.' },
-      { sel: '[data-testid=bt-tab-lights]', title: 'Lights', text: 'Bright light, dim light, darkness and sunlight, light from spells and light objects. Click one to set it up and then click the map, or drag it straight onto the map.' },
-      { sel: '[data-testid=bt-tab-weather]', title: 'Weather', text: 'Light and heavy fog, painted or over the whole map, and ways to clear it again.' },
-      { sel: '[data-testid=bt-tab-saved]', title: 'Saved', text: 'Your own things, kept on this computer for every map and every session. Drag a selection here to save it, and drag a saved thing out to place a copy.' },
-      { sel: '[data-testid=bt-hint]', title: 'What it does', text: 'This side panel tells you what the tool in hand does, with its options, and lists the keyboard keys.' },
-      { sel: '[data-testid=bt-keys-btn]', title: 'Keys', text: 'Point at this for every keyboard key: Ctrl+Z, Ctrl+C, Ctrl+V, Delete and the rest.' },
-      { sel: '[data-testid=ready-box]', title: 'Ready to Play', text: 'Drag anything from the map onto the box to keep a copy for later, and name a whole room or building as one thing. Drag it out again whenever you want it.' },
-      { sel: '[data-testid=map-mode-play]', title: 'Back to Play', text: 'Switch back to Play to run the game. The players have seen every change as you made it.' }
-    ]
-  };
 
-  // ---- drawing ----
-  var css = '.hbat-ring{position:fixed;z-index:2147483000;border:2px solid #4FC3F7;border-radius:8px;box-shadow:0 0 0 9999px rgba(10,16,24,.55),0 0 18px #4FC3F7;pointer-events:none;transition:all .2s}' +
+  // ---------------------------------------------------------------- helpers the steps use
+  var base = { objects: 0, walls: 0, lights: 0 };
+  function count(sel) { return document.querySelectorAll(sel).length; }
+  function lightsNow() { try { return ((JSON.parse(localStorage.getItem('hba-map')) || {}).lights || []).length; } catch (e) { return 0; } }
+  var loadedAt = null; function loadedChar() { var n = document.querySelector('input[placeholder="Character Name"]'); var v = n ? n.value : ''; if (loadedAt === null) loadedAt = v; return v !== loadedAt && v.trim() !== ''; }
+
+  // ---------------------------------------------------------------- drawing
+  var css = '.hbat-ring{position:fixed;z-index:2147483000;border:2px solid #4FC3F7;border-radius:8px;box-shadow:0 0 0 9999px rgba(10,16,24,.5),0 0 18px #4FC3F7;pointer-events:none;transition:all .2s}' +
+    '.hbat-ring.hbat-open{box-shadow:0 0 18px #4FC3F7}' +
     '.hbat-card{position:fixed;z-index:2147483001;max-width:340px;background:#0B2030;color:#EDE4D3;border:1px solid #2B8FBF;border-radius:10px;padding:14px 16px;box-shadow:0 12px 36px rgba(0,0,0,.6);font:15px/1.45 "Crimson Text",Georgia,serif}' +
     '.hbat-card h4{margin:0 0 6px;font:700 14px "Cinzel",Georgia,serif;letter-spacing:.5px;color:#C9A84C}' +
     '.hbat-card .hbat-row{display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:10px;flex-wrap:wrap}' +
     '.hbat-card button{font:600 12px "Cinzel",Georgia,serif;border-radius:6px;padding:6px 12px;cursor:pointer;border:1px solid #2B8FBF;background:transparent;color:#4FC3F7}' +
     '.hbat-card button.hbat-go{background:#2B8FBF;color:#1B2430}.hbat-card .hbat-n{margin-right:auto;font-size:12px;color:#9BAAB8}' +
-    '.hbat-tip{position:fixed;right:16px;bottom:16px;z-index:2147483001}';
-  function addCss(doc) { if (doc.getElementById('hbat-css')) return; var el = doc.createElement('style'); el.id = 'hbat-css'; el.textContent = css + '.hbat-pulse{outline:3px solid #D4A017 !important;box-shadow:0 0 16px #D4A017 !important}'; (doc.head || doc.documentElement).appendChild(el); }
+    '.hbat-card .hbat-wait{font-size:12px;color:#9BAAB8;margin-top:6px;font-style:italic}' +
+    '.hbat-tip{position:fixed;right:16px;bottom:16px;z-index:2147483001}' +
+    '.hbat-pulse{outline:3px solid #D4A017 !important;outline-offset:2px;box-shadow:0 0 16px #D4A017 !important}' +
+    '.hbat-menu{position:fixed;z-index:2147483002;background:#0F1923;border:1px solid #3A4A5C;border-radius:10px;padding:6px;width:300px;max-height:80vh;overflow-y:auto;box-shadow:0 18px 48px rgba(0,0,0,.6);font:14px Georgia,serif}' +
+    '.hbat-menu button{display:block;width:100%;text-align:left;background:none;border:0;color:#EDE4D3;padding:7px 10px;border-radius:6px;cursor:pointer;font:inherit}' +
+    '.hbat-menu button:hover{background:#22303F}.hbat-menu .hbat-mh{font:600 11px "Cinzel",serif;color:#C9A84C;letter-spacing:.06em;padding:6px 10px 2px}' +
+    '.hbat-menu .hbat-done{color:#7f9; font-size:11px;margin-left:6px}.hbat-menu .hbat-reset{color:#F0A0A0;border-top:1px solid #2a3a4c;margin-top:4px}';
+  function addCss(doc) { if (doc.getElementById('hbat-css')) return; var el = doc.createElement('style'); el.id = 'hbat-css'; el.textContent = css; (doc.head || doc.documentElement).appendChild(el); }
   addCss(document);
-  var ring = null, card = null, tipEl = null;
-  function clear() { [ring, card].forEach(function (e) { if (e && e.parentNode) e.parentNode.removeChild(e); }); ring = card = null; try { window.parent.document.querySelectorAll('.hbat-pulse').forEach(function (x) { x.classList.remove('hbat-pulse'); }); } catch (e) {} }
+  var ring = null, card = null, tipEl = null, waitTimer = null, waitClick = null, pulsed = null;
+  function clear() {
+    [ring, card].forEach(function (e) { if (e && e.parentNode) e.parentNode.removeChild(e); }); ring = card = null;
+    if (waitTimer) { clearInterval(waitTimer); waitTimer = null; } if (waitClick) { document.removeEventListener('click', waitClick, true); waitClick = null; }
+    if (pulsed) { pulsed.classList.remove('hbat-pulse'); pulsed = null; }
+  }
   function btn(label, cls, fn) { var b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (cls) b.className = cls; b.addEventListener('click', fn); return b; }
-  function makeCard(title, text, buttons, count) {
+  function makeCard(title, text, buttons, count, note) {
     var c = document.createElement('div'); c.className = 'hbat-card'; c.setAttribute('role', 'dialog'); c.setAttribute('data-testid', 'tutorial-card');
     if (title) { var h = document.createElement('h4'); h.textContent = title; c.appendChild(h); }
     var p = document.createElement('div'); p.textContent = text; c.appendChild(p);
+    if (note) { var w = document.createElement('div'); w.className = 'hbat-wait'; w.textContent = note; c.appendChild(w); }
     var row = document.createElement('div'); row.className = 'hbat-row';
     if (count) { var n = document.createElement('span'); n.className = 'hbat-n'; n.textContent = count; row.appendChild(n); }
     buttons.forEach(function (b) { row.appendChild(b); }); c.appendChild(row); return c;
   }
   function visible(el) { if (!el || !el.getBoundingClientRect) return false; var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
-  function find(sel) { var list = Array.isArray(sel) ? sel : [sel]; for (var i = 0; i < list.length; i++) { var x = typeof list[i] === 'function' ? list[i]() : document.querySelector(list[i]); if (x && (typeof list[i] === 'function' || visible(x))) return x; } return null; }
+  function find(sel) { var list = Array.isArray(sel) ? sel : [sel]; for (var i = 0; i < list.length; i++) { var all = document.querySelectorAll(list[i]); for (var j = 0; j < all.length; j++) if (visible(all[j])) return all[j]; } return null; }
   function place(el, wide) {
     var r = el.getBoundingClientRect(), pad = 6, top = r.top - pad, left = r.left - pad, w = r.width + pad * 2, h = r.height + pad * 2;
     if (wide && el.parentElement) { var pr = el.parentElement.getBoundingClientRect(); left = pr.left; w = pr.width; top = pr.top - pad; h = pr.height + pad * 2; }
-    ring.style.top = top + 'px'; ring.style.left = left + 'px'; ring.style.width = w + 'px'; ring.style.height = h + 'px';
+    if (ring) { ring.style.top = top + 'px'; ring.style.left = left + 'px'; ring.style.width = w + 'px'; ring.style.height = h + 'px'; }
     var cw = card.offsetWidth || 340, ch = card.offsetHeight || 150, vw = window.innerWidth, vh = window.innerHeight;
-    var cy = top + h + 10 + ch < vh ? top + h + 10 : Math.max(10, top - ch - 10), cx = Math.min(Math.max(10, left), vw - cw - 10);
+    var cy = top + h + 10 + ch < vh ? top + h + 10 : top - ch - 10 > 10 ? top - ch - 10 : Math.max(10, vh - ch - 10), cx = Math.min(Math.max(10, left), vw - cw - 10);
+    if (cy < top + h && cy + ch > top && left < 360) cx = Math.min(vw - cw - 10, left + w + 12); // the card would sit on the thing: beside it instead
     card.style.top = cy + 'px'; card.style.left = cx + 'px';
   }
   function centre() { card.style.top = Math.max(10, (window.innerHeight - card.offsetHeight) / 2) + 'px'; card.style.left = Math.max(10, (window.innerWidth - card.offsetWidth) / 2) + 'px'; }
 
-  // ---- the tour ----
-  var steps = TOUR[page];
-  function finishTour() {
-    st.status = 'tips'; save(st); clear();
-    card = makeCard('That’s the tour', 'From here on, a short tip pops up the first time something new happens at the table. Once you have seen them all, the tutorial stops for good. You can take the tour again with Tutorial at the top of the Proving Grounds.', [btn('Got it', 'hbat-go', function () { clear(); checkDone(); })]);
-    document.body.appendChild(card); centre();
-  }
-  function show(i) {
-    clear();
-    if (st.status !== 'tour') return;
-    if (i >= steps.length) { if (page === 'resolver') finishTour(); return; }
-    var s = steps[i], el = find(s.sel);
-    if (!el && (s.optional || page === 'resolver' || i < steps.length - 1)) { st.step[page] = i + 1; save(st); return show(i + 1); }
-    st.step[page] = i; save(st);
+  // ---------------------------------------------------------------- one step, on this page
+  // opts: {count, onNext, onBack, onEnd, endLabel, last}
+  function showStep(s, opts) {
+    clear(); var el = s.sel ? find(s.sel) : null, waiting = !!s.wait;
     var buttons = [];
-    if (i > 0) buttons.push(btn('Back', '', function () { show(i - 1); }));
-    buttons.push(btn('End tour', '', function () { st.status = 'tips'; save(st); clear(); }));
-    buttons.push(btn(s.next || (i === steps.length - 1 && page === 'resolver' ? 'Finish' : 'Next'), 'hbat-go', function () {
-      if (s.waitResolver) { st.step.builder = steps.length; st.step.resolver = st.step.resolver || 0; save(st); clear(); try { var pt = parentTab(); if (pt) pt.click(); } catch (e) {} return; }
-      show(i + 1);
-    }));
-    card = makeCard(s.title, s.text, buttons, (i + 1) + ' of ' + steps.length);
+    if (opts.onBack) buttons.push(btn('Back', '', function () { clear(); opts.onBack(); }));
+    buttons.push(btn(opts.endLabel || 'End', '', function () { clear(); opts.onEnd(); }));
+    var go = function () { clear(); opts.onNext(); };
+    buttons.push(btn(waiting ? 'Skip' : s.next || (opts.last ? 'Finish' : 'Next'), waiting ? '' : 'hbat-go', go));
+    card = makeCard(s.title, s.text, buttons, opts.count, waiting ? 'Waiting for you to do it.' : '');
     document.body.appendChild(card);
-    if (!el) { centre(); return; } // the builder opened on its own page: there is no tab bar to point at
-    if (s.parent) { // the Combat Resolver tab is in the Proving Grounds bar, outside this page
-      try { addCss(window.parent.document); el.classList.add('hbat-pulse'); } catch (e) {}
-      card.style.top = '12px'; card.style.left = Math.max(10, Math.min(window.innerWidth - card.offsetWidth - 10, 180)) + 'px';
-      return;
+    if (waiting) { // an interactive step: it moves on when you have done it
+      var done = false, finish = function () { if (done) return; done = true; setTimeout(go, 450); };
+      if (typeof s.wait === 'string') { waitClick = function (e) { var t = e.target && e.target.closest && e.target.closest(s.wait); if (t) finish(); }; document.addEventListener('click', waitClick, true); }
+      else waitTimer = setInterval(function () { try { if (s.wait()) finish(); } catch (e) {} }, 400);
     }
-    ring = document.createElement('div'); ring.className = 'hbat-ring'; document.body.appendChild(ring);
+    if (!el) { centre(); return; }
+    ring = document.createElement('div'); ring.className = 'hbat-ring' + (waiting ? ' hbat-open' : ''); document.body.appendChild(ring); // waiting: no dark veil, so the page can be used
     try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
     place(el, s.wide);
-    var again = function () { if (ring && el.isConnected) place(el, s.wide); };
-    window.addEventListener('resize', again, { once: true }); setTimeout(again, 300);
-  }
-  function welcome() {
-    clear();
-    card = makeCard('Welcome to the Proving Grounds', 'Take a two-minute tour: make a character, join a table and run a fight. After that, short tips show up the first time things happen, then stop once you have seen them.', [
-      btn('No tutorial', '', function () { st.status = 'off'; save(st); clear(); }),
-      btn('Just tips', '', function () { st.status = 'tips'; save(st); clear(); }),
-      btn('Take the tour', 'hbat-go', function () { st.status = 'tour'; st.step = { builder: 0, resolver: 0 }; save(st); if (page === 'resolver') st.step.builder = TOUR.builder.length; save(st); show(0); })
-    ]);
-    card.setAttribute('data-testid', 'tutorial-welcome');
-    document.body.appendChild(card); centre();
+    var again = function () { if (card && el.isConnected) place(el, s.wide); };
+    setTimeout(again, 300); if (waiting) { var follow = setInterval(function () { if (!card) clearInterval(follow); else again(); }, 700); }
   }
 
-  // ---- the map tours ----
-  var mapRun = null;
-  function mapMode() { return document.querySelector('[data-testid=map-mode-build].on') ? 'build' : 'play'; }
-  function showMap(kind, i) {
-    clear(); var list = MAP_TOURS[kind];
-    while (i < list.length && !find(list[i].sel)) i++; // only what is on the screen
-    if (i >= list.length) { mapRun = null; st = load(); st.maps = st.maps || {}; st.maps[kind] = 2; save(st); return; }
-    mapRun = {kind: kind, i: i}; var s = list[i], el = find(s.sel), buttons = [];
-    var prev = i - 1; while (prev >= 0 && !find(list[prev].sel)) prev--;
-    if (prev >= 0) buttons.push(btn('Back', '', function () { showMap(kind, prev); }));
-    buttons.push(btn('End tour', '', function () { mapRun = null; st = load(); st.maps = st.maps || {}; st.maps[kind] = 2; save(st); clear(); }));
-    var last = true; for (var j = i + 1; j < list.length; j++) if (find(list[j].sel)) { last = false; break; }
-    buttons.push(btn(last ? 'Finish' : 'Next', 'hbat-go', function () { showMap(kind, i + 1); }));
-    card = makeCard(s.title, s.text, buttons, (kind === 'build' ? 'Build tour · ' : 'Play tour · ') + (i + 1) + ' of ' + list.length);
-    card.setAttribute('data-testid', 'map-tour-card'); document.body.appendChild(card);
-    ring = document.createElement('div'); ring.className = 'hbat-ring'; document.body.appendChild(ring);
-    try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
-    place(el, false); setTimeout(function () { if (ring && el.isConnected) place(el, false); }, 300);
-  }
-  // the first time the map is open in a mode, offer that mode's tour (not for someone who chose No tutorial)
-  function offerMap() {
-    if (page !== 'resolver' || card || mapRun || st.status === 'off' || st.status === 'new' || st.status === 'tour') return false;
-    if (!find('[data-testid=map-board]')) return false;
-    var kind = mapMode(); st.maps = st.maps || {}; if (st.maps[kind]) return false;
-    st.maps[kind] = 1; save(st);
-    card = makeCard(kind === 'build' ? 'Building the map' : 'The battle map', kind === 'build' ? 'A one-minute tour of Build: the trays, selecting and copying, lights, saved things and the keys.' : 'A one-minute tour of the map: moving, measuring, initiative, your windows and the dice.', [
-      btn('Not now', '', function () { clear(); }), btn('Take the tour', 'hbat-go', function () { showMap(kind, 0); })]);
-    card.setAttribute('data-testid', 'map-tour-offer'); document.body.appendChild(card); centre(); return true;
+  // run a list of steps on this page; only the steps whose thing is on screen (optional ones are skipped when it is not)
+  function runSteps(list, label, done) {
+    var shown = function (i) { var s = list[i]; return !s.optional || !s.sel || find(s.sel); };
+    var go = function (i) {
+      while (i < list.length && !shown(i)) i++;
+      if (i >= list.length) { clear(); done(true); return; }
+      var prev = i - 1; while (prev >= 0 && !shown(prev)) prev--;
+      var last = true; for (var j = i + 1; j < list.length; j++) if (shown(j)) { last = false; break; }
+      showStep(list[i], { count: label + ' · ' + (i + 1) + ' of ' + list.length, last: last, onNext: function () { go(i + 1); }, onBack: prev >= 0 ? function () { go(prev); } : null, onEnd: function () { done(false); } });
+    };
+    go(0);
   }
 
-  // ---- tips ----
-  function checkDone() { if (st.status === 'tips' && ALL_TIPS.every(function (id) { return st.tips[id]; })) { st.status = 'done'; save(st); } }
+  // ---------------------------------------------------------------- the part tutorials (in a page)
+  var running = null; // the part running here
+  function partDone(id) { st = load(); st.parts[id] = 2; save(st); }
+  function inView(p) { if (page !== p.page) return false; if (p.view === 'map') return !!find('[data-testid=map-board]'); if (p.view === 'sheet') return !find('[data-testid=map-board]') && !!find(['[data-tut=add-me]', '.combatant-card']); return true; }
+  function prepare(p, then) { // a tutorial picked from the menu: get the page ready for it first (Build mode, the tray)
+    var tries = 0, t = setInterval(function () {
+      tries++;
+      if (p.mode === 'build') { var b = document.querySelector('[data-testid=map-mode-build]'); if (b && !b.classList.contains('on')) b.click(); }
+      if (p.tray) { var tb = document.querySelector('[data-testid=bt-tab-' + p.tray + ']'); if (tb && !tb.classList.contains('on')) tb.click(); }
+      var ok = inView(p) && (!p.tray || find('[data-testid=bt-grid-' + p.tray + ']'));
+      if (ok || tries > 20) { clearInterval(t); then(); }
+    }, 300);
+  }
+  function runPart(id, fromMenu) {
+    var p = PARTS[id]; if (!p) return;
+    var start = function () {
+      running = id; st = load(); st.parts[id] = 1; save(st);
+      base = { objects: count('[data-testid=map-object]'), walls: count('[data-testid=map-wall]'), lights: lightsNow() }; loadedAt = null; loadedChar();
+      runSteps(p.steps, p.name, function (finished) {
+        running = null; partDone(id);
+        if (finished && p.after === 'build') { // uploaded: offer the build tutorial too
+          card = makeCard('Want to build one?', 'To build a character from scratch, I can walk you through that too.', [btn('Not now', '', clear), btn('Build tutorial', 'hbat-go', function () { clear(); runPart('builder-build', true); })]);
+          document.body.appendChild(card); centre(); return;
+        }
+        if (finished) { card = makeCard('That’s it', 'Every other part has its own tutorial the first time you open it. Tutorial at the top lists them all.', [btn('Got it', 'hbat-go', clear)]); document.body.appendChild(card); centre(); setTimeout(function () { if (card && card.textContent.indexOf('That’s it') === 0) clear(); }, 8000); }
+      });
+    };
+    if (fromMenu) prepare(p, start); else start();
+  }
+  function offerPart(id) { // the first time a part is opened
+    var p = PARTS[id]; st = load(); st.parts[id] = 1; save(st); running = 'offer';
+    card = makeCard(p.name, 'Want a short, hands-on tutorial for this? It takes about a minute.', [
+      btn('Not now', '', function () { clear(); running = null; partDone(id); }),
+      btn('Show me', 'hbat-go', function () { clear(); running = null; runPart(id); })]);
+    card.setAttribute('data-testid', 'part-offer'); card.setAttribute('data-part', id); document.body.appendChild(card); centre();
+  }
+  function scanParts() {
+    if (running || card || st.status === 'off' || st.status === 'new' || st.status === 'tour') return false;
+    for (var i = 0; i < PART_ORDER.length; i++) {
+      var id = PART_ORDER[i], p = PARTS[id]; if (p.page !== page || st.parts[id] || /^builder-/.test(id)) continue;
+      if (!inView(p)) continue;
+      if (p.mode === 'build' && !find('[data-testid=map-mode-build].on')) continue;
+      if (p.mode !== 'build' && p.view === 'map' && find('[data-testid=map-mode-build].on') && id === 'map') continue; // the overview is offered in Play
+      if (p.tray && !find('[data-testid=bt-grid-' + p.tray + ']')) continue;
+      if (id === 'map-build' || !p.tray || st.parts['map-build']) { offerPart(id); return true; }
+    }
+    return false;
+  }
+
+  // ---------------------------------------------------------------- tips
   function showTip(t) {
     st.tips[t.id] = 1; save(st);
     if (tipEl && tipEl.parentNode) tipEl.parentNode.removeChild(tipEl);
-    tipEl = makeCard('Tip', t.text, [btn('Stop tips', '', function () { st.status = 'done'; save(st); tipEl.remove(); }), btn('Got it', 'hbat-go', function () { tipEl.remove(); checkDone(); })]);
-    tipEl.classList.add('hbat-tip'); tipEl.setAttribute('data-testid', 'tutorial-tip'); tipEl.style.position = 'fixed';
+    tipEl = makeCard('Tip', t.text, [btn('Stop tips', '', function () { st = load(); st.tipsOff = true; save(st); tipEl.remove(); }), btn('Got it', 'hbat-go', function () { tipEl.remove(); })]);
+    tipEl.classList.add('hbat-tip'); tipEl.setAttribute('data-testid', 'tutorial-tip'); tipEl.style.position = 'fixed'; tipEl.dataset.id = t.id;
     document.body.appendChild(tipEl);
-    setTimeout(function () { if (tipEl && tipEl.isConnected && tipEl.dataset.id === t.id) { tipEl.remove(); checkDone(); } }, 20000); tipEl.dataset.id = t.id;
+    setTimeout(function () { if (tipEl && tipEl.isConnected && tipEl.dataset.id === t.id) tipEl.remove(); }, 20000);
   }
   function scanTips() {
-    st = load(); st.tips = st.tips || {}; st.step = st.step || { builder: 0, resolver: 0 };
-    if (st.status !== 'tips' && st.status !== 'tour') return;
-    if (card || mapRun) return; // not over a tour card
-    for (var i = 0; i < TIPS[page].length; i++) { var t = TIPS[page][i]; if (!st.tips[t.id] && find(t.sel)) { showTip(t); return; } }
+    if (st.status === 'off' || st.status === 'new' || st.tipsOff || card || running) return;
+    var list = TIPS[page] || [];
+    for (var i = 0; i < list.length; i++) { var t = list[i]; if (!st.tips[t.id] && find(t.sel)) { showTip(t); return; } }
   }
 
-  // ---- start ----
+  // ---------------------------------------------------------------- the page API (the Proving Grounds page drives the main tour and the menu through it)
+  window.HBA_TUTORIAL = {
+    page: page,
+    step: function (s, opts) { showStep(s, opts); },
+    has: function (sel) { return !!find(sel); },
+    ready: function () { var r = document.getElementById('root'); return !!(r && r.children.length && window.innerWidth > 0); },
+    clear: function () { clear(); },
+    runPart: function (id) { clear(); running = null; runPart(id, true); },
+    reset: function () { save(fresh()); clear(); running = null; },
+    mapTour: function (mode) { this.runPart(mode === 'build' ? 'map-build' : 'map'); }
+  };
+
+  // ---------------------------------------------------------------- the Proving Grounds page: the main tour and the Tutorial menu
+  if (TABS) {
+    var frames = { builder: document.getElementById('builder'), resolver: document.getElementById('resolver'), packs: document.getElementById('packs') };
+    var tabBtn = function (t) { return document.querySelector('.bar button[role=tab][data-tab="' + t + '"]'); };
+    var api = function (f) { try { var w = frames[f].contentWindow; return w && w.HBA_TUTORIAL && w.document.readyState !== 'loading' ? w.HBA_TUTORIAL : null; } catch (e) { return null; } };
+    var frameOf = function (tab) { return tab === 'map' ? 'resolver' : tab; };
+    var ended = function () { st = load(); if (st.status === 'tour') st.status = 'tips'; save(st); clearAll(); };
+    var clearAll = function () { clear(); Object.keys(frames).forEach(function (f) { var a = api(f); if (a) a.clear(); }); };
+    var mainAt = function (i) {
+      clearAll(); st = load(); st.status = 'tour'; st.main = i; save(st);
+      if (i >= MAIN.length) { ended(); return; }
+      var s = MAIN[i], n = 'Tour · ' + (i + 1) + ' of ' + MAIN.length, back = i > 0 ? function () { mainAt(MAIN[i - 1].tab ? Math.max(0, i - 2) : i - 1); } : null;
+      if (s.tab) { // click the tab
+        var b = tabBtn(s.tab);
+        if (b && b.getAttribute('aria-selected') === 'true' && i > 0) { mainAt(i + 1); return; } // already there
+        card = makeCard(s.title, s.text, [btn('End tour', '', ended), btn('Skip', '', function () { if (b) b.click(); mainAt(i + 1); })], n, 'Waiting for you to click it.');
+        document.body.appendChild(card); if (b) { b.classList.add('hbat-pulse'); pulsed = b; var r = b.getBoundingClientRect(); card.style.top = (r.bottom + 12) + 'px'; card.style.left = Math.max(10, Math.min(window.innerWidth - card.offsetWidth - 10, r.left)) + 'px'; } else centre();
+        var once = function () { b.removeEventListener('click', once); setTimeout(function () { mainAt(i + 1); }, 500); };
+        if (b) b.addEventListener('click', once);
+        return;
+      }
+      if (s.choose) { // upload or build
+        card = makeCard('Upload or build?', 'Do you already have a character file to upload, or do you want to build a new character?', [
+          btn('Later', '', ended),
+          btn('Upload one', '', function () { finishMain(); whenReady('builder', function (a) { a.runPart('builder-upload'); }); }),
+          btn('Build one', 'hbat-go', function () { finishMain(); whenReady('builder', function (a) { a.runPart('builder-build'); }); })], n);
+        card.setAttribute('data-testid', 'tutorial-choose'); document.body.appendChild(card); centre(); return;
+      }
+      var tries = 0; (function wait() { // a step inside a tab's page: wait for the page and the thing
+        var a = api(s.frame);
+        if (!a || (!a.has(s.sel) && (!a.ready() || tries < 3) && tries < 20)) { tries++; setTimeout(wait, 400); return; } // the page is still loading: wait for it, then for the thing a moment
+        if (!a.has(s.sel)) { mainAt(i + 1); return; } // not on this screen (a player sees no DM tools): skip it
+        a.step(s, { count: n, onNext: function () { mainAt(i + 1); }, onBack: back, onEnd: ended, endLabel: 'End tour', last: false });
+      })();
+    };
+    var finishMain = function () { st = load(); st.status = 'tips'; st.main = MAIN.length; save(st); clearAll(); };
+    var whenReady = function (f, fn) { var tries = 0; (function w() { var a = api(f); if (a) { fn(a); return; } if (++tries < 30) setTimeout(w, 300); })(); };
+    var welcome = function () {
+      clearAll();
+      card = makeCard('Welcome to the Proving Grounds', 'Take the tour: a quick look at each part of the Proving Grounds, then help making your first character. After that, each part offers its own short tutorial the first time you open it.', [
+        btn('No tutorial', '', function () { st = load(); st.status = 'off'; save(st); clear(); }),
+        btn('Just tips', '', function () { st = load(); st.status = 'tips'; save(st); clear(); }),
+        btn('Take the tour', 'hbat-go', function () { mainAt(0); })]);
+      card.setAttribute('data-testid', 'tutorial-welcome'); document.body.appendChild(card); centre();
+    };
+    // the Tutorial menu
+    var menu = null;
+    var closeMenu = function () { if (menu && menu.parentNode) menu.parentNode.removeChild(menu); menu = null; };
+    var openMenu = function (anchor) {
+      closeMenu(); st = load(); menu = document.createElement('div'); menu.className = 'hbat-menu'; menu.setAttribute('data-testid', 'tutorial-menu'); menu.setAttribute('role', 'menu');
+      var head = function (t) { var h = document.createElement('div'); h.className = 'hbat-mh'; h.textContent = t; menu.appendChild(h); };
+      var item = function (label, done, fn, tid) { var b = btn(label, '', function () { closeMenu(); fn(); }); b.setAttribute('role', 'menuitem'); if (tid) b.setAttribute('data-testid', tid); if (done) { var s = document.createElement('span'); s.className = 'hbat-done'; s.textContent = '✓'; b.appendChild(s); } menu.appendChild(b); };
+      head('The tour'); item('The Proving Grounds tour', st.main >= MAIN.length, function () { mainAt(0); }, 'tut-main');
+      head('Each part'); PART_ORDER.forEach(function (id) { var p = PARTS[id]; item(p.name, st.parts[id] === 2, function () { var tab = p.page === 'builder' ? 'builder' : p.view === 'map' ? 'map' : 'resolver'; var b = tabBtn(tab); if (b) b.click(); clearAll(); whenReady(frameOf(tab), function (a) { a.runPart(id); }); }, 'tut-' + id); });
+      var r = btn('Reset all tutorials', 'hbat-reset', function () { closeMenu(); if (!window.confirm('Reset every tutorial? The tour starts again, and each part offers its tutorial again the next time you open it.')) return; save(fresh()); clearAll(); welcome(); }); r.setAttribute('data-testid', 'tut-reset'); menu.appendChild(r);
+      document.body.appendChild(menu); var ar = anchor.getBoundingClientRect(); menu.style.top = (ar.bottom + 8) + 'px'; menu.style.left = Math.max(10, Math.min(window.innerWidth - 310, ar.right - 300)) + 'px';
+      setTimeout(function () { document.addEventListener('click', function off(e) { if (menu && !menu.contains(e.target)) { closeMenu(); document.removeEventListener('click', off, true); } }, true); }, 0);
+    };
+    var link = document.getElementById('tutorial-again');
+    if (link) { link.title = 'Take the tour again, or any part’s tutorial'; link.addEventListener('click', function (e) { e.preventDefault(); e.stopImmediatePropagation(); if (menu) closeMenu(); else openMenu(link); }, true); }
+    var startTop = function () {
+      st = load();
+      if (/[#&]room=/.test(location.hash) && st.status === 'new') { st.status = 'tips'; save(st); return; } // opened from an invite link: straight to the game
+      if (st.status === 'new') { welcome(); return; }
+      if (st.status === 'tour') mainAt(Math.min(st.main || 0, MAIN.length - 1));
+    };
+    setTimeout(startTop, 2500);
+    return; // the Proving Grounds page has no tips or parts of its own
+  }
+
+  // ---------------------------------------------------------------- a page on its own (not inside the Proving Grounds): its part of the tour, then the rest
+  function welcomeAlone() {
+    clear();
+    var mine = MAIN.filter(function (s) { return s.frame === page; });
+    card = makeCard('Welcome to the Proving Grounds', 'Take a quick tour of this page? After that, each part offers its own short tutorial the first time you open it.', [
+      btn('No tutorial', '', function () { st = load(); st.status = 'off'; save(st); clear(); }),
+      btn('Just tips', '', function () { st = load(); st.status = 'tips'; save(st); clear(); }),
+      btn('Take the tour', 'hbat-go', function () { st = load(); st.status = 'tour'; save(st); runSteps(mine, 'Tour', function () { st = load(); st.status = 'tips'; save(st); }); })]);
+    card.setAttribute('data-testid', 'tutorial-welcome'); document.body.appendChild(card); centre();
+  }
+
+  // ---------------------------------------------------------------- start
+  if (PACKS) return; // Content Packs only shows steps the main tour sends it
   function ready() { return window.innerWidth > 0 && document.body && document.getElementById('root') && document.getElementById('root').children.length > 0; }
   var started = false;
   function tick() {
     if (!ready()) return;
-    st = load(); st.step = st.step || { builder: 0, resolver: 0 }; st.tips = st.tips || {};
-    if (!started) {
-      started = true;
-      if (st.status === 'new') { if (page === 'builder' || window.parent === window || !parentVisibleBuilder()) welcome(); else started = false; return; }
-      if (st.status === 'tour') {
-        if (page === 'builder' && st.step.builder < TOUR.builder.length) { show(st.step.builder); return; }
-        if (page === 'resolver' && st.step.builder >= TOUR.builder.length - 1) { st.step.builder = TOUR.builder.length; save(st); show(st.step.resolver || 0); return; }
-        if (page === 'resolver') { started = false; return; } // waits until the builder part is done
-      }
-    }
-    if (offerMap()) return;
-    if (st.status === 'tour' && page === 'resolver' && !card && st.step.builder >= TOUR.builder.length - 1) { st.step.builder = TOUR.builder.length; save(st); show(st.step.resolver || 0); return; }
+    st = load();
+    if (!started) { started = true; if (!EMBEDDED && st.status === 'new') { welcomeAlone(); return; } }
+    if (st.status === 'tour') return; // the main tour is running (from the Proving Grounds page)
+    if (scanParts()) return;
     scanTips();
   }
-  function parentVisibleBuilder() { try { var f = window.parent.document.getElementById('builder'); return f && !f.hidden; } catch (e) { return false; } }
   setInterval(tick, 1000);
-  // Tutorial at the top of the Proving Grounds starts it again
-  window.addEventListener('storage', function (e) { if (e.key === KEY) { st = load(); if (st.status === 'new') { started = false; clear(); } } });
-  window.HBA_TUTORIAL = { reset: function () { save({ status: 'new', step: { builder: 0, resolver: 0 }, tips: {} }); started = false; clear(); },
-    mapTour: function (kind) { st = load(); st.maps = st.maps || {}; st.maps[kind === 'build' ? 'build' : 'play'] = 1; save(st); showMap(kind === 'build' ? 'build' : 'play', 0); } };
+  window.addEventListener('storage', function (e) { if (e.key === KEY) { st = load(); if (st.status === 'new' || st.status === 'off') { clear(); running = null; } } });
 })();

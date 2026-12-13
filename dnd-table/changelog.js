@@ -172,6 +172,9 @@ window.HBA_CHANGELOG = [
     'Static items: clicking one on the map no longer deletes it. It is marked, and its options open in the tray panel: Turn, its length, depth and height, Remove it, and Done.',
     'In Build mode the right-hand column (dice, information and log) goes away completely and the map takes its room.',
     'The map\'s top bar no longer has the Knock out creatures switch (it is still on the character\'s card and the token menu) or the active creature\'s movement left (it is in the character window).',
+    'A new tutorial. The tour now goes through the four tabs in order: Content Packs, the Character Builder, the Combat Resolver and the Map. You click each tab yourself, and it shows the main parts of each. Then it takes you back to the Character Builder and asks whether you want to upload a character or build one, and walks you through the one you pick (after an upload it offers the build walkthrough too).',
+    'Each part now has its own hands-on tutorial, offered the first time you open it: the Combat Resolver sheet, the map, Build mode, and each build tray (Edit, Static items, Structures, Terrain, Lights, Weather, Saved). Steps can wait for you to do the real thing, like putting down an item and then clicking it, and you can skip any step.',
+    'Tutorial at the top now opens a menu of every tutorial (a check mark shows the ones you have done), so you can take any one again, and Reset all tutorials starts them all over.',
     'Character window, skills: the custom roll (any ability with any skill) is one line along the bottom: Custom, the ability, the skill, Roll.',
     'The round initiative table: companions that share their owner\'s Initiative sit with the owner (a small +3 on the owner\'s seat) instead of in seats of their own, and seats use the same colors as tokens (your own blue, allies green, enemies red, neutral yellow).']},
   {v: '5.4', date: 'December 5, 2026', title: 'Map windows', items: [
