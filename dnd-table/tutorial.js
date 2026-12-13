@@ -23,8 +23,8 @@
   // A step: {sel, title, text, wait (a selector to click, or a function that turns true), next (button label), dm (only when that is on screen), wide}
   var MAIN = [ // the main tour; {tab} steps happen on the Proving Grounds page, {frame} steps inside that tab's page
     { tab: 'packs', title: 'Content Packs', text: 'The Proving Grounds has four parts, along the top. Start with Content Packs: click it.' },
-    { frame: 'packs', sel: '[data-tut=pack-prompt]', title: 'Bring your own content', text: 'Homebrew, or a book you own: download this prompt and give it to an AI assistant with your content. It turns it into a Content Pack.' },
-    { frame: 'packs', sel: '[data-tut=pack-upload]', title: 'Upload a pack', text: 'Upload what the AI gives back. Each pack goes in a batch you can switch on and off, and a wrong entry can be fixed with a patch instead of redoing the pack.' },
+    { frame: 'packs', sel: '[data-testid=fold-make]', title: 'Bring your own content', text: 'Homebrew, or a book you own: Make a pack gives you a prompt for an AI assistant, which turns your content into a Content Pack.' },
+    { frame: 'packs', sel: '[data-testid=fold-upload]', title: 'Upload and fix', text: 'Upload a pack adds the file the AI gives back. Fix an entry changes a few entries with a patch instead of redoing the pack. Your packs lists everything, to switch on or off. Each section opens when you click it.' },
     { frame: 'packs', sel: '[data-testid=content-search]', title: 'Search everything', text: 'Search every spell, monster, item and rule you have, built in or from your packs.' },
     { tab: 'builder', title: 'Character Builder', text: 'Next, the Character Builder: click it.' },
     { frame: 'builder', sel: 'input[placeholder="Character Name"]', title: 'Make a character', text: 'Here you build characters. Everything saves itself on this computer as you go.' },
