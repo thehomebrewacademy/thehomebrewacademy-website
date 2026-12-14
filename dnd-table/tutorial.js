@@ -87,9 +87,11 @@
       { sel: '[data-testid=bt-keys-btn]', title: 'Keyboard shortcuts', text: 'Point at the keyboard to see every shortcut: Ctrl+Z undo, Ctrl+C and Ctrl+V copy and paste, Delete, Escape and more.', wait: function () { return !!document.querySelector('[data-testid=bt-keys-btn]:hover'); } },
       { sel: '[data-testid=bt-tab-edit]', title: 'Edit', text: 'Click Edit.', wait: '[data-testid=bt-tab-edit]' },
       { sel: '[data-testid=bt-grid-edit]', title: 'Selecting', text: 'Select picks things on the map (click, Shift+click, or drag over an area). Then drag them to move them, or onto Delete, Turn, Mirror or Save.' },
-      { sel: '[data-testid=bt-tab-objects]', title: 'Items', text: 'Click Items, under Buy: the things you put down.', wait: '[data-testid=bt-tab-objects]' },
-      { sel: '[data-testid=bt-subtab]', title: 'Items, sorted', text: 'Furniture, containers, trees, rocks and more. The row above the tabs sorts them by type or by room. The box on the right has the settings of the item in hand (Item) and how items are drawn (View).' },
-      { sel: '[data-testid=bt-tab-structures]', title: 'Structures', text: 'Click Structures: walls, doors and locked doors, drawn along the grid lines.', wait: '[data-testid=bt-tab-structures]' },
+      { sel: '[data-testid=bt-tab-objects]', title: 'Props', text: 'Click Props: the things you put down.', wait: '[data-testid=bt-tab-objects]' },
+      { sel: '[data-testid=bt-subtab]', title: 'Props, sorted', text: 'Furniture, containers, trees, rocks and more. By type and By place, beside the tabs, sort them by what they are or where they go, and this row picks a group. The box on the right has the settings of the prop in hand (Item) and how props are drawn (View).' },
+      { sel: '[data-testid=bt-tab-adv]', title: 'Advanced props', text: 'Props that do things (triggers, traps, portals) will go here.' },
+      { sel: '[data-testid=bt-tab-scene]', title: 'Scene', text: 'Click Scene: the walls, ground, light and weather. By type splits it into Structures, Terrain, Lights and Weather; By place shows it by setting.', wait: '[data-testid=bt-tab-structures]', start: function () { var b = document.querySelector('[data-testid=bt-org-type]'); if (b && !b.classList.contains('on')) b.click(); } },
+      { sel: '[data-testid=bt-tab-structures]', title: 'Structures', text: 'Click Structures: walls, doors, locked doors and windows.', wait: '[data-testid=bt-grid-structures]' },
       { sel: '[data-testid=bt-tab-terrain]', title: 'Terrain', text: 'Click Terrain: Difficult Terrain and other ground, painted onto squares.', wait: '[data-testid=bt-tab-terrain]' },
       { sel: '[data-testid=bt-tab-lights]', title: 'Lights', text: 'Click Lights: bright and dim light, darkness, sunlight, and light from spells and objects.', wait: '[data-testid=bt-tab-lights]' },
       { sel: '[data-testid=bt-tab-weather]', title: 'Weather', text: 'Click Weather: light and heavy fog, painted or over the whole map.', wait: '[data-testid=bt-tab-weather]' },
@@ -109,6 +111,7 @@
       { sel: '[data-testid=obj-h-del]', title: 'Remove it', text: 'Click the \u2715 (or press Delete) to remove it.', start: function () { base.cnt = objsNow().length; }, wait: function () { return objsNow().length < base.cnt; } }
     ] },
     'tray-world': { page: 'resolver', view: 'map', mode: 'build', tray: 'structures', name: 'Map: walls, terrain, lights and weather', steps: [
+      { sel: '[data-testid=bt-tab-scene]', title: 'Scene', text: 'Click Scene, then By type.', wait: '[data-testid=bt-tab-structures]' },
       { sel: '[data-testid=bt-tab-structures]', title: 'Walls', text: 'Click Structures, then Wall.', wait: '[data-testid=map-wall-wall]' },
       { sel: '[data-testid=map-board]', title: 'Draw a wall', text: 'Drag from one grid corner to another to draw a wall along the grid lines. Doors draw the same way; in Play, click a door to open or close it.', wait: function () { return count('[data-testid=map-wall]') > base.walls; } },
       { sel: '[data-testid=bt-tab-terrain]', title: 'Terrain', text: 'Click Terrain, then Difficult Terrain, and click or drag on the map to paint it. The mouse wheel sizes the brush.', wait: function () { return terrNow() > base.terr; } },
@@ -242,7 +245,8 @@
     var tries = 0, t = setInterval(function () {
       tries++;
       if (p.mode === 'build') { var b = document.querySelector('[data-testid=map-mode-build]'); if (b && !b.classList.contains('on')) b.click(); }
-      if (p.tray) { var tb = document.querySelector('[data-testid=bt-tab-' + p.tray + ']'); if (tb && !tb.classList.contains('on')) tb.click(); }
+      if (p.tray) { if (/^(structures|terrain|lights|weather)$/.test(p.tray)) { var sc = document.querySelector('[data-testid=bt-tab-scene]'); if (sc && !sc.classList.contains('on')) sc.click(); var bt = document.querySelector('[data-testid=bt-org-type]'); if (bt && !bt.classList.contains('on')) bt.click(); }
+        var tb = document.querySelector('[data-testid=bt-tab-' + p.tray + ']'); if (tb && !tb.classList.contains('on')) tb.click(); }
       var ok = inView(p) && (!p.tray || find('[data-testid=bt-grid-' + p.tray + ']'));
       if (ok || tries > 20) { clearInterval(t); then(); }
     }, 300);
