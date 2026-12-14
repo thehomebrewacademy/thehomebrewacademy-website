@@ -3,6 +3,17 @@ window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
     'The map has trays along the bottom in Build: Structures, Terrain, Lights and Weather, each a row of picture boxes, with up to 4 rows and the controls centered just above the tabs.',
+    'Right-click an item or a door on the map to see its state and click to change it: doors and chests are closed, open or locked; barrels, crates, pots, dressers and wardrobes open and close; a cauldron is cold or bubbling. Players can open and close but not unlock. The DM also gets Breakable, Break it or Repair it, and Settings.',
+    'Every item can be made unbreakable (Breakable off): it has no Hit Points and cannot be broken.',
+    'An item\'s material and color sit in the top right corner of its settings. Each shows only what it is now; click it to see the rest. The colors are 12 that suit the material (wood stains, kinds of rock, metals, dyes) around a color wheel for any other color, with red, green and blue boxes (0 to 255) and a hex code box.',
+    'Metals look like the books describe them: iron dull dark grey, steel bright grey, mithral a bright silver-white, adamantine black with a green sheen. Glass is clear with a faint green-blue tint and crystal is clear with rainbow glints.',
+    'By setting is now one tray with every setting in a row above it: Indoors (Tavern, Home, Temple, Wizard\'s study), Underground (Dungeon, Underdark) and Outdoors (City, Camp, Arctic, Coast, Desert, Forest, Grassland, Mountain, Swamp), the Ranger\'s old favored terrains plus towns and dungeons. Each has its own items and grounds. Make this map a ... gives the map that setting\'s ground.',
+    'New grounds: stone floor, cobblestone, wood floor, dirt, gravel, savanna, tundra, snow, ice, leaf litter, pine needles, jungle floor, marsh and quicksand. Ice and quicksand are Difficult Terrain by themselves.',
+    'The Terrain tray has the map\'s setting and ground, and how many rocks and plants are scattered over it. The Rocks and plants brush paints them square by square, so ground can blend from bare to rocky and overgrown.',
+    'Difficult Terrain looks like the ground it is on: undergrowth on a forest floor, drifts on snow, reeds in a marsh, dunes in sand, scree on rocky ground, rubble on stone.',
+    'Stonecunning works by itself on the map: Tremorsense only while the dwarf is on stone floor, cobblestone, gravel or rocky ground, beside a wall (unless the floor is wood), or next to a stone item. The effect says whether it is working.',
+    'Items give cover. One 2.5 ft or taller (a table, a crate, a boulder) gives Half Cover like a low wall; one 6 ft or taller (a bookshelf, a statue, a tree) blocks like a wall. Broken and flat items give none.',
+    'The Props and Scene labels replace Buy and Build over the tray tabs.',
     'To place opens on its own when creatures need placing.',
     'Ready to Play: keep creatures and spell areas with a map for later, drag them out or click where they go, edit them, or send them to another map. Maps can be exported and imported as files.',
     'Add a creature (set the name players see, its picture and what players may see, including the stat block) and Add a spell, beside the Ready to Play box.',
