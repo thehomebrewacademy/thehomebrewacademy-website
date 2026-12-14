@@ -2,6 +2,10 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'The NPC menu has a Create an NPC tab. Set what you care about (type, role, level, species, temperament) and leave the rest on Any; it fills in the rest, with a name you can re-roll. Crafters are now Artisans, and Classes are now Adventurers, where you pick the class. Most NPCs need no level.',
+    'NPCs who cast spells get a random spell list that fits them, like all healing spells for a temple healer or conjuration for a conjurer. With a level they cast up to half their level, rounded up; with no level, pick a tier: Novice, Adept, Master or Archmage. Re-roll the whole list or one spell, take one out, or add any spell, in the creator or in the NPC\'s settings.',
+    'Right-click a spellcaster NPC and pick Hire them to cast a spell. The price is the Spell Scroll price for that level, plus any costly component, plus a 10% commission on the total (change it per NPC). If a character has the component, it asks whether to use it and shows how much you save; a box covers a component the party brings some other way.',
+    'Each character can put up any amount toward the price, up to the total: split it evenly, have one pay it all, or anything in between. The gold comes out when you click Pay and cast, and the log says who paid what.',
     'The map has trays along the bottom in Build: Structures, Terrain, Lights and Weather, each a row of picture boxes, with up to 4 rows and the controls centered just above the tabs.',
     'Right-click an item or a door on the map to see its state and click to change it: doors and chests are closed, open or locked; barrels, crates, pots, dressers and wardrobes open and close; a cauldron is cold or bubbling. Players can open and close but not unlock. The DM also gets Breakable, Break it or Repair it, and Settings.',
     'Every item can be made unbreakable (Breakable off): it has no Hit Points and cannot be broken.',
@@ -22,6 +26,12 @@ window.HBA_CHANGELOG = [
     'Character Builder: the tall header is one slim bar with the picture, the name, what the character is and its numbers (AC, Initiative, Speed, HP, Proficiency, Perception, XP with a bar to the next level). My Characters, saving, loading and your player code are under File. The tabs are grouped under Build and Play, and each section is a card.',
     'Combat Resolver: a calmer top bar, a segmented Initiative / DM Controls / Characters switch, Sheet and Map tabs with a gold underline, even dice buttons, and log entries as cards. The box of rolls a DM must answer is wider, so it no longer covers the roll beneath it, and a spell area\'s buttons hide while you aim another spell.',
     'Scene: Terrain is now Ground, with Effects and Terrain inside it.',
+    'Rules, Legal and Help sit in the top bar on every page. Rules shows the rules for the page you are on (making a character, combat, the map, Content Packs), with All rules and a search.',
+    'Ready to Play: drag something over the box and it opens into a larger box with what you are bringing on top and a peek at what is inside. The move-or-copy question opens right beside the box.',
+    'A creature\'s actions sit inside its sheet as compact rows.',
+    'Character Builder: the six ability scores and the weapon mastery choices each fit on one line, and saving throws are two even rows.',
+    'Map: its tools float over the map\'s top corner (Build or Play, undo, grid, zoom in and out, fit the whole map, settings, maps, the tour and the windows), so the map gets that row back. The creature whose turn it is glows and has a chip with its movement left. Windows can line up on the right or fold away, with a tab to bring them back. The Ready to Play corner is smaller.',
+    'Content Packs: drop a pack file on the big box at the top, or click it to choose one. Making a pack is three numbered steps. Each pack has a switch and a ⋯ menu (write a patch, manage versions, remove). Search results are grouped by kind, and Reload now stays at the top of the page after you switch something.',
     'Content Packs search: every result has an on/off switch right there, the SRD included (a reload puts the change into play). A checklist filters the results: Features (class features, subclass features, feats, species traits), Spells, Items, Classes and subclasses, Species and backgrounds, Monsters and Rules, with how many of each were found.',
     'To place opens on its own when creatures need placing.',
     'Ready to Play: keep creatures and spell areas with a map for later, drag them out or click where they go, edit them, or send them to another map. Maps can be exported and imported as files.',
