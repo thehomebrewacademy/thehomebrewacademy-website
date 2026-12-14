@@ -87,7 +87,7 @@
       { sel: '[data-testid=bt-keys-btn]', title: 'Keyboard shortcuts', text: 'Point at the keyboard to see every shortcut: Ctrl+Z undo, Ctrl+C and Ctrl+V copy and paste, Delete, Escape and more.', wait: function () { return !!document.querySelector('[data-testid=bt-keys-btn]:hover'); } },
       { sel: '[data-testid=bt-tab-edit]', title: 'Edit', text: 'Click Edit.', wait: '[data-testid=bt-tab-edit]' },
       { sel: '[data-testid=bt-grid-edit]', title: 'Selecting', text: 'Select picks things on the map (click, Shift+click, or drag over an area). Then drag them to move them, or onto Delete, Turn, Mirror or Save.' },
-      { sel: '[data-testid=bt-tab-objects]', title: 'Static items', text: 'Click Static items.', wait: '[data-testid=bt-tab-objects]' },
+      { sel: '[data-testid=bt-tab-objects]', title: 'Items', text: 'Click Items, under Buy: the things you put down.', wait: '[data-testid=bt-tab-objects]' },
       { sel: '[data-testid=bt-subtab]', title: 'Items, sorted', text: 'Furniture, containers, trees, rocks and more. The row above the tabs sorts them by type or by room. The box on the right has the settings of the item in hand (Item) and how items are drawn (View).' },
       { sel: '[data-testid=bt-tab-structures]', title: 'Structures', text: 'Click Structures: walls, doors and locked doors, drawn along the grid lines.', wait: '[data-testid=bt-tab-structures]' },
       { sel: '[data-testid=bt-tab-terrain]', title: 'Terrain', text: 'Click Terrain: Difficult Terrain and other ground, painted onto squares.', wait: '[data-testid=bt-tab-terrain]' },
@@ -97,7 +97,7 @@
       { sel: '[data-testid=ready-box]', optional: true, title: 'Ready to Play', text: 'Drag anything from the map onto the box to keep a copy for later in the game.' },
       { sel: '[data-testid=map-setup]', title: 'Map settings and Maps', text: 'Map settings has the grid, distance and who may move tokens. Maps (beside it) keeps your saved maps.' },
       { sel: '[data-testid=map-undo]', title: 'Undo and Redo', text: 'Take back a change (Ctrl+Z) or put it back (Ctrl+Y).' },
-      { sel: '[data-testid=map-mode-play]', title: 'Back to Play', text: 'Switch back to Play to run the game. Static items, and walls, terrain, lights and weather, each have a short hands-on tutorial the first time you open them.' }
+      { sel: '[data-testid=map-mode-play]', title: 'Back to Play', text: 'Switch back to Play to run the game. Items, and walls, terrain, lights and weather, each have a short hands-on tutorial the first time you open them.' }
     ] },
     'tray-objects': { page: 'resolver', view: 'map', mode: 'build', tray: 'objects', name: 'Map: static items', steps: [
       { sel: '[data-testid=bt-grid-objects]', title: 'Put one down', text: 'Drag an item onto the map, or click it and then click a square.', wait: function () { return count('[data-testid=map-object]') > base.objects; } },
