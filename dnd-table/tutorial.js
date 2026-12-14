@@ -29,7 +29,7 @@
     { tab: 'builder', title: 'Character Builder', text: 'Next, the Character Builder: click it.' },
     { frame: 'builder', sel: 'input[placeholder="Character Name"]', title: 'Make a character', text: 'Here you build characters. Everything saves itself on this computer as you go.' },
     { frame: 'builder', sel: '[data-tut=tab-identity]', wide: true, title: 'Left to right', text: 'Work through these tabs: Identity (species, background and class), Abilities, Skills and Saves, Combat, Features, Spellcasting, Inventory and Journal. The rules are built in, so you are only offered what you can take.' },
-    { frame: 'builder', sel: '[data-tut=act-load]', title: 'Save and load', text: 'Save a character to a file, load one from a file, or open My Characters. Send to Combat Resolver takes it to the table.' },
+    { frame: 'builder', sel: '[data-tut=act-load]', title: 'Save and load', text: 'File has My Characters, saving to a file and loading one, and your player code. Send to Combat Resolver takes the character to the table.' },
     { frame: 'builder', sel: '[data-testid=player-code]', title: 'Your player code', text: 'There is no account: this code opens your characters on another device.' },
     { tab: 'resolver', title: 'Combat Resolver', text: 'Next, the Combat Resolver, where the game is played: click it.' },
     { frame: 'resolver', sel: ['[data-tut=join]', '[data-testid=session-code]', '[data-testid=left-dm]'], title: 'Play together', text: 'To play online, the DM creates a session and sends the invite link; players open it, or type the session code. The DM\u2019s tools are under DM Controls.' },
@@ -44,7 +44,7 @@
   ];
   var PARTS = { // the tutorials for each part; page: where it runs
     'builder-upload': { page: 'builder', name: 'Character Builder: upload a character', steps: [
-      { sel: '[data-tut=act-load]', title: 'Upload a character', text: 'Click Load Character File, then pick the character file (a .json file you saved, or one someone sent you).', wait: function () { return loadedChar(); }, next: 'Done' },
+      { sel: '[data-tut=act-load]', title: 'Upload a character', text: 'Click File, then Load Character File, and pick the character file (a .json file you saved, or one someone sent you).', wait: function () { return loadedChar(); }, next: 'Done' },
       { sel: '[data-tut=tab-sheet]', title: 'It is loaded', text: 'Your character is in. Look it over on the Character Sheet, then Send to Combat Resolver takes it to the table.' }
     ], after: 'build' },
     'builder-build': { page: 'builder', name: 'Character Builder: build a character', steps: [
@@ -92,7 +92,7 @@
       { sel: '[data-testid=bt-tab-adv]', title: 'Advanced props', text: 'Props that do things (triggers, traps, portals) will go here.' },
       { sel: '[data-testid=bt-tab-scene]', title: 'Scene', text: 'Click Scene: the walls, ground, light and weather. By type splits it into Structures, Terrain, Lights and Weather; By place shows it by setting.', wait: '[data-testid=bt-tab-structures]', start: function () { var b = document.querySelector('[data-testid=bt-org-type]'); if (b && !b.classList.contains('on')) b.click(); } },
       { sel: '[data-testid=bt-tab-structures]', title: 'Structures', text: 'Click Structures: walls, doors, locked doors and windows.', wait: '[data-testid=bt-grid-structures]' },
-      { sel: '[data-testid=bt-tab-terrain]', title: 'Terrain', text: 'Click Terrain: Difficult Terrain and other ground, painted onto squares.', wait: '[data-testid=bt-tab-terrain]' },
+      { sel: '[data-testid=bt-tab-terrain]', title: 'Ground', text: 'Click Ground: Effects that change the rules (Difficult Terrain, fire, water, ice) and Terrain that sets the look, painted onto squares.', wait: '[data-testid=bt-tab-terrain]' },
       { sel: '[data-testid=bt-tab-lights]', title: 'Lights', text: 'Click Lights: bright and dim light, darkness, sunlight, and light from spells and objects.', wait: '[data-testid=bt-tab-lights]' },
       { sel: '[data-testid=bt-tab-weather]', title: 'Weather', text: 'Click Weather: light and heavy fog, painted or over the whole map.', wait: '[data-testid=bt-tab-weather]' },
       { sel: '[data-testid=bt-tab-saved]', title: 'Saved', text: 'Click Saved: your own things, kept for every map. Drag a selection onto this tab to save it, and drag a saved thing out to place a copy.', wait: '[data-testid=bt-tab-saved]' },
@@ -114,7 +114,7 @@
       { sel: '[data-testid=bt-tab-scene]', title: 'Scene', text: 'Click Scene, then By type.', wait: '[data-testid=bt-tab-structures]' },
       { sel: '[data-testid=bt-tab-structures]', title: 'Walls', text: 'Click Structures, then Wall.', wait: '[data-testid=map-wall-wall]' },
       { sel: '[data-testid=map-board]', title: 'Draw a wall', text: 'Drag from one grid corner to another to draw a wall along the grid lines. Doors draw the same way; in Play, click a door to open or close it.', wait: function () { return count('[data-testid=map-wall]') > base.walls; } },
-      { sel: '[data-testid=bt-tab-terrain]', title: 'Terrain', text: 'Click Terrain, then Difficult Terrain, and click or drag on the map to paint it. The mouse wheel sizes the brush.', wait: function () { return terrNow() > base.terr; } },
+      { sel: '[data-testid=bt-tab-terrain]', title: 'Ground', text: 'Click Ground, then Difficult Terrain, and click or drag on the map to paint it. The mouse wheel sizes the brush.', wait: function () { return terrNow() > base.terr; } },
       { sel: '[data-testid=bt-tab-lights]', title: 'Lights', text: 'Click Lights, then Bright light, and click the map. Drag a light onto a token and it carries it.', wait: function () { return lightsNow() > base.lights; } },
       { sel: '[data-testid=bt-tab-weather]', title: 'Weather', text: 'Click Weather: light and heavy fog, painted on or over the whole map, and ways to clear it.', wait: '[data-testid=bt-tab-weather]' },
       { sel: '[data-testid=bt-tab-edit]', title: 'Clean up', text: 'Click Edit, then Select, and drag over what you made. Drag it onto Delete, or press Delete. (Drag it onto the Saved tab instead to keep it for any map.)', wait: function () { return count('[data-testid=map-wall]') <= base.walls && lightsNow() <= base.lights; } }
