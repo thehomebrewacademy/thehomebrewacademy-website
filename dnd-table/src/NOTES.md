@@ -6,17 +6,10 @@ When something is deferred, add it here right away, with enough detail to pick i
 
 ## How Lincoln wants the work done
 
-- When he says to do something: build it, test it, publish it (git push to main), then describe in detail what was done.
-- If he only asks about or muses on something, answer; don't build it.
-- On multi-part work, send a quick update each time a piece is finished.
-- Never use em dashes anywhere (code text, notes, messages).
-- Use the 2024 Player's Handbook rules and terms.
-- Run the tests before publishing (tests live outside this repo, in the working session).
-- Add every published change to changelog.js under the current version.
-- The work is never "done."
+See dnd-table/CLAUDE.md: it has the full rules for how work is done, the legal policy, building, testing, publishing, how content is coded and the interface standards. Read it first. (Two rules here used to be different: there are no progress updates now, only a report when the work is finished; and every changed screen must be looked at on desktop and phone before reporting.)
+
 - The lower-left box is called "Ready to Play." Don't rename it.
-- Whenever the program changes what content can do or how it is played (a new field, mechanic, rule switch, item kind, map thing), update the Content Pack AI instructions in builder.html (the CONTENT PACK prompt, and its checker checkPack) in the same change, so new homebrew can use it. The known rule switches list there must match the Combat Resolver's.
-- Falling must be built with elevation (Phase 1.5): from heights (ledges, pits, pushed off) and from flying (knocked Prone, Speed 0, flying effect ends), 1d6 Bludgeoning per 10 feet to 20d6, Prone on landing, the water check halving it.
+- Falling must be built with elevation: from heights (ledges, pits, pushed off) and from flying (knocked Prone, Speed 0, flying effect ends), 1d6 Bludgeoning per 10 feet to 20d6, Prone on landing, the water check halving it.
 
 ## Building
 
