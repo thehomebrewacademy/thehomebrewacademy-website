@@ -2,6 +2,12 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'The heart on the character sheet: current Hit Points in the heart, the maximum floating faded at its lower left, and Temporary Hit Points in a circle on its right. The Damage, Heal and Temp box is two by two, so the Hit Points box is no taller than the ability scores.',
+    'Hit Dice are drawn as the dice they are: a d6 in a square, a d8 in a hexagon, a d10 as a kite, a d12 as a pentagon, with how many are left inside.',
+    'A character\'s conditions and effects show right under the sheet\'s tabs, on every tab. Conditions are colored by kind (knocked out of the fight, held in place, senses, mind, poison, unseen, exhaustion) with white letters on a solid color, so they can be read on any sheet colors.',
+    'The sheet has a Hotkeys bar along its top. Point at it and your nine hotkeys drop down over the sheet; Keep open keeps them there. It uses the same slots as the map\'s Hotkeys window.',
+    'The sheet\'s tabs stay in one row. Features with limited uses (Channel Divinity, Second Wind and others) show pips for the uses left.',
+    'Turning on Knock out creatures asks a clear question in a box that fits on the screen: Just the next one, All of them, or Cancel.',
     'The skill you get from taking another class (Bard, Ranger or Rogue) is now chosen on Skills & Saves with the rest of your skills, not on the Identity tab. Skills & Saves shows a line for it, like Rogue (multiclass): choose 1 (1 left). Characters saved before this keep their pick.',
     'The character sheet\'s heart now shows current Hit Points, with the maximum in a small badge on its corner and Temporary Hit Points in a circle tucked behind its side. The separate HP and Temp row is gone, so the box is shorter.',
     'Type an attack as text: a name and a period, then something like +5 to hit, reach 5 ft., Hit: 1d6+3 bludgeoning, DC 13 Con save or Frightened for 1 minute. Every part it understands lights up in its own color as you type and fills in the form, the finished line shows at the top, and a close misspelling gets a fix (Did you mean Frightened?).',
