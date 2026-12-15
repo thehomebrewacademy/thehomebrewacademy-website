@@ -64,9 +64,18 @@ See HOW-WE-WORK.md in this folder: it has the full rules for how work is done, t
   - Clumps and bare patches (rule 6): rubble, mushrooms, bones, broken crate.
 - Good at any size: long table, bookshelf, bush, boulder, firewood's logs, tent, fountain, rug, haystack, round table.
 
+## Decided Dec 15 2026
+
+- Tray sorting: the By type switch is a sliding pill in its own color at the start of the category row; that row's left, right and bottom edges never move. Props and Advanced props: By type or By room. Scene: By type or By biome.
+- Travel and weather are one shared state (`outd`, cleaned by `cleanLand`): {trip, wx, heatH}. A fight pauses travel. The weather is one set of switches, shown in DM Controls and in the Weather tray.
+- NPC spell lists: only Adventurers (made with a class) keep to a class list.
+- Readied actions: whoever controls the creature lets its action go.
+
 ## Waiting on Lincoln (Dec 15 2026)
 
-- By type / By place: proposed home is the left end of the category row above the tray's tabs, with that row's left edge and bottom edge fixed so nothing moves when it is clicked.
+- Phone and desktop sheet: a simple and an extended view the player can switch between, to see more at once. Lincoln will give a sample companion character sheet as the model; wait for it before designing.
+- NPCs: one made without a class is a stat block; one made with a class gets a short character sheet (not fully detailed). Same sample sheet. He will also upload his PHB house rules.
+- An isometric view of the map as an extra view beside top-down, after the map item fixes, so new items are drawn for both.
 
 ## Requested, not yet scheduled (ask Lincoln where it goes in the order)
 

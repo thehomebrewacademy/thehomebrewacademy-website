@@ -16,15 +16,15 @@ Status words: MISSING (nothing plays it), PARTIAL (some of it plays), DM (left t
 1. MISSING. The three example magical contagions (Cackle Fever, Sewer Plague, Sight Rot) and the rule for recovering from one.
 2. MISSING. Fear and Mental Stress effects (save DCs, damage, prolonged effects).
 3. MISSING. Combat encounter difficulty: the Experience Point budget by level and party size.
-4. TEXT. Travel pace: the text is right, nothing plays it yet. Agreed with Lincoln (Dec 15 2026): a prominent Travel button opens a travel mode for the DM, with everything about
-   traveling and choices that open more; each player is told the effects and they go on the character sheets; the DM can leave it at any time.
-5. TEXT. Environmental effects: extreme cold and heat, frigid water, heavy precipitation, high altitude, thin ice, strong wind. (Slippery ice is done.) They go in travel mode and in
-   Build's Weather tray (Scene, Weather), which has only light and heavy fog today. Open: does a map opened while traveling pick up the weather by itself, or ask?
+4. DONE Dec 15 2026. Travel pace, terrain, good roads, slower travelers, ships, flying travel, and Constitution saves past 8 hours (the Travel button). Not played: a mount's hour at
+   twice the distance; a ship sailing around the clock.
+5. DONE Dec 15 2026. Extreme cold and heat, frigid water, heavy precipitation, high altitude, strong wind, thin ice. Told, not played: rain and wind putting out open flames, a flyer
+   landing in strong wind, sandstorms, the Lightly Obscured part of heavy rain beyond Perception, and getting used to high altitude. Deep water's hourly save is not played.
 6. MISSING. The Avatar of Death as a creature that can be added (Animated Objects and the Giant Fly are done).
 
 ## Still open from the first pass
 
-7. PARTIAL. Ready: noted on the creature, with no button that fires it. Proposed to Lincoln, waiting on him: who may set it off, the DM or the player.
+7. DONE Dec 15 2026. Ready: the creature's controller lets it go with Release. The program doesn't watch for the trigger.
 8. NOT SRD. Squeezing is not in the SRD 5.2.1; it is in the Rules list as a Player's Handbook rule. CHECK it against the 2024 book: it may be a 2014 rule.
 11. DONE, for reference: armor's Strength requirement (Speed -10) and its Disadvantage on Stealth.
 

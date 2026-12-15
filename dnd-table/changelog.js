@@ -2,11 +2,19 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'Travel: a green Travel button sits beside Begin combat. Pick the terrain, a good road and the pace, and the DM sees how far the party goes and the foraging, navigation, search and encounter numbers for that land. Each player is told, the pace\'s Advantage or Disadvantage goes on every sheet (Passive Perception too), and traveling moves the clock. Ships and flying or magical travel work too. Past 8 hours in a day, each character makes a Constitution save for every extra hour.',
+    'A fight pauses travel and takes its effects off; when the fight is over, the DM is asked whether to travel on. End travel works at any time.',
+    'Weather that changes the rules: Extreme Cold, Extreme Heat, High Altitude, Heavy Rain, Heavy Snow and Strong Wind, in DM Controls under Weather and in Build under Scene, Weather. Everyone sees what is on. Rain and snow give Disadvantage on Perception, wind gives Disadvantage on ranged weapon attacks, and cold and heat ask for their saves as time passes.',
+    'Two new grounds: Thin ice (the DM is told how much it holds and says whether it breaks) and Frigid water.',
+    'Ready: choose what the creature will do and type its trigger. A Release button shows on the sheet, in the Character window and in the token\'s menu, and uses the Reaction. A readied spell spends its slot right away and is held with Concentration.',
+    'Build trays: By type is now a sliding switch in its own color at the start of the row it sorts, and the row stays put when you click it. Props sort By room (Tavern, Home, Temple, Wizard\'s study, Dungeon, Camp, Outdoors) and Scene sorts By biome (the Ranger\'s old favored terrains, plus City, Camp and Dungeon).',
+    'Patreon and Buy Me a Coffee are behind one Support us button, so they no longer take a line of their own.',
+    'NPC spells: only an NPC made with a class (the Adventurers) keeps to that class\'s list. A mage, priest or herbalist can have any spell that fits its theme.',
     'Jump on the map: a Jump button sits beside your Speed in the Character window, and Long Jump and High Jump are in a token\'s menu (the way to reach them on a phone). Each shows how far you can go right now; moving 10 feet right before the jump gives the full distance. Long Jump lights up where you can land, High Jump goes straight up or onto something in the next space, like a crate.',
     'Jumps cost their distance in movement, pass over gaps, water and fire, and always succeed on clear ground. Landing in Difficult Terrain asks for a DC 10 Dexterity (Acrobatics) check or you fall Prone, and jumping over a creature or a low object asks the DM. The Jump spell, Boots of Striding and Springing, Step of the Wind, and creatures like frogs and lions all jump their own way.',
     'Influence: choose who you are talking to, and the DM gets a pop-up to set how it feels (Friendly, Indifferent or Hostile, remembered for that creature) and pick a DC for a reasonable request, some risk, or an unreasonable one, with the recommended one highlighted, or just say it agrees or refuses. The three levels are a Common House Rule called Influence: How Much Is Asked; off, only the normal DC shows.',
     'Slippery ice asks for a DC 10 Dexterity saving throw when a creature moves onto it for the first time on a turn or starts its turn there. Travel Pace in the Rules list now has the 2024 effects.',
-    'NPC spellcasters only get spells from their own class\'s list, and a Bard made under Adventurers is no longer added as Townsfolk.',
+    'A Bard made under Adventurers is no longer added as Townsfolk.',
     'Animate Objects and the Ebony Fly bring their own stat blocks, and summoned creatures keep their resistances and immunities.',
     'On a phone, the tray for putting creatures on the map shows them whole.',
     'A campfire\'s stones are evenly spaced all the way around, however long or deep you make it.',

@@ -258,7 +258,6 @@ CSS watch-outs: rules for `.sheet-acts .action-btn` once leaked into the paper s
 - Features tab rework: Bag of Tricks color to Inventory, the missing Thieves' Cant choice, merge ASI slots into Feats, remove the duplicate ASI in the Ledger, mark illegal Weapon Mastery options.
 - Shared spell payment: each player pays their own share, others can cover the rest, DM sets anyone's.
 - A player's right-click menu on an NPC that depends on the NPC's type.
-- Move the By type / By place toggle to the start of the tray's category row.
 
 Later phases: Phase 2 objects (materials, doors and locks, debris), Phase 3 elevation, Phase 4 triggers, Phase 5 smart outline, Phase 6 homebrew builder (the NPC creator moves into it). See `src/NOTES.md` for the full open list.
 
