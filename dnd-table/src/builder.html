@@ -1745,15 +1745,17 @@ function sortSkills(cls, species, fixed, picks, removed, extra) { // extra: more
   let classLeft = classCount, speciesLeft = speciesCount;
   const inC = k => classPool.includes(k), inS = k => speciesCount > 0 && speciesPool.includes(k);
   free.filter(k => inC(k) && !inS(k)).forEach(k => { if (classLeft > 0) { source[k] = "Class"; classLeft--; } });
-  free.filter(k => inS(k) && !inC(k)).forEach(k => { if (speciesLeft > 0) { source[k] = "Species"; speciesLeft--; } });
+  const mc = ((extra && extra.mc) || []).map(b => ({...b, pool: valid(b.pool), left: b.count})); // the skill another class gives (Bard, Ranger, Rogue), chosen here with the others
+  mc.forEach(b => free.filter(k => !source[k] && b.pool.includes(k)).forEach(k => { if (b.left > 0) { source[k] = `${b.name} (multiclass)`; b.left--; } }));
+  free.filter(k => !source[k] && inS(k) && !inC(k)).forEach(k => { if (speciesLeft > 0) { source[k] = "Species"; speciesLeft--; } });
   free.filter(k => !source[k] && inC(k) && inS(k)).forEach(k => {
     if (classLeft > 0) { source[k] = "Class"; classLeft--; } else if (speciesLeft > 0) { source[k] = "Species"; speciesLeft--; }
   });
   let anyLeft = anyCount; // picks a feature gives from any skill (College of Lore's Bonus Proficiencies)
   free.filter(k => !source[k]).forEach(k => { if (anyLeft > 0) { source[k] = "Feature"; anyLeft--; } });
   free.filter(k => !source[k]).forEach(k => { source[k] = "Custom"; });
-  const canChoose = ALL_SKILLS.filter(k => !source[k] && !bgAll.includes(k) && (anyLeft > 0 || (classLeft > 0 && inC(k)) || (speciesLeft > 0 && inS(k))));
-  return { source, bg: bgAll, fixedBy, grantedBy, removed: bgAll.filter(k => removed.includes(k)), canChoose, anyCount, anyLeft,
+  const canChoose = ALL_SKILLS.filter(k => !source[k] && !bgAll.includes(k) && (anyLeft > 0 || (classLeft > 0 && inC(k)) || (speciesLeft > 0 && inS(k)) || mc.some(b => b.left > 0 && b.pool.includes(k))));
+  return { source, bg: bgAll, fixedBy, grantedBy, removed: bgAll.filter(k => removed.includes(k)), canChoose, anyCount, anyLeft, mc, mcLeft: mc.reduce((a, b) => a + b.left, 0),
     classPool, classAny, classCount, classLeft, speciesPool, speciesAny, speciesCount, speciesLeft };
 }
 
@@ -3626,9 +3628,13 @@ function CharacterSheet() {
     return out;
   }, [saveInfo, finalMods, profBonus, derived]);
 
-  // The skill a class gives when it is taken as another class (Bard, Ranger, Rogue), picked in its row on the Identity tab
-  const mcSkills = mcList.filter(x => mcOf(x.name).skills && ALL_SKILLS.includes(featureChoices["mc-skill:" + x.name])).map(x => ({ skill: featureChoices["mc-skill:" + x.name], source: `${x.name} (multiclass)` }));
-  const skillInfo = useMemo(() => sortSkills(cls, species, [...((bgEff && bgEff.skills) || []).map(k => ({ skill: k, source: "Background" })), ...featSkills.skills, ...mcSkills], skillProfs, skillRemove, { classPicks: derived.classPicks, anyPicks: derived.anyPicks }), [cls, species, bgEff, featSkills, JSON.stringify(mcSkills), skillProfs, skillRemove, derived]);
+  // The skill a class gives when it is taken as another class (Bard, Ranger, Rogue): chosen on Skills & Saves with the rest
+  const mcBuckets = mcList.filter(x => mcOf(x.name).skills > 0).map(x => { const xc = CLASSES[x.name] || {}, mc = mcOf(x.name); return {name: x.name, count: mc.skills, pool: mc.skillAny || (xc.skillList || []).some(k => /^Any/i.test(k)) ? ALL_SKILLS : (xc.skillList || []).filter(k => ALL_SKILLS.includes(k))}; });
+  useEffect(() => { // a character saved before this kept that pick on the Identity tab: move it in with the other skills
+    const old = Object.keys(featureChoices).filter(k => k.startsWith("mc-skill:")); if (!old.length) return;
+    const add = old.map(k => featureChoices[k]).filter(k => ALL_SKILLS.includes(k)); setSkillProfs(prev => Array.from(new Set([...prev, ...add])));
+    setFeatureChoices(prev => { const n = { ...prev }; old.forEach(k => delete n[k]); return n; }); }, [featureChoices]);
+  const skillInfo = useMemo(() => sortSkills(cls, species, [...((bgEff && bgEff.skills) || []).map(k => ({ skill: k, source: "Background" })), ...featSkills.skills], skillProfs, skillRemove, { classPicks: derived.classPicks, anyPicks: derived.anyPicks, mc: mcBuckets }), [cls, species, bgEff, featSkills, JSON.stringify(mcBuckets), skillProfs, skillRemove, derived]);
   // Expertise: the class says how many. Any past that is a customization.
   const expertiseMax = expertiseSlots(className, level) + mcList.reduce((n, x) => n + expertiseSlots(x.name, x.level), 0) + (derived.expertise || 0);
   const expertiseList = skillExpertise.filter(k => allSkillProfsOf(skillInfo).includes(k));
@@ -3885,8 +3891,8 @@ function CharacterSheet() {
     if (cls && cls.subclassLevel && level >= cls.subclassLevel && !subclassName && cls.subclasses && Object.keys(cls.subclasses).length) { keys.add("subclass"); count.identity++; }
     if (SPECIES[species] && SPECIES[species].lineage && !lineage) { keys.add("lineage"); count.identity++; }
     mcList.forEach(x => { const xc = CLASSES[x.name]; if (xc.subclassLevel && x.level >= xc.subclassLevel && !x.sub && Object.keys(xc.subclasses || {}).length) { keys.add("subclass:" + x.name); count.identity++; }
-      if (mcOf(x.name).skills && !featureChoices["mc-skill:" + x.name]) { keys.add("mc-skill:" + x.name); count.identity++; } });
-    const sk = (skillInfo.classLeft || 0) + (skillInfo.speciesLeft || 0) + (skillInfo.anyLeft || 0); if (sk > 0) { keys.add("skills"); count.skills += sk; }
+    });
+    const sk = (skillInfo.classLeft || 0) + (skillInfo.speciesLeft || 0) + (skillInfo.anyLeft || 0) + (skillInfo.mcLeft || 0); if (sk > 0) { keys.add("skills"); count.skills += sk; }
     mech.optionSlots.forEach(o => { if (!o.picked && o.choices.length) { keys.add(o.key); count.features++; } });
     if (derived.masteryCount > 0 && masteries.filter(Boolean).length < derived.masteryCount) { keys.add("mastery"); count.features++; }
     reachedAsiLevels.forEach(l => { const ch = asiChoices[l] || { type: "asi", abilities: [null, null] }; if (ch.type === "feat" ? !ch.name : !(ch.abilities && ch.abilities[0] && ch.abilities[1])) { keys.add("asi" + l); count.features++; } });
@@ -4711,12 +4717,10 @@ function IdentityTab({ mcCustom = false, extraClasses = [], setExtraClasses = ()
                     <option value="">— none yet —</option>{Object.keys(xc.subclasses || {}).map(s2 => <option key={s2} value={s2}>{s2}</option>)}</select></div>
                 <div><label style={{ fontSize: 13, opacity: 0.8 }}>{x.name} level</label>
                   <input type="number" min={1} max={19} aria-label={`Level in class ${i + 2}`} value={x.level} onChange={e => set({ level: Math.max(1, Math.min(19, parseInt(e.target.value) || 1)) })} style={{ ...fieldStyle(colors), width: 70 }} /></div>
-                {mc.skills > 0 && <div><label style={{ fontSize: 13, opacity: 0.8 }}>Skill from {x.name}</label>
-                  <select aria-label={`Multiclass skill from ${x.name}`} value={mcChoices[skKey] || ""} onChange={e => setMcChoices(prev => ({ ...prev, [skKey]: e.target.value }))} style={{ ...fieldStyle(colors), width: 170, ...attnEdge(skKey) }}>
-                    <option value="">Choose a skill...</option>{pool.map(k => <option key={k} value={k}>{k}</option>)}</select></div>}
+
                 <button onClick={() => setExtraClasses(extraClasses.filter((_, j) => j !== i))} style={{ background: "transparent", color: CUSTOM_RED, border: `1px solid ${CUSTOM_RED}`, borderRadius: 6, padding: "6px 10px", cursor: "pointer" }}>Remove</button>
                 <div style={{ flexBasis: "100%", fontSize: 13, opacity: 0.85 }}>
-                  Gains as another class: {[(mc.armor || []).length ? `${mc.armor.map(a => a === "Shield" ? "Shields" : `${a} armor`).join(", ")}` : "", (mc.weapons || []).length ? "Martial weapons" : "", mc.skills ? `${mc.skills} skill` : "", mc.tool || ""].filter(Boolean).join(", ") || "no proficiencies"}. No saving throws or starting equipment.
+                  Gains as another class: {[(mc.armor || []).length ? `${mc.armor.map(a => a === "Shield" ? "Shields" : `${a} armor`).join(", ")}` : "", (mc.weapons || []).length ? "Martial weapons" : "", mc.skills ? `${mc.skills} skill (choose it on Skills & Saves)` : "", mc.tool || ""].filter(Boolean).join(", ") || "no proficiencies"}. No saving throws or starting equipment.
                   {prob && <span style={{ color: ATTN, marginLeft: 6 }}>{prob}.</span>}</div>
               </div>); })}
             {totalLevel < 20 && (() => { const can = Object.keys(CLASSES).filter(c => c !== className && !extraClasses.some(y => y.name === c)), ok = can.filter(c => mcCustom || !multiclassProblem(c, mcScores)), blocked = !mcCustom && !!multiclassProblem(className, mcScores);
@@ -5023,6 +5027,7 @@ function SkillsTab({ expertiseMax, expertiseList, expertiseCustom, cls, skillInf
           {Object.entries(skillInfo.grantedBy).map(([src, list]) => <div key={src}><strong>{src}</strong> grants {list.join(" and ")}.</div>)}
           <div><strong>Class</strong>: choose {skillInfo.classCount} from {skillInfo.classAny ? "any skill" : skillInfo.classPool.join(", ")} ({skillInfo.classLeft} left).</div>
           {skillInfo.speciesCount > 0 && <div><strong>Species</strong>: choose {skillInfo.speciesCount} from {skillInfo.speciesAny ? "any skill" : skillInfo.speciesPool.join(", ")} ({skillInfo.speciesLeft} left).</div>}
+          {(skillInfo.mc || []).map(b => <div key={b.name} data-testid="mc-skill-line"><strong>{b.name} (multiclass)</strong>: choose {b.count} from {b.pool.length === ALL_SKILLS.length ? "any skill" : b.pool.join(", ")} ({b.left} left).</div>)}
           {skillInfo.anyCount > 0 && <div><strong>Features</strong>: choose {skillInfo.anyCount} from any skill ({skillInfo.anyLeft} left).</div>}
           {(expertiseMax > 0 || expertiseList.length > 0) && <div><strong>Expertise</strong>: your class grants {expertiseMax} ({Math.max(0, expertiseMax - expertiseList.length)} left). Click a star on a skill you are proficient in.</div>}
         </div>

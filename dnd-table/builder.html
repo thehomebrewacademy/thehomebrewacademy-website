@@ -4268,8 +4268,24 @@ function sortSkills(cls, species, fixed, picks, removed, extra) {
       classLeft--;
     }
   });
+  var mc = (extra && extra.mc || []).map(function (b) {
+    return _objectSpread(_objectSpread({}, b), {}, {
+      pool: valid(b.pool),
+      left: b.count
+    });
+  }); // the skill another class gives (Bard, Ranger, Rogue), chosen here with the others
+  mc.forEach(function (b) {
+    return free.filter(function (k) {
+      return !source[k] && b.pool.includes(k);
+    }).forEach(function (k) {
+      if (b.left > 0) {
+        source[k] = "".concat(b.name, " (multiclass)");
+        b.left--;
+      }
+    });
+  });
   free.filter(function (k) {
-    return inS(k) && !inC(k);
+    return !source[k] && inS(k) && !inC(k);
   }).forEach(function (k) {
     if (speciesLeft > 0) {
       source[k] = "Species";
@@ -4302,7 +4318,9 @@ function sortSkills(cls, species, fixed, picks, removed, extra) {
     source[k] = "Custom";
   });
   var canChoose = ALL_SKILLS.filter(function (k) {
-    return !source[k] && !bgAll.includes(k) && (anyLeft > 0 || classLeft > 0 && inC(k) || speciesLeft > 0 && inS(k));
+    return !source[k] && !bgAll.includes(k) && (anyLeft > 0 || classLeft > 0 && inC(k) || speciesLeft > 0 && inS(k) || mc.some(function (b) {
+      return b.left > 0 && b.pool.includes(k);
+    }));
   });
   return {
     source: source,
@@ -4315,6 +4333,10 @@ function sortSkills(cls, species, fixed, picks, removed, extra) {
     canChoose: canChoose,
     anyCount: anyCount,
     anyLeft: anyLeft,
+    mc: mc,
+    mcLeft: mc.reduce(function (a, b) {
+      return a + b.left;
+    }, 0),
     classPool: classPool,
     classAny: classAny,
     classCount: classCount,
@@ -11598,26 +11620,56 @@ function CharacterSheet() {
     return out;
   }, [saveInfo, finalMods, profBonus, derived]);
 
-  // The skill a class gives when it is taken as another class (Bard, Ranger, Rogue), picked in its row on the Identity tab
-  var mcSkills = mcList.filter(function (x) {
-    return mcOf(x.name).skills && ALL_SKILLS.includes(featureChoices["mc-skill:" + x.name]);
+  // The skill a class gives when it is taken as another class (Bard, Ranger, Rogue): chosen on Skills & Saves with the rest
+  var mcBuckets = mcList.filter(function (x) {
+    return mcOf(x.name).skills > 0;
   }).map(function (x) {
+    var xc = CLASSES[x.name] || {},
+      mc = mcOf(x.name);
     return {
-      skill: featureChoices["mc-skill:" + x.name],
-      source: "".concat(x.name, " (multiclass)")
+      name: x.name,
+      count: mc.skills,
+      pool: mc.skillAny || (xc.skillList || []).some(function (k) {
+        return /^Any/i.test(k);
+      }) ? ALL_SKILLS : (xc.skillList || []).filter(function (k) {
+        return ALL_SKILLS.includes(k);
+      })
     };
   });
+  useEffect(function () {
+    // a character saved before this kept that pick on the Identity tab: move it in with the other skills
+    var old = Object.keys(featureChoices).filter(function (k) {
+      return k.startsWith("mc-skill:");
+    });
+    if (!old.length) return;
+    var add = old.map(function (k) {
+      return featureChoices[k];
+    }).filter(function (k) {
+      return ALL_SKILLS.includes(k);
+    });
+    setSkillProfs(function (prev) {
+      return Array.from(new Set([].concat(_toConsumableArray(prev), _toConsumableArray(add))));
+    });
+    setFeatureChoices(function (prev) {
+      var n = _objectSpread({}, prev);
+      old.forEach(function (k) {
+        return delete n[k];
+      });
+      return n;
+    });
+  }, [featureChoices]);
   var skillInfo = useMemo(function () {
     return sortSkills(cls, species, [].concat(_toConsumableArray((bgEff && bgEff.skills || []).map(function (k) {
       return {
         skill: k,
         source: "Background"
       };
-    })), _toConsumableArray(featSkills.skills), _toConsumableArray(mcSkills)), skillProfs, skillRemove, {
+    })), _toConsumableArray(featSkills.skills)), skillProfs, skillRemove, {
       classPicks: derived.classPicks,
-      anyPicks: derived.anyPicks
+      anyPicks: derived.anyPicks,
+      mc: mcBuckets
     });
-  }, [cls, species, bgEff, featSkills, JSON.stringify(mcSkills), skillProfs, skillRemove, derived]);
+  }, [cls, species, bgEff, featSkills, JSON.stringify(mcBuckets), skillProfs, skillRemove, derived]);
   // Expertise: the class says how many. Any past that is a customization.
   var expertiseMax = expertiseSlots(className, level) + mcList.reduce(function (n, x) {
     return n + expertiseSlots(x.name, x.level);
@@ -12381,12 +12433,8 @@ function CharacterSheet() {
         keys.add("subclass:" + x.name);
         count.identity++;
       }
-      if (mcOf(x.name).skills && !featureChoices["mc-skill:" + x.name]) {
-        keys.add("mc-skill:" + x.name);
-        count.identity++;
-      }
     });
-    var sk = (skillInfo.classLeft || 0) + (skillInfo.speciesLeft || 0) + (skillInfo.anyLeft || 0);
+    var sk = (skillInfo.classLeft || 0) + (skillInfo.speciesLeft || 0) + (skillInfo.anyLeft || 0) + (skillInfo.mcLeft || 0);
     if (sk > 0) {
       keys.add("skills");
       count.skills += sk;
@@ -15872,30 +15920,7 @@ function IdentityTab(_ref122) {
       style: _objectSpread(_objectSpread({}, fieldStyle(colors)), {}, {
         width: 70
       })
-    })), mc.skills > 0 && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("label", {
-      style: {
-        fontSize: 13,
-        opacity: 0.8
-      }
-    }, "Skill from ", x.name), /*#__PURE__*/React.createElement("select", {
-      "aria-label": "Multiclass skill from ".concat(x.name),
-      value: mcChoices[skKey] || "",
-      onChange: function onChange(e) {
-        return setMcChoices(function (prev) {
-          return _objectSpread(_objectSpread({}, prev), {}, _defineProperty({}, skKey, e.target.value));
-        });
-      },
-      style: _objectSpread(_objectSpread({}, fieldStyle(colors)), {}, {
-        width: 170
-      }, attnEdge(skKey))
-    }, /*#__PURE__*/React.createElement("option", {
-      value: ""
-    }, "Choose a skill..."), pool.map(function (k) {
-      return /*#__PURE__*/React.createElement("option", {
-        key: k,
-        value: k
-      }, k);
-    }))), /*#__PURE__*/React.createElement("button", {
+    })), /*#__PURE__*/React.createElement("button", {
       onClick: function onClick() {
         return setExtraClasses(extraClasses.filter(function (_, j) {
           return j !== i;
@@ -15917,7 +15942,7 @@ function IdentityTab(_ref122) {
       }
     }, "Gains as another class: ", [(mc.armor || []).length ? "".concat(mc.armor.map(function (a) {
       return a === "Shield" ? "Shields" : "".concat(a, " armor");
-    }).join(", ")) : "", (mc.weapons || []).length ? "Martial weapons" : "", mc.skills ? "".concat(mc.skills, " skill") : "", mc.tool || ""].filter(Boolean).join(", ") || "no proficiencies", ". No saving throws or starting equipment.", prob && /*#__PURE__*/React.createElement("span", {
+    }).join(", ")) : "", (mc.weapons || []).length ? "Martial weapons" : "", mc.skills ? "".concat(mc.skills, " skill (choose it on Skills & Saves)") : "", mc.tool || ""].filter(Boolean).join(", ") || "no proficiencies", ". No saving throws or starting equipment.", prob && /*#__PURE__*/React.createElement("span", {
       style: {
         color: ATTN,
         marginLeft: 6
@@ -17075,7 +17100,12 @@ function SkillsTab(_ref128) {
     return /*#__PURE__*/React.createElement("div", {
       key: src
     }, /*#__PURE__*/React.createElement("strong", null, src), " grants ", list.join(" and "), ".");
-  }), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "Class"), ": choose ", skillInfo.classCount, " from ", skillInfo.classAny ? "any skill" : skillInfo.classPool.join(", "), " (", skillInfo.classLeft, " left)."), skillInfo.speciesCount > 0 && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "Species"), ": choose ", skillInfo.speciesCount, " from ", skillInfo.speciesAny ? "any skill" : skillInfo.speciesPool.join(", "), " (", skillInfo.speciesLeft, " left)."), skillInfo.anyCount > 0 && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "Features"), ": choose ", skillInfo.anyCount, " from any skill (", skillInfo.anyLeft, " left)."), (expertiseMax > 0 || expertiseList.length > 0) && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "Expertise"), ": your class grants ", expertiseMax, " (", Math.max(0, expertiseMax - expertiseList.length), " left). Click a star on a skill you are proficient in.")), /*#__PURE__*/React.createElement("div", {
+  }), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "Class"), ": choose ", skillInfo.classCount, " from ", skillInfo.classAny ? "any skill" : skillInfo.classPool.join(", "), " (", skillInfo.classLeft, " left)."), skillInfo.speciesCount > 0 && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "Species"), ": choose ", skillInfo.speciesCount, " from ", skillInfo.speciesAny ? "any skill" : skillInfo.speciesPool.join(", "), " (", skillInfo.speciesLeft, " left)."), (skillInfo.mc || []).map(function (b) {
+    return /*#__PURE__*/React.createElement("div", {
+      key: b.name,
+      "data-testid": "mc-skill-line"
+    }, /*#__PURE__*/React.createElement("strong", null, b.name, " (multiclass)"), ": choose ", b.count, " from ", b.pool.length === ALL_SKILLS.length ? "any skill" : b.pool.join(", "), " (", b.left, " left).");
+  }), skillInfo.anyCount > 0 && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "Features"), ": choose ", skillInfo.anyCount, " from any skill (", skillInfo.anyLeft, " left)."), (expertiseMax > 0 || expertiseList.length > 0) && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "Expertise"), ": your class grants ", expertiseMax, " (", Math.max(0, expertiseMax - expertiseList.length), " left). Click a star on a skill you are proficient in.")), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 13,
       opacity: 0.75,

@@ -2,6 +2,7 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'The skill you get from taking another class (Bard, Ranger or Rogue) is now chosen on Skills & Saves with the rest of your skills, not on the Identity tab. Skills & Saves shows a line for it, like Rogue (multiclass): choose 1 (1 left). Characters saved before this keep their pick.',
     'The character sheet\'s heart now shows current Hit Points, with the maximum in a small badge on its corner and Temporary Hit Points in a circle tucked behind its side. The separate HP and Temp row is gone, so the box is shorter.',
     'Type an attack as text: a name and a period, then something like +5 to hit, reach 5 ft., Hit: 1d6+3 bludgeoning, DC 13 Con save or Frightened for 1 minute. Every part it understands lights up in its own color as you type and fills in the form, the finished line shows at the top, and a close misspelling gets a fix (Did you mean Frightened?).',
     'A new stat block shows only what it has. Skills, other Speeds, senses, languages, damage and condition immunities, traits, Bonus Actions, Reactions and Legendary Actions are added from one + Add to the stat block menu.',
