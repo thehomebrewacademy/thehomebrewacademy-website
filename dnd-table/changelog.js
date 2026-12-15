@@ -2,6 +2,8 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'Trackers moved onto the character sheet\'s Character tab, under the journal and notes, so the sheet has one tab fewer and the tabs fit in one row. The Character tab now shows every journal heading (Personality Traits, Ideals, Bonds, Flaws and the rest) even when empty, with a note to fill it in on the Builder\'s Journal tab.',
+    'A companion\'s ability modifiers show on its summary line only while it is folded; open it and they show once, in its ability boxes.',
     'Fixed the character sheet\'s attacks and spells: a style meant for the actions list above the sheet was squeezing every row into two columns. Attacks are back on one line under Name, Range/Reach, To Hit and Damage, and spells are back to one line of columns with the short description under it.',
     'The sheet\'s text sizes now follow how much each thing matters: the big numbers first, then names, then details and descriptions one size smaller, and languages and tools the smallest (the size of the tabs).',
     'On the character sheet, conditions and effects sit between the ability scores and the AC, Speed and Initiative row. The custom check is one short line: Custom, a three-letter ability, a skill, and Go. Languages and tool proficiencies are smaller plain-text pills that never break across two lines.',
