@@ -2,6 +2,7 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'Content Packs: the box to drop a pack file in sits to the right of the opening text, with the search under them.',
     'The sheet\'s Active box starts folded to one line: your conditions and effects in their colors, and what you are concentrating on at the right in your sheet\'s accent color. The arrow opens everything else, grouped by kind (Conditions, Defenses, On you, Yours, and On others folded away, with who it is on when you point at it), and a + Add button for applying something. Open, it also lets you put the box full width or beside the skills, and that stays when you fold it.',
     'Channel Divinity and other pools: click a pip to spend one or give it back (no more − and + buttons), the pips sit after the name, the options are full strength, and a small arrow at the right shows what they do. Tool proficiencies are no longer dimmed.',
     'Features on the sheet open short (their first sentence), with an arrow to show all of it; the level and where it comes from are small gray text instead of a pill. Cantrips on the Main tab fold like spell levels, and the spell arrows are bigger.',
