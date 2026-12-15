@@ -2,6 +2,8 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'On a phone, the sheet has four tabs (Main, Inventory, Journal, Companions): spells sit at the bottom of Main, and Features and traits (and, for the DM, Homebrew to check) open from buttons. Inventory shows how much money you have on hand, and opens for each coin.',
+    'Encumbrance is set by the DM for the table (DM Controls), no longer on each sheet. The Active box\'s Full width and Beside the skills are two small icons at its right, and the box no longer drops when it sits beside the skills.',
     'The character sheet on a phone: ability scores fold away; Hit Points come first with Armor Class beside them and a Defenses button under it; then Proficiency, Speed and Initiative; then Skills (folded); then the passive scores with a Senses button beside them. A long name drops the species from the title.',
     'Everywhere: tap Speed to see all your speeds and jumps; a speed equal to your Speed shows the number (Climb 30 ft.); jumps are listed with your speeds. Second Wind\'s name is its own button on one line, and Action Surge and other limited class features get the same card with pips. Common actions fold. The action filter and your hands are on one line, without the words You are holding. Knock out creatures sits on the Attacks heading. Defenses are no longer repeated in the Active box.',
     'Content Packs: the box to drop a pack file in sits to the right of the opening text, with the search under them.',
