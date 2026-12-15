@@ -2,6 +2,11 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'A campfire\'s stones are evenly spaced all the way around, however long or deep you make it.',
+    'On a phone or a narrow window, the Map shows again (it was blank), and Order and Log show while a map is open. Opening the Map takes you straight to it.',
+    'Build trays, By place: every place fits in the row above the tabs. Swamp no longer hides behind the settings panel, and the row no longer covers Add a spell and Add a creature.',
+    'The NPC menu\'s tabs sit side by side instead of filling the window. On a phone, all six ability scores fit in the stat block editor.',
+    'Create an NPC offers the nine species in the System Reference Document. Aasimar is there too once you say you own the Player\'s Handbook.',
     'Common actions takes one line when folded: just its name.',
     'Spells has its own tab on phones again. When the sheet tabs don\'t fit, they shrink and shorten their names like browser tabs (Main, Spells, Inv..., Jou...); point at one for its full name.',
     'Attack headings (Range, To Hit, Damage) no longer run into each other on phones.',

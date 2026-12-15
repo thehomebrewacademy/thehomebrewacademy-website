@@ -1,6 +1,6 @@
-# The Proving Grounds: instructions for Claude
+# The Proving Grounds: how the work is done
 
-Read this whole file before changing anything in dnd-table. Then read `src/NOTES.md` (open items and deferred work) and the newest entries in `changelog.js` (what was done most recently). This file says how the work is done; NOTES.md says what is left to do.
+Read this whole file before changing anything in dnd-table. Then read `NOTES.md` beside it (open items and deferred work) and the newest entries in `changelog.js` (what was done most recently). This file says how the work is done; NOTES.md says what is left to do.
 
 The Proving Grounds is Lincoln's D&D 5.5e (2024 rules) table program for The Homebrew Academy, live at https://thehomebrewacademy.com/dnd-table/. Lincoln is the owner, a DM and a homebrew designer. Much of what he sends comes by voice, so read for meaning, not exact words.
 
@@ -22,8 +22,9 @@ These are firm. Breaking them has cost his trust before.
 - **Use 2024 Player's Handbook rules and terms** and check them, never older conventions: Bonus Action, Reaction, Short Rest, Long Rest, Advantage, Disadvantage, D20 Test, Temporary Hit Points, Origin Feat, species (never race), Heroic Inspiration. Spell levels are written "Level 3 Evocation", never "3rd-level".
 - **Balance:** when judging a class, subclass or feature, consider all three pillars of play (combat, exploration, social), not just combat power.
 - **Don't ask what his channel is about.**
-- **The work is never "done."** The version number is 5.5 (he finds the match with Claude 5.5 and D&D 5.5 funny). He was asked whether to start 5.6 and has not answered: don't change it unless he says.
-- **Voice promises count.** If a voice reply from Claude said "I'll add that" and he agreed, it is a request. Only his own lines are requests, though, not Claude's suggestions.
+- **The work is never "done."** The version number is 5.5 (it matches D&D 5.5). He was asked whether to start 5.6 and has not answered: don't change it unless he says.
+- **Voice promises count.** If a voice reply said "I'll add that" and he agreed, it is a request. Only his own lines are requests, though, not the suggestions made to him.
+- **Name no assistant.** Nothing in this repository (code, comments, notes, file names, commit messages, commit authors) names a tool or assistant used to make it. Commit as The Homebrew Academy. (The Content Pack prompt may say "an AI assistant": that is a feature for users.)
 
 ### Report format
 
@@ -75,7 +76,7 @@ Edit only `src/`. Then build:
 
 ```
 cp dnd-table/src/build.js dnd-table/build.js     # it reads src/ next to itself
-cd dnd-table && npm i @babel/standalone            # once; change the require() path in build.js if needed
+cd dnd-table && npm i @babel/standalone            # once
 node build.js resolver.html                        # about 70 s
 node build.js builder.html                         # a few seconds
 node build.js                                      # both
@@ -174,6 +175,7 @@ The full, authoritative format is the Content Pack prompt (section 7). Built-in 
 - Lights: `LIGHT_BOXES`, `LIGHT_OBJECTS` (2024 PHB radii).
 - Trays: `BUILD_TRAYS` (Edit, Props, Advanced props, Scene, Saved) and `SCENE_TRAYS` (Structures, Ground, Lights, Weather). Trays are tabs, one open at a time, never stacked.
 - Tray tiles drag straight onto the map or into Ready to Play; `startCarry` with kind `'newlight'` is the model for new draggable kinds.
+- **Before drawing any new item, read "Drawing map items" (section 14).**
 - Terrain (water, rubble, webs, fire, ice) is an Effect drawn as an area, not an item. Traps are triggers.
 - The map box of prepared things is called **"Ready to Play"**. Never rename it. It must take every kind of map thing.
 - Create (Build) mode edits stay hidden from players until the DM saves or leaves the mode.
@@ -258,3 +260,25 @@ CSS watch-outs: rules for `.sheet-acts .action-btn` once leaked into the paper s
 - Move the By type / By place toggle to the start of the tray's category row.
 
 Later phases: Phase 2 objects (materials, doors and locks, debris), Phase 3 elevation, Phase 4 triggers, Phase 5 smart outline, Phase 6 homebrew builder (the NPC creator moves into it). See `src/NOTES.md` for the full open list.
+
+---
+
+## 14. Drawing map items (read before making a new one)
+
+Every item can be resized, turned and seen in three views, so a drawing that only looks right at its standard size is not finished. Found by drawing all 51 items at standard size, very long, very deep and turned a quarter (Dec 15 2026). What went wrong, and the rule that prevents it:
+
+1. **Things around an oval: space by distance, never by angle.** Equal angles crowd the narrow ends and spread out the long sides (the campfire's stones). Use `ringSpots(rx, ry, gap)`.
+2. **Parts keep their real size; a longer item gets more of them.** Doors, drawers, pillows, planks, straps, legs, weapons, coals. Work out the count from the length (`Math.max(1, Math.round(length / partSize))`) and spread them evenly. The bookshelf, long table and firewood do this well: copy them.
+3. **One-of-a-kind things keep their shape.** A person-shaped stand, a cactus, a candelabra, a tree, a barrel, a pot: scale both ways by the smaller side and center it, or, if it makes sense, repeat it (a row of barrels). Never stretch one part by length and another by depth: the armor stand became a giant ball and the cactus two green blobs.
+4. **Draw it in its own length and depth, then turn the whole drawing.** Don't redraw it from the turned footprint: the log and fallen pillar showed only a sawn end, and the bedroll's pillow moved to its long side. Front, side and back each need a drawing if the front is special.
+5. **Never let a size go below zero.** Anything like `length - 2 * radius` needs `Math.max(0, ...)`.
+6. **Scattered things: one per cell, then nudge.** Pure random makes clumps and bare patches (mushrooms, bones, broken crate, rubble). Split the footprint into even cells, put one in each, and move it a little inside its cell.
+7. **Stay inside the footprint.** Keep half a part's width away from every edge (bones stuck out on the right). Only height may rise above it.
+8. **Tall things stand at the base of the footprint and keep their height in every view.** In three-quarter view the pine, dead tree, stalagmite, candelabra and armor stand were flattened and floated in the middle.
+9. **Parts must touch.** Seat to legs, top to base (the chair's seat floats above its legs in oblique view).
+10. **The shadow is the item's own shape**, under its base, not the whole footprint (weapon rack, firewood, cart).
+11. **It must read at a glance, from the tray picture alone** (the statue looks like a block with an eye on it).
+
+**Check every item before calling it done:** standard size; 3 to 8 times as long; 3 to 6 times as deep; turned 90, 180 and 270; in Top-down, Three-quarter and Oblique. Look at the pictures, and watch the console for errors about negative sizes.
+
+Still to fix in the first 51 items: see "Map items to fix" in NOTES.md.

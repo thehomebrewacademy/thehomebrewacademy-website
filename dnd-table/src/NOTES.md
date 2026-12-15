@@ -6,7 +6,7 @@ When something is deferred, add it here right away, with enough detail to pick i
 
 ## How Lincoln wants the work done
 
-See dnd-table/CLAUDE.md: it has the full rules for how work is done, the legal policy, building, testing, publishing, how content is coded and the interface standards. Read it first. (Two rules here used to be different: there are no progress updates now, only a report when the work is finished; and every changed screen must be looked at on desktop and phone before reporting.)
+See HOW-WE-WORK.md in this folder: it has the full rules for how work is done, the legal policy, building, testing, publishing, how content is coded and the interface standards. Read it first. (Two rules here used to be different: there are no progress updates now, only a report when the work is finished; and every changed screen must be looked at on desktop and phone before reporting.)
 
 - The lower-left box is called "Ready to Play." Don't rename it.
 - Falling must be built with elevation: from heights (ledges, pits, pushed off) and from flying (knocked Prone, Speed 0, flying effect ends), 1d6 Bludgeoning per 10 feet to 20d6, Prone on landing, the water check halving it.
@@ -46,6 +46,27 @@ See dnd-table/CLAUDE.md: it has the full rules for how work is done, the legal p
 - Pick-up list in the Hands window: a second column when there are many items.
 - Hide action: check that it requires being Heavily Obscured or behind Three-Quarters or Total Cover, and out of every enemy's line of sight. Warn if not, with a DM toggle for tables that allow it anyway.
 - DM Controls may need separate pages for different kinds of controls (Lincoln, Dec 6 2026: "We can work that out later.").
+
+## Map items to fix (found Dec 15 2026; the rules are in HOW-WE-WORK.md, section 14)
+
+- Done: campfire stones are evenly spaced at any size. Its flames and crossed logs still stretch and bunch when it is long.
+- Wrong at standard size:
+  - Log and fallen pillar, turned a quarter: only the round end is drawn, spilling over the left edge (rule 4, rule 5).
+  - Bedroll turned: the pillow runs along its long side. Cart turned: the handle comes out of the long side. Weapon rack turned: a narrow front view (rule 4).
+  - Cart: its two wheels sit at different depths (rule 4).
+  - Pine, dead tree, stalagmite, candelabra, armor stand, cactus: flattened and floating in three-quarter view (rule 8).
+  - Chair: gap between seat and legs in oblique view (rule 9).
+  - Weapon rack, firewood, cart: the shadow is bigger than the item (rule 10). Firewood also sits left of center.
+  - Bones stick out past the right edge (rule 7). Statue doesn't read as a statue (rule 11).
+- Wrong when resized:
+  - One set of parts stretched (rule 2): bed, bedroll, wardrobe, dresser, desk, chest, crate, bar, altar, throne, workbench, anvil, forge, weapon rack; the bench gets no middle legs.
+  - Shape stretched into a disc or blob (rule 3): barrel, stool, basket, pot, cauldron, brazier, stump, pillar, sack, statue, armor stand, cactus, candelabra, pine, dead tree, stalagmite; log and fallen pillar when made deep.
+  - Clumps and bare patches (rule 6): rubble, mushrooms, bones, broken crate.
+- Good at any size: long table, bookshelf, bush, boulder, firewood's logs, tent, fountain, rug, haystack, round table.
+
+## Waiting on Lincoln (Dec 15 2026)
+
+- By type / By place: proposed home is the left end of the category row above the tray's tabs, with that row's left edge and bottom edge fixed so nothing moves when it is clicked.
 
 ## Requested, not yet scheduled (ask Lincoln where it goes in the order)
 
