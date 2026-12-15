@@ -216,6 +216,7 @@ General:
 Phone changes must not change the desktop layout.
 
 - Order down the page: title (a long name drops the species), Heroic Inspiration, tabs, HP with an AC box and "🛡 Defenses" beside it, Proficiency / Speed / Initiative, Skills (folded), passive scores with a "👁 Senses" button, then attacks, actions (Common actions folded to one line), features.
+- The header is one line (`head-min`), the rest behind `☰ Menu`. No name strip, Actions heading, Resources chips or Active Effects panel around the sheet. Hotkeys is a button in the header: the first 6 slots in one row (9 on desktop). Grapple, Shove and Improvised fold into "Other attacks". "Do something" also takes minutes and hours.
 - Ability scores and saves fold. Money shows folded as "💰 On hand: X GP".
 - Tabs: Main, Spells, Inventory, Journal, Companions. Features and traits (and Homebrew to check, DM only) open from buttons on Main with "← Back to Main".
 - A dice button floats at the bottom right (`dice-fab`): d4 to d100, a modifier, typed dice ("2d6+3"), last roll.
@@ -252,7 +253,7 @@ CSS watch-outs: rules for `.sheet-acts .action-btn` once leaked into the paper s
 
 ## 13. Proposed or asked, waiting on Lincoln (ask before building)
 
-- Remove the extra dice roller in the phone Log tab and the old extras under the phone sheet ("Something that takes time", Resources chips, the old Active Effects panel), now that the floating dice button exists.
+- Remove the extra dice roller in the phone Log tab, now that the floating dice button exists.
 - Start version 5.6.
 - Item storage: named stored places that don't count weight and can't be used; containers separate; DM sees all.
 - Features tab rework: Bag of Tricks color to Inventory, the missing Thieves' Cant choice, merge ASI slots into Feats, remove the duplicate ASI in the Ledger, mark illegal Weapon Mastery options.

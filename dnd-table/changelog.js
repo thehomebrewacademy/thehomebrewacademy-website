@@ -2,6 +2,9 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'On a phone, the character sheet starts right under the tabs. The bar at the top is one line, with Explain, Notes, Support us, your player code and sessions behind Menu, and the second copy of your name is gone.',
+    'On a phone, Hotkeys is a button in the top bar: tap it for your first six slots in one row, and tap a slot to use it or an empty one to fill it.',
+    'On a phone, Grapple, Shove and Improvised attacks fold into one Other attacks line. Things that take minutes or hours are in Do something, and the second Resources and Active Effects lists under the sheet are gone.',
     'Travel: a green Travel button sits beside Begin combat. Pick the terrain, a good road and the pace, and the DM sees how far the party goes and the foraging, navigation, search and encounter numbers for that land. Each player is told, the pace\'s Advantage or Disadvantage goes on every sheet (Passive Perception too), and traveling moves the clock. Ships and flying or magical travel work too. Past 8 hours in a day, each character makes a Constitution save for every extra hour.',
     'A fight pauses travel and takes its effects off; when the fight is over, the DM is asked whether to travel on. End travel works at any time.',
     'Weather that changes the rules: Extreme Cold, Extreme Heat, High Altitude, Heavy Rain, Heavy Snow and Strong Wind, in DM Controls under Weather and in Build under Scene, Weather. Everyone sees what is on. Rain and snow give Disadvantage on Perception, wind gives Disadvantage on ranged weapon attacks, and cold and heat ask for their saves as time passes.',

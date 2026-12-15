@@ -32,7 +32,7 @@
     { frame: 'builder', sel: '[data-tut=act-load]', title: 'Save and load', text: 'File has My Characters, saving to a file and loading one, and your player code. Send to Combat Resolver takes the character to the table.' },
     { frame: 'builder', sel: '[data-testid=player-code]', title: 'Your player code', text: 'There is no account: this code opens your characters on another device.' },
     { tab: 'resolver', title: 'Combat Resolver', text: 'Next, the Combat Resolver, where the game is played: click it.' },
-    { frame: 'resolver', sel: ['[data-tut=join]', '[data-testid=session-code]', '[data-testid=left-dm]'], title: 'Play together', text: 'To play online, the DM creates a session and sends the invite link; players open it, or type the session code. The DM\u2019s tools are under DM Controls.' },
+    { frame: 'resolver', sel: ['[data-tut=join]', '[data-testid=session-code]', '[data-testid=head-menu]', '[data-testid=left-dm]'], title: 'Play together', text: 'To play online, the DM creates a session and sends the invite link; players open it, or type the session code. The DM\u2019s tools are under DM Controls.' },
     { frame: 'resolver', sel: '[data-tut=add-me]', title: 'Your character', text: 'Add My Character Sheet brings in the character you built, every feature worked out.' },
     { frame: 'resolver', sel: '[data-tut=roster]', title: 'Monsters', text: 'The DM adds creatures from the Monster Roster: every SRD stat block, plus any from Content Packs.' },
     { frame: 'resolver', sel: ['[data-testid=dice-roll]', '[data-testid=dice-simple]'], title: 'Dice and the log', text: 'Roll any dice here. Every roll, and everything that uses a resource or affects someone, goes in the Combat Log.' },
