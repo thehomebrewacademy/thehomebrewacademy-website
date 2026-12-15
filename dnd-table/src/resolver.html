@@ -154,7 +154,7 @@
     .pal-mass-atk { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 4px 0 6px; }
     .sheet-only { position: fixed; inset: 0; overflow: auto; background: var(--ink); padding: 12px; z-index: 100; }
     .pp-quick { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 6px 0 10px; font-size: 13.5px; } .pp-quick input { flex: 1; min-width: 180px; }
-    .pp-spsum { font-size: 12.5px; color: var(--pp-muted); padding: 0 0 4px 34px; line-height: 1.3; }
+    .pp-spsum { font-size: 13.5px; color: var(--pp-muted); padding: 0 0 4px 34px; line-height: 1.3; }
     .tracker-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 0 0 6px; font-size: 13px; }
     .card-more { position: absolute; right: 52px; top: 6px; background: transparent; border: 1px solid var(--panel-light); color: var(--text-muted); border-radius: 6px; padding: 0 6px; cursor: pointer; font-size: 13px; line-height: 18px; }
     .turn-pop { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 90; background: var(--gold); color: #1a2535; border-radius: 12px; padding: 10px 14px 10px 18px; font-size: 18px; font-family: 'Cinzel', serif; box-shadow: 0 6px 22px rgba(0,0,0,.5); display: flex; gap: 12px; align-items: center; animation: turnpop .35s ease-out; pointer-events: none; }
@@ -1389,6 +1389,8 @@
     .sheet-hot-body { display: none; position: absolute; left: 0; right: 0; top: 100%; background: #141d27; border: 1px solid var(--brass); border-top: none; border-radius: 0 0 10px 10px; padding: 6px; box-shadow: 0 10px 24px rgba(0,0,0,.5); }
     .sheet-hot:hover .sheet-hot-body, .sheet-hot:focus-within .sheet-hot-body, .sheet-hot.pin .sheet-hot-body { display: block; } .sheet-hot.pin .sheet-hot-body { position: static; box-shadow: none; } .sheet-hot.pin .sheet-hot-tab { border-radius: 10px 10px 0 0; }
     .pp-hpside { min-width: 0; flex: 0 0 auto; }
+    .sheet-hot .hot-grid { display: grid !important; grid-template-columns: repeat(9, minmax(0, 1fr)) !important; width: 100%; } .sheet-hot .hot-slot { width: auto !important; min-width: 0; }
+    .mine-trk { padding: 0; background: none; border: none; box-shadow: none; } .mine-trk .pp-trackers { margin: 0; }
     .paper .pp-active { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0 4px; padding: 8px 10px; } .paper .pp-active > .pp-h3 { flex-basis: 100%; }
     .paper .pp-active > .pp-arow { display: inline-flex; gap: 6px; align-items: center; border: 1px solid var(--pp-line); border-radius: 14px; padding: 2px 4px 2px 10px; font-size: 12.5px; width: auto; }
     .paper .pp-active > .pp-arow .pp-chip { font-size: 11.5px; padding: 1px 8px; } .paper .pp-active > .pp-arow:last-child, .paper .pp-active > .pp-muted { flex-basis: 100%; border: none; padding-left: 0; }
@@ -5790,6 +5792,7 @@ function App() {
   const [concAsk, setConcAsk] = useState(null); // {cId, now, next, arg}: this ends Concentration on now; cast next? // the Knock out switch being turned on: "next" or "all"?
   const [npcSet, setNpcSet0] = useState(loadNpcSet); const setNpcSet = v => { setNpcSet0(v); try { localStorage.setItem('hba-npc-set', JSON.stringify(v)); } catch (e) {} }; // the DM's NPC settings
   const [npcMake, setNpcMake] = useState({group: '', prof: '', level: '', species: '', temp: ''}), [npcDraft, setNpcDraft] = useState(null), [spellAdd, setSpellAdd] = useState(''); // the NPC creator
+  const [jrEdit, setJrEdit] = useState(''); // the journal entry being written on the sheet's Character tab
   const [statEd, setStatEd] = useState(null), [atkEd, setAtkEd] = useState(null), [multiEd, setMultiEd] = useState(null), [textAdd, setTextAdd] = useState({h: 'Traits', n: '', t: ''}), [legAdd, setLegAdd] = useState({n: '', t: ''}), [skillAdd, setSkillAdd] = useState({n: '', x: 1}), [seShow, setSeShow] = useState([]); // the stat block editor; seShow: parts the DM added that are still empty
   const [hireId, setHireId] = useState(null), [hireSpell, setHireSpell] = useState(''), [hirePay, setHirePay] = useState({}), [hireComp, setHireComp] = useState(null); // hiring an NPC to cast a spell
   const [npcMenu, setNpcMenu] = useState(false); const [npcTab, setNpcTab] = useState('list'); const [npcOpenG, setNpcOpenG] = useState(['Common']); const [npcEdit, setNpcEdit] = useState(null); const [npcQ, setNpcQ] = useState('');
@@ -6111,10 +6114,55 @@ function App() {
   const trackerEvent = (ids, ev, amt) => { const want = ids === '*' ? null : [].concat(ids).filter(Boolean); if (want && !want.length) return;
     const hits = (combatants || []).filter(c => (!want || want.includes(c.id)) && (c.trackers || []).some(t => (t.rules || []).some(r => r.ev === ev)));
     if (!hits.length) return;
-    const alerts = [];
-    hits.forEach(c => (c.trackers || []).forEach(t => { let v = t.val; (t.rules || []).filter(r => r.ev === ev).forEach(r => { v = stepT({...t, val: v}, r.op, r.n, amt); }); if (v !== t.val && t.alert && ((t.max !== undefined && t.max !== '' && v === +t.max) || (t.min !== undefined && t.min !== '' && v === +t.min))) alerts.push(`${c.name}: ${t.name} is at ${v}`); }));
+    const alerts = [], modes = [];
+    hits.forEach(c => (c.trackers || []).forEach(t => { let v = t.val; (t.rules || []).filter(r => r.ev === ev).forEach(r => { v = stepT({...t, val: v}, r.op, r.n, amt); }); if (v !== t.val && alertOf(t) !== 'off' && ((t.max !== undefined && t.max !== '' && v === +t.max) || (t.min !== undefined && t.min !== '' && v === +t.min))) { alerts.push(`${c.name}: ${t.name} is at ${v}`); modes.push(alertOf(t)); } }));
     setCombatants(prev => prev.map(c => (want && !want.includes(c.id)) || !(c.trackers || []).some(t => (t.rules || []).some(r => r.ev === ev)) ? c : {...c, trackers: c.trackers.map(t => { let v = t.val; (t.rules || []).filter(r => r.ev === ev).forEach(r => { v = stepT({...t, val: v}, r.op, r.n, amt); }); return v === t.val ? t : {...t, val: v}; })}));
-    if (alerts.length) setTimeout(() => setLog(prev => [...prev, stamp({type: 'roll', html: `<strong>Trackers</strong>${alerts.map(l => `<div class="log-detail">${esc(l)}</div>`).join('')}`})]), 0); };
+    if (alerts.length) trkTell(alerts, modes); };
+  const alertOf = t => t.alert === true ? 'log' : t.alert || 'off';
+  const trkTell = (lines, modes) => { const pop = lines.filter((_, i) => /pop|both/.test(modes[i])), log = lines.filter((_, i) => /log|both/.test(modes[i]));
+    if (log.length) setTimeout(() => setLog(prev => [...prev, stamp({type: 'roll', html: `<strong>Trackers</strong>${log.map(l => `<div class="log-detail">${esc(l)}</div>`).join('')}`})]), 0);
+    if (pop.length) setNotices(prev => [...prev, {id: newId(), title: 'Trackers', html: pop.map(l => `<div>${esc(l)}</div>`).join(''), name: ''}].slice(-12)); };
+  const trkStep = (c, t, d) => { const v = clampT(t, t.val + d); setTrk(c.id, t.id, y => ({...y, val: clampT(y, y.val + d)})); const atEnd = (t.max !== undefined && t.max !== '' && v === +t.max) || (t.min !== undefined && t.min !== '' && v === +t.min);
+    if (v !== t.val && atEnd && alertOf(t) !== 'off') trkTell([`${c.name}: ${t.name} is at ${v}`], [alertOf(t)]); };
+  // a character's Trackers, on the left panel's Characters tab
+  const trackersBox = (c, ctl) => (<div data-testid="paper-trackers">
+            <div className="pp-card pp-trackers" data-testid="pp-trackers">
+              <div className="pp-ename">Trackers</div>
+              <div className="pp-muted" style={{fontSize: 13.5, marginBottom: 4}}>Counters you make for your own bookkeeping: arrows, charges, stacks, rounds, uses of something. Press + or − yourself, or click ⚙ to make one move by itself, like +1 each round or back to its start on a Long Rest.</div>
+              {(c.trackers || []).map(t => (<React.Fragment key={t.id}>
+                <div className="pp-arow" data-testid="tracker"><span><strong>{t.name}</strong> <span className="pp-muted" data-testid="tracker-val">{t.val}{t.max !== undefined && t.max !== '' ? ` / ${t.max}` : ''}</span>{(t.rules || []).length > 0 && <span className="pp-muted" title="Moves by itself" style={{fontSize: 12}}> ⚡{t.rules.length}</span>}</span>
+                  {ctl && <span style={{display: 'inline-flex', gap: 6}}>
+                    <button className="pp-chip on" aria-label={`Lower ${t.name}`} onClick={() => trkStep(c, t, -1)}>−</button>
+                    <button className="pp-chip on" aria-label={`Raise ${t.name}`} onClick={() => trkStep(c, t, 1)}>+</button>
+                    <button className={`pp-chip${trkEdit === t.id ? ' on' : ''}`} aria-label={`Rules for ${t.name}`} data-testid="tracker-gear" onClick={() => setTrkEdit(trkEdit === t.id ? '' : t.id)}>⚙</button>
+                    <button className="pp-chip" aria-label={`Remove ${t.name}`} onClick={() => setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, trackers: x.trackers.filter(y => y.id !== t.id)}))}>×</button></span>}</div>
+                {ctl && trkEdit === t.id && <div className="pp-trk-rules" data-testid="tracker-rules" style={{padding: '6px 0 10px', borderBottom: '1px solid rgba(0,0,0,.08)', fontSize: 13.5}}>
+                  <div style={{display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 6}}>
+                    <label>Start <input type="number" className="pp-input" style={{width: 64}} data-testid="tracker-start" value={t.start ?? 0} onChange={e => setTrk(c.id, t.id, y => ({...y, start: e.target.value === '' ? 0 : +e.target.value}))}/></label>
+                    <label>Lowest <input type="number" className="pp-input" style={{width: 64}} data-testid="tracker-min" placeholder="none" value={t.min ?? ''} onChange={e => setTrk(c.id, t.id, y => { const m = e.target.value === '' ? '' : +e.target.value; const z = {...y, min: m}; return {...z, val: clampT(z, z.val)}; })}/></label>
+                    <label>Highest <input type="number" className="pp-input" style={{width: 64}} data-testid="tracker-max" placeholder="none" value={t.max ?? ''} onChange={e => setTrk(c.id, t.id, y => { const m = e.target.value === '' ? '' : +e.target.value; const z = {...y, max: m}; return {...z, val: clampT(z, z.val)}; })}/></label>
+                    <label title="When it reaches its lowest or highest">Tell me <select className="pp-input" data-testid="tracker-alert" value={alertOf(t)} onChange={e => setTrk(c.id, t.id, y => ({...y, alert: e.target.value === 'off' ? false : e.target.value}))}><option value="off">Not at all</option><option value="log">In the combat log</option><option value="pop">With a pop-up</option><option value="both">Pop-up and log</option></select> when it reaches its lowest or highest</label>
+                    <button className="pp-chip" data-testid="tracker-reset" onClick={() => setTrk(c.id, t.id, y => ({...y, val: clampT(y, +y.start || 0)}))}>Reset now</button>
+                  </div>
+                  <div className="pp-muted" style={{marginBottom: 4}}>Moves by itself when:</div>
+                  {(t.rules || []).map((r, ri) => <div key={ri} data-testid="tracker-rule" style={{display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4}}>
+                    <select className="pp-input" aria-label="When" data-testid="rule-ev" value={r.ev} onChange={e => setTrk(c.id, t.id, y => ({...y, rules: y.rules.map((q, k) => k === ri ? {...q, ev: e.target.value} : q)}))}>{TRACKER_EVENTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                    <select className="pp-input" aria-label="Do" data-testid="rule-op" value={r.op} onChange={e => setTrk(c.id, t.id, y => ({...y, rules: y.rules.map((q, k) => k === ri ? {...q, op: e.target.value} : q)}))}>{TRACKER_OPS.filter(([k]) => !k.endsWith('Amt') || ['dealt','damaged','healed'].includes(r.ev)).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                    {['add','sub','set'].includes(r.op) && <input type="number" className="pp-input" style={{width: 60}} aria-label="Amount" data-testid="rule-n" value={r.n} onChange={e => setTrk(c.id, t.id, y => ({...y, rules: y.rules.map((q, k) => k === ri ? {...q, n: +e.target.value || 0} : q)}))}/>}
+                    <button className="pp-chip" aria-label="Remove rule" onClick={() => setTrk(c.id, t.id, y => ({...y, rules: y.rules.filter((q, k) => k !== ri)}))}>×</button></div>)}
+                  <div style={{display: 'flex', gap: 6, flexWrap: 'wrap'}}>
+                    <button className="pp-chip on" data-testid="rule-add" onClick={() => setTrk(c.id, t.id, y => ({...y, rules: [...(y.rules || []), {ev: 'turnStart', op: 'add', n: 1}].slice(0, 12)}))}>+ Add a rule</button>
+                    {[['Counts rounds', [{ev: 'round', op: 'add', n: 1}], {}], ['Counts hits', [{ev: 'hit', op: 'add', n: 1}, {ev: 'combatEnd', op: 'reset'}], {}], ['Damage taken', [{ev: 'damaged', op: 'addAmt'}, {ev: 'long', op: 'reset'}], {}],
+                      ['Stacks, lost if it misses', [{ev: 'hit', op: 'add', n: 1}, {ev: 'miss', op: 'reset'}], {}], ['Uses back on a Long Rest', [{ev: 'long', op: 'reset'}], {}], ['Countdown each turn', [{ev: 'turnStart', op: 'sub', n: 1}], {min: 0, alert: true}]].map(([lbl, rules, extra]) =>
+                      <button key={lbl} className="pp-chip" data-testid="rule-preset" onClick={() => setTrk(c.id, t.id, y => ({...y, ...extra, rules: [...(y.rules || []), ...rules].slice(0, 12)}))}>{lbl}</button>)}
+                  </div>
+                </div>}
+              </React.Fragment>))}
+              {ctl && <div className="pp-arow" style={{borderBottom: 'none', paddingTop: 6}}><span style={{display: 'inline-flex', gap: 6, flexWrap: 'wrap'}}>
+                <input aria-label="New tracker name" data-testid="tracker-input" className="pp-input" placeholder="Name a tracker" value={newTracker} onChange={e => setNewTracker(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') addTracker(c); }}/>
+                <button className="pp-chip on" data-testid="add-tracker" onClick={() => addTracker(c)}>Add tracker</button></span></div>}
+            </div>
+          </div>);
   const setTrk = (cid, tid, fn) => setCombatants(prev => prev.map(x => x.id !== cid ? x : {...x, trackers: (x.trackers || []).map(y => y.id === tid ? fn(y) : y)}));
   const addTracker = (c) => { const n = newTracker.trim().slice(0, 40); if (!n) return; setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, trackers: [...(x.trackers || []), {id: newId(), name: n, val: 0}].slice(0, 20)})); setNewTracker(''); };
   const [dmWide, setDmWide] = useState(false); // the DM controls widened to the right
@@ -9801,7 +9849,7 @@ function App() {
         </div>
         <div className="pp-sticky" data-testid="pp-sticky"><div className="pp-mini">{c.name} the {[sh.species, c.charClass].filter(Boolean).join(' ')} · Level {c.level}</div>
         <div className="pp-tabs">
-          {tabBtn('main', 'Main')}{(list.length > 0 || sh.spell) && tabBtn('spells', 'Spells')}{tabBtn('inventory', 'Inventory')}{tabBtn('character', 'Character')}{tabBtn('features', 'Features')}{isDM && c.sheet && ((c.sheet.homebrew || []).length + (c.sheet.customizations || []).length + (c.sheet.extraSpells || []).length > 0) && !c.hbClosed && tabBtn('homebrew', `Homebrew (${(c.sheet.homebrew || []).filter(h => !(c.hbDone || []).includes('h:' + h.kind + ':' + h.name)).length + (c.sheet.customizations || []).filter(t => !(c.hbDone || []).includes('c:' + t)).length})`)}{tabBtn('companions', `Companions${palsOf(c).length + (c.blocks || []).length ? ` (${palsOf(c).length + (c.blocks || []).length})` : ''}`)}
+          {tabBtn('main', 'Main')}{(list.length > 0 || sh.spell) && tabBtn('spells', 'Spells')}{tabBtn('inventory', 'Inventory')}{tabBtn('character', 'Journal')}{tabBtn('features', 'Features')}{isDM && c.sheet && ((c.sheet.homebrew || []).length + (c.sheet.customizations || []).length + (c.sheet.extraSpells || []).length > 0) && !c.hbClosed && tabBtn('homebrew', `Homebrew (${(c.sheet.homebrew || []).filter(h => !(c.hbDone || []).includes('h:' + h.kind + ':' + h.name)).length + (c.sheet.customizations || []).filter(t => !(c.hbDone || []).includes('c:' + t)).length})`)}{tabBtn('companions', `Companions${palsOf(c).length + (c.blocks || []).length ? ` (${palsOf(c).length + (c.blocks || []).length})` : ''}`)}
           <button className="pp-tab pp-colors" data-testid="sheet-colors" onClick={() => setShowTheme(v => !v)} title="Choose the colors of your sheet" aria-label="Colors">🎨{showTheme ? ' ▲' : ''}</button>
         </div>
         </div>
@@ -10255,53 +10303,17 @@ function App() {
 
         {sheetTab === 'character' && (
         <div data-testid="paper-journal">
-          {[['Alignment', jr.alignment], ['Faith', jr.deity], ['Personality Traits', jr.traits], ['Ideals', jr.ideals], ['Bonds', jr.bonds], ['Flaws', jr.flaws], ['Appearance', jr.appearance], ['Backstory', jr.backstory],
-            ['Allies & Organizations', jr.allies], ['Enemies & Rivals', jr.enemies], ['Quests & Goals', jr.quests],
-            ['Languages', (sh.languages || []).join(', ')], ['Tool Proficiencies', (sh.tools || []).join(', ')]].map(([hd, t]) => (
-              <div key={hd} className={`pp-entry ${t ? '' : 'pp-empty'}`} data-testid="journal-entry"><div className="pp-ename">{hd}</div><div className="pp-etext">{t || <span className="pp-muted">Not filled in yet. Write it on the Journal tab in the Character Builder.</span>}</div></div>))}
+          {[['Alignment', 'alignment'], ['Faith', 'deity'], ['Personality Traits', 'traits'], ['Ideals', 'ideals'], ['Bonds', 'bonds'], ['Flaws', 'flaws'], ['Appearance', 'appearance'], ['Backstory', 'backstory'],
+            ['Allies & Organizations', 'allies'], ['Enemies & Rivals', 'enemies'], ['Quests & Goals', 'quests']].map(([hd, k]) => { const t = jr[k] || '', ed = jrEdit === c.id + ':' + k;
+              return <div key={hd} className={`pp-entry ${t ? '' : 'pp-empty'}`} data-testid="journal-entry"><div className="pp-ename">{hd}{ctl && !ed && <button className="pp-chip" data-testid="journal-edit" style={{marginLeft: 8}} onClick={() => setJrEdit(c.id + ':' + k)}>{t ? 'Edit' : 'Write'}</button>}</div>
+                {ed ? <textarea className="pp-input" data-testid="journal-text" autoFocus rows={/backstory|appearance/.test(k) ? 5 : 2} style={{width: '100%'}} defaultValue={t}
+                    onBlur={e => { const v = e.target.value.slice(0, 4000); setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, sheet: {...(x.sheet || {}), journal: {...((x.sheet || {}).journal || {}), [k]: v}}})); setJrEdit(''); }}/>
+                  : <div className="pp-etext" style={{whiteSpace: 'pre-wrap'}}>{t || <span className="pp-muted">{ctl ? 'Not written yet.' : 'Nothing yet.'}</span>}</div>}</div>; })}
+          {[['Languages', (sh.languages || []).join(', ')], ['Tool Proficiencies', (sh.tools || []).join(', ')]].filter(x => x[1]).map(([hd, t]) => <div key={hd} className="pp-entry"><div className="pp-ename">{hd}</div><div className="pp-etext">{t}</div></div>)}
           {(jr.notes || []).map((n, i) => <div key={'n' + i} className="pp-entry"><div className="pp-ename">{n[0]}</div><div className="pp-etext">{n[1]}</div></div>)}
           {(jr.sessions || []).map((n, i) => <div key={'s' + i} className="pp-entry"><div className="pp-ename">{n[0]}</div><div className="pp-etext">{n[1]}</div></div>)}
           {ctl && <div className="pp-entry" data-testid="char-notes"><div className="pp-ename">{c.name}'s Notes</div><NotesBody who={'char-' + (c.owner || 'dm') + '-' + c.name}/></div>}
         </div>)}
-        {sheetTab === 'character' && (
-          <div data-testid="paper-trackers">
-            <div className="pp-card pp-trackers" data-testid="pp-trackers">
-              <div className="pp-ename">Trackers</div>
-              <div className="pp-muted" style={{fontSize: 13.5, marginBottom: 4}}>Counters you make for your own bookkeeping: arrows, charges, stacks, rounds, uses of something. Press + or − yourself, or click ⚙ to make one move by itself, like +1 each round or back to its start on a Long Rest.</div>
-              {(c.trackers || []).map(t => (<React.Fragment key={t.id}>
-                <div className="pp-arow" data-testid="tracker"><span><strong>{t.name}</strong> <span className="pp-muted" data-testid="tracker-val">{t.val}{t.max !== undefined && t.max !== '' ? ` / ${t.max}` : ''}</span>{(t.rules || []).length > 0 && <span className="pp-muted" title="Moves by itself" style={{fontSize: 12}}> ⚡{t.rules.length}</span>}</span>
-                  {ctl && <span style={{display: 'inline-flex', gap: 6}}>
-                    <button className="pp-chip on" aria-label={`Lower ${t.name}`} onClick={() => setTrk(c.id, t.id, y => ({...y, val: clampT(y, y.val - 1)}))}>−</button>
-                    <button className="pp-chip on" aria-label={`Raise ${t.name}`} onClick={() => setTrk(c.id, t.id, y => ({...y, val: clampT(y, y.val + 1)}))}>+</button>
-                    <button className={`pp-chip${trkEdit === t.id ? ' on' : ''}`} aria-label={`Rules for ${t.name}`} data-testid="tracker-gear" onClick={() => setTrkEdit(trkEdit === t.id ? '' : t.id)}>⚙</button>
-                    <button className="pp-chip" aria-label={`Remove ${t.name}`} onClick={() => setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, trackers: x.trackers.filter(y => y.id !== t.id)}))}>×</button></span>}</div>
-                {ctl && trkEdit === t.id && <div className="pp-trk-rules" data-testid="tracker-rules" style={{padding: '6px 0 10px', borderBottom: '1px solid rgba(0,0,0,.08)', fontSize: 13.5}}>
-                  <div style={{display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 6}}>
-                    <label>Start <input type="number" className="pp-input" style={{width: 64}} data-testid="tracker-start" value={t.start ?? 0} onChange={e => setTrk(c.id, t.id, y => ({...y, start: e.target.value === '' ? 0 : +e.target.value}))}/></label>
-                    <label>Lowest <input type="number" className="pp-input" style={{width: 64}} data-testid="tracker-min" placeholder="none" value={t.min ?? ''} onChange={e => setTrk(c.id, t.id, y => { const m = e.target.value === '' ? '' : +e.target.value; const z = {...y, min: m}; return {...z, val: clampT(z, z.val)}; })}/></label>
-                    <label>Highest <input type="number" className="pp-input" style={{width: 64}} data-testid="tracker-max" placeholder="none" value={t.max ?? ''} onChange={e => setTrk(c.id, t.id, y => { const m = e.target.value === '' ? '' : +e.target.value; const z = {...y, max: m}; return {...z, val: clampT(z, z.val)}; })}/></label>
-                    <label><input type="checkbox" data-testid="tracker-alert" checked={!!t.alert} onChange={e => setTrk(c.id, t.id, y => ({...y, alert: e.target.checked}))}/> Note it in the log when it reaches its lowest or highest</label>
-                    <button className="pp-chip" data-testid="tracker-reset" onClick={() => setTrk(c.id, t.id, y => ({...y, val: clampT(y, +y.start || 0)}))}>Reset now</button>
-                  </div>
-                  <div className="pp-muted" style={{marginBottom: 4}}>Moves by itself when:</div>
-                  {(t.rules || []).map((r, ri) => <div key={ri} data-testid="tracker-rule" style={{display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4}}>
-                    <select className="pp-input" aria-label="When" data-testid="rule-ev" value={r.ev} onChange={e => setTrk(c.id, t.id, y => ({...y, rules: y.rules.map((q, k) => k === ri ? {...q, ev: e.target.value} : q)}))}>{TRACKER_EVENTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-                    <select className="pp-input" aria-label="Do" data-testid="rule-op" value={r.op} onChange={e => setTrk(c.id, t.id, y => ({...y, rules: y.rules.map((q, k) => k === ri ? {...q, op: e.target.value} : q)}))}>{TRACKER_OPS.filter(([k]) => !k.endsWith('Amt') || ['dealt','damaged','healed'].includes(r.ev)).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-                    {['add','sub','set'].includes(r.op) && <input type="number" className="pp-input" style={{width: 60}} aria-label="Amount" data-testid="rule-n" value={r.n} onChange={e => setTrk(c.id, t.id, y => ({...y, rules: y.rules.map((q, k) => k === ri ? {...q, n: +e.target.value || 0} : q)}))}/>}
-                    <button className="pp-chip" aria-label="Remove rule" onClick={() => setTrk(c.id, t.id, y => ({...y, rules: y.rules.filter((q, k) => k !== ri)}))}>×</button></div>)}
-                  <div style={{display: 'flex', gap: 6, flexWrap: 'wrap'}}>
-                    <button className="pp-chip on" data-testid="rule-add" onClick={() => setTrk(c.id, t.id, y => ({...y, rules: [...(y.rules || []), {ev: 'turnStart', op: 'add', n: 1}].slice(0, 12)}))}>+ Add a rule</button>
-                    {[['Counts rounds', [{ev: 'round', op: 'add', n: 1}], {}], ['Counts hits', [{ev: 'hit', op: 'add', n: 1}, {ev: 'combatEnd', op: 'reset'}], {}], ['Damage taken', [{ev: 'damaged', op: 'addAmt'}, {ev: 'long', op: 'reset'}], {}],
-                      ['Stacks, lost if it misses', [{ev: 'hit', op: 'add', n: 1}, {ev: 'miss', op: 'reset'}], {}], ['Uses back on a Long Rest', [{ev: 'long', op: 'reset'}], {}], ['Countdown each turn', [{ev: 'turnStart', op: 'sub', n: 1}], {min: 0, alert: true}]].map(([lbl, rules, extra]) =>
-                      <button key={lbl} className="pp-chip" data-testid="rule-preset" onClick={() => setTrk(c.id, t.id, y => ({...y, ...extra, rules: [...(y.rules || []), ...rules].slice(0, 12)}))}>{lbl}</button>)}
-                  </div>
-                </div>}
-              </React.Fragment>))}
-              {ctl && <div className="pp-arow" style={{borderBottom: 'none', paddingTop: 6}}><span style={{display: 'inline-flex', gap: 6, flexWrap: 'wrap'}}>
-                <input aria-label="New tracker name" data-testid="tracker-input" className="pp-input" placeholder="Name a tracker" value={newTracker} onChange={e => setNewTracker(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') addTracker(c); }}/>
-                <button className="pp-chip on" data-testid="add-tracker" onClick={() => addTracker(c)}>Add tracker</button></span></div>}
-            </div>
-          </div>)}
 
 
         {sheetTab === 'companions' && (
@@ -11481,11 +11493,12 @@ function App() {
               const setOff = list => setCombatants(prev => prev.map(x => x.id === c.id ? {...x, wsOff: list} : x));
               return <div key={c.id} className="pp-card" data-testid="my-char" style={{marginBottom: 8}}><strong>{c.name}</strong>
                 {ruleOn('knocking-out-a-creature') && <div style={{marginTop: 4}}>{koSwitch(c, 'ko-mine')}</div>}
+                <div className="paper mine-trk" style={{marginTop: 8}}>{trackersBox(c, canControl(c))}</div>
                 {druid && <div data-testid="ws-items" style={{marginTop: 6}}><div className="pp-muted" style={{fontSize: 12}}>Wild Shape: items it can use in a form{items.length ? ` (${items.length - off.filter(n => items.includes(n)).length} of ${items.length})` : ''}</div>
                   {items.length ? <><div style={{display: 'flex', gap: 6, margin: '3px 0'}}><button className="pp-chip" data-testid="ws-all" onClick={() => setOff([])}>Select all</button><button className="pp-chip" data-testid="ws-none" onClick={() => setOff(items)}>Deselect all</button></div>
                     {items.map(n => <label key={n} className="rule-label" data-testid="ws-item" style={{display: 'block', margin: '1px 0'}}><input type="checkbox" checked={!off.includes(n)} onChange={e => setOff(e.target.checked ? off.filter(x => x !== n) : [...off, n])}/> {n}</label>)}
                     <div className="buff-note" style={{marginTop: 4}}>Switched-off items are greyed out while it is in Wild Shape: no effect, and they can't be equipped, but they can still be handed over or thrown. The DM decides which items a form can really use.</div></> : <div className="buff-note">No items on its sheet.</div>}</div>}
-                {!druid && !ruleOn('knocking-out-a-creature') && <div className="buff-note">Nothing to set for this character yet.</div>}</div>; })}</div>; })()}
+</div>; })}</div>; })()}
           <div className="panel-body">
             {(leftTab === 'order' || (!isDM && leftTab !== 'mine')) && <>
             <div className="who-am-i" data-testid="who-am-i">{!room ? <>You are running this alone, with <strong>DM</strong> controls.</> : isDM ? <>You are the <strong>DM</strong>{myOwn.length ? <> and also play <strong>{myOwn.map(c => c.name).join(', ')}</strong></> : null}.</> : myOwn.length ? <>You are playing <strong>{myOwn.map(c => c.name).join(', ')}</strong>.</> : <>You are a <strong>player</strong> with no character here yet.</>}</div>

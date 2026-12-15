@@ -2,6 +2,9 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'Trackers moved to the left panel\'s Characters tab, one set under each of your characters. Each tracker can tell you when it reaches its lowest or highest: not at all, in the combat log, with a pop-up, or both, and pressing + or − yourself counts too.',
+    'The character sheet\'s Character tab is now called Journal, and every entry can be written or edited right there (Write or Edit beside each heading). In the Character Builder, the Journal tab moved from Play into Build, before Inventory.',
+    'Spell descriptions on the sheet are one size larger. The sheet\'s Hotkeys bar spreads its 9 slots across the whole width.',
     'On the character sheet, the Active box sits right under the ability scores and Hit Points, and what is in it sits side by side instead of one per line, with conditions in their colors.',
     'Channel Divinity and other shared pools show their uses as pips (a number past 6), with their options on one line as buttons (Divine Spark, Turn Undead, Preserve Life...). What they do is one click away under What they do. Limited features show pips up to 6 uses and a number past that.',
     'When you pick something that spends a pool, the bar that asks for a target shows the pool\'s pips, and the one you are about to spend blinks. On the sheet, it blinks there too.',
