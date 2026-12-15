@@ -2,6 +2,9 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'Common actions takes one line when folded: just its name.',
+    'Spells has its own tab on phones again. When the sheet tabs don\'t fit, they shrink and shorten their names like browser tabs (Main, Spells, Inv..., Jou...); point at one for its full name.',
+    'Attack headings (Range, To Hit, Damage) no longer run into each other on phones.',
     'The character sheet no longer repeats the character\'s name and class under the title: Heroic Inspiration sits on that line instead.',
     'Attacks fit on one line: the column is just Range, distances read 5 ft. or 20/60 ft., and long names are shortened (Improvised (M), Improvised (T), Shove (push 5 ft.)); point at one for its full name. Action details show at most two lines until you open them.',
     'Actions that come from magic items (a wand\'s or staff\'s spells, the Eversmoking Bottle) are used from Inventory now, not listed on Main.',
