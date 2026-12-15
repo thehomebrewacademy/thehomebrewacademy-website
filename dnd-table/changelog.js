@@ -2,6 +2,8 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'Fixed the character sheet\'s attacks and spells: a style meant for the actions list above the sheet was squeezing every row into two columns. Attacks are back on one line under Name, Range/Reach, To Hit and Damage, and spells are back to one line of columns with the short description under it.',
+    'The sheet\'s text sizes now follow how much each thing matters: the big numbers first, then names, then details and descriptions one size smaller, and languages and tools the smallest (the size of the tabs).',
     'On the character sheet, conditions and effects sit between the ability scores and the AC, Speed and Initiative row. The custom check is one short line: Custom, a three-letter ability, a skill, and Go. Languages and tool proficiencies are smaller plain-text pills that never break across two lines.',
     'The Hit Points box fits beside the ability scores on narrower screens: the maximum is a small "of 69" under the current Hit Points in the heart, Temporary Hit Points sit in a circle tucked behind the heart\'s right side, Hit Dice are plain numbers (5/5 d6), and the Damage, Heal and Temp buttons are narrower. The sheet tabs are shorter (Features, and a 🎨 button for Colors) so they fit in one row.',
     'Fixed three classes\' skill choices to match the 2024 rules: a Wizard chooses 2 skills (not 3) and Nature is on the list; Performance is no longer on the Rogue\'s list; Persuasion is now on the Fighter\'s list.',
