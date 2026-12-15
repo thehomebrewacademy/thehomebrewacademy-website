@@ -2,6 +2,7 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'The Hit Points box fits beside the ability scores on narrower screens: the maximum is a small "of 69" under the current Hit Points in the heart, Temporary Hit Points sit in a circle tucked behind the heart\'s right side, Hit Dice are plain numbers (5/5 d6), and the Damage, Heal and Temp buttons are narrower. The sheet tabs are shorter (Features, and a 🎨 button for Colors) so they fit in one row.',
     'Fixed three classes\' skill choices to match the 2024 rules: a Wizard chooses 2 skills (not 3) and Nature is on the list; Performance is no longer on the Rogue\'s list; Persuasion is now on the Fighter\'s list.',
     'The heart on the character sheet: current Hit Points in the heart, the maximum floating faded at its lower left, and Temporary Hit Points in a circle on its right. The Damage, Heal and Temp box is two by two, so the Hit Points box is no taller than the ability scores.',
     'Hit Dice are drawn as the dice they are: a d6 in a square, a d8 in a hexagon, a d10 as a kite, a d12 as a pentagon, with how many are left inside.',
