@@ -15,6 +15,7 @@ These are firm. Breaking them has cost his trust before.
 - **Ask about anything unclear, however slight.** Ask one question at a time, in plain words, and wait. Never guess on his behalf. If several things need asking, ask the most important first.
 - **Look at every screen you changed before reporting it done.** Take screenshots on desktop (about 1467 to 1500 px wide) and on a phone (390 x 844), open them, and check them yourself: nothing repeated, nothing overlapping, nothing running off an edge, nothing wrapping that should fit on one line, headings not touching, text sizes by importance. Passing tests are not enough. Tests check that a button exists; they do not check that the page looks right. He has called out careless, unchecked layouts more than once.
 - **If you find an obvious layout mistake while checking (text off the page, overlap, a box outside its margin), fix it** rather than only reporting it.
+- **Screen changes are talked through first** (Dec 15 2026): anything that adds a button or changes what people see, describe it to him and wait. A fix that only works behind the scenes can just be made.
 - **Change only what he asked for.** Don't expand scope on your own. If you notice something else worth doing, mention it and ask.
 - **No progress updates.** Don't narrate what you are about to do. Report finished work only. One report at the end of a multi-part request is fine.
 - **Send snapshots of finished work** (screenshots) with the report, especially for anything visual. Stitch several phone screens side by side into one image.

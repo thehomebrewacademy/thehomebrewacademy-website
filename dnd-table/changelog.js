@@ -2,6 +2,13 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'Jump on the map: a Jump button sits beside your Speed in the Character window, and Long Jump and High Jump are in a token\'s menu (the way to reach them on a phone). Each shows how far you can go right now; moving 10 feet right before the jump gives the full distance. Long Jump lights up where you can land, High Jump goes straight up or onto something in the next space, like a crate.',
+    'Jumps cost their distance in movement, pass over gaps, water and fire, and always succeed on clear ground. Landing in Difficult Terrain asks for a DC 10 Dexterity (Acrobatics) check or you fall Prone, and jumping over a creature or a low object asks the DM. The Jump spell, Boots of Striding and Springing, Step of the Wind, and creatures like frogs and lions all jump their own way.',
+    'Influence: choose who you are talking to, and the DM gets a pop-up to set how it feels (Friendly, Indifferent or Hostile, remembered for that creature) and pick a DC for a reasonable request, some risk, or an unreasonable one, with the recommended one highlighted, or just say it agrees or refuses. The three levels are a Common House Rule called Influence: How Much Is Asked; off, only the normal DC shows.',
+    'Slippery ice asks for a DC 10 Dexterity saving throw when a creature moves onto it for the first time on a turn or starts its turn there. Travel Pace in the Rules list now has the 2024 effects.',
+    'NPC spellcasters only get spells from their own class\'s list, and a Bard made under Adventurers is no longer added as Townsfolk.',
+    'Animate Objects and the Ebony Fly bring their own stat blocks, and summoned creatures keep their resistances and immunities.',
+    'On a phone, the tray for putting creatures on the map shows them whole.',
     'A campfire\'s stones are evenly spaced all the way around, however long or deep you make it.',
     'On a phone or a narrow window, the Map shows again (it was blank), and Order and Log show while a map is open. Opening the Map takes you straight to it.',
     'Build trays, By place: every place fits in the row above the tabs. Swamp no longer hides behind the settings panel, and the row no longer covers Add a spell and Add a creature.',
