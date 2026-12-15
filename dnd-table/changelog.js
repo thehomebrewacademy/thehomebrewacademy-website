@@ -2,6 +2,10 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'On the character sheet, the Active box sits right under the ability scores and Hit Points, and what is in it sits side by side instead of one per line, with conditions in their colors.',
+    'Channel Divinity and other shared pools show their uses as pips (a number past 6), with their options on one line as buttons (Divine Spark, Turn Undead, Preserve Life...). What they do is one click away under What they do. Limited features show pips up to 6 uses and a number past that.',
+    'When you pick something that spends a pool, the bar that asks for a target shows the pool\'s pips, and the one you are about to spend blinks. On the sheet, it blinks there too.',
+    'Attack names on the sheet are one size larger.',
     'Trackers moved onto the character sheet\'s Character tab, under the journal and notes, so the sheet has one tab fewer and the tabs fit in one row. The Character tab now shows every journal heading (Personality Traits, Ideals, Bonds, Flaws and the rest) even when empty, with a note to fill it in on the Builder\'s Journal tab.',
     'A companion\'s ability modifiers show on its summary line only while it is folded; open it and they show once, in its ability boxes.',
     'Fixed the character sheet\'s attacks and spells: a style meant for the actions list above the sheet was squeezing every row into two columns. Attacks are back on one line under Name, Range/Reach, To Hit and Damage, and spells are back to one line of columns with the short description under it.',
