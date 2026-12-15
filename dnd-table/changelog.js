@@ -2,6 +2,10 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'The character sheet no longer repeats the character\'s name and class under the title: Heroic Inspiration sits on that line instead.',
+    'Attacks fit on one line: the column is just Range, distances read 5 ft. or 20/60 ft., and long names are shortened (Improvised (M), Improvised (T), Shove (push 5 ft.)); point at one for its full name. Action details show at most two lines until you open them.',
+    'Actions that come from magic items (a wand\'s or staff\'s spells, the Eversmoking Bottle) are used from Inventory now, not listed on Main.',
+    'On a phone, a dice button floats over the page: tap it for d4 to d100, a modifier, any dice you type (2d6+3), and your last roll.',
     'On a phone, the sheet has four tabs (Main, Inventory, Journal, Companions): spells sit at the bottom of Main, and Features and traits (and, for the DM, Homebrew to check) open from buttons. Inventory shows how much money you have on hand, and opens for each coin.',
     'Encumbrance is set by the DM for the table (DM Controls), no longer on each sheet. The Active box\'s Full width and Beside the skills are two small icons at its right, and the box no longer drops when it sits beside the skills.',
     'The character sheet on a phone: ability scores fold away; Hit Points come first with Armor Class beside them and a Defenses button under it; then Proficiency, Speed and Initiative; then Skills (folded); then the passive scores with a Senses button beside them. A long name drops the species from the title.',
