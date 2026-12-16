@@ -279,7 +279,7 @@ Nobody draws an item at one size. Every item can be made longer, deeper and tall
 
 - Units: **20 to a foot.** A 5-ft square is 100 by 100.
 - An item is L (across) by W (deep) by H (tall), in feet, when it faces the viewer (turn 0). Its footprint is L by W, and only its height may rise above it.
-- Views: `top` (straight down), `3q` (three-quarter: the whole top, and a strip of the front), `obl` (oblique: the top squashed to half its depth, and the front at 11 units per foot of height). **Anything lying on the floor fills its squares in every view**, oblique too: rugs, puddles, coins, bones, debris, and the ground that flowers and rubble are spread over. The map's squares never squash, so a squashed rug would leave them partly empty.
+- Views: `top` (straight down), `3q` (three-quarter: the whole top, and some of the front: 5 units per foot of height for furniture, 8.5 for things that should look like they stand up, which are everything in `OBJ_STAND` and the keys in `OBJ_TALL3`), `obl` (oblique: the top squashed to half its depth, and the front at 11 units per foot of height). **Anything lying on the floor fills its squares in every view**, oblique too: rugs, puddles, coins, bones, debris, and the ground that flowers and rubble are spread over. The map's squares never squash, so a squashed rug would leave them partly empty.
 - Light comes from the upper left. Shadows fall to the lower right.
 
 ### 14.2 Before drawing: agree on these
@@ -296,7 +296,7 @@ Ask Lincoln which items to make. For each one, settle:
 8. **Does it open, lock or change?** (Closed, Open, Locked; Cold, Bubbling).
 9. **Search words.** First its style, if it has one: plain, rustic, fancy, royal, arcane, holy, ruined (`OBJ_STYLES`). Then other words people may type: "sofa settee" for the couch, "wood debris" for the broken cart. Its name, category and rooms are searched already.
 
-**Styles.** Only make versions of a thing where style really shows (beds, chairs, tables, wardrobes, desks, chests, rugs). A boulder is a boulder. Each style has its colors in `STY`, so a fancy bed and a fancy chair belong together.
+**Styles.** Only make versions of a thing where style really shows (beds, chairs, tables, wardrobes, desks, chests, rugs). A boulder is a boulder. Each style has its colors in `STY`, so a fancy bed and a fancy chair belong together. Don't be shy with the richer ones: fancy means gold corners, scrollwork and a set stone, and royal means jewels, pearls and gold all over (see `richChest`, `jewel` and `pearls`). A change of color alone is not a style.
 
 Generic things only, drawn by us. Never copy or trace someone else's art, and never draw a known character, symbol or logo.
 
@@ -321,6 +321,7 @@ The key is short, lower case, one word, and **never changes** once published: sa
 | `OBJ_ROWS` | made deeper, it should become several, one behind the other (pews, fences) |
 | `OBJ_TILE` | it lies flat and should repeat instead of stretch (a skeleton, a fur rug) |
 | `OBJ_THIN` | it is much narrower than its footprint, so its shadow should be too |
+| `OBJ_TALL3` | it is made of blocks or round, and should stand up tall in three-quarter view (a hedge, a fireplace, a font) |
 | `OBJ_2D` | it is flat and has no height (a rug) |
 | `OBJ_BITS` | its broken pieces should not be wood-brown |
 
