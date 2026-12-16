@@ -399,7 +399,7 @@ Cover goes by how much of the target an item really hides from the attacker's be
 
 ### 14.4f Its parts and their colors (`OBJ_PAINT`), and its styles (`OBJ_FAMS`)
 
-The Design button on an item's panel opens Style, Material and Color. Color changes one part at a time and leaves the rest alone. Every item needs a row in `OBJ_PAINT`:
+The Design button on an item's panel opens Style, Material and Color. Color changes one part at a time and leaves the rest alone. It is the top part of the item's one window at the bottom right (`bt-design-slot`, then a short bar, then `bt-set`); don't float panels beside it. Every item needs a row in `OBJ_PAINT`:
 
 `couch: The fabric|437a83|cloth; The legs|e0b83c|b`
 
@@ -414,7 +414,7 @@ Another style of something that exists (a royal desk) is its own item with its o
 
 ### 14.4g Trees (`TREES`)
 
-A tree is one row in `TREES`, not a drawing: a crown (`round`, `weep`, `tiers`, `flat`), a trunk (`thick`, `slim`, `bent`, `roots`, `fork`, `mast`, `giant`), how far it spreads, where its crown starts, its bark, and its leaf color for each season it has. The first season listed is how it comes. Bare and Snowy come by themselves; an evergreen has only its own season and Snowy. The same recipe (`treeDraw`) draws all three views, because `obj3` can be told how much depth and height shows.
+A tree is one row in `TREES`, not a drawing: a crown (`round`, `weep`, `tiers`, `flat`, `tufts`, `column`; `fruit` adds fruit to a round one), a trunk (`thick`, `slim`, `bent`, `roots`, `fork`, `mast`, `giant`, `stilts`, `bottle`, `twist`), how far it spreads, where its crown starts, its bark, and its leaf color for each season it has. The first season listed is how it comes. Bare and Snowy come by themselves; an evergreen has only its own season and Snowy. The same recipe (`treeDraw`) draws all three views, because `obj3` can be told how much depth and height shows.
 
 To add one: its row in `TREES`, its item row (with the biomes it grows in), its name in the trees' line of `OBJ_FAMS`, and its trunk's width in `OBJ_SOLID`. Add a tree only when a biome needs it or it looks unlike the others. In the tray they are all one Tree: the top row of its Design panel is Species (`OBJ_FAM_WHAT`), and sorted by biome it starts with, and lists, only what grows there.
 
