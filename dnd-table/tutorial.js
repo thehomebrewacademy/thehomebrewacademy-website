@@ -66,7 +66,7 @@
       { sel: '.pp-mod', title: 'Roll a check', text: 'Try it: click one of the ability numbers to roll a check.', wait: '.pp-mod' },
       { sel: '[data-testid=fold-log]', optional: true, title: 'The Combat Log', text: 'There is your roll, in the Combat Log, with everything that went into it.' },
       { sel: '.action-btn', optional: true, title: 'Actions', text: 'Your attacks, spells and other actions are here. Click one to use it: pick a target, and it rolls and applies the result.' },
-      { sel: ['[data-testid=dice-simple]', '[data-testid=dice-roll]'], title: 'Any dice', text: 'Click a die, like d20, to roll it. Type a number in the box next to them first to add it to the roll.', wait: '[data-testid=dice-simple] button, [data-testid=dice-roll]' },
+      { sel: ['[data-testid=dice-simple]', '[data-testid=dice-fab]'], title: 'Any dice', text: 'Click a die to add it, as many times and as many kinds as you like, then press Roll. The minus takes one away, and Clear all empties it. Type it and Next roll, under them, open more.', wait: '[data-testid=dice-roll]' },
       { sel: '[data-testid=explain-toggle]', title: 'Where a number comes from', text: 'Click Explain, then click any number on the sheet to see how it was worked out. Click Explain again to go back.', wait: '[data-testid=explain-toggle]' }
     ] },
     'map': { page: 'resolver', view: 'map', name: 'Map: overview', steps: [

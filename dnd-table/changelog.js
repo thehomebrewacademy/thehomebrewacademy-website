@@ -2,6 +2,11 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'The dice roller works one way everywhere: click dice to add them, any number and any kinds, then Roll rolls them all together. The minus takes one die away with the next click on a die; press it twice to keep taking dice away, and the check mark ends that. Clear all empties it. After a roll, Roll does the same again, and the next die you click starts a new one.',
+    'On a computer, the dice roller has a box for the dice and a box for the modifier, and the Next roll choices fold away.',
+    'On a phone, the dice button brings the dice up in a column, and the button beside them opens a full-screen dice menu with the modifier, the Next roll choices and the last result.',
+    'Pick Up or Down before you put down stairs, a ladder or a hatch. The other end is always the opposite. Stairs and ladders that lead down are drawn as an opening in the floor, with the steps going down into it.',
+    'The preview in a phone\'s settings folds away.',
     'Put down stairs, a ladder or a hatch, and the next one you put down is its other end, on this map or the other one. No need to press Link to… first. Not now, or Escape, leaves it on its own.',
     'Stairs can be drawn as low as you like without changing how far they lead: the feet next to Up and Down stay at 10 until you change them.',
     'On a phone, the settings show the item on a small grid, so you see a change without going back to the map.',
