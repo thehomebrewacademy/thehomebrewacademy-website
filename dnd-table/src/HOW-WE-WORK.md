@@ -279,7 +279,7 @@ Nobody draws an item at one size. Every item can be made longer, deeper and tall
 
 - Units: **20 to a foot.** A 5-ft square is 100 by 100.
 - An item is L (across) by W (deep) by H (tall), in feet, when it faces the viewer (turn 0). Its footprint is L by W, and only its height may rise above it.
-- Views: `top` (straight down), `3q` (three-quarter: the whole top, and some of the front: 5 units per foot of height for furniture, 8.5 for things that should look like they stand up, which are everything in `OBJ_STAND` and the keys in `OBJ_TALL3`), `obl` (oblique: the top squashed to half its depth, and the front at 11 units per foot of height). **Anything lying on the floor fills its squares in every view**, oblique too: rugs, puddles, coins, bones, debris, and the ground that flowers and rubble are spread over. The map's squares never squash, so a squashed rug would leave them partly empty.
+- Views: `top` (straight down), `3q` (three-quarter, the view the map starts in, see 14.4b), `obl` (oblique: the top squashed to half its depth, and the front at 11 units per foot of height). **Anything lying on the floor fills its squares in every view**, oblique too: rugs, puddles, coins, bones, debris, and the ground that flowers and rubble are spread over. The map's squares never squash, so a squashed rug would leave them partly empty.
 - Light comes from the upper left. Shadows fall to the lower right.
 
 ### 14.2 Before drawing: agree on these
@@ -321,7 +321,7 @@ The key is short, lower case, one word, and **never changes** once published: sa
 | `OBJ_ROWS` | made deeper, it should become several, one behind the other (pews, fences) |
 | `OBJ_TILE` | it lies flat and should repeat instead of stretch (a skeleton, a fur rug) |
 | `OBJ_THIN` | it is much narrower than its footprint, so its shadow should be too |
-| `OBJ_TALL3` | it is made of blocks or round, and should stand up tall in three-quarter view (a hedge, a fireplace, a font) |
+| `OBJ_Q` | it is one of a kind and standing up: how it looks in three-quarter view (14.4b). Its tray picture and click area also need `Q_TOP`, how far its top reaches back from its middle, in feet |
 | `OBJ_2D` | it is flat and has no height (a rug) |
 | `OBJ_BITS` | its broken pieces should not be wood-brown |
 
@@ -350,6 +350,43 @@ Find the nearest item that already exists, read how it is drawn, and follow it.
 - `poly`: an outline for a top that is not a rectangle. `rx`: rounded corners. `ink`: its outline's width.
 
 Helpers: `objCount(length, partSize)` (how many real-sized parts fit, never less than 1), `objEven(count, length)` (their centers), `objScatter(w, h, count, margin, rng)`, `objLines(w, h, gap, down)` (boards and joints), `ringSpots(rx, ry, gap)` (things around an oval), `sh(x, y, w, d)` (the shadow of what stands there), `foot(rx, ry, y)` (the shadow under a small base). Short drawing pieces: `kp(path, color)` a filled shape with an outline, `kl(path, color, width)` a plain line, `kt(path, color, width)` a thick line with an outline (poles, ropes), `kc(x, y, r, color)` a dot or oval, `kr(x, y, w, h, color)` a rectangle, `kflame(x, y, h)`, `bottle`, `book`, `blk(x, y, w, d, z, h, top, face, more)` one block. For anything random use `rng()`, never `Math.random()`, or the item changes every time the map is drawn.
+
+### 14.4b Three-quarter view: work it out, never guess it
+
+Lincoln's rule: you are looking at it from high above and a little in front. You see **the whole top, and a quarter of its height as its side.**
+
+- A 5-foot cube covers its whole square, and shows a strip of its front a quarter of a square tall.
+- Every 5 more feet of height adds another quarter. A 7-foot bookcase shows more of its front than a 3-foot table, and a 20-foot palm has a whole square of trunk under its leaves.
+- The top is **not** squashed. The map's squares never squash, so a top that did would not fit its own square.
+- In numbers: a foot across is 20 units, and a foot up is 5 (`Q_UP`). There is no limit and no exception for any item.
+
+**The mistake to avoid:** drawing the front of a thing (as in the oblique view) and making it a bit shorter. That is a front view, not three-quarter. The test: can you see the **top** of it, at its full width and depth? You look down into a pot, a font, a brazier or a potted plant; down on a hat, a head, a roof, a mushroom's cap or a tree's leaves. Things like a mirror, a banner, a gong or a target are upright, so their face is squashed to a quarter of its height and you see the thickness of their top edge.
+
+Boxes, blocks and round things get this by themselves. **One-of-a-kind things are built in three dimensions in `OBJ_Q`**, and the kit works out what shows, in all four facings. Measures are in feet from the item's middle: x to the right, y toward the viewer, z up.
+
+| Tool | Makes | Used for |
+|---|---|---|
+| `q.lat(x, y, [[height, radius], ...], color, {top, rim})` | a round shape from a profile | pots, urns, bodies, trunks, a hat |
+| `q.loft([ring, ring, ...], color, {top, line, cap})` with `ring(x, y, z, radius, sides, turn, bumps)` | a cut or rough solid | crystals, stones, the obelisk, broken pillars |
+| `q.box(x, y, z, w, d, h, color, {art, lid})` | a block | plinths, bases, the clock |
+| `q.slab([[x, z], ...], y, thickness, color, {art, back})` | an upright board of any outline, with a picture on its front | mirror, banner, gravestone, signs, wings |
+| `q.ball(x, y, z, radius, color)` | a ball | heads, the globe, planets |
+| `q.line([[x, y, z], ...], color, width)` | poles, legs, arms, branches | tripods, the harp, the dead tree |
+| `q.face([[x, y, z], ...], color)` and `leaf3` | a flat piece, or a leaf | a canvas, palm leaves |
+| `q.plan(x, y, z, drawing)` | something drawn from above, lying at a height | water in a bowl, a halo, stew |
+| `q.flame(x, y, z, size)` | a flame | torches, candles |
+
+Set `q.g` to 1, 2, 3 as you go up: what rests on something is drawn after it. The light comes from the upper left, and the sides are shaded for you. Look at `font` (simple), `globe`, `gravestone` and `clock` (pieces on top of each other) before writing a new one. The same item still needs its `OBJ_STAND` drawing for the top-down and oblique views.
+
+### 14.4c What fancy and royal mean
+
+A different color is not a style. Someone should be able to tell the sets apart with the colors taken away.
+
+- **Plain**: boards, simple edges, nothing added. **Rustic**: rough boards, slats, rope and straw.
+- **Fancy**: rich wood, a gold border with gold corner pieces, scrollwork, a set emerald, gold feet, gold swags along the front, piping and buttons on cloth.
+- **Royal**: gold everywhere with purple panels, jewels of every color along each edge, rows of pearls, crowns, and a big ruby as the centerpiece.
+
+The pieces are ready to use: `goldTop(w, d, royal)` borders a top, `goldFace(w, h, royal)` fills a front edge, `richFeet`, `richCrown` (the top of a tall cupboard), `richDoors`, `richDrawers`, `curl` (scrollwork), `crownAt`, `jewel`, `pearls`. Whole pieces: `richBed`, `richChair`, `richTable`, `richChest`. The last value is 0 for fancy and 1 for royal. Jewels, pearls, curls and crowns keep their real size and repeat, like every other part.
 
 ### 14.5 Scale details: the padlock beside the resize handle
 
@@ -408,7 +445,7 @@ That is the whole item. Turning, mirroring, materials, the three views, the tray
 
 1. Build: `node build.js resolver.html`.
 2. From the site's top folder run `python3 -m http.server 8765`, and in another window `python3 dnd-table/src/check-items.py trough` (leave the name off for every item, or use `new` for everything in `OBJ_NEW`). It draws the item in every view at its standard size, very long, very deep, turned 90, 180 and 270, and in each state, broken, and in another material. The dashed line is the footprint.
-3. **Look at every picture.** Ask: would someone know what it is without its name? Is every part its real size? Does anything stick out, float, overlap or leave a gap? Does the shadow belong to it? Does it look like it was made with the others? Put it beside two or three old ones (`check-items.py trough,bench,barrel`).
+3. **Look at every picture.** Ask: would someone know what it is without its name? Is every part its real size? Does anything stick out, float, overlap or leave a gap? Does the shadow belong to it? Does it look like it was made with the others? In three-quarter view, can you see its whole top, and is its side a quarter of its height? Put it beside two or three old ones (`check-items.py trough,bench,barrel`).
 4. Open a map and place it from the tray: the tray picture, the selection box, turning, resizing, and the Detailed look. (Touch screens have no Build mode; items only show there.)
 5. An error during the check is never left alone: it nearly always means a size went below zero.
 6. Add it to the changelog under the next version. If it taught you something new, add a rule to 14.7.
