@@ -88,10 +88,15 @@
       { sel: '[data-testid=bt-tab-edit]', title: 'Edit', text: 'Click Edit.', wait: '[data-testid=bt-tab-edit]' },
       { sel: '[data-testid=bt-grid-edit]', title: 'Selecting', text: 'Select picks things on the map (click, Shift+click, or drag over an area). Then drag them to move them, or onto Delete, Turn, Mirror or Save.' },
       { sel: '[data-testid=bt-tab-objects]', title: 'Props', text: 'Click Props: the things you put down.', wait: '[data-testid=bt-tab-objects]' },
-      { sel: '[data-testid=bt-subtab]', title: 'Props, sorted', text: 'Furniture, containers, trees, rocks and more. By type and By place, beside the tabs, sort them by what they are or where they go, and this row picks a group. The box on the right has the settings of the prop in hand (Item) and how props are drawn (View).' },
+      { sel: '[data-testid=bt-subtab]', title: 'Props, sorted', text: 'Furniture, containers, lights and more. By type and By biome, on the right, sort them by what they are or where they belong, and this row picks a group. The magnifying glass searches everything. The window on the right has the look of the item in hand (Design), its settings (Item) and how items are drawn (View).' },
       { sel: '[data-testid=bt-tab-adv]', title: 'Advanced props', text: 'Props that do things (triggers, traps, portals) will go here.' },
-      { sel: '[data-testid=bt-tab-scene]', title: 'Scene', text: 'Click Scene: the walls, ground, light and weather. By type splits it into Structures, Terrain, Lights and Weather; By place shows it by setting.', wait: '[data-testid=bt-tab-structures]', start: function () { var b = document.querySelector('[data-testid=bt-org-type]'); if (b && !b.classList.contains('on')) b.click(); } },
-      { sel: '[data-testid=bt-tab-structures]', title: 'Structures', text: 'Click Structures: walls, doors, locked doors and windows.', wait: '[data-testid=bt-grid-structures]' },
+      { sel: '[data-testid=bt-tab-scene]', title: 'Scene', text: 'Click Scene: what is built, the ground, plants and rocks, light and weather. By type splits it into Structures, Ground, Nature, Lights and Weather. By biome shows what fits one place.', wait: '[data-testid=bt-tab-structures]', start: function () { var b = document.querySelector('[data-testid=bt-org-type]'); if (b && !b.classList.contains('on')) b.click(); } },
+      { sel: '[data-testid=bt-tab-structures]', title: 'Structures', text: 'Click Structures: walls, doors and windows, and stairs, ladders, hatches and bridges.', wait: '[data-testid=bt-tab-structures]' },
+      { sel: ['[data-testid=map-obj-bridge]', '[data-testid=build-tray]'], title: 'Put down a bridge', text: 'Some items do more than sit there. Click Bridge, then click the map.', start: function () { openTray('structures'); base.br = kindNow('bridge').length; }, wait: function () { return kindNow('bridge').length > base.br; } },
+      { sel: ['[data-testid=obj-h-size]', '[data-kind=bridge]'], title: 'Make it wider', text: 'Press Escape to empty your hand and click the bridge. Then drag the little square at its corner until the bridge is two squares wide. The wider it is, the more it is built: one square is rope and planks, two is timber with railings, three or more is stone on piers. Design, on the right, can pick the material instead.', wait: function () { return kindNow('bridge').some(function (o) { return o[5] >= 10; }); } },
+      { sel: ['[data-testid=map-obj-ladder]', '[data-testid=build-tray]'], title: 'Put down two ladders', text: 'Draw two floors side by side, or on two maps, and a ladder joins them. Click Ladder, then click two places on the map.', start: function () { openTray('structures'); base.la = kindNow('ladder').length; }, wait: function () { return kindNow('ladder').length > base.la + 1; } },
+      { sel: ['[data-testid=way-ask]', '[data-testid=way-link]', '[data-kind=ladder]'], title: 'Link them', text: 'Press Escape, click one ladder, and press Link to\u2026 in its settings. Then click the other ladder.', wait: function () { var l = kindNow('ladder').map(function (o) { return (o[9] || {}).lk; }).filter(Boolean); return l.some(function (k, i) { return l.indexOf(k) !== i; }); } },
+      { sel: '[data-testid=obj-way]', title: 'What linked ladders do', text: 'In Play, a creature that moves onto one is asked if it climbs, and comes out at the other. Up, Down and the feet set how far it is. Stairs and hatches link the same way. A hatch can also have no ladder under it: then whoever goes through it falls.' },
       { sel: '[data-testid=bt-tab-terrain]', title: 'Ground', text: 'Click Ground: Effects that change the rules (Difficult Terrain, fire, water, ice) and Terrain that sets the look, painted onto squares.', wait: '[data-testid=bt-tab-terrain]' },
       { sel: '[data-testid=bt-tab-lights]', title: 'Lights', text: 'Click Lights: bright and dim light, darkness, sunlight, and light from spells and objects.', wait: '[data-testid=bt-tab-lights]' },
       { sel: '[data-testid=bt-tab-weather]', title: 'Weather', text: 'Click Weather: light and heavy fog, painted or over the whole map.', wait: '[data-testid=bt-tab-weather]' },
@@ -150,6 +155,8 @@
   var base = { objects: 0, walls: 0, lights: 0, terr: 0 };
   function count(sel) { return document.querySelectorAll(sel).length; }
   function objsNow() { try { return (JSON.parse(localStorage.getItem('hba-map')) || {}).objects || []; } catch (e) { return []; } }
+  function openTray(k) { if (document.querySelector('[data-testid=bt-tab-' + k + '].on')) return; ['bt-tab-scene', 'bt-org-type', 'bt-tab-' + k].forEach(function (id) { var b = document.querySelector('[data-testid=' + id + ']'); if (b && !b.classList.contains('on')) b.click(); }); } // Scene, By type, that tray
+  function kindNow(k) { return objsNow().filter(function (o) { return o[2] === k; }); }
   function terrNow() { try { return Object.keys((JSON.parse(localStorage.getItem('hba-map')) || {}).terrain || {}).length; } catch (e) { return 0; } }
   function lightsNow() { try { return ((JSON.parse(localStorage.getItem('hba-map')) || {}).lights || []).length; } catch (e) { return 0; } }
   var loadedAt = null; function loadedChar() { var n = document.querySelector('input[placeholder="Character Name"]'); var v = n ? n.value : ''; if (loadedAt === null) loadedAt = v; return v !== loadedAt && v.trim() !== ''; }
@@ -220,8 +227,9 @@
     ring = document.createElement('div'); ring.className = 'hbat-ring' + (waiting ? ' hbat-open' : ''); document.body.appendChild(ring); // waiting: no dark veil, so the page can be used
     try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
     place(el, s.wide);
-    var again = function () { if (card && el.isConnected) place(el, s.wide); };
-    setTimeout(again, 300); if (waiting) { var follow = setInterval(function () { if (!card) clearInterval(follow); else again(); }, 700); }
+    var mine = card; // only while this step's card is up: an earlier step must not pull the ring back to its own thing
+    var again = function () { if (card !== mine) return; if (!el.isConnected) { var now = find(s.sel); if (!now) return; el = now; } place(el, s.wide); };
+    setTimeout(again, 300); if (waiting) { var follow = setInterval(function () { if (card !== mine) clearInterval(follow); else again(); }, 700); }
   }
 
   // run a list of steps on this page; only the steps whose thing is on screen (optional ones are skipped when it is not)

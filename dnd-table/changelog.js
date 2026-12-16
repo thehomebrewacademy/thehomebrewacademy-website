@@ -2,6 +2,12 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'Stairs, spiral stairs, ladders, hatches and bridges, in Scene under Structures. The search finds a hatch as a trapdoor too.',
+    'Link two of them (stairs, ladders or hatches) with Link to… in the settings, on the same map or across Map 1 and Map 2. A creature that moves onto one is asked if it takes it and comes out at the other end, with whoever it carries. In combat that costs movement: the height for stairs, double for a climb unless it has a Climb Speed.',
+    'A hatch has a ladder under it. Switch that off and whoever goes through it, or stands on it when it opens, falls and takes the damage.',
+    'A bridge is built for its width: one square is rope and planks, two is timber with railings, three or more is stone on piers. Its material can be picked under Design. Water and Difficult Terrain under a bridge do not matter to who is on it, and if it breaks, everyone on it falls.',
+    'The Build tutorial has you stretch a bridge and link two ladders.',
+    'Map settings and Maps open over the window on the right instead of under it, the handles of a picked item go away in Play, and the tutorial\'s highlight stays on the step you are on.',
     'Design: Style and Material are two lists side by side, and so are a tree\'s Species and Season, so the colors and settings sit higher up.',
     'Building a map: the tray is one panel across the bottom, up to the window on the right. The trays are on its top row, with By type, the search and the tray\'s own buttons on the right. Under a short line is what is in the tray that is open. Both rows are always one line; in a narrow window the lower one scrolls sideways. Folded away, the top row stays.',
     'The search is there in every tray, and it looks through every item, plants and trees too.',
