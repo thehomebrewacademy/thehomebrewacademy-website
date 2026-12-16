@@ -2,6 +2,7 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'Design: Style and Material are two lists side by side, and so are a tree\'s Species and Season, so the colors and settings sit higher up.',
     'Building a map: the tray is one panel across the bottom, up to the window on the right. The trays are on its top row, with By type, the search and the tray\'s own buttons on the right. Under a short line is what is in the tray that is open. Both rows are always one line; in a narrow window the lower one scrolls sideways. Folded away, the top row stays.',
     'The search is there in every tray, and it looks through every item, plants and trees too.',
     'Building a map: the window on the right is now always as tall as the map, so nothing in it moves from one item to the next. An item\'s Design is on top, then a short bar, then its settings with the most used ones first. What does not fit scrolls.',

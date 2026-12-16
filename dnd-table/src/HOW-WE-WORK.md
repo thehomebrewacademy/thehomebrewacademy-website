@@ -397,6 +397,8 @@ Cover goes by how much of the target an item really hides from the attacker's be
 - Add a row when the solid part is narrower than the space it stands on (a trunk, a pole, a statue), or when you can see through it (a fence, a cage, table legs).
 - For scale: a trunk is 4 ft wide, a palm 1 ft, a lamp post 5 inches. Flat things and loose things on the ground give none.
 
+The rows with many choices are lists (`DesignPick`), two to a line: Style and Material, or Species and Season. Colors stay in sight as swatches. The styles are plain, rustic, fancy, royal, arcane, holy, unholy and ruined; an item lists only the ones that have a drawing.
+
 ### 14.4h Where the tray's buttons go
 
 While building, the tray is one panel (`bt-head` over `bt-body`). Big choices on the top row: which tray, and on the right how it is sorted, the search, its size, the keys and open, hover or folded. Under the short line, the choices inside that tray. Both rows stay one line and nothing in them moves: the lower row scrolls sideways (`bt-sub`). A tray with nothing to choose shows its hint there instead. In Play the tray keeps its small tab.
