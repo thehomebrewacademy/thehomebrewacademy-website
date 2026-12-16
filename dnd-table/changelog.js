@@ -2,6 +2,7 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'Trees: the tray has one Tree, and its Design panel picks the Species (oak, pine, fir, willow, palm, swamp cypress, birch, maple, cherry, acacia, jungle, redwood or dead) and the Season (spring, summer, autumn, bare or snowy). Sort Scene by biome and Tree starts with one that grows there.',
     'Design: one button on an item\'s panel for its Style (plain, rustic, fancy, royal), its Material and its colors. Primary and Secondary color one part each, so a chair can have an adamantine frame and green fabric while its gold trim and jewels stay as they are. Each color opens the wheel and twelve colors that suit that part.',
     'The tray shows one chair, one bed, one table, one desk, one wardrobe, one chest and one rug; their other styles are under Design and in the search. Use for new ones now keeps an item\'s design too.',
     'Cover from map items goes by how much of the target they hide, in width and in height: half is Half Cover, three quarters is Three-Quarters Cover, all of it is Total Cover. A tree trunk is wide enough to hide behind; a lamp post or a palm is not. A Small, crouching or Prone creature gets more from the same thing.',

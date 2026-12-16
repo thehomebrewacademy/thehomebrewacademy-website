@@ -412,6 +412,14 @@ The Design button on an item's panel opens Style, Material and Color. Color chan
 
 Another style of something that exists (a royal desk) is its own item with its own drawing, and goes in `OBJ_FAMS` beside the others. The tray then shows only the first one, and the rest are in its Style row and in the search.
 
+### 14.4g Trees (`TREES`)
+
+A tree is one row in `TREES`, not a drawing: a crown (`round`, `weep`, `tiers`, `flat`), a trunk (`thick`, `slim`, `bent`, `roots`, `fork`, `mast`, `giant`), how far it spreads, where its crown starts, its bark, and its leaf color for each season it has. The first season listed is how it comes. Bare and Snowy come by themselves; an evergreen has only its own season and Snowy. The same recipe (`treeDraw`) draws all three views, because `obj3` can be told how much depth and height shows.
+
+To add one: its row in `TREES`, its item row (with the biomes it grows in), its name in the trees' line of `OBJ_FAMS`, and its trunk's width in `OBJ_SOLID`. Add a tree only when a biome needs it or it looks unlike the others. In the tray they are all one Tree: the top row of its Design panel is Species (`OBJ_FAM_WHAT`), and sorted by biome it starts with, and lists, only what grows there.
+
+Other things can have a top row of their own the same way. Things that are just what they are (coins) need none.
+
 ### 14.4c What fancy and royal mean
 
 A different color is not a style. Someone should be able to tell the sets apart with the colors taken away.
