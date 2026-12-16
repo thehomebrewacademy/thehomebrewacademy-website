@@ -279,7 +279,7 @@ Nobody draws an item at one size. Every item can be made longer, deeper and tall
 
 - Units: **20 to a foot.** A 5-ft square is 100 by 100.
 - An item is L (across) by W (deep) by H (tall), in feet, when it faces the viewer (turn 0). Its footprint is L by W, and only its height may rise above it.
-- Views: `top` (straight down), `3q` (three-quarter: the whole top, and a strip of the front), `obl` (oblique: the top squashed to half its depth, and the front at 11 units per foot of height).
+- Views: `top` (straight down), `3q` (three-quarter: the whole top, and a strip of the front), `obl` (oblique: the top squashed to half its depth, and the front at 11 units per foot of height). **Anything lying on the floor fills its squares in every view**, oblique too: rugs, puddles, coins, bones, debris, and the ground that flowers and rubble are spread over. The map's squares never squash, so a squashed rug would leave them partly empty.
 - Light comes from the upper left. Shadows fall to the lower right.
 
 ### 14.2 Before drawing: agree on these
@@ -414,4 +414,4 @@ That is the whole item. Turning, mirroring, materials, the three views, the tray
 
 Make items in batches and look at every picture of a batch before starting the next, so one mistake is not copied into all of them. Show Lincoln a picture of the finished batch.
 
-Search is the magnifying glass beside the sorting pill: after adding items, type each style and a few everyday words and see that the right things come up.
+Search is the magnifying glass beside the sorting pill (it opens in the pill's place): after adding items, type each style and a few everyday words and see that the right things come up.

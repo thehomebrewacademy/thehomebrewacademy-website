@@ -54,7 +54,7 @@ See HOW-WE-WORK.md in this folder: it has the full rules for how work is done, t
 - Lincoln decided against a Place many tool: copying and pasting does it, and you choose the spacing.
 - Next: a way for content creators to upload their own items into it, with the same styles and search words. Talk it through with Lincoln first (a picture, or a drawing made from the kit; how it keeps its shape when resized; whether it travels in a Content Pack).
 - Advanced props is still empty.
-- Waiting on Lincoln: on a window about 1000 px wide, the tray's settings panel covers the right end of the tab bar (the keyboard, keep open, hover and fold buttons).
+- Done: in a window 701 to 1250 px wide, the tab bar starts where the row above it starts, clear of the settings panel. The search opens in the pill's exact place; clicking anywhere else on the row closes it and clears it. Below about 980 px the categories still take three lines.
 
 ## Decided Dec 15 2026
 
