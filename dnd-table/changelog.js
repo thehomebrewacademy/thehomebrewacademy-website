@@ -2,9 +2,13 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'Put down stairs, a ladder or a hatch, and the next one you put down is its other end, on this map or the other one. No need to press Link to… first. Not now, or Escape, leaves it on its own.',
+    'Stairs can be drawn as low as you like without changing how far they lead: the feet next to Up and Down stay at 10 until you change them.',
+    'On a phone, the settings show the item on a small grid, so you see a change without going back to the map.',
+    'On a phone, Avoid hazards is in the Characters tab (My Settings for players), and the dice roller has one row of dice instead of two.',
     'On a phone, everything is three panels you swipe between. The Combat Resolver opens on your character, with the turn order on its left and the log on its right. The map has the turn order on its left and information on its right. They go round, so a swipe past the last one brings the first. A faint handle on each edge does the same with a tap, which is how you leave the map, where a finger moves the map.',
     'You can build on a phone. Build has the map, the tray and the settings as its three panels: pick an item, swipe, change it, swipe, tap the map to put it down.',
-    'The map on a phone: one row of buttons at the top, one finger moves the map, and a plus button has Ready to Play, Add a spell, Add a creature and the creatures waiting to be placed. Avoid hazards is under the turn order.',
+    'The map on a phone: one row of buttons at the top, one finger moves the map, and a plus button has Ready to Play, Add a spell, Add a creature and the creatures waiting to be placed.',
     'Use one screen as your controller. When you are in a session on two screens, each asks if it is the controller. The one that says yes has your sheet, the turn order, the log and, for the DM, the tray and settings for building. The other shows just the map. An item picked on the phone goes down where you click on the computer, and a target picked on the map goes back to the attack on the phone.',
     'Stairs, spiral stairs, ladders, hatches and bridges, in Scene under Structures. The search finds a hatch as a trapdoor too.',
     'Link two of them (stairs, ladders or hatches) with Link to… in the settings, on the same map or across Map 1 and Map 2. A creature that moves onto one is asked if it takes it and comes out at the other end, with whoever it carries. In combat that costs movement: the height for stairs, double for a climb unless it has a Climb Speed.',

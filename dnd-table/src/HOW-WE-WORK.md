@@ -439,7 +439,9 @@ Other things can have a top row of their own the same way. Things that are just 
 - Their category is `Structures`. They show in Scene under Structures after the walls, and in each biome in their row. Props does not list them; the search finds them.
 - `OBJ_BUILD` kinds are drawn in feet by `buildDraw`, one recipe for all three views, at any size. Stairs climb toward +x.
 - `WAYS` kinds lead somewhere: `'walk'` (stairs) or `'climb'` (ladder, hatch). Two with the same `lk` option are a pair, on one map or one on each map. `wayMate` finds the other end. A copy of both ends gets a new link of its own; a copy of one end has none.
-- Options: `lk` the pair, `ht` how many feet (stairs and ladders: their height until it is set; hatch and bridge: 10), `dn` 1 leads down and 0 leads up (a hatch leads down, the rest up, and linking sets the other end to the opposite), `nl` 1 a hatch with no ladder under it.
+- Options: `lk` the pair, `ht` how many feet (10 until it is set), `dn` 1 leads down and 0 leads up (a hatch leads down, the rest up, and linking sets the other end to the opposite), `nl` 1 a hatch with no ladder under it.
+- Putting one down starts its link (`linking` with `auto`): the next `WAYS` item put down, of any kind and on either map, is its other end.
+- `ht` and the drawn height are separate. Without `ht` the feet are 10, or the height when it is drawn taller.
 - Cost in combat: stairs cost their feet, a climb costs double unless the creature has a Climb Speed or flies. A drop costs nothing and uses `fallNow`. When a player does it, the DM is asked first.
 - Moving onto one asks. Standing on one, the creature's right-click menu has it (`WAY_AT`), and so has the item's own menu for a creature beside it.
 - A bridge: `bridgeBuild` picks rope, wood or stone by its width unless a material is picked. `bridgedCells` takes what is under it out of the movement rules. `ht` is the drop: breaking it makes everyone on it fall that far.
