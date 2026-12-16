@@ -338,7 +338,8 @@ Find the nearest item that already exists, read how it is drawn, and follow it.
 | A shelf full of things | `OBJ_BOX` with `shelfFace` | potionshelf, winerack |
 | One of a kind and standing up | `OBJ_STAND[key] = {foot, plan, up}`: `plan()` from above in a box 100 wide around 0, 0; `up(w, h, side)` standing at 0, 0 | globe, banner, signpost |
 | Flat on the ground | `OBJ_FLOOR[key] = (Lu, Wu, rng) => drawing`, seen from above | royalrug, circle, skeleton |
-| Many small things on the ground | `OBJ_BITSY[key] = {per, m, up, draw}`: one for every `per` square units, `m` from the edges, `up` how tall they stand | flowers, coins, candles |
+| Loose things that pile up over many squares | `OBJ_FADE` (14.4d) | coins |
+| Many small things on the ground | `OBJ_BITSY[key] = {per, m, up, draw}`: one for every `per` square units, `m` from the edges, `up` how tall they stand | flowers, candles |
 | Round, seen from above as a circle | `{t: 'cyl'}` in its row: `top`, `body`, `open` (what is inside), `pat`, `ped` (on a foot), `taper`, `fire`; and `OBJ_LID[key]` for what is drawn on its top | well, bucket, sidetable |
 
 **Blocks (`objParts`) are the best choice for most new furniture and gear**, because the kit does the turning, the sorting and all three views. You only describe the thing once, facing the viewer:
@@ -378,15 +379,24 @@ Boxes, blocks and round things get this by themselves. **One-of-a-kind things ar
 
 Set `q.g` to 1, 2, 3 as you go up: what rests on something is drawn after it. The light comes from the upper left, and the sides are shaded for you. Look at `font` (simple), `globe`, `gravestone` and `clock` (pieces on top of each other) before writing a new one. The same item still needs its `OBJ_STAND` drawing for the top-down and oblique views.
 
+### 14.4d Piles that fade out and join up (`OBJ_FADE`)
+
+For things that lie about in numbers and are put down many squares at a time. The pile is thick in the middle and thins to a few strays at its edges, and piles of the same kind that touch become one pile: no seam, no repeated square, no sudden stop. Scattered coins use it. To give it to another item, add its key to `OBJ_FADE` (and take it out of `OBJ_BITSY`):
+
+- `reach`: how many feet in from the edge the thinning goes, short for the strays, longer for the heaped-up middle.
+- `layers`: each is `[which reach, where it starts, where it is full, how high it sits]`. Each layer is its own scattering over the whole map, so three to seven of them laid over each other never repeat.
+- `pitch` (space between pieces) and `jit` (how far each strays). Keep `pitch` minus twice `jit` at least as wide as a piece, so pieces in one layer don't overlap.
+- Round pieces: `r` and `cols` (colors and their shares), which draws fast. Anything else: `draw(h, i)`, one piece drawn around 0, 0, where `h()` gives a steady random number.
+
 ### 14.4c What fancy and royal mean
 
 A different color is not a style. Someone should be able to tell the sets apart with the colors taken away.
 
 - **Plain**: boards, simple edges, nothing added. **Rustic**: rough boards, slats, rope and straw.
 - **Fancy**: rich wood, a gold border with gold corner pieces, scrollwork, a set emerald, gold feet, gold swags along the front, piping and buttons on cloth.
-- **Royal**: gold everywhere with purple panels, jewels of every color along each edge, rows of pearls, crowns, and a big ruby as the centerpiece.
+- **Royal**: gold everywhere with purple panels, jewels of every color along each edge, rows of pearls, and a big ruby in a gold star as the centerpiece. **No crowns** (Lincoln took them out).
 
-The pieces are ready to use: `goldTop(w, d, royal)` borders a top, `goldFace(w, h, royal)` fills a front edge, `richFeet`, `richCrown` (the top of a tall cupboard), `richDoors`, `richDrawers`, `curl` (scrollwork), `crownAt`, `jewel`, `pearls`. Whole pieces: `richBed`, `richChair`, `richTable`, `richChest`. The last value is 0 for fancy and 1 for royal. Jewels, pearls, curls and crowns keep their real size and repeat, like every other part.
+The pieces are ready to use: `goldTop(w, d, royal)` borders a top, `goldFace(w, h, royal)` fills a front edge, `richFeet`, `richTop` (the top of a tall cupboard), `richDoors`, `richDrawers`, `curl` (scrollwork), `crestAt` (the ruby star), `jewel`, `pearls`. Whole pieces: `richBed`, `richChair`, `richTable`, `richChest`. The last value is 0 for fancy and 1 for royal. Jewels, pearls, curls and crests keep their real size and repeat, like every other part.
 
 ### 14.5 Scale details: the padlock beside the resize handle
 
