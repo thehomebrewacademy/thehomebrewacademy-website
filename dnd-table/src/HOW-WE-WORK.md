@@ -394,7 +394,7 @@ A different color is not a style. Someone should be able to tell the sets apart 
 
 - **Plain**: boards, simple edges, nothing added. **Rustic**: rough boards, slats, rope and straw.
 - **Fancy**: rich wood, a gold border with gold corner pieces, scrollwork, a set emerald, gold feet, gold swags along the front, piping and buttons on cloth.
-- **Royal**: gold everywhere with purple panels, jewels of every color along each edge, and rows of pearls. The jewels go on the frame, the edges and the hardware, where they would really be. **Nothing hard goes on anything you sit or lie on:** a cushion gets cloth buttons (`tuft`) toward its sides and an empty middle. **No crowns and no centerpiece** (Lincoln took them out; when he says to remove something, don't put something else in its place).
+- **Royal**: gold everywhere with purple panels, jewels of every color along each edge, and rows of pearls. The jewels go on the frame, the edges and the hardware, where they would really be. **Nothing hard goes on anything you sit or lie on:** a cushion gets cloth buttons (`tuft`) toward its sides and an empty middle. **No crowns.** A ruby in a gold star is the centerpiece only on the royal wardrobe and chest (Lincoln took the crowns out; when he says to remove something, don't put something else in its place).
 
 The pieces are ready to use: `goldTop(w, d, royal)` borders a top, `goldFace(w, h, royal)` fills a front edge, `richFeet`, `richTop` (the top of a tall cupboard), `richDoors`, `richDrawers`, `curl` (scrollwork), `tuft` (a cushion's button), `jewel`, `pearls`. Whole pieces: `richBed`, `richChair`, `richTable`, `richChest`. The last value is 0 for fancy and 1 for royal. Jewels, pearls and curls keep their real size and repeat, like every other part.
 
