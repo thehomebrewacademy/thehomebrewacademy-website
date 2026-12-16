@@ -49,9 +49,12 @@ See HOW-WE-WORK.md in this folder: it has the full rules for how work is done, t
 
 ## Map items
 
-- Done Dec 15 2026: all 51 items redrawn from one kit, right at any size, facing and view. How to make new ones: HOW-WE-WORK.md, section 14. Check them with src/check-items.py.
-- Next: new items, in small batches, chosen with Lincoln. Fewest now: Debris (4), Wizard's study (6). Advanced props is empty.
-- After that: a way for content creators to upload their own items into it. Talk it through with Lincoln first (a picture or a drawing made from the kit, how it keeps its shape when resized, whether it travels in a Content Pack).
+- Done Dec 15 2026: the first 51 redrawn from one kit, then 106 new ones (157 in all). How to make more: HOW-WE-WORK.md, section 14. Check them with src/check-items.py.
+- Done: search by name, style or other words (the magnifying glass beside the sorting pill). Debris is now Miscellaneous. Scale details (the padlock beside the resize handle).
+- Lincoln decided against a Place many tool: copying and pasting does it, and you choose the spacing.
+- Next: a way for content creators to upload their own items into it, with the same styles and search words. Talk it through with Lincoln first (a picture, or a drawing made from the kit; how it keeps its shape when resized; whether it travels in a Content Pack).
+- Advanced props is still empty.
+- Waiting on Lincoln: on a window about 1000 px wide, the tray's settings panel covers the right end of the tab bar (the keyboard, keep open, hover and fold buttons).
 
 ## Decided Dec 15 2026
 

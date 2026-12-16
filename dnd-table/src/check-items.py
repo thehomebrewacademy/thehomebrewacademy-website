@@ -18,7 +18,7 @@ SIZES = ['std', 'long', 'deep', 'turn90', 'turn180', 'turn270', 'states']
 DRAW = '''([view, kind, only]) => { const e = React.createElement;
 document.body.innerHTML = '<div id=zz style="background:#8fa27a;position:absolute;left:0;top:0;width:1500px;display:flex;flex-wrap:wrap;gap:6px;padding:6px"></div>';
 for (const x of [document.body, document.documentElement]) x.style.cssText = 'overflow:visible;height:auto;background:#8fa27a';
-const keys = OBJ_KINDS.map(o => o[0]).filter(k => !only || only.includes(k)), cells = [];
+const keys = OBJ_KINDS.map(o => o[0]).filter(k => !only || only.some(x => x === k || (x === 'new' && OBJ_NEW.some(n => n[0] === k)))), cells = [];
 keys.forEach(k => { let [L, W, H] = OBJ_DIMS[k] || [5, 5, 5], t = 0; if (kind === 'long') L = Math.max(20, L * 3); if (kind === 'deep') W = Math.max(15, W * 3); if (/^turn/.test(kind)) t = +kind.slice(4);
   const looks = kind !== 'states' ? [['', null]] : [...(OBJ_STATES[k] || []).map((s, i) => [s, {st: i}]).slice(1), ['Broken', {hp: 0}], ...objMatsOk(k).slice(1, 2).map(m => [m, {m}])];
   looks.forEach(([name, opt]) => { const o = [0, 0, k, t, L, W, H, 4242 + k.length * 977, 0, opt || 0], [fw, fd] = objFoot(o).map(x => x * 20), ov = Math.max(0, objOver(o, view)), vw = fw + 30, vh = fd + ov + 30, s = Math.min(225 / vw, 150 / vh);

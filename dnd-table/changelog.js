@@ -2,6 +2,10 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    '106 new map items, 157 in all: beds, chairs, tables, wardrobes and chests in rustic, fancy and royal styles; a wizard\'s alchemy table, potion shelf, scroll rack, globe, telescope, orrery and summoning circle; pews, a font, an angel statue and gravestones; market stalls, wells, fences and signposts; palms, crystals, giant mushrooms, flowers and reeds; and ruins, cobwebs, skeletons and scattered coins.',
+    'Search the map items: click the magnifying glass beside the sorting switch and type a name, a style (plain, rustic, fancy, royal, arcane, holy, ruined) or an everyday word like sofa. It looks in every category at once.',
+    'Scale details: the padlock beside an item\'s resize handle. On, the whole item grows, so a bed becomes a giant\'s bed with giant pillows. Off, a bigger item gets more parts at their real size, so a campfire gets more stones. Barrels, trees and other one-of-a-kind things start with it on.',
+    'The Debris category is now Miscellaneous. Type debris in the search to find wood debris, rubble debris and everything broken.',
     'All 51 map items are redrawn to look right at any size, turned any way, in all three views. Made longer, a bed gets more pillows, a wardrobe more doors and a desk more papers, and a barrel, tree or statue becomes a row of them. Trees, statues, armor stands and candelabras stand up tall, carts and logs turn properly, and mushrooms, bones and rubble spread evenly.',
     'On a phone, the character sheet starts right under the tabs. The bar at the top is one line, with Explain, Notes, Support us, your player code and sessions behind Menu, and the second copy of your name is gone.',
     'On a phone, Hotkeys is a button in the top bar: tap it for your first six slots in one row, and tap a slot to use it or an empty one to fill it.',
