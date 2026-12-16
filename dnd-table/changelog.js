@@ -2,6 +2,7 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'All 51 map items are redrawn to look right at any size, turned any way, in all three views. Made longer, a bed gets more pillows, a wardrobe more doors and a desk more papers, and a barrel, tree or statue becomes a row of them. Trees, statues, armor stands and candelabras stand up tall, carts and logs turn properly, and mushrooms, bones and rubble spread evenly.',
     'On a phone, the character sheet starts right under the tabs. The bar at the top is one line, with Explain, Notes, Support us, your player code and sessions behind Menu, and the second copy of your name is gone.',
     'On a phone, Hotkeys is a button in the top bar: tap it for your first six slots in one row, and tap a slot to use it or an empty one to fill it.',
     'On a phone, Grapple, Shove and Improvised attacks fold into one Other attacks line. Things that take minutes or hours are in Do something, and the second Resources and Active Effects lists under the sheet are gone.',
@@ -20,7 +21,7 @@ window.HBA_CHANGELOG = [
     'A Bard made under Adventurers is no longer added as Townsfolk.',
     'Animate Objects and the Ebony Fly bring their own stat blocks, and summoned creatures keep their resistances and immunities.',
     'On a phone, the tray for putting creatures on the map shows them whole.',
-    'A campfire\'s stones are evenly spaced all the way around, however long or deep you make it.',
+    'A campfire\'s stones are evenly spaced all the way around, however long or deep you make it, and a long one has several fires.',
     'On a phone or a narrow window, the Map shows again (it was blank), and Order and Log show while a map is open. Opening the Map takes you straight to it.',
     'Build trays, By place: every place fits in the row above the tabs. Swamp no longer hides behind the settings panel, and the row no longer covers Add a spell and Add a creature.',
     'The NPC menu\'s tabs sit side by side instead of filling the window. On a phone, all six ability scores fit in the stat block editor.',

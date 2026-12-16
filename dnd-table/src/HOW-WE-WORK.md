@@ -264,22 +264,134 @@ Later phases: Phase 2 objects (materials, doors and locks, debris), Phase 3 elev
 
 ---
 
-## 14. Drawing map items (read before making a new one)
+## 14. Making map items: the full guide (read all of it before making one)
 
-Every item can be resized, turned and seen in three views, so a drawing that only looks right at its standard size is not finished. Found by drawing all 51 items at standard size, very long, very deep and turned a quarter (Dec 15 2026). What went wrong, and the rule that prevents it:
+This is how every item on the map is made, so that items made at different times by different people look and behave like one set. Everything is in `src/resolver.html`; search for the names in `code style`. The drawing pieces are under the heading "THE ITEM KIT".
+
+### 14.1 What an item must do
+
+Nobody draws an item at one size. Every item can be made longer, deeper and taller, turned to face four ways, mirrored, recolored, made of another material, opened or locked, and broken, and it is seen in three views, flat or Detailed. The code handles mirroring, color, material and broken pieces by itself. **Size, the four facings and the three views are the drawing's job.**
+
+- Units: **20 to a foot.** A 5-ft square is 100 by 100.
+- An item is L (across) by W (deep) by H (tall), in feet, when it faces the viewer (turn 0). Its footprint is L by W, and only its height may rise above it.
+- Views: `top` (straight down), `3q` (three-quarter: the whole top, and a strip of the front), `obl` (oblique: the top squashed to half its depth, and the front at 11 units per foot of height).
+- Light comes from the upper left. Shadows fall to the lower right.
+
+### 14.2 Before drawing: agree on these
+
+Ask Lincoln which items to make. For each one, settle:
+
+1. **Name**: plain, one or two words, as a DM would say it ("Water trough", not "Livestock watering station").
+2. **Category**: exactly one of Furniture, Containers, Nature, Debris, Decor, Camp and work. It is what the thing is, not where it is found. A new category is a change to the interface: ask first.
+3. **Where it belongs** (as many as fit): rooms are Tavern, Home, Temple, Wizard's study, Dungeon, Camp. Biomes are Arctic, Coast, Desert, Forest, Grassland, Mountain, Swamp, Underdark, City.
+4. **Size in feet**, its real size, rounded to 2.5 across and deep so it sits on the grid (small things get 2.5 by 2.5). Height is the real height.
+5. **Material**, from `OBJ_MATS`. It decides the Armor Class (cloth, paper, rope 11; crystal, glass, ice 13; wood, bone 15; stone 17; iron, steel 19; mithral 21; adamantine 23). Then the other materials it could sensibly be made of, if any.
+6. **Resilient or fragile.** Solid, heavy things are resilient. Hit Points follow from this and the size.
+7. **Can something stand on it?** (a table, a crate, a stump: yes; a tent, a brazier: no).
+8. **Does it open, lock or change?** (Closed, Open, Locked; Cold, Bubbling).
+
+Generic things only, drawn by us. Never copy or trace someone else's art, and never draw a known character, symbol or logo.
+
+### 14.3 Register it
+
+Add one row to the end of its category's rows in `OBJ_MORE`:
+
+```
+[key, name, category, rooms, [L, W, H], material, resilient 1 or 0, stand on it 1 or 0, {t: how it is drawn, ...}]
+```
+
+The key is short, lower case, one word, and **never changes** once published: saved maps use it. Then, only if it applies:
+
+| Table | Add the key when |
+|---|---|
+| `OBJ_SET_ADD` | it belongs in a biome (a room goes in the row itself) |
+| `OBJ_MATS_OK` | it can be made of more than its own material. List its own first. Leave it out otherwise |
+| `OBJ_STATES` | it opens, locks or changes. The first state is the normal one |
+| `OBJ_OPENS` | it is a container that opens |
+| `OBJ_ONE` | there is only one of it: stretched, it becomes a row of the same thing, so you only ever draw it square |
+| `OBJ_UP` | it is tall and narrow, standing on a small base (with `OBJ_ONE`) |
+| `OBJ_2D` | it is flat and has no height (a rug) |
+| `OBJ_BITS` | its broken pieces should not be wood-brown |
+
+`objOver` says how far an item rises above its footprint, for clicking and for the selection box. Boxes, blocks, round things and `OBJ_UP` things are handled. Anything else that rises an unusual amount needs a line there.
+
+### 14.4 Pick how to draw it
+
+Find the nearest item that already exists, read how it is drawn, and follow it.
+
+| The thing is | Draw it with | Follow |
+|---|---|---|
+| A solid box with a front | `{t: 'box'}`, its top in `objTop`, its faces (front, back, side) in `objFace` | dresser, chest, bar, altar |
+| Built from several blocks (legs, arms, a back, wheels) | a branch in `objKitDraw` that gives `objParts` a list of blocks | bench, throne, cart, anvil |
+| Round, seen from above as a circle | `{t: 'cyl'}`: `top`, `body`, `open` (what is inside), `pat`, `ped` (on a foot), `taper`, `fire`, `water` | stool, pot, brazier, fountain |
+| Tall and one of a kind | `OBJ_ONE` and `OBJ_UP`, and a branch in `objKitDraw`: a drawing for the top view, and one standing drawing for the other two | statue, pine, candelabra |
+| Lying down, long and round | the log branch in `objKitDraw` | log, fallen pillar |
+| Many small things on the ground | `objScatter`, in `objKitDraw` or as `{t: 'flat'}` | mushrooms, rubble, bones |
+| Flat on the ground | the rug branch in `objKitDraw` | rug, bedroll |
+
+**Blocks (`objParts`) are the best choice for most new furniture and gear**, because the kit does the turning, the sorting and all three views. You only describe the thing once, facing the viewer:
+
+- `x, y, w, d`: where the block is on the footprint, in units. `y` 0 is the back edge, the front edge is at the bottom (`Wu`).
+- `z, h`: from what height to what height, in **feet**. A tabletop on legs goes from `H - 0.5` to `H`.
+- `top`, `face`: its two colors. The face is always darker than the top.
+- `topArt(w, d)`: what is on its top. `faceArt(side, w, h)`: what is on the side that shows; `side` is `'front'`, `'back'` or `'side'`, so doors and drawers only go on `'front'`. Check `h` first, because in three-quarter view it is only a few units high.
+- `poly`: an outline for a top that is not a rectangle. `rx`: rounded corners. `ink`: its outline's width.
+
+Helpers: `objCount(length, partSize)` (how many real-sized parts fit, never less than 1), `objEven(count, length)` (their centers), `objScatter(w, h, count, margin, rng)`, `objLines(w, h, gap, down)` (boards and joints), `ringSpots(rx, ry, gap)` (things around an oval), `sh(x, y, w, d)` (the shadow of what stands there), `foot(rx, ry, y)` (the shadow under a small base). For anything random use `rng()`, never `Math.random()`, or the item changes every time the map is drawn.
+
+### 14.5 The look
+
+- Outline: `OBJ_INK` (`#2b2118`) around everything. 3 for big shapes, 2 to 2.5 for parts, 1 to 1.5 for small details. Rounded joins.
+- Flat colors: one for the top, one darker for the front, and one detail color. Three to five colors in an item. Lines for boards and joints are the same color, darker, or `#00000030`.
+- Use these before inventing a color: wood `#9a6a3d` top, `#8a5a32` darker top, `#7a5230` and `#6b4423` faces, `#5e3b1c` dark wood, `#c8a070` cut wood; stone `#b8b8b0` top, `#9a9a92` face, `#7a7a74` dark; iron `#4a4a4a`, `#3a3f45`, `#2c3035`; steel `#9aa3ad`, `#aeb7c0`; gold `#c9a227`, `#e0bd45`; red cloth `#8f2b2b`; canvas `#b59a6a`, `#8f7a52`; leaves `#3f6b34`, `#5a8a44`; water `#4a88c0`; paper `#ece4d4`; flames `#d4471f`, `#ffb02e`, `#fff3b0`.
+- Real part sizes, in units: a board 20, a leg 6 to 10, a door 36 to 50, a drawer about 50, a pillow or a person's place 68, a seat 100, a brick 25 by 10, a book 4 to 7, a candle 5, a fist-sized stone 14.
+- Each item has one thing that says what it is: the anvil's horn, the chest's lock, the statue's head and shoulders. Make that part big and clear, and leave small extras out.
+- Detailed (`detail`) adds grain, shine and soft shadows. It never adds something that matters, because most people see the flat look.
+
+### 14.6 The rules, learned from the first 51 items
 
 1. **Things around an oval: space by distance, never by angle.** Equal angles crowd the narrow ends and spread out the long sides (the campfire's stones). Use `ringSpots(rx, ry, gap)`.
-2. **Parts keep their real size; a longer item gets more of them.** Doors, drawers, pillows, planks, straps, legs, weapons, coals. Work out the count from the length (`Math.max(1, Math.round(length / partSize))`) and spread them evenly. The bookshelf, long table and firewood do this well: copy them.
+2. **Parts keep their real size; a longer item gets more of them.** Doors, drawers, pillows, planks, straps, legs, weapons, coals. Work out the count from the length (`Math.max(1, Math.round(length / partSize))`) and spread them evenly. `objCount(length, partSize)` gives the count and `objEven(count, length)` their centers.
 3. **One-of-a-kind things keep their shape.** A person-shaped stand, a cactus, a candelabra, a tree, a barrel, a pot: scale both ways by the smaller side and center it, or, if it makes sense, repeat it (a row of barrels). Never stretch one part by length and another by depth: the armor stand became a giant ball and the cactus two green blobs.
 4. **Draw it in its own length and depth, then turn the whole drawing.** Don't redraw it from the turned footprint: the log and fallen pillar showed only a sawn end, and the bedroll's pillow moved to its long side. Front, side and back each need a drawing if the front is special.
 5. **Never let a size go below zero.** Anything like `length - 2 * radius` needs `Math.max(0, ...)`.
-6. **Scattered things: one per cell, then nudge.** Pure random makes clumps and bare patches (mushrooms, bones, broken crate, rubble). Split the footprint into even cells, put one in each, and move it a little inside its cell.
+6. **Scattered things: one per cell, then nudge.** Pure random makes clumps and bare patches (mushrooms, bones, broken crate, rubble). Use `objScatter`.
 7. **Stay inside the footprint.** Keep half a part's width away from every edge (bones stuck out on the right). Only height may rise above it.
 8. **Tall things stand at the base of the footprint and keep their height in every view.** In three-quarter view the pine, dead tree, stalagmite, candelabra and armor stand were flattened and floated in the middle.
 9. **Parts must touch.** Seat to legs, top to base (the chair's seat floats above its legs in oblique view).
 10. **The shadow is the item's own shape**, under its base, not the whole footprint (weapon rack, firewood, cart).
 11. **It must read at a glance, from the tray picture alone** (the statue looks like a block with an eye on it).
 
-**Check every item before calling it done:** standard size; 3 to 8 times as long; 3 to 6 times as deep; turned 90, 180 and 270; in Top-down, Three-quarter and Oblique. Look at the pictures, and watch the console for errors about negative sizes.
+### 14.7 A worked example: a water trough
 
-Still to fix in the first 51 items: see "Map items to fix" in NOTES.md.
+It is a long wooden box on feet, full of water. 5 by 2.5 ft and 2 ft tall, wood, resilient, nothing stands on it, found in camps, cities and grassland. Made longer, it stays one trough with more feet, so it is not in `OBJ_ONE`. It has no front, so nothing is drawn on its faces but boards.
+
+In `OBJ_MORE`, with the other Camp and work rows:
+
+```
+['trough', 'Water trough', 'Camp and work', ['Camp'], [5, 2.5, 2], 'wood', 1, 0, {t: 'blocks'}],
+```
+
+Add `'trough'` to City and Grassland in `OBJ_SET_ADD`, and `trough: ['wood', 'stone', 'iron']` to `OBJ_MATS_OK`. In `objKitDraw`:
+
+```
+if (k === 'trough') { const n = objCount(Lu, 70) + 1, rise = Math.min(0.4, H * 0.2); // a foot about every 3.5 ft, and one at each end
+  const feet = Array.from({length: n}, (_, i) => ({x: 6 + i * (Lu - 22) / (n - 1), y: 2, w: 10, d: Wu - 4, z: 0, h: rise, top: '#5a3a1e', face: '#5e3b1c', ink: 2}));
+  return <g>{sh(2, 2, fw - 4, fd - 4)}{objParts([...feet, {x: 0, y: 0, w: Lu, d: Wu, z: rise, h: H, rx: 4, top: '#9a6a3d', face: '#7a5230',
+    faceArt: (side, w, h) => h > 14 ? objLines(w, h, 13) : null, // two or three boards, where there is room for them
+    topArt: (w, d) => <><rect x="8" y="8" width={Math.max(0, w - 16)} height={Math.max(0, d - 16)} rx="3" fill="#4a88c0" stroke={ink} strokeWidth="2"/>
+      {objEven(objCount(w, 60), w).map((x, i) => <path key={i} d={`M${x - 10} ${d * (i % 2 ? 0.6 : 0.42)}q5 -4 10 0t10 0`} stroke="#a9d0ee" strokeWidth="2" fill="none"/>)}</>}], ctx)}</g>; }
+```
+
+That is the whole item. Turning, mirroring, materials, the three views, the tray picture and the broken look all come from the kit.
+
+### 14.8 Check it, then publish
+
+1. Build: `node build.js resolver.html`.
+2. From the site's top folder run `python3 -m http.server 8765`, and in another window `python3 dnd-table/src/check-items.py trough` (leave the name off for every item). It draws the item in every view at its standard size, very long, very deep, turned 90, 180 and 270, and in each state, broken, and in another material. The dashed line is the footprint.
+3. **Look at every picture.** Ask: would someone know what it is without its name? Is every part its real size? Does anything stick out, float, overlap or leave a gap? Does the shadow belong to it? Does it look like it was made with the others? Put it beside two or three old ones (`check-items.py trough,bench,barrel`).
+4. Open a map and place it from the tray: the tray picture, the selection box, turning, resizing, and the Detailed look. (Touch screens have no Build mode; items only show there.)
+5. An error during the check is never left alone: it nearly always means a size went below zero.
+6. Add it to the changelog under the next version. If it taught you something new, add a rule to 14.6.
+
+Make items in small batches, about six at a time, and show Lincoln a picture of the batch beside some older items before starting the next one.
