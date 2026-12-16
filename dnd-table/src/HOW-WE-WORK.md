@@ -397,6 +397,21 @@ Cover goes by how much of the target an item really hides from the attacker's be
 - Add a row when the solid part is narrower than the space it stands on (a trunk, a pole, a statue), or when you can see through it (a fence, a cage, table legs).
 - For scale: a trunk is 4 ft wide, a palm 1 ft, a lamp post 5 inches. Flat things and loose things on the ground give none.
 
+### 14.4f Its parts and their colors (`OBJ_PAINT`), and its styles (`OBJ_FAMS`)
+
+The Design button on an item's panel opens Style, Material and Color. Color changes one part at a time and leaves the rest alone. Every item needs a row in `OBJ_PAINT`:
+
+`couch: The fabric|437a83|cloth; The legs|e0b83c|b`
+
+- One or two parts, the Primary first. Each is: what it is called, its main color in the drawing, what it is. Shades of the main color (close in hue) go with it by themselves.
+- What it is: `b` is the part the material sets (a frame, a trunk); a part like that takes the material's color until someone picks another. Otherwise it says which twelve colors to offer: `cloth`, `metal`, `wood`, `stone`, `leaf`, `water`, `glass`, `bone`.
+- With one part, leave the name empty: the panel just says Color.
+- `*` for the main color means all of it (leaves, coins, crystals). Colors listed after the kind (`b,9b7519`) mean the part is exactly those colors.
+- Gold trim, jewels, fire, outlines, and things lying on an item never change. A royal frame is drawn in `GF` and `GFD`, which look like the trim's gold (`GO`, `GOD`) but count as the frame.
+- Check it by giving it a blue Primary, a red Secondary and another material: no part left behind, and nothing colored that shouldn't be.
+
+Another style of something that exists (a royal desk) is its own item with its own drawing, and goes in `OBJ_FAMS` beside the others. The tray then shows only the first one, and the rest are in its Style row and in the search.
+
 ### 14.4c What fancy and royal mean
 
 A different color is not a style. Someone should be able to tell the sets apart with the colors taken away.
