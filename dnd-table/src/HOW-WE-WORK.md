@@ -224,6 +224,14 @@ Phone changes must not change the desktop layout.
 
 ---
 
+### Phone panels and the controller (Combat Resolver, 640 px and under)
+
+- `phRing` is `'play'` (turn order, sheet or map, log) or `'build'` (tray, map, settings). `phGo(-1)` is a swipe right, `phGo(1)` a swipe left, and the panels go round. The map itself does not take swipes: the handles `.ph-edge` work on every screen. New panels or pop-ups that need sideways dragging go in the `busy` list there, or scroll sideways themselves.
+- `MapView` gets `phone` and `phPage`. On a phone nothing floats over the map but the one-row bar (`ph-bar`), the plus button and the dice (Play only). Not every feature has to be on a phone.
+- Two screens of the same player in one session: `aim/scr-<player>` in the session holds who is open (`dev`), who controls (`ctl`), what is in hand (`hand`), Play or Build (`mode`), the map shown (`slot`), the creature clicked (`info`) and Undo (`cmd`). It is under `aim` because the database rules allow it there.
+- `iAmCtl`: this screen controls. `iAmMap`: it shows only the map. If the controller closes, the controls come back on the other by themselves.
+- Anything new the DM can hold or pick in the tray must be added to `inHandNow` and to `put` beside it, or the other screen will not know of it. Those hooks sit above the map's early exit (no map yet), as every hook there must.
+
 ## 10. Builder standards
 
 - Feats, spells and options are picked from drop-downs, never typed. Selecting a feat asks for its choices right there.

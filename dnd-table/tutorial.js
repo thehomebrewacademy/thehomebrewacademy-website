@@ -151,6 +151,24 @@
     ]
   };
 
+  // A phone has its own layout: one panel at a time, so the map's tutorials are shorter and say what is there
+  var PHONE = false; try { PHONE = window.matchMedia('(max-width: 640px)').matches; } catch (e) {}
+  if (PHONE) {
+    PARTS.map.steps = [
+      { sel: '[data-testid=map-board]', title: 'The battle map', text: 'One finger moves the map, two fingers zoom it. Drag a token to move it, and tap a token to see what it is.' },
+      { sel: '[data-testid=ph-edge-l]', title: 'Three panels', text: 'There is a thin handle on each edge of the screen. Tap or pull this one for the turn order, and the one on the right for information and the log. Anywhere but the map you can just swipe.' },
+      { sel: '[data-testid=ph-plus]', optional: true, title: 'Put creatures down', text: 'The plus has every creature waiting to be placed. Pick one, then tap the square it goes on.' },
+      { sel: '[data-testid=map-tool-ruler]', optional: true, title: 'Measure', text: 'Drag from one square to another to see how far it is.' },
+      { sel: '[data-testid=map-mode-build]', optional: true, title: 'Build', text: 'Switch to Build to change the map.' }
+    ];
+    PARTS['map-build'].steps = [
+      { sel: '[data-testid=ph-edge-l]', title: 'Build on a phone', text: 'The map, the tray and the settings are three panels in a ring. Tap this handle for the tray.', wait: function () { return !!find('[data-testid=bt-body]'); } },
+      { sel: '[data-testid=bt-tab-scene]', title: 'Pick something', text: 'Pick an item in the tray. Props has the things you put down, Scene has walls, stairs, bridges, ground and lights.', wait: '.bt-tile' },
+      { title: 'Change it, then place it', text: 'Swipe right for its settings, and swipe right again for the map. Tap the map to put it down.' }
+    ];
+    ['tray-objects', 'tray-world'].forEach(function (k) { delete PARTS[k]; });
+  }
+
   // ---------------------------------------------------------------- helpers the steps use
   var base = { objects: 0, walls: 0, lights: 0, terr: 0 };
   function count(sel) { return document.querySelectorAll(sel).length; }
@@ -285,7 +303,7 @@
   function scanParts() {
     if (running || card || st.status === 'off' || st.status === 'new' || st.status === 'tour') return false;
     for (var i = 0; i < PART_ORDER.length; i++) {
-      var id = PART_ORDER[i], p = PARTS[id]; if (p.page !== page || st.parts[id] || /^builder-/.test(id)) continue;
+      var id = PART_ORDER[i], p = PARTS[id]; if (!p || p.page !== page || st.parts[id] || /^builder-/.test(id)) continue;
       if (!inView(p)) continue;
       if (p.mode === 'build' && !find('[data-testid=map-mode-build].on')) continue;
       if (p.mode !== 'build' && p.view === 'map' && find('[data-testid=map-mode-build].on') && id === 'map') continue; // the overview is offered in Play
@@ -375,7 +393,7 @@
       var head = function (t) { var h = document.createElement('div'); h.className = 'hbat-mh'; h.textContent = t; menu.appendChild(h); };
       var item = function (label, done, fn, tid) { var b = btn(label, '', function () { closeMenu(); fn(); }); b.setAttribute('role', 'menuitem'); if (tid) b.setAttribute('data-testid', tid); if (done) { var s = document.createElement('span'); s.className = 'hbat-done'; s.textContent = '✓'; b.appendChild(s); } menu.appendChild(b); };
       head('The tour'); item('The Proving Grounds tour', st.main >= MAIN.length, function () { mainAt(0); }, 'tut-main');
-      head('Each part'); PART_ORDER.forEach(function (id) { var p = PARTS[id]; item(p.name, st.parts[id] === 2, function () { var tab = p.page === 'builder' ? 'builder' : p.view === 'map' ? 'map' : 'resolver'; var b = tabBtn(tab); if (b) b.click(); clearAll(); whenReady(frameOf(tab), function (a) { a.runPart(id); }); }, 'tut-' + id); });
+      head('Each part'); PART_ORDER.forEach(function (id) { var p = PARTS[id]; if (!p) return; item(p.name, st.parts[id] === 2, function () { var tab = p.page === 'builder' ? 'builder' : p.view === 'map' ? 'map' : 'resolver'; var b = tabBtn(tab); if (b) b.click(); clearAll(); whenReady(frameOf(tab), function (a) { a.runPart(id); }); }, 'tut-' + id); });
       var r = btn('Reset all tutorials', 'hbat-reset', function () { closeMenu(); if (!window.confirm('Reset every tutorial? The tour starts again, and each part offers its tutorial again the next time you open it.')) return; save(fresh()); clearAll(); welcome(); }); r.setAttribute('data-testid', 'tut-reset'); menu.appendChild(r);
       document.body.appendChild(menu); var ar = anchor.getBoundingClientRect(); menu.style.top = (ar.bottom + 8) + 'px'; menu.style.left = Math.max(10, Math.min(window.innerWidth - 310, ar.right - 300)) + 'px';
       setTimeout(function () { document.addEventListener('click', function off(e) { if (menu && !menu.contains(e.target)) { closeMenu(); document.removeEventListener('click', off, true); } }, true); }, 0);
