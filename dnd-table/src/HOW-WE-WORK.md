@@ -287,7 +287,7 @@ Nobody draws an item at one size. Every item can be made longer, deeper and tall
 Ask Lincoln which items to make. For each one, settle:
 
 1. **Name**: plain, one or two words, as a DM would say it ("Water trough", not "Livestock watering station").
-2. **Category**: exactly one of Furniture, Containers, Nature, Decor, Camp and work, Miscellaneous (debris and loose things). It is what the thing is, not where it is found. A new category is a change to the interface: ask first.
+2. **Category**: exactly one of Furniture, Containers, Nature, Decor, Camp and work, Miscellaneous (debris and loose things). It is what the thing is, not where it is found. A new category is a change to the interface: ask first. Nature items show under Scene, not Props.
 3. **Where it belongs** (as many as fit): rooms are Tavern, Home, Temple, Wizard's study, Dungeon, Camp. Biomes are Arctic, Coast, Desert, Forest, Grassland, Mountain, Swamp, Underdark, City.
 4. **Size in feet**, its real size, rounded to 2.5 across and deep so it sits on the grid (small things get 2.5 by 2.5). Height is the real height.
 5. **Material**, from `OBJ_MATS`. It decides the Armor Class (cloth, paper, rope 11; crystal, glass, ice 13; wood, bone 15; stone 17; iron, steel 19; mithral 21; adamantine 23). Then the other materials it could sensibly be made of, if any.
@@ -338,8 +338,8 @@ Find the nearest item that already exists, read how it is drawn, and follow it.
 | A shelf full of things | `OBJ_BOX` with `shelfFace` | potionshelf, winerack |
 | One of a kind and standing up | `OBJ_STAND[key] = {foot, plan, up}`: `plan()` from above in a box 100 wide around 0, 0; `up(w, h, side)` standing at 0, 0 | globe, banner, signpost |
 | Flat on the ground | `OBJ_FLOOR[key] = (Lu, Wu, rng) => drawing`, seen from above | royalrug, circle, skeleton |
-| Loose things that pile up over many squares | `OBJ_FADE` (14.4d) | coins |
-| Many small things on the ground | `OBJ_BITSY[key] = {per, m, up, draw}`: one for every `per` square units, `m` from the edges, `up` how tall they stand | flowers, candles |
+| Loose things that pile up over many squares | `OBJ_FADE` (14.4d) | coins, leaves, tall grass, flowers, rubble, bones |
+| Many small things on the ground | `OBJ_BITSY[key] = {per, m, up, draw}`: one for every `per` square units, `m` from the edges, `up` how tall they stand | candles, mushrooms |
 | Round, seen from above as a circle | `{t: 'cyl'}` in its row: `top`, `body`, `open` (what is inside), `pat`, `ped` (on a foot), `taper`, `fire`; and `OBJ_LID[key]` for what is drawn on its top | well, bucket, sidetable |
 
 **Blocks (`objParts`) are the best choice for most new furniture and gear**, because the kit does the turning, the sorting and all three views. You only describe the thing once, facing the viewer:
@@ -386,7 +386,16 @@ For things that lie about in numbers and are put down many squares at a time. Th
 - `reach`: how many feet in from the edge the thinning goes, short for the strays, longer for the heaped-up middle.
 - `layers`: each is `[which reach, where it starts, where it is full, how high it sits]`. Each layer is its own scattering over the whole map, so three to seven of them laid over each other never repeat.
 - `pitch` (space between pieces) and `jit` (how far each strays). Keep `pitch` minus twice `jit` at least as wide as a piece, so pieces in one layer don't overlap.
-- Round pieces: `r` and `cols` (colors and their shares), which draws fast. Anything else: `draw(h, i)`, one piece drawn around 0, 0, where `h()` gives a steady random number.
+- Round pieces: `r` and `cols` (colors and their shares), which draws fast. Anything else: `draw(h, i, view, g)`, one piece drawn around 0, 0, where `h()` gives a steady random number, `view` is `'top'`, `'3q'` or `'obl'`, and `g` is how tall it was made against its standard height.
+- `mix: 1` for things that stand up (grass, flowers), so the nearer ones are drawn over the farther ones across all the layers.
+
+### 14.4e How much cover it gives (`OBJ_SOLID`)
+
+Cover goes by how much of the target an item really hides from the attacker's best corner: half of it is Half Cover, three quarters is Three-Quarters Cover, all of it is Total Cover. Both width and height count, so a Small, crouching or Prone creature gets more from the same thing.
+
+- An item is taken as solid over its whole space unless it is in `OBJ_SOLID`: `[how wide, how deep, how much of its height, how much of that is not gaps]`, in feet at its standard size. `0` gives no cover at all.
+- Add a row when the solid part is narrower than the space it stands on (a trunk, a pole, a statue), or when you can see through it (a fence, a cage, table legs).
+- For scale: a trunk is 4 ft wide, a palm 1 ft, a lamp post 5 inches. Flat things and loose things on the ground give none.
 
 ### 14.4c What fancy and royal mean
 

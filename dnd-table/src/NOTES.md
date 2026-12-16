@@ -55,8 +55,9 @@ See HOW-WE-WORK.md in this folder: it has the full rules for how work is done, t
 - Next: a way for content creators to upload their own items into it, with the same styles and search words. Talk it through with Lincoln first (a picture, or a drawing made from the kit; how it keeps its shape when resized; whether it travels in a Content Pack).
 - Done Dec 15 2026: the three-quarter view follows one rule for every item (the whole top, and a quarter of the height as the side), worked out in three dimensions for one-of-a-kind things (`OBJ_Q`). Fancy and royal pieces are ornate (HOW-WE-WORK.md, 14.4b and 14.4c).
 - Done Dec 15 2026: scattered coins fade at the edges and join into one pile (`OBJ_FADE`, HOW-WE-WORK.md 14.4d). Offered to Lincoln next: fallen leaves, tall grass, flowers, rubble, bones. Waiting on him.
-- Waiting on Lincoln: Nature items in Scene too, sorted by biome (they already carry their biomes).
-- Waiting on Lincoln: cover by how wide a thing is. Today anything 6 ft or taller blocks like a wall over its whole square (`objCover`), so a palm tree does. Offered: under 1 ft wide none, a trunk, statue or pillar Half Cover, wide things as now.
+- Done: Nature items are in Scene only (By type: Nature; By biome: a Nature section in each). The Props search still finds them.
+- Done: cover from items goes by how much of the target is hidden (`OBJ_SOLID`, `objHides`): half, three quarters or all of it. Height counts, so Small, crouching and Prone creatures get more (`CRE_TALL`, `standsTall`).
+- Decided, being built: one **Design** button at the top right of an item's panel in place of the material and color buttons. Rows: Style (plain, rustic, fancy, royal...), Material (only what fits), Color (Primary and Secondary; one part only says Color). A color opens a pop-up in the middle of the screen: the wheel, presets that suit that part's material, and back to the material's own color. The tray shows one chair; the search shows its styles. Material sets the frame, royal keeps its gold and jewels, recoloring never changes what it is made of.
 - Advanced props is still empty.
 - Done: in a window 701 to 1250 px wide, the tab bar starts where the row above it starts, clear of the settings panel. The search opens in the pill's exact place; the magnifying glass becomes an X, and the X, Escape, or picking a category closes it and clears it (a click elsewhere on the row does not, so it is never closed by accident). Below about 980 px the categories still take three lines.
 
@@ -79,7 +80,6 @@ See HOW-WE-WORK.md in this folder: it has the full rules for how work is done, t
 - Done Dec 7 2026: lights drag straight from the Lights tray (and Light objects) onto the map or Ready to Play, with the tile's settings or the ones set up first. When Phase 2 objects, doors, traps and triggers arrive, make their tray tiles draggable the same way (startCarry with kind 'newlight' is the model) and let them go in Ready to Play and the Saved tray.
 - Done Dec 11 2026: battlefield setup, Reposition (right-click a token), off-grid partial moves, hiding choices, Stance on the sheet, Wild Shape rules and items (My Settings tab), reaction slot picker, Concentration ask, Knock out next/all, height box on the left with "height follows elevation", patches override with annotated Source document.
 - Waiting on Lincoln: where Unarmed Strike options go (damage, grapple, shove). Grapple and Shove are already their own actions.
-- Phase 2 objects: cover by height (a 5-ft object gives Total Cover to Small, Half to Medium unless Prone/crouching), using c.crouch.
 - Ready to Play must take every kind of map thing: creatures, spell areas and lights now; walls, doors, objects, traps and triggers when they exist.
 
 ## DM-discretion rules (toggles) and rulings

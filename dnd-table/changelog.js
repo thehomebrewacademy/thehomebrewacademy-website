@@ -2,6 +2,9 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'Cover from map items goes by how much of the target they hide, in width and in height: half is Half Cover, three quarters is Three-Quarters Cover, all of it is Total Cover. A tree trunk is wide enough to hide behind; a lamp post or a palm is not. A Small, crouching or Prone creature gets more from the same thing.',
+    'Plants, trees and rocks are now under Scene, in Nature, and in each biome. The search in Props still finds them.',
+    'Fallen leaves, tall grass, flowers, rubble debris and bones thin out at their edges and join up when put side by side, as coins do.',
     '106 new map items, 157 in all: beds, chairs, tables, wardrobes and chests in rustic, fancy and royal styles; a wizard\'s alchemy table, potion shelf, scroll rack, globe, telescope, orrery and summoning circle; pews, a font, an angel statue and gravestones; market stalls, wells, fences and signposts; palms, crystals, giant mushrooms, flowers and reeds; and ruins, cobwebs, skeletons and scattered coins.',
     'In the Oblique view, things that lie on the floor (rugs, puddles, coins, bones, debris) fill their squares, as they do in the other views.',
     'Search the map items: click the magnifying glass beside the sorting switch and start typing (it opens over the switch): a name, a style (plain, rustic, fancy, royal, arcane, holy, ruined) or an everyday word like sofa. It looks in every category at once. The magnifying glass turns into an X: click it, or pick a category, to clear the search and go back.',
@@ -94,7 +97,6 @@ window.HBA_CHANGELOG = [
     'The Terrain tray has the map\'s setting and ground, and how many rocks and plants are scattered over it. The Rocks and plants brush paints them square by square, so ground can blend from bare to rocky and overgrown.',
     'Difficult Terrain looks like the ground it is on: undergrowth on a forest floor, drifts on snow, reeds in a marsh, dunes in sand, scree on rocky ground, rubble on stone.',
     'Stonecunning works by itself on the map: Tremorsense only while the dwarf is on stone floor, cobblestone, gravel or rocky ground, beside a wall (unless the floor is wood), or next to a stone item. The effect says whether it is working.',
-    'Items give cover. One 2.5 ft or taller (a table, a crate, a boulder) gives Half Cover like a low wall; one 6 ft or taller (a bookshelf, a statue, a tree) blocks like a wall. Broken and flat items give none.',
     'The Props and Scene labels replace Buy and Build over the tray tabs.',
     'The build tray tabs are now Edit, Props, Advanced props, Scene and Saved, and they stay put. One By type / By place switch sits beside them in the same spot for Props and Scene. Scene by type has Structures, Terrain, Lights and Weather; by place it shows each setting\'s walls, ground and light.',
     'The Terrain tray has two parts: Effects (Difficult Terrain, fire, water, underwater, no air, ice, quicksand), each with its own mark, and Ground (looks only). Effect squares show their mark on the map in Build. Deep water is now just Water.',
