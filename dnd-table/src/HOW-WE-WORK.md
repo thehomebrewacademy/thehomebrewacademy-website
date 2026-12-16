@@ -397,6 +397,10 @@ Cover goes by how much of the target an item really hides from the attacker's be
 - Add a row when the solid part is narrower than the space it stands on (a trunk, a pole, a statue), or when you can see through it (a fence, a cage, table legs).
 - For scale: a trunk is 4 ft wide, a palm 1 ft, a lamp post 5 inches. Flat things and loose things on the ground give none.
 
+### 14.4h Where the tray's buttons go
+
+While building, the tray is one panel (`bt-head` over `bt-body`). Big choices on the top row: which tray, and on the right how it is sorted, the search, its size, the keys and open, hover or folded. Under the short line, the choices inside that tray. Both rows stay one line and nothing in them moves: the lower row scrolls sideways (`bt-sub`). A tray with nothing to choose shows its hint there instead. In Play the tray keeps its small tab.
+
 ### 14.4f Its parts and their colors (`OBJ_PAINT`), and its styles (`OBJ_FAMS`)
 
 The Design button on an item's panel opens Style, Material and Color. Color changes one part at a time and leaves the rest alone. It is the top part of the item's one window at the bottom right (`bt-design-slot`, then a short bar, then `bt-set`); don't float panels beside it. While building, that window is always as tall as the map (`optFull`), and its settings go from most used to least used: turn, state, size, use for new ones, remove, then Armor Class, Hit Points and breaking. Every item needs a row in `OBJ_PAINT`:
