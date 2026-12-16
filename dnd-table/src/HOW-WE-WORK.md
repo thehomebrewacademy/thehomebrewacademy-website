@@ -60,6 +60,7 @@ Everything lives in `dnd-table/` of the repo `thehomebrewacademy/thehomebrewacad
 | `src/make-core-rules.py` | Makes `core-rules.js`. |
 | `changelog.js` | Version and "What's new" list (shown by clicking the version number). |
 | `tutorial.js` | The main tour and each part's tutorial. |
+| `wheel.js` | The number wheel for number boxes on a phone. It reads `min`, `max` and `step` from the box, so give every number box sensible ones; `data-sign` shows a + (modifiers). |
 | `glossary.js` | SRD Rules Glossary. |
 | `core-rules.js` | Core Rules with on/off switches. |
 | `rules.js`, `mechanics.js` | Rules data and the mechanics for built-in options (abilities in Content Pack format). |
@@ -223,6 +224,12 @@ Phone changes must not change the desktop layout.
 - Check at 390 x 844 every time.
 
 ---
+
+### What a player remembers under fog of war
+
+- `seenMem` holds what each square, item, door and spell area looked like when last seen (kept with `seenStore` on that device). Draw anything new on the map through it: live where `sight.seen` has the square, remembered elsewhere (`asSeen`, `oldObjs`, `oldDoors`, `memo.z`). Never draw live things in a place a player can't see.
+- A token slides for longer on a longer move (`glides` holds each one's last spot and time). Anything that travels with a token needs the same `slide` transition.
+- Lights glow only where a player can see. A player can't click an item or a door they can't see.
 
 ### Phone panels and the controller (Combat Resolver, 640 px and under)
 

@@ -2,9 +2,13 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'Fog of war remembers. Places you have seen stay a little faded, with the items, doors, ground and spell areas as you last saw them, even after you reload the page. Nothing that changes there shows until you can see it again, and creatures there are not shown. Items used to vanish, and some changes used to show.',
+    'A token slides to where it moves, for longer on a longer move, instead of jumping there.',
+    'On a phone, tapping a number box brings up a wheel to roll to the number. Type it instead, under the wheel, brings the keyboard.',
+    'The dice button on a phone is one spot with three taps: the dice come up, the full dice menu opens, and back to where you were. A tap anywhere else puts the dice away.',
     'The dice roller works one way everywhere: click dice to add them, any number and any kinds, then Roll rolls them all together. The minus takes one die away with the next click on a die; press it twice to keep taking dice away, and the check mark ends that. Clear all empties it. After a roll, Roll does the same again, and the next die you click starts a new one.',
     'On a computer, the dice roller has a box for the dice and a box for the modifier, and the Next roll choices fold away.',
-    'On a phone, the dice button brings the dice up in a column, and the button beside them opens a full-screen dice menu with the modifier, the Next roll choices and the last result.',
+    'On a phone, the dice button brings the dice up in a column, and a second tap opens a full-screen dice menu with the modifier, the Next roll choices and the last result.',
     'Pick Up or Down before you put down stairs, a ladder or a hatch. The other end is always the opposite. Stairs and ladders that lead down are drawn as an opening in the floor, with the steps going down into it.',
     'The preview in a phone\'s settings folds away.',
     'Put down stairs, a ladder or a hatch, and the next one you put down is its other end, on this map or the other one. No need to press Link to… first. Not now, or Escape, leaves it on its own.',
