@@ -2,7 +2,8 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
-    'An item\'s Design and its settings are one window at the bottom right: Design on top, a short bar, then the settings. It grows up as far as the bar at the top of the map, and from there the settings scroll.',
+    'Building a map: the window on the right is now always as tall as the map, so nothing in it moves from one item to the next. An item\'s Design is on top, then a short bar, then its settings with the most used ones first. What does not fit scrolls.',
+    'Sorted by biome, a tree\'s Species row ends with Show all, for putting any tree anywhere.',
     'The boxes in the tray now reach all the way to that window.',
     'Trees: the tray has one Tree, and its Design panel picks the Species (oak, pine, fir, willow, palm, swamp cypress, birch, maple, cherry, acacia, jungle, redwood, mangrove, baobab, fruit, garden cypress, twisted or dead) and the Season (spring, summer, autumn, bare or snowy). Sort Scene by biome and Tree starts with one that grows there.',
     'Design: one button on an item\'s panel for its Style (plain, rustic, fancy, royal), its Material and its colors. Primary and Secondary color one part each, so a chair can have an adamantine frame and green fabric while its gold trim and jewels stay as they are. Each color opens the wheel and twelve colors that suit that part.',
