@@ -2,6 +2,8 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'Every trade has a place to work: 25 new items in Props, Camp and work, such as a leatherworker\'s bench, a hide on a frame, a tanning vat, a potter\'s wheel, a kiln, a glassblower\'s furnace, a jeweler\'s bench, a tinker\'s bench, a still, dye vats, bellows and a ship\'s wheel.',
+    'Every tool in the SRD can go on the map. Tools is one item, and Trade in its Design panel sets which of the 23 sets it is. Game set has the 4 games, and Instrument has the 10 instruments. They are small enough for a table or the display case.',
     'The display case starts empty, and you can put things in it: drag an item in, or click the case with the item in hand. It sits on the shelf under the glass. A 5 foot case holds two 2.5 foot items or one 5 foot item, a longer case holds more, and it tells you when something is too tall or there is no room. What is inside moves and turns with the case.',
     'The mannequin, clothes rack, hanging meat, hanging pots and great bell are redrawn, so what hangs is under its bar.',
     'About a hundred new items, and a Shop room under By room. For shops: a counter, a glass display case, shelves of goods, bread and cloth, fruit and vegetable bins, a fish stand, scales, a cash box, and a shop sign you can set to ten kinds of shop.',
