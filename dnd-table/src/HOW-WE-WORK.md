@@ -422,6 +422,8 @@ The rows with many choices are lists (`DesignPick`), two to a line: Style and Ma
 
 **Trades** (`TOOLSETS`, `GAMESETS`, `INSTRUMENTS`, `TRADES`): `TL` holds one drawing of each hand tool, pointing up, and `at3(x, y, turn, tool)` puts it on a roll (`toolRoll`) or a workbench (`bench3`). Use those again before drawing a new hammer.
 
+**Tags.** `OBJ_TAGS` says who would use a thing and what it is for: `'words people type': 'keys of the items'`. An item can be in as many as fit, and a new item goes in every one that fits it. `TRADE_ANY` is what any workplace can use; it comes last when someone searches a trade. One row in `TRADE_SET` (three goods, the tools, what is on the shelf) gives a trade its bench, work table and shelf. Barrels and crates have no trade versions on purpose.
+
 **Worn** (`w` in an item's options; the switch is beside Style) marks the finished drawing: `wearTree` finds its biggest shapes, `matOfHex` says what each is made of (from `OBJ_PAINT`), `wearMarks` draws that material's wear inside the shape, and `wearFn` dulls the colors. A new item gets it for free when its `OBJ_PAINT` line is right. Wear always fits the material: a cushion tears, it never cracks; nothing marks adamantine. Mark colors are written as `rgba()`, so the item's own colors never repaint them. Things that can't be worn (debris, plants, fires) are in `NO_WEAR`.
 
 ### 14.4h Where the tray's buttons go
