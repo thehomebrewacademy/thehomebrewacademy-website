@@ -414,6 +414,8 @@ Cover goes by how much of the target an item really hides from the attacker's be
 
 The rows with many choices are lists (`DesignPick`), two to a line: Style and Material, or Species and Season. Colors stay in sight as swatches. The styles go by quality: crude, plain, fancy, royal (and ruined, for broken scenery). Themes such as arcane, holy or unholy are not styles here; they will come as packs people add; an item lists only the ones that have a drawing.
 
+**Worn** (`w` in an item's options; the switch is beside Style) marks the finished drawing: `wearTree` finds its biggest shapes, `matOfHex` says what each is made of (from `OBJ_PAINT`), `wearMarks` draws that material's wear inside the shape, and `wearFn` dulls the colors. A new item gets it for free when its `OBJ_PAINT` line is right. Wear always fits the material: a cushion tears, it never cracks; nothing marks adamantine. Mark colors are written as `rgba()`, so the item's own colors never repaint them. Things that can't be worn (debris, plants, fires) are in `NO_WEAR`.
+
 ### 14.4h Where the tray's buttons go
 
 While building, the tray is one panel (`bt-head` over `bt-body`). Big choices on the top row: which tray, and on the right how it is sorted, the search, its size, the keys and open, hover or folded. Under the short line, the choices inside that tray. Both rows stay one line and nothing in them moves: the lower row scrolls sideways (`bt-sub`). A tray with nothing to choose shows its hint there instead. In Play the tray keeps its small tab.

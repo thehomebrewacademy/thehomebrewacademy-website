@@ -2,6 +2,8 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'A Worn switch in Design, beside Style, makes an item look old and used. Every part shows it in its own way: cushions tear, cloth gets holes, wood splits and scratches, iron rusts, gold tarnishes, stone cracks and chips, and glass, crystal and ice crack. Mithral only gets faint scratches, and adamantine is not marked at all. It only changes how the item looks.',
+    'A royal desk and a fancy rug, so every set of furniture comes in crude, plain, fancy and royal.',
     'Furniture styles now go by quality: crude, plain, fancy, royal. Crude takes the place of rustic and is a whole set: chair, bed, table, desk, wardrobe, chest and rug, all bare boards and sacking, nothing comfortable. Rustic furniture already on your maps turns into it. Pick it under Design, Style, or search for crude.',
     'Every chair and the throne has a proper back, wider and taller than its seat. It leans, so you can see it from above and from the side.',
     'Fog of war remembers. Places you have seen stay a little faded, with the items, doors, ground and spell areas as you last saw them, even after you reload the page. Nothing that changes there shows until you can see it again, and creatures there are not shown. Items used to vanish, and some changes used to show.',
