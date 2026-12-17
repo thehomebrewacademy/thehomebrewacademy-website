@@ -303,7 +303,7 @@ Ask Lincoln which items to make. For each one, settle:
 
 1. **Name**: plain, one or two words, as a DM would say it ("Water trough", not "Livestock watering station").
 2. **Category**: exactly one of Furniture, Containers, Nature, Decor, Camp and work, Miscellaneous (debris and loose things). It is what the thing is, not where it is found. A new category is a change to the interface: ask first. Nature items show under Scene, not Props.
-3. **Where it belongs** (as many as fit): rooms are Tavern, Home, Temple, Wizard's study, Dungeon, Camp. Biomes are Arctic, Coast, Desert, Forest, Grassland, Mountain, Swamp, Underdark, City.
+3. **Where it belongs** (as many as fit): rooms are Tavern, Home, Shop (what is sold and shown), Workshop (where things are made), Temple, Wizard's study, Dungeon, Camp. Biomes are Arctic, Coast, Desert, Forest, Grassland, Mountain, Swamp, Underdark, City.
 4. **Size in feet**, its real size, rounded to 2.5 across and deep so it sits on the grid (small things get 2.5 by 2.5). Height is the real height.
 5. **Material**, from `OBJ_MATS`. It decides the Armor Class (cloth, paper, rope 11; crystal, glass, ice 13; wood, bone 15; stone 17; iron, steel 19; mithral 21; adamantine 23). Then the other materials it could sensibly be made of, if any.
 6. **Resilient or fragile.** Solid, heavy things are resilient. Hit Points follow from this and the size.
