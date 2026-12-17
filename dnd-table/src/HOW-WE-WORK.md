@@ -416,6 +416,10 @@ The rows with many choices are lists (`DesignPick`), two to a line: Style and Ma
 
 **Items drawn once for every view** (`OBJ_3D`, use this for new items): `key: (q, H, r, L, W) => {...}` builds the thing in feet with the tools of `obj3` (`bx`, `q.lat`, `q.loft`, `q.line`, `q.ball`, `q.slab`, `q.plan`), and `objDraw3` turns it, shows it straight down, in three-quarter and oblique view, and repeats it when it is longer or deeper than usual. Then its row in `OBJ_NEW`, its colors in `OBJ_PAINT`, its rooms, and its real width in `OBJ_SOLID` if it is thinner than its space. Goods that keep their own color whatever the item is made of use `GD`. Look at all four turns and all three views before it goes out.
 
+**Things that hang** go under their bar: draw them first (`q.g` 1), then the hook (2), then the bar (3), and start them low enough that their top does not come out above the bar. A foot down is only 5 units on screen, but a foot of depth is 20, so a deep thing needs to hang lower.
+
+**Glass cases** (`OBJ_CASE`: the kind and how far up its shelf is). On the map a case with something in it is drawn in two parts (`q.part` is `base` or `glass`) with what is inside between them. `caseNo` says why something does not go in, `caseLay` keeps things side by side, and `caseKeep` takes out what no longer fits after a size change.
+
 **Worn** (`w` in an item's options; the switch is beside Style) marks the finished drawing: `wearTree` finds its biggest shapes, `matOfHex` says what each is made of (from `OBJ_PAINT`), `wearMarks` draws that material's wear inside the shape, and `wearFn` dulls the colors. A new item gets it for free when its `OBJ_PAINT` line is right. Wear always fits the material: a cushion tears, it never cracks; nothing marks adamantine. Mark colors are written as `rgba()`, so the item's own colors never repaint them. Things that can't be worn (debris, plants, fires) are in `NO_WEAR`.
 
 ### 14.4h Where the tray's buttons go

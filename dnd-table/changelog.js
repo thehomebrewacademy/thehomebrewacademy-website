@@ -2,6 +2,8 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'The display case starts empty, and you can put things in it: drag an item in, or click the case with the item in hand. It sits on the shelf under the glass. A 5 foot case holds two 2.5 foot items or one 5 foot item, a longer case holds more, and it tells you when something is too tall or there is no room. What is inside moves and turns with the case.',
+    'The mannequin, clothes rack, hanging meat, hanging pots and great bell are redrawn, so what hangs is under its bar.',
     'About a hundred new items, and a Shop room under By room. For shops: a counter, a glass display case, shelves of goods, bread and cloth, fruit and vegetable bins, a fish stand, scales, a cash box, and a shop sign you can set to ten kinds of shop.',
     'Also new: kitchens and homes (counter, bread oven, bathtub, rocking horse), taverns (game table, stage, lute), temples (great bell, reliquary, prayer mat), the wizard\'s study (wand rack, star chart, specimen jars, a raven), dungeons (iron maiden, shackles, treasure pile), and camps and farms (war table, covered wagon, mine cart, ballista, catapult, cannon, palisade, notice board, chicken coop).',
     'In Scene, Nature: glowing mushrooms, a giant web, egg sacs, a cave column, a cairn, a snowman, giant ribs, a tumbleweed, agave, a berry bush, a fairy ring, an anthill, a giant nest, driftwood, a steam vent, wheat, vegetables and pumpkins.',
