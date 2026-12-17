@@ -2,6 +2,9 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'About a hundred new items, and a Shop room under By room. For shops: a counter, a glass display case, shelves of goods, bread and cloth, fruit and vegetable bins, a fish stand, scales, a cash box, and a shop sign you can set to ten kinds of shop.',
+    'Also new: kitchens and homes (counter, bread oven, bathtub, rocking horse), taverns (game table, stage, lute), temples (great bell, reliquary, prayer mat), the wizard\'s study (wand rack, star chart, specimen jars, a raven), dungeons (iron maiden, shackles, treasure pile), and camps and farms (war table, covered wagon, mine cart, ballista, catapult, cannon, palisade, notice board, chicken coop).',
+    'In Scene, Nature: glowing mushrooms, a giant web, egg sacs, a cave column, a cairn, a snowman, giant ribs, a tumbleweed, agave, a berry bush, a fairy ring, an anthill, a giant nest, driftwood, a steam vent, wheat, vegetables and pumpkins.',
     'A Worn switch in Design, beside Style, makes an item look old and used. Every part shows it in its own way: cushions tear, cloth gets holes, wood splits and scratches, iron rusts, gold tarnishes, stone cracks and chips, and glass, crystal and ice crack. Mithral only gets faint scratches, and adamantine is not marked at all. It only changes how the item looks.',
     'A royal desk and a fancy rug, so every set of furniture comes in crude, plain, fancy and royal.',
     'Furniture styles now go by quality: crude, plain, fancy, royal. Crude takes the place of rustic and is a whole set: chair, bed, table, desk, wardrobe, chest and rug, all bare boards and sacking, nothing comfortable. Rustic furniture already on your maps turns into it. Pick it under Design, Style, or search for crude.',

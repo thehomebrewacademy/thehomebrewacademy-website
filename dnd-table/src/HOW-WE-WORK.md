@@ -414,6 +414,8 @@ Cover goes by how much of the target an item really hides from the attacker's be
 
 The rows with many choices are lists (`DesignPick`), two to a line: Style and Material, or Species and Season. Colors stay in sight as swatches. The styles go by quality: crude, plain, fancy, royal (and ruined, for broken scenery). Themes such as arcane, holy or unholy are not styles here; they will come as packs people add; an item lists only the ones that have a drawing.
 
+**Items drawn once for every view** (`OBJ_3D`, use this for new items): `key: (q, H, r, L, W) => {...}` builds the thing in feet with the tools of `obj3` (`bx`, `q.lat`, `q.loft`, `q.line`, `q.ball`, `q.slab`, `q.plan`), and `objDraw3` turns it, shows it straight down, in three-quarter and oblique view, and repeats it when it is longer or deeper than usual. Then its row in `OBJ_NEW`, its colors in `OBJ_PAINT`, its rooms, and its real width in `OBJ_SOLID` if it is thinner than its space. Goods that keep their own color whatever the item is made of use `GD`. Look at all four turns and all three views before it goes out.
+
 **Worn** (`w` in an item's options; the switch is beside Style) marks the finished drawing: `wearTree` finds its biggest shapes, `matOfHex` says what each is made of (from `OBJ_PAINT`), `wearMarks` draws that material's wear inside the shape, and `wearFn` dulls the colors. A new item gets it for free when its `OBJ_PAINT` line is right. Wear always fits the material: a cushion tears, it never cracks; nothing marks adamantine. Mark colors are written as `rgba()`, so the item's own colors never repaint them. Things that can't be worn (debris, plants, fires) are in `NO_WEAR`.
 
 ### 14.4h Where the tray's buttons go
