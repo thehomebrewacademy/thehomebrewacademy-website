@@ -309,7 +309,7 @@ Ask Lincoln which items to make. For each one, settle:
 6. **Resilient or fragile.** Solid, heavy things are resilient. Hit Points follow from this and the size.
 7. **Can something stand on it?** (a table, a crate, a stump: yes; a tent, a brazier: no).
 8. **Does it open, lock or change?** (Closed, Open, Locked; Cold, Bubbling).
-9. **Search words.** First its style, if it has one: plain, rustic, fancy, royal, arcane, holy, ruined (`OBJ_STYLES`). Then other words people may type: "sofa settee" for the couch, "wood debris" for the broken cart. Its name, category and rooms are searched already.
+9. **Search words.** First its style, if it has one: crude, plain, fancy, royal, ruined (`OBJ_STYLES`). Then other words people may type: "sofa settee" for the couch, "wood debris" for the broken cart. Its name, category and rooms are searched already.
 
 **Styles.** Only make versions of a thing where style really shows (beds, chairs, tables, wardrobes, desks, chests, rugs). A boulder is a boulder. Each style has its colors in `STY`, so a fancy bed and a fancy chair belong together. Don't be shy with the richer ones: fancy means gold corners, scrollwork and a set stone, and royal means jewels, pearls and gold all over (see `richChest`, `jewel` and `pearls`). A change of color alone is not a style.
 
@@ -412,7 +412,7 @@ Cover goes by how much of the target an item really hides from the attacker's be
 - Add a row when the solid part is narrower than the space it stands on (a trunk, a pole, a statue), or when you can see through it (a fence, a cage, table legs).
 - For scale: a trunk is 4 ft wide, a palm 1 ft, a lamp post 5 inches. Flat things and loose things on the ground give none.
 
-The rows with many choices are lists (`DesignPick`), two to a line: Style and Material, or Species and Season. Colors stay in sight as swatches. The styles are plain, rustic, fancy, royal, arcane, holy, unholy and ruined; an item lists only the ones that have a drawing.
+The rows with many choices are lists (`DesignPick`), two to a line: Style and Material, or Species and Season. Colors stay in sight as swatches. The styles go by quality: crude, plain, fancy, royal (and ruined, for broken scenery). Themes such as arcane, holy or unholy are not styles here; they will come as packs people add; an item lists only the ones that have a drawing.
 
 ### 14.4h Where the tray's buttons go
 
@@ -459,7 +459,7 @@ Other things can have a top row of their own the same way. Things that are just 
 
 A different color is not a style. Someone should be able to tell the sets apart with the colors taken away.
 
-- **Plain**: boards, simple edges, nothing added. **Rustic**: rough boards, slats, rope and straw.
+- **Plain**: boards, simple edges, nothing added. **Crude**: the cheapest there is. Bare weathered boards nailed by hand, no two alike (`crudeBoards`), rope and sacking, nothing soft. Its colors are in `CRU`. The keys `rusticchair`, `rustictable` and `strawbed` are older than the name and stay. **A chair's back** is wider and taller than its seat, at true height, and leans (`objLean`, `chairBack`): from this high up, the lean is what shows it. Never stretch a height to make something look right.
 - **Fancy**: rich wood, a gold border with gold corner pieces, scrollwork, a set emerald, gold feet, gold swags along the front, piping and buttons on cloth.
 - **Royal**: gold everywhere with purple panels, jewels of every color along each edge, and rows of pearls. The jewels go on the frame, the edges and the hardware, where they would really be. **Nothing hard goes on anything you sit or lie on:** a cushion gets cloth buttons (`tuft`) toward its sides and an empty middle. **No crowns.** A ruby in a gold star is the centerpiece only on the royal wardrobe and chest (Lincoln took the crowns out; when he says to remove something, don't put something else in its place).
 
