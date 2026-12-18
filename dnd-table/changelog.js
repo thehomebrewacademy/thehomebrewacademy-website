@@ -2,6 +2,8 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'Structures has its own tab in the build tray, right after Props: walls, doors, windows, stairs, ladders, hatches and bridges, which nearly every map needs. Scene now holds Ground, Nature, Lights and Weather.',
+    'Tall, solid items block sight and light the way they give Total Cover: something solid at least 6 feet tall (a wardrobe, a bookcase, a statue) hides what is behind it under fog of war and casts a shadow from every light. Low things (tables, barrels, crates) and things with gaps (fences, racks, cages) don\'t. You still see the item itself.',
     'Search in Props knows what things are for. Type a trade, such as tanner, smith or baker, and you get its own pieces first, then everything that trade would use, then barrels, crates and other things any workplace needs. You can also search by use: seating, sleeping, storage or light source, or haunted and nautical.',
     'Workbench, Work table and Goods shelf each have a Trade in their Design panel, with 20 trades to pick from. Searching a trade finds its version, ready to put down. The separate benches from before are now under Workbench.',
     'By room has a Workshop choice, next to Shop. The places where things are made are in it, and Shop keeps what is sold and shown. The sets of tools are in both.',

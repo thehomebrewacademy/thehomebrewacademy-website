@@ -89,9 +89,9 @@
       { sel: '[data-testid=bt-grid-edit]', title: 'Selecting', text: 'Select picks things on the map (click, Shift+click, or drag over an area). Then drag them to move them, or onto Delete, Turn, Mirror or Save.' },
       { sel: '[data-testid=bt-tab-objects]', title: 'Props', text: 'Click Props: the things you put down.', wait: '[data-testid=bt-tab-objects]' },
       { sel: '[data-testid=bt-subtab]', title: 'Props, sorted', text: 'Furniture, containers, lights and more. By type and By biome, on the right, sort them by what they are or where they belong, and this row picks a group. The magnifying glass searches everything. The window on the right has the look of the item in hand (Design), its settings (Item) and how items are drawn (View).' },
+      { sel: '[data-testid=bt-tab-structures]', title: 'Structures', text: 'Click Structures: walls, doors and windows, and stairs, ladders, hatches and bridges. They are their own tray because nearly every map needs them.', wait: '[data-testid=bt-tab-structures]' },
       { sel: '[data-testid=bt-tab-adv]', title: 'Advanced props', text: 'Props that do things (triggers, traps, portals) will go here.' },
-      { sel: '[data-testid=bt-tab-scene]', title: 'Scene', text: 'Click Scene: what is built, the ground, plants and rocks, light and weather. By type splits it into Structures, Ground, Nature, Lights and Weather. By biome shows what fits one place.', wait: '[data-testid=bt-tab-structures]', start: function () { var b = document.querySelector('[data-testid=bt-org-type]'); if (b && !b.classList.contains('on')) b.click(); } },
-      { sel: '[data-testid=bt-tab-structures]', title: 'Structures', text: 'Click Structures: walls, doors and windows, and stairs, ladders, hatches and bridges.', wait: '[data-testid=bt-tab-structures]' },
+      { sel: '[data-testid=bt-tab-scene]', title: 'Scene', text: 'Click Scene: the ground, plants and rocks, light and weather. By type splits it into Ground, Nature, Lights and Weather. By biome shows what fits one place.', wait: '[data-testid=bt-tab-terrain]', start: function () { var b = document.querySelector('[data-testid=bt-org-type]'); if (b && !b.classList.contains('on')) b.click(); } },
       { sel: ['[data-testid=map-obj-bridge]', '[data-testid=build-tray]'], title: 'Put down a bridge', text: 'Some items do more than sit there. Click Bridge, then click the map.', start: function () { openTray('structures'); base.br = kindNow('bridge').length; }, wait: function () { return kindNow('bridge').length > base.br; } },
       { sel: ['[data-testid=obj-h-size]', '[data-kind=bridge]'], title: 'Make it wider', text: 'Press Escape to empty your hand and click the bridge. Then drag the little square at its corner until the bridge is two squares wide. The wider it is, the more it is built: one square is rope and planks, two is timber with railings, three or more is stone on piers. Design, on the right, can pick the material instead.', wait: function () { return kindNow('bridge').some(function (o) { return o[5] >= 10; }); } },
       { sel: ['[data-testid=map-obj-ladder]', '[data-testid=build-tray]'], title: 'Put down a ladder', text: 'Draw two floors side by side, or on two maps, and a ladder joins them. Click Ladder, then click where it stands. The next click puts down its other end, so click where it leads to.', start: function () { openTray('structures'); base.la = kindNow('ladder').length; }, wait: function () { return kindNow('ladder').length > base.la + 1; } },
@@ -115,9 +115,9 @@
       { sel: '[data-testid=obj-h-del]', title: 'Remove it', text: 'Click the \u2715 (or press Delete) to remove it.', start: function () { base.cnt = objsNow().length; }, wait: function () { return objsNow().length < base.cnt; } }
     ] },
     'tray-world': { page: 'resolver', view: 'map', mode: 'build', tray: 'structures', name: 'Map: walls, terrain, lights and weather', steps: [
-      { sel: '[data-testid=bt-tab-scene]', title: 'Scene', text: 'Click Scene, then By type.', wait: '[data-testid=bt-tab-structures]' },
       { sel: '[data-testid=bt-tab-structures]', title: 'Walls', text: 'Click Structures, then Wall.', wait: '[data-testid=map-wall-wall]' },
       { sel: '[data-testid=map-board]', title: 'Draw a wall', text: 'Drag from one grid corner to another to draw a wall along the grid lines. Doors draw the same way; in Play, click a door to open or close it.', wait: function () { return count('[data-testid=map-wall]') > base.walls; } },
+      { sel: '[data-testid=bt-tab-scene]', title: 'Scene', text: 'Click Scene, then By type.', wait: '[data-testid=bt-tab-terrain]' },
       { sel: '[data-testid=bt-tab-terrain]', title: 'Ground', text: 'Click Ground, then Difficult Terrain, and click or drag on the map to paint it. The mouse wheel sizes the brush.', wait: function () { return terrNow() > base.terr; } },
       { sel: '[data-testid=bt-tab-lights]', title: 'Lights', text: 'Click Lights, then Bright light, and click the map. Drag a light onto a token and it carries it.', wait: function () { return lightsNow() > base.lights; } },
       { sel: '[data-testid=bt-tab-weather]', title: 'Weather', text: 'Click Weather: light and heavy fog, painted on or over the whole map, and ways to clear it.', wait: '[data-testid=bt-tab-weather]' },
@@ -172,7 +172,7 @@
   var base = { objects: 0, walls: 0, lights: 0, terr: 0 };
   function count(sel) { return document.querySelectorAll(sel).length; }
   function objsNow() { try { return (JSON.parse(localStorage.getItem('hba-map')) || {}).objects || []; } catch (e) { return []; } }
-  function openTray(k) { if (document.querySelector('[data-testid=bt-tab-' + k + '].on')) return; ['bt-tab-scene', 'bt-org-type', 'bt-tab-' + k].forEach(function (id) { var b = document.querySelector('[data-testid=' + id + ']'); if (b && !b.classList.contains('on')) b.click(); }); } // Scene, By type, that tray
+  function openTray(k) { if (document.querySelector('[data-testid=bt-tab-' + k + '].on')) return; (k === 'structures' ? ['bt-tab-' + k] : ['bt-tab-scene', 'bt-org-type', 'bt-tab-' + k]).forEach(function (id) { var b = document.querySelector('[data-testid=' + id + ']'); if (b && !b.classList.contains('on')) b.click(); }); } // Scene, By type, that tray
   function kindNow(k) { return objsNow().filter(function (o) { return o[2] === k; }); }
   function terrNow() { try { return Object.keys((JSON.parse(localStorage.getItem('hba-map')) || {}).terrain || {}).length; } catch (e) { return 0; } }
   function lightsNow() { try { return ((JSON.parse(localStorage.getItem('hba-map')) || {}).lights || []).length; } catch (e) { return 0; } }
@@ -270,7 +270,7 @@
     var tries = 0, t = setInterval(function () {
       tries++;
       if (p.mode === 'build') { var b = document.querySelector('[data-testid=map-mode-build]'); if (b && !b.classList.contains('on')) b.click(); }
-      if (p.tray) { if (/^(structures|terrain|lights|weather)$/.test(p.tray)) { var sc = document.querySelector('[data-testid=bt-tab-scene]'); if (sc && !sc.classList.contains('on')) sc.click(); var bt = document.querySelector('[data-testid=bt-org-type]'); if (bt && !bt.classList.contains('on')) bt.click(); }
+      if (p.tray) { if (p.tray === 'structures') { var stb = document.querySelector('[data-testid=bt-tab-structures]'); if (stb && !stb.classList.contains('on')) stb.click(); } else if (/^(terrain|lights|weather)$/.test(p.tray)) { var sc = document.querySelector('[data-testid=bt-tab-scene]'); if (sc && !sc.classList.contains('on')) sc.click(); var bt = document.querySelector('[data-testid=bt-org-type]'); if (bt && !bt.classList.contains('on')) bt.click(); }
         var tb = document.querySelector('[data-testid=bt-tab-' + p.tray + ']'); if (tb && !tb.classList.contains('on')) tb.click(); }
       var ok = inView(p) && (!p.tray || find('[data-testid=bt-grid-' + p.tray + ']'));
       if (ok || tries > 20) { clearInterval(t); then(); }
