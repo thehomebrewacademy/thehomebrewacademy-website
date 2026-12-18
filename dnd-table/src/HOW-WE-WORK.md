@@ -168,12 +168,14 @@ The full, authoritative format is the Content Pack prompt (section 7). Built-in 
 
 **Abilities:** everything a character activates or has always on (prompt section "ABILITIES"). Pools are one `resource` spent with `pool` and `cost`. Long abilities get a `summary` of at most 160 characters for the printed sheet.
 
-**Monsters and NPCs:** prompt section "MONSTERS AND NPCS". Stat blocks can also be edited in play (section 11).
+Keys added since the first version of this guide (all in the prompt and `checkPack()`): the effect keys `skillAdv` and `skillDis` (a list of skills an effect gives Advantage or Disadvantage on, for spells and abilities alike); the static `skillAdvantage`; the static `jumpFor: [feet, cost]` (once on each of its turns it can jump that far for that much movement). When you add a key, add it in all three places at once: the prompt's key list, `checkPack()`'s list of known keys, and the code that reads it.
+
+**Monsters and NPCs:** prompt section "MONSTERS AND NPCS". Stat blocks can also be edited in play (section 11). An NPC made without a class is a stat block, and its spells may come from outside any class list (a generic mage or priest). An NPC made with a class (an Adventurer) keeps to that class's spell list and will get a short character sheet, not a fully detailed one (waiting on Lincoln's sample sheet).
 
 **Table rules:** a rule in a pack gets its own switch; `"toggle": "<id>"` connects it to a behavior the program already has. A new mechanical house rule needs code for its id. In `resolver.html`, `RULES_WIRED` lists the rule ids the program plays and `ruleOn(id)` checks them; add an id to `RULES_WIRED` only when code checks it. Anything the rules leave to the DM gets a simple switch where possible, otherwise a note.
 
 **Map things** (in `resolver.html`):
-- Props: `OBJ_KINDS` (`[key, name, group, [settings], [footprint]]`), `OBJ_DIMS` (length, width, height in feet), `OBJ_MATS` (material: name, AC, color), `MAT_COLORS` (12 sensible colors per material). Objects get AC by material and HP by size (fragile or resilient), per the 2024 object rules. Large objects block light; medium ones don't. Any item may have more than one state (barrel intact or broken, door open or closed); containers can hold items, creatures and triggers.
+- Props: the first set is in `OBJ_KINDS` and `OBJ_DIMS`; every newer item is a row in `OBJ_NEW` and is made the way section 14 says. `OBJ_MATS` (material: name, AC, color), `MAT_COLORS` (12 sensible colors per material), `OBJ_PAINT` (its parts and colors), `OBJ_TAGS` (search tags). Objects get AC by material and HP by size (fragile or resilient), per the 2024 object rules. Large objects block light; medium ones don't. Any item may have more than one state (barrel intact or broken, door open or closed); containers can hold items, creatures and triggers.
 - Lights: `LIGHT_BOXES`, `LIGHT_OBJECTS` (2024 PHB radii).
 - Trays: `BUILD_TRAYS` (Edit, Props, Advanced props, Scene, Saved) and `SCENE_TRAYS` (Structures, Ground, Lights, Weather). Trays are tabs, one open at a time, never stacked.
 - Tray tiles drag straight onto the map or into Ready to Play; `startCarry` with kind `'newlight'` is the model for new draggable kinds.
@@ -181,6 +183,22 @@ The full, authoritative format is the Content Pack prompt (section 7). Built-in 
 - Terrain (water, rubble, webs, fire, ice) is an Effect drawn as an area, not an item. Traps are triggers.
 - The map box of prepared things is called **"Ready to Play"**. Never rename it. It must take every kind of map thing.
 - Create (Build) mode edits stay hidden from players until the DM saves or leaves the mode.
+
+**Map items in Content Packs (decided, not built; talk it through with Lincoln before building):**
+- People can add their own map items in a pack, two ways: a drawing in their own style, or a picture given to their AI with a guide that redraws it in our style (section 14).
+- Either way, each item says: its Primary and Secondary parts, size, height, material, category, rooms or biomes, style, search words and how much cover it gives (the same facts as an `OBJ_NEW` row plus `OBJ_PAINT` and `OBJ_SOLID`).
+- An uploaded item goes where its maker puts it; one with no place goes in a section called **Custom**.
+- A pack can also add tags to items already here (`OBJ_TAGS`), and its items can bring new tags (elven, dwarven).
+- Theme styles (arcane, holy, unholy) and a mine set (Mine room, rails, ore piles, support beams, pickaxes) will be packs Lincoln puts up; drafts of the themes are in `src/style-samples.jsx`, not on the site.
+- When this is built, the Content Pack prompt and `checkPack()` change with it (section 7).
+
+**Advanced props (empty so far; settle each one's settings with Lincoln first):** the hidden trapdoor (a trap: a DC to spot it, a save when stepped on, a fall when it opens; an ordinary hatch stays in Structures), levers, pressure plates, traps and portals (portals will use the same links as stairs, 14.4i). Triggers follow the trigger design in `NOTES.md`.
+
+**Rulings the code follows** (decided by Lincoln; don't change them without asking):
+- Jumping follows the 2024 rules as written: any 10 feet moved right before the jump counts as the run-up, with no straight line needed.
+- Influence: the 2024 DCs win where versions differ, expanded with the 2014 ones. The DM sees three DCs with the recommended one highlighted; attitude is set by hand.
+- Travel and weather are one shared state (`outd`, cleaned by `cleanLand`: `{trip, wx, heatH}`). A fight pauses travel. The weather is one set of switches, shown in DM Controls and in the Weather tray.
+- Readied actions: whoever controls the creature lets the action go, by hand (Release).
 
 ---
 

@@ -13,8 +13,7 @@ See HOW-WE-WORK.md in this folder: it has the full rules for how work is done, t
 
 ## Building
 
-- Edit only the files in src/. The pages in dnd-table/ (resolver.html, builder.html) are built from them.
-- To build: copy src/build.js into dnd-table/ and run `node build.js` there (or `node build.js resolver.html`). It needs @babel/standalone installed; change the require path in build.js to where yours is.
+See HOW-WE-WORK.md, section 4.
 
 ## The order of work
 
@@ -35,7 +34,7 @@ See HOW-WE-WORK.md in this folder: it has the full rules for how work is done, t
    - Earlier: Squeezing only changes movement cost so far (not its Disadvantage and Advantage). When elevation arrives in Phase 2, c.elev is the creature's height: build on it (falling already uses it).
    - Lincoln asked (Dec 10) about choice rules for debated rulings (Wild Shape gear, diagonals, etc.): offered choice switches in Core Rules; waiting for his answer.
 4. Phase 2:
-   - Fill the trays.
+   - Fill the trays: Props and Scene are filled; Advanced props is still empty (see Map items).
    - Objects with AC and HP by material; debris (splinters, shards, rubble) as items.
    - Doors open or closed, with a separate Lock item picked with Thieves' Tools.
    - Large objects block light (medium ones don't).
@@ -54,7 +53,7 @@ See HOW-WE-WORK.md in this folder: it has the full rules for how work is done, t
 - Lincoln decided against a Place many tool: copying and pasting does it, and you choose the spacing.
 - Next: a way for content creators to upload their own items into it, with the same styles and search words. Talk it through with Lincoln first (a picture, or a drawing made from the kit; how it keeps its shape when resized; whether it travels in a Content Pack).
 - Done Dec 15 2026: the three-quarter view follows one rule for every item (the whole top, and a quarter of the height as the side), worked out in three dimensions for one-of-a-kind things (`OBJ_Q`). Fancy and royal pieces are ornate (HOW-WE-WORK.md, 14.4b and 14.4c).
-- Done Dec 15 2026: scattered coins fade at the edges and join into one pile (`OBJ_FADE`, HOW-WE-WORK.md 14.4d). Offered to Lincoln next: fallen leaves, tall grass, flowers, rubble, bones. Waiting on him.
+- Done Dec 15 2026: scattered coins fade at the edges and join into one pile (`OBJ_FADE`, HOW-WE-WORK.md 14.4d). Fallen leaves, tall grass, flowers, rubble and bones fade and join the same way (done).
 - Done: Nature items are in Scene only (By type: Nature; By biome: a Nature section in each). The Props search still finds them.
 - Done: cover from items goes by how much of the target is hidden (`OBJ_SOLID`, `objHides`): half, three quarters or all of it. Height counts, so Small, crouching and Prone creatures get more (`CRE_TALL`, `standsTall`).
 - Done: the **Design** button (Style, Material, Primary and Secondary color) at the top right of an item's panel; see HOW-WE-WORK 14.4f. Open: in the Detailed view, an item made of another material is now tinted part by part, without that material's surface texture.
