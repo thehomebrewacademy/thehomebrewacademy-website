@@ -84,6 +84,8 @@ See HOW-WE-WORK.md, section 4.
 6. **Floors**: the elevation plan in Map items above. The DM's floor picker is a column of floor buttons up the **left edge of the map**, like an elevator panel. Players see their creature's floor. Sight lines with height come first, with tests.
 7. **Smart outline** (Phase 5), agreed after a mock-up: a "Trace the picture" tile in the Structures tray after Erase walls, shown only when the map has a picture. It follows the long, thick, dark strokes along the grid and makes them real walls; a gap in a wall with a door symbol becomes a door. If the walls aren't dark (caves, textures), the DM clicks one wall first and it looks for that color. Then, optionally, the DM clicks a symbol, picks what item it is, and it finds the matching ones and can make them items. Nothing is kept until Keep; everything can be undone and edited like drawn walls.
 
+Progress (Dec 18): 1 done. 4 done (`objSightBlocks`, `rectCut`: solid items 6 ft or taller, `SIGHT_TALL`). 2 done for items and structure items (`hd` Find DC and `fd` finders in the item's options; `seesObj`, `EyeIcon`, `obj-h-hide`, `obj-hid-row`, Search in `rollTest`); still to do for 2: doors and windows (secret doors), lights, tokens, ground and hazards, spell areas, each with the same eye and Find DC. Then 3, 5, 6, 7. Lincoln also said: if Trace the picture gets the walls wrong, the DM can say no and show it a wall instead (the other way).
+
 Not now: the isometric view (a later phase).
 
 ## Decided Dec 15 2026
