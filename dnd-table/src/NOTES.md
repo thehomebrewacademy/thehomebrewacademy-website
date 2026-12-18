@@ -70,6 +70,22 @@ See HOW-WE-WORK.md, section 4.
 - Advanced props is still empty.
 - Done: in a window 701 to 1250 px wide, the tab bar starts where the row above it starts, clear of the settings panel. The search opens in the pill's exact place; the magnifying glass becomes an X, and the X, Escape, or picking a category closes it and clears it (a click elsewhere on the row does not, so it is never closed by accident). Below about 980 px the categories still take three lines.
 
+## Decided Dec 18 2026 (Lincoln said do these; build in this order)
+
+1. **Structures gets its own tray tab**, right after Props: Edit, Props, Structures, Advanced props, Scene, Saved. Scene keeps Ground, Nature, Lights, Weather.
+2. **Hide eye on everything placed**: props, structure items (stairs, ladders, hatches, bridges), tokens, doors and windows (secret doors look like plain wall), lights, hazards and marked ground, spell areas. Give Lincoln the full list in the report.
+   - Spot: the top-right corner of the picked thing (across from the red X). Closed eye when visible to players; open eye, in color, when hidden. Hover says what it does.
+   - Hidden things are found **both** ways: a Find DC set with the eye (Passive Perception meeting it when it comes into view, or the Search action: Wisdom (Perception) or Intelligence (Investigation)), and the DM can reveal it to everyone at any time. A player who finds it alone sees it with an "Only you can see this" badge; the DM sees who found it.
+   - Anything a player can't see, they can't click or interact with.
+   - A hidden trapdoor is just the Hatch with the eye on.
+3. **Locks**: a locked door, chest or other item has a Lock DC (15 to start, the 2024 Thieves' Tools DC) in its settings. Right-click menu (the same menu that opens, closes and locks): **Unlock**, for a creature next to it with Thieves' Tools: a Dexterity check using Thieves' Tools (proficiency in the tools adds the bonus). No separate Lock item.
+4. **Objects block light and sight** the same way they give cover: what gives Total Cover from a spot blocks sight and light from it.
+5. **Material means something**: it changes the look (its surface in the Detailed view), the standard DCs (Break DC; a DC the DM typed in stays), the debris it breaks into, and its weight. (Lincoln thought weight might change size category; by the rules an object's size goes by its dimensions, so tell him that.) Suggested to him, not decided: wood, cloth, paper and rope burn; glass and ice let sight through.
+6. **Floors**: the elevation plan in Map items above. The DM's floor picker is a column of floor buttons up the **left edge of the map**, like an elevator panel. Players see their creature's floor. Sight lines with height come first, with tests.
+7. **Smart outline** (Phase 5): Lincoln asked for a mock-up of "Trace the picture" before deciding where it goes.
+
+Not now: the isometric view (a later phase).
+
 ## Decided Dec 15 2026
 
 - Tray sorting: the By type switch is a sliding pill in its own color at the start of the category row; that row's left, right and bottom edges never move. Props and Advanced props: By type or By room. Scene: By type or By biome.
