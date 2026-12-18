@@ -2,6 +2,7 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'Under fog of war, places a player saw before but can\'t see now stay as they were last seen, a little blurred and dimmed. Creatures there aren\'t shown, since they could have moved: a faint dotted outline marks where each was last seen, until that spot can be seen again. Each creature has only one, and it moves or goes away when it is seen again.',
     'The hide eye is the other way round: open while players can see a thing, closed (and gold) while it is hidden. A door\'s menu shows just the eye, no words.',
     'Ground has real texture now, scattered at random so it doesn\'t look printed: pebbles in gravel, fallen leaves, pine needles, dark damp jungle floor, grass blades, flagstones of uneven size, cobbles, sand grains and ripples, snow, mud puddles and more. The tray\'s swatches show the same textures.',
     'Hazards are drawn over the ground: fire as glowing red and orange cracks, ice with a glossy bluish sheen, thin ice with cracks, water with ripples, No air as a haze.',
