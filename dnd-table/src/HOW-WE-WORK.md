@@ -135,6 +135,8 @@ Every published change gets an entry in `changelog.js` in the same commit:
 
 The Content Packs tab offers a prompt file that people give to an AI with their homebrew or a book they own; the AI returns a JSON Content Pack that the builder loads. The prompt is `<script type="text/plain" id="pack-prompt">` in `src/builder.html`, with the Patch Guide just above it and the checker `checkPack()` further down.
 
+**What it holds:** only how things are coded and how they are interacted with, written as specifically as possible so that everything is coded the same way by anyone's AI. It never lists specific features, items or content (Lincoln, Dec 18 2026).
+
 **When to update it:** only when a change sets a **new standard for how content is coded**: new information content can carry, something that applies to new content, or a more consistent way to encode something. Then update the prompt and `checkPack()` in the same change. Do **not** add a code for every program change (moving a button, restyling the sheet, a new UI view needs nothing there). The list of known rule switches in the prompt must match the Combat Resolver's.
 
 What the prompt must keep doing:
@@ -189,10 +191,11 @@ Keys added since the first version of this guide (all in the prompt and `checkPa
 - Either way, each item says: its Primary and Secondary parts, size, height, material, category, rooms or biomes, style, search words and how much cover it gives (the same facts as an `OBJ_NEW` row plus `OBJ_PAINT` and `OBJ_SOLID`).
 - An uploaded item goes where its maker puts it; one with no place goes in a section called **Custom**.
 - A pack can also add tags to items already here (`OBJ_TAGS`), and its items can bring new tags (elven, dwarven).
-- Theme styles (arcane, holy, unholy) and a mine set (Mine room, rails, ore piles, support beams, pickaxes) will be packs Lincoln puts up; drafts of the themes are in `src/style-samples.jsx`, not on the site.
 - When this is built, the Content Pack prompt and `checkPack()` change with it (section 7).
 
-**Advanced props (empty so far; settle each one's settings with Lincoln first):** the hidden trapdoor (a trap: a DC to spot it, a save when stepped on, a fall when it opens; an ordinary hatch stays in Structures), levers, pressure plates, traps and portals (portals will use the same links as stairs, 14.4i). Triggers follow the trigger design in `NOTES.md`.
+**Hidden things and traps (Lincoln, Dec 18 2026):** a hidden trapdoor is not its own item. It is the ordinary hatch with a Hidden setting (a DC to spot it). A trap is whatever the DM sets up with a trigger on any item; Advanced props may gather ready-made kinds of traps (fire, spears and so on) in one place. Advanced props (levers, pressure plates, ready-made traps, portals, which will use the same links as stairs, 14.4i) are still empty: settle each one's settings with Lincoln first.
+
+**Lincoln's own add-ons (like DLC):** niche rooms and sets (a mine, for example) and theme styles (arcane, holy, unholy) are his to make later as downloadable packs. Don't build them or list them as work left. Drafts of the themes are in `src/style-samples.jsx`, not on the site.
 
 **Rulings the code follows** (decided by Lincoln; don't change them without asking):
 - Jumping follows the 2024 rules as written: any 10 feet moved right before the jump counts as the run-up, with no straight line needed.
