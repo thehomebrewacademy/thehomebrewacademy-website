@@ -82,7 +82,7 @@ See HOW-WE-WORK.md, section 4.
 4. **Objects block light and sight** the same way they give cover: what gives Total Cover from a spot blocks sight and light from it.
 5. **Material means something**: it changes the look (its surface in the Detailed view), the standard DCs (Break DC; a DC the DM typed in stays), the debris it breaks into, and its weight. (Lincoln thought weight might change size category; by the rules an object's size goes by its dimensions, so tell him that.) Suggested to him, not decided: wood, cloth, paper and rope burn; glass and ice let sight through.
 6. **Floors**: the elevation plan in Map items above. The DM's floor picker is a column of floor buttons up the **left edge of the map**, like an elevator panel. Players see their creature's floor. Sight lines with height come first, with tests.
-7. **Smart outline** (Phase 5): Lincoln asked for a mock-up of "Trace the picture" before deciding where it goes.
+7. **Smart outline** (Phase 5), agreed after a mock-up: a "Trace the picture" tile in the Structures tray after Erase walls, shown only when the map has a picture. It follows the long, thick, dark strokes along the grid and makes them real walls; a gap in a wall with a door symbol becomes a door. If the walls aren't dark (caves, textures), the DM clicks one wall first and it looks for that color. Then, optionally, the DM clicks a symbol, picks what item it is, and it finds the matching ones and can make them items. Nothing is kept until Keep; everything can be undone and edited like drawn walls.
 
 Not now: the isometric view (a later phase).
 
