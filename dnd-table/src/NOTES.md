@@ -88,6 +88,8 @@ Progress (Dec 18): 1, 3, 4 and 5 done. 4: `objSightBlocks`, `rectCut` (solid ite
 
 Dec 18, later: the hide eye is open while visible and closed while hidden (door menu: the eye only, no words). Ground textures (`GND_N`, `groundBits`, `GroundDefs`, patterns 'gnd-' on the map and 'gsw-' in the tray). Quicksand looks like sand except in Build. Underwater is not offered any more: with heights, water depth against the ground and a creature's height decides underwater (Lincoln). Lincoln asked what remembered areas (seen before, not in view now) should look like; answer given, waiting on his pick.
 
+Dec 18, evening: fog of war memory done (remembered places blurred, `map-fog-blur`; last-seen dotted outlines, `fogLastRef`, kept per device under the seen key + ':last'). Tint optional: the Tint box in the Ground tray (new marks; `map.envPlain`), Ground tints in map Settings (`map.envNoTint`). Magical darkness is the Darkness tile in the Lights tray with its Magical box. Waiting on Lincoln: which animated look to build (sample video sent: fire as ember cracks / glowing coals / low flames; wind streaks that curl into a swirl and fade, in the wind's direction; water ripples; ice sheen sweeping; haze; quicksand swirls in Build). He also wants Vegetables and Flowers each as one item with the kinds as options (Vegetable patch, Pumpkins and Flowers exist today); the number of kinds is to settle.
+
 Not now: the isometric view (a later phase).
 
 ## Decided Dec 15 2026
