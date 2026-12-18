@@ -2,6 +2,7 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'Secret doors: click a door as the DM and choose Hide it. Players see only wall there (they can\'t see or open it) until one of their creatures finds it, by Passive Perception or a Search against its Find DC. The DM sees it as a faint dashed door, and the door\'s menu shows its Find DC and who has found it.',
     'Items can be hidden: pick an item on the map and click the eye at its top-right corner. A closed eye means everyone sees it; an open gold eye means it is hidden from players, with a Find DC (15 to start, changed in its settings). The DM still sees it, faded, with a small eye on it.',
     'A player finds a hidden item when one of their creatures can see the spot and its Passive Perception meets the Find DC, or with a Search (Wisdom (Perception) or Intelligence (Investigation)) that meets it. Only the players who found it see it, marked "Only you can see this"; the DM\'s settings show who found it. Clicking the eye again shows it to everyone. Something a player can\'t see can\'t be clicked, and a hidden hatch (a trapdoor) offers nothing until it is found.',
     'Structures has its own tab in the build tray, right after Props: walls, doors, windows, stairs, ladders, hatches and bridges, which nearly every map needs. Scene now holds Ground, Nature, Lights and Weather.',
