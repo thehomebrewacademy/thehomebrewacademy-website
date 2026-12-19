@@ -2,6 +2,8 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'Quicksand is hidden: players see sand until one of their creatures finds it, by Passive Perception while it can see the spot or a Search, against its Find DC (15 to start, set in the tray\'s options while Quicksand is in hand). Only the players who found it see its swirls.',
+    'Any Find DC can be X: then no Passive Perception or Search finds the thing, and the DM decides when someone does (click the eye to show it to everyone).',
     'The ground moves: fire\'s cracks glow brighter and dimmer like embers, with sparks drifting up; water and frigid water ripple past; ice has a sheen sweeping across it; the No air haze drifts; quicksand\'s swirls turn slowly (in Build).',
     'Strong Wind shows on the map: long streaks blow across it and curl into a little swirl as they fade, over and over. The DM picks which way it blows (8 directions) in the Weather tray\'s options when Strong Wind is on.',
     'Ground and effect marks can be pattern only: untick Tint at the start of the Ground tray and what you paint next has no color tint (fire is just its glowing cracks over the ground that is there). Marks already painted keep their look. Ground tints in the map\'s Settings turns every tint on the map off or back on at once.',

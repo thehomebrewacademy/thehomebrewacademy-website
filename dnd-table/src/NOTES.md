@@ -97,7 +97,7 @@ Dec 18, night (agreed with Lincoln by voice, to build next, in this order unless
 - Weather: more kinds (rain and heavy rain, snow and blizzard, sandstorm, thunderstorm with lightning; Strong Wind, Extreme Heat and Cold exist), each a switch with a strength, animated on the map, with their rules effects. Weather can also be painted in one spot as a zone.
 - Gather (proposed, not yet approved: he asked what else could be harvested): a Gather setting any prop can have (what item and how many, free / an action / a check or tool, optional regrowth over Pass Time; no ownership settings, the DM handles that). Players right-click the prop and choose Gather.
 - Scene list he asked for (not yet picked): portcullis, gate and archway, arrow slits, railings and balconies, ramps, drawbridge, rope bridge, pit in the floor, murder holes, cliff edges and ledges, flowing rivers and streams, waterfalls, lava, fog patches. Curtains go in Decor. Parametric props (archway: opening width, pillar thickness, arch shape, rise) with sliders and presets; Content Packs list an item's settings (name, range, default).
-- Quicksand: looks like sand to players always; to decide with Lincoln whether it is hidden by default with a Find DC like other hidden things.
+- Quicksand: done. Hidden by default with a map-wide Find DC (`map.qsDC`, set in the Ground tray options with Quicksand in hand); found cells in `map.hid['g:x,y']`. Any Find DC can be X (`DC_X` = 99, `DcInput`): nobody finds it by Perception or Search; the DM decides.
 
 Not now: the isometric view (a later phase).
 
