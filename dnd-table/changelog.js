@@ -2,6 +2,8 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'Water has a depth: with Water in hand, set Depth in the tray\'s options (type it, or use the up and down arrows, 2.5 feet at a time). Each square keeps the depth it was painted with; shallow water is light and the ground shows through, and from about 30 feet down it is dark and hides the bottom. Point at it to see how deep it is.',
+    'Shallow water: a new Ground tile for puddles or a flooded floor. It is laid over the ground already there, which shows through it.',
     'The Content Pack instructions now cover hidden things (a Find DC from 1 to 40 or X, found by Passive Perception or a Search) and objects (material, breaking, Total Cover blocking sight and light, picking locks with Thieves\' Tools), so content that hides or locks something is coded the same way by any AI.',
     'Quicksand is hidden: players see sand until one of their creatures finds it, by Passive Perception while it can see the spot or a Search, against its Find DC (15 to start, set in the tray\'s options while Quicksand is in hand). Only the players who found it see its swirls.',
     'Any Find DC can be X: then no Passive Perception or Search finds the thing, and the DM decides when someone does (click the eye to show it to everyone).',
