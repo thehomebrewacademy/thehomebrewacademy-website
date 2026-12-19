@@ -90,6 +90,15 @@ Dec 18, later: the hide eye is open while visible and closed while hidden (door 
 
 Dec 18, evening: fog of war memory done (remembered places blurred, `map-fog-blur`; last-seen dotted outlines, `fogLastRef`, kept per device under the seen key + ':last'). Tint optional: the Tint box in the Ground tray (new marks; `map.envPlain`), Ground tints in map Settings (`map.envNoTint`). Magical darkness is the Darkness tile in the Lights tray with its Magical box. Waiting on Lincoln: which animated look to build (sample video sent: fire as ember cracks / glowing coals / low flames; wind streaks that curl into a swirl and fade, in the wind's direction; water ripples; ice sheen sweeping; haze; quicksand swirls in Build). He also wants Vegetables and Flowers each as one item with the kinds as options (Vegetable patch, Pumpkins and Flowers exist today); the number of kinds is to settle.
 
+Dec 18, night (agreed with Lincoln by voice, to build next, in this order unless he says otherwise):
+- Done: Fire A (ember cracks breathing, sparks) and the other moving ground patterns; Strong Wind streaks on the map with 8 directions (`windDir` in the travel/weather state, `wind-dirs` in the Weather tray).
+- Water: deep water is its own Water ground with a depth setting, darker the deeper; shallow water and puddles are an overlay that lets the ground under it show (less the deeper it is). With no ground painted under it, it is just water.
+- Nature: Flowers, Vegetables and a Potted plant as props, each one item with its kinds as a choice (five kinds each: e.g. roses, tulips, sunflowers, lilies, wildflowers; cabbages, carrots, pumpkins, potatoes, beans); Flower beds and Crop rows as paintable ground (rows follow the paint direction).
+- Weather: more kinds (rain and heavy rain, snow and blizzard, sandstorm, thunderstorm with lightning; Strong Wind, Extreme Heat and Cold exist), each a switch with a strength, animated on the map, with their rules effects. Weather can also be painted in one spot as a zone.
+- Gather (proposed, not yet approved: he asked what else could be harvested): a Gather setting any prop can have (what item and how many, free / an action / a check or tool, optional regrowth over Pass Time; no ownership settings, the DM handles that). Players right-click the prop and choose Gather.
+- Scene list he asked for (not yet picked): portcullis, gate and archway, arrow slits, railings and balconies, ramps, drawbridge, rope bridge, pit in the floor, murder holes, cliff edges and ledges, flowing rivers and streams, waterfalls, lava, fog patches. Curtains go in Decor. Parametric props (archway: opening width, pillar thickness, arch shape, rise) with sliders and presets; Content Packs list an item's settings (name, range, default).
+- Quicksand: looks like sand to players always; to decide with Lincoln whether it is hidden by default with a Find DC like other hidden things.
+
 Not now: the isometric view (a later phase).
 
 ## Decided Dec 15 2026

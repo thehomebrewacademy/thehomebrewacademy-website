@@ -2,6 +2,8 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+    'The ground moves: fire\'s cracks glow brighter and dimmer like embers, with sparks drifting up; water and frigid water ripple past; ice has a sheen sweeping across it; the No air haze drifts; quicksand\'s swirls turn slowly (in Build).',
+    'Strong Wind shows on the map: long streaks blow across it and curl into a little swirl as they fade, over and over. The DM picks which way it blows (8 directions) in the Weather tray\'s options when Strong Wind is on.',
     'Ground and effect marks can be pattern only: untick Tint at the start of the Ground tray and what you paint next has no color tint (fire is just its glowing cracks over the ground that is there). Marks already painted keep their look. Ground tints in the map\'s Settings turns every tint on the map off or back on at once.',
     'Under fog of war, places a player saw before but can\'t see now stay as they were last seen, a little blurred and dimmed. Creatures there aren\'t shown, since they could have moved: a faint dotted outline marks where each was last seen, until that spot can be seen again. Each creature has only one, and it moves or goes away when it is seen again.',
     'The hide eye is the other way round: open while players can see a thing, closed (and gold) while it is hidden. A door\'s menu shows just the eye, no words.',
