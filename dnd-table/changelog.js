@@ -2,6 +2,7 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Leaf litter, pine needles and rocky ground lie in piles like the scattered coins: thick in the middle of the painted area and thinning to a few strays at its edges. Leaves and needles heap up in the middle; rocky ground lies flat.',
       'Painted grounds blend with the ground under them. Floors, dirt, sand, mud, gravel, dry earth, grass, snow and ice are solid and cover it completely. Crop rows, flower beds, leaf litter, pine needles, rocky ground, savanna, tundra, marsh and jungle floor lie in patches, with the ground under showing between them. Water, thin ice, fire, underwater and no air stay see-through.',
       'Plants have kinds now. Flowers can be wildflowers, roses, tulips, sunflowers or lilies; Vegetables can be mixed, cabbages, carrots, pumpkins, potatoes or beans; a Potted plant can be a fern, flowers, a cactus or herbs. Pick the kind under Design.',
       'Two new grounds in Grassland: Flower bed and Crop rows.',
