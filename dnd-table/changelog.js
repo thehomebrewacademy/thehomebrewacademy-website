@@ -2,6 +2,7 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Painted grounds blend with the ground under them. Floors, dirt, sand, mud, gravel, dry earth, grass, snow and ice are solid and cover it completely. Crop rows, flower beds, leaf litter, pine needles, rocky ground, savanna, tundra, marsh and jungle floor lie in patches, with the ground under showing between them. Water, thin ice, fire, underwater and no air stay see-through.',
       'Plants have kinds now. Flowers can be wildflowers, roses, tulips, sunflowers or lilies; Vegetables can be mixed, cabbages, carrots, pumpkins, potatoes or beans; a Potted plant can be a fern, flowers, a cactus or herbs. Pick the kind under Design.',
       'Two new grounds in Grassland: Flower bed and Crop rows.',
     'Water is one tile now, laid over whatever ground is there, with a depth. Under 1 foot it is a puddle; 1 to 2.5 feet is Difficult Terrain; deeper is swimming or wading (each foot costs 1 extra foot without a Swim Speed). The ground shows through shallow water and fades as it gets deeper. Water already on maps keeps working, at 10 feet unless it had a depth. The separate Shallow water tile is gone.',
