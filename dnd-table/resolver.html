@@ -1645,6 +1645,7 @@
 <script src="items.js"></script>
 <script src="equipment.js"></script>
 <script>
+var _OBJ_SOLID, _OBJ_3D;
 var _excluded = ["spellLights"],
   _excluded2 = ["conc"],
   _excluded3 = ["left", "use", "spoil"],
@@ -8568,7 +8569,16 @@ function fogSees(G, map, list, a, b) {
 // Cover from one attacker, worked out on the map (2024 rules): lines from the best corner of the attacker's space to the corners of the target's space.
 // Lines blocked by walls or by creatures: 1 or 2 of 4 (up to half): Half Cover (+2); 3 of 4: Three-Quarters (+5); all: Total Cover (it can't be targeted).
 // Cover from items, by how much of the target they really hide. The solid part of each item [across, deep, how high if not all of it, how much of that is not gaps], in feet at its standard size. An item that is not here is solid over its whole space; 0 gives no cover at all
-var OBJ_SOLID = {
+var OBJ_SOLID = (_OBJ_SOLID = {
+  grate: 0,
+  drawbridge: 0,
+  dock: 0,
+  portcullis: [1, 1, 1, 0.4],
+  cellbars: [1, 1, 1, 0.4],
+  scaffold: [1, 1, 1, 0.35],
+  railing: [1, 1, 1, 0.5],
+  fence: [1, 1, 1, 0.5],
+  curtain: [1, 1, 1, 1],
   hideframe: [4.4, 0.5, 1, 0.8],
   potterswheel: [2, 2],
   herbrack: [4.4, 0.6, 1, 0.6],
@@ -8723,32 +8733,8 @@ var OBJ_SOLID = {
   cookfire: [2, 2, 1, 0.5],
   campfire: 0,
   brazier: [2.1, 2.1],
-  font: [2.1, 2.1],
-  fence: [10, 0.4, 1, 0.5],
-  cage: [5, 5, 1, 0.35],
-  weaponrack: [5, 0.6, 1, 0.5],
-  stocks: [5, 0.5, 1, 0.5],
-  loom: [5, 1, 1, 0.6],
-  stall: [10, 2.4, 0.37],
-  screen: [7.5, 0.6],
-  table: [10, 5, 1, 0.65],
-  bench: [5, 2, 1, 0.5],
-  stool: [2, 2],
-  rtable: [5, 5, 1, 0.65],
-  rustictable: [10, 5, 1, 0.65],
-  flowers: 0,
-  tallgrass: 0,
-  fern: 0,
-  reeds: 0,
-  candles: 0,
-  mushrooms: 0,
-  rubble: 0,
-  brokencrate: 0,
-  bones: 0,
-  brokentable: 0,
-  brokencart: 0,
-  brokenshelf: 0
-};
+  font: [2.1, 2.1]
+}, _defineProperty(_defineProperty(_defineProperty(_defineProperty(_defineProperty(_defineProperty(_defineProperty(_defineProperty(_defineProperty(_defineProperty(_OBJ_SOLID, "fence", [10, 0.4, 1, 0.5]), "cage", [5, 5, 1, 0.35]), "weaponrack", [5, 0.6, 1, 0.5]), "stocks", [5, 0.5, 1, 0.5]), "loom", [5, 1, 1, 0.6]), "stall", [10, 2.4, 0.37]), "screen", [7.5, 0.6]), "table", [10, 5, 1, 0.65]), "bench", [5, 2, 1, 0.5]), "stool", [2, 2]), _defineProperty(_defineProperty(_defineProperty(_defineProperty(_defineProperty(_defineProperty(_defineProperty(_defineProperty(_defineProperty(_defineProperty(_OBJ_SOLID, "rtable", [5, 5, 1, 0.65]), "rustictable", [10, 5, 1, 0.65]), "flowers", 0), "tallgrass", 0), "fern", 0), "reeds", 0), "candles", 0), "mushrooms", 0), "rubble", 0), "brokencrate", 0), _defineProperty(_defineProperty(_defineProperty(_defineProperty(_OBJ_SOLID, "bones", 0), "brokentable", 0), "brokencart", 0), "brokenshelf", 0));
 var ppOf = function ppOf(c) {
   var _Wisdom;
   var sh0 = c && c.sheet || {};
@@ -8825,7 +8811,9 @@ function objSolids(G, map) {
         y0: cy - hy,
         y1: cy + hy,
         H: H * (sp && sp[2] || 1),
-        f: sp && sp[3] || 1
+        f: sp && sp[3] || 1,
+        key: k,
+        o: o
       });
     });
   });
@@ -9411,6 +9399,64 @@ function areaCells(G, area, caster, at) {
   }
   return out;
 }
+// Items in the way: an item that fills most of a square stops walking through it if it stands 3 feet or taller (it can be climbed, at 1 extra foot per foot, unless it cannot be climbed); a knee-high one (under 3 feet) is Difficult Terrain; flat things (rugs, coins, leaves) are neither
+var OBJ_NOCLIMB = new Set(['glasscase', 'portcullis', 'cellbars', 'palisade']),
+  OBJ_PASS = new Set(['curtain']); // curtains are pushed aside // too smooth, too sharp or nothing to hold that you could climb onto
+var objMoveMemo = new WeakMap(),
+  OBJ_STRUCT = new Set(['Structures', 'Nature']);
+function objMoveCells(G, map) {
+  var objs = map.objects || [];
+  var m = objMoveMemo.get(objs);
+  if (m && m.G === G) return m.out;
+  var out = {};
+  objSolids(G, map).forEach(function (r0, i) {
+    if (!(r0.H >= 0.5) || r0.f < 0.3 || OBJ_PASS.has(r0.key)) return;
+    var r = _objectSpread({}, r0),
+      th = G.s * 0.45;
+    if (r.x1 - r.x0 < th && r.y1 - r.y0 > th) {
+      var c = (r.x0 + r.x1) / 2;
+      r.x0 = c - th;
+      r.x1 = c + th;
+    } else if (r.y1 - r.y0 < th && r.x1 - r.x0 > th) {
+      var _c = (r.y0 + r.y1) / 2;
+      r.y0 = _c - th;
+      r.y1 = _c + th;
+    } /* a fence, bars or a railing fills the squares it runs along */
+    for (var y = Math.max(0, Math.floor(r.y0 / G.s) - 1); y <= Math.min(G.H - 1, Math.ceil(r.y1 / G.s) + 1); y++) for (var x = Math.max(0, Math.floor(r.x0 / G.s) - 1); x <= Math.min(G.W - 1, Math.ceil(r.x1 / G.s) + 1); x++) {
+      if (!G.inside(x, y)) continue;
+      var cs = G.corners(x, y),
+        X0 = _callSpread(Math.min, Math, _toConsumableArray(cs.map(function (c) {
+          return c[0];
+        }))),
+        X1 = _callSpread(Math.max, Math, _toConsumableArray(cs.map(function (c) {
+          return c[0];
+        }))),
+        Y0 = _callSpread(Math.min, Math, _toConsumableArray(cs.map(function (c) {
+          return c[1];
+        }))),
+        Y1 = _callSpread(Math.max, Math, _toConsumableArray(cs.map(function (c) {
+          return c[1];
+        }))),
+        ov = Math.max(0, Math.min(X1, r.x1) - Math.max(X0, r.x0)) * Math.max(0, Math.min(Y1, r.y1) - Math.max(Y0, r.y0));
+      if (ov < 0.4 * (X1 - X0) * (Y1 - Y0)) continue;
+      var k = cellKey(x, y),
+        was = out[k],
+        key = r.key;
+      if (!was || r.H > was.h) out[k] = {
+        h: r.H,
+        climb: !OBJ_NOCLIMB.has(key) && (OBJ_STRUCT.has((OBJ_BY[key] || [])[2]) || objWeight(r.o) >= 200)
+      };
+    }
+  }); // climbed onto only if it is built in or heavier than a typical character (the DM can rule otherwise)
+  objMoveMemo.set(objs, {
+    G: G,
+    out: out
+  });
+  return out;
+}
+var canClimb = function canClimb(c) {
+  return /\bclimb/.test(moveKindsOf(c)) || /spider climb/i.test(JSON.stringify(c.traits || c.a || ''));
+}; // a Climb Speed (or Spider Climb) climbs without the extra cost
 // The cheapest way for a creature to get from one cell to another, in feet (null: no way through)
 function moveCost(map, G, mover, others, from, to) {
   if (!from) return 0;
@@ -9446,15 +9492,25 @@ function moveField(map, G, mover, others, from, to, avoid) {
     dragX = ruleOn('grappled-condition') && others.some(function (o) {
       return o.pos && o.id !== mover.id && hasCond(o, 'Grappled') && (condInfoOf(o, 'Grappled') || {}).src === mover.name && sizeIndex(o) > 0 && sizeIndex(mover) - sizeIndex(o) < 2;
     }) ? MAP_FT : 0;
+  var iCells = ruleOn('items-block') ? objMoveCells(G, map) : {},
+    climbs = canClimb(mover),
+    flies = mover.flying || (mover.alt || 0) > 0;
   var stepCost = function stepCost(x, y) {
     var diff = false,
       wet = false,
       hard = false,
-      wall = false;
+      wall = false,
+      climbX = false;
     var env = map.env || {};
     for (var i = 0; i < sz; i++) for (var j = 0; j < sz; j++) {
       var k = cellKey(x + i, y + j);
       if (x + i >= W || y + j >= H || occ[k] === 'block') hard = true;else if ((map.blocked || {})[k]) wall = true;
+      var ic = !flies && iCells[k];
+      if (ic) {
+        if (ic.h >= 3) {
+          if (!ic.climb) hard = true;else if (!climbs) climbX = true;
+        } else if (ruleOn('difficult-terrain')) diff = true;
+      } // items in the way
       if ((map.terrain[k] || ROUGH_GROUND[env[k] || map.ground]) && ruleOn('difficult-terrain') || occ[k] === 'slow' && ruleOn('moving-around-other-creatures')) diff = true;
       if ((env[k] === 'water' || env[k] === 'under') && !swims && ruleOn('swimming')) wet = true;
       var dw = +(map.wet || {})[k] || 0;
@@ -9470,8 +9526,8 @@ function moveField(map, G, mover, others, from, to, avoid) {
         sq = MAP_FT;
       }
     } // room for a creature one size smaller
-    return hard || wall ? INF : MAP_FT + (diff ? MAP_FT : 0) + (wet ? MAP_FT : 0) + crawlX + dragX + sq;
-  };
+    return hard || wall ? INF : MAP_FT + (diff || climbX ? MAP_FT : 0) + (wet ? MAP_FT : 0) + crawlX + dragX + sq;
+  }; // climbing costs 1 extra foot per foot, like Difficult Terrain (they do not add up, 2024 PHB)
   var HAZ = 10000,
     haz = function haz(x, y) {
       if (!avoid) return 0;
@@ -11587,7 +11643,7 @@ var objCellsOf = function objCellsOf(G, o) {
 var bridgedCells = function bridgedCells(G, map) {
   var out = new Set();
   (map && map.objects || []).forEach(function (o) {
-    if (o[2] === 'bridge' && !(objBreakable(o) && objHp(o) <= 0)) objCellsOf(G, o).forEach(function (k) {
+    if ((o[2] === 'bridge' || o[2] === 'dock' || o[2] === 'drawbridge') && !(objBreakable(o) && objHp(o) <= 0)) objCellsOf(G, o).forEach(function (k) {
       return out.add(k);
     });
   });
@@ -11969,7 +12025,7 @@ var OBJ_NEW = [
   pat: 'weave'
 }, 'water village'], ['stove', 'Stove', 'Camp and work', ['Tavern', 'Home'], [5, 2.5, 3], 'iron', 1, 1, 0, 'kitchen oven cooking'], ['butcher', 'Butcher block', 'Camp and work', ['Tavern', 'Home', 'City'], [2.5, 2.5, 3], 'wood', 1, 1, 0, 'plain kitchen meat cleaver'], ['loom', 'Loom', 'Camp and work', ['Home', 'City'], [5, 2.5, 5], 'wood', 0, 0, 0, 'rustic weaver cloth'], ['target', 'Archery target', 'Camp and work', ['Camp', 'City', 'Grassland'], [2.5, 2.5, 5], 'wood', 0, 0, 0, 'bow practice training'], ['dummy', 'Training dummy', 'Camp and work', ['Camp', 'City'], [2.5, 2.5, 6], 'wood', 0, 0, 0, 'practice'], ['scarecrow', 'Scarecrow', 'Camp and work', ['Grassland'], [2.5, 2.5, 6], 'cloth', 0, 0, 0, 'rustic farm field'], ['signpost', 'Signpost', 'Camp and work', ['City', 'Forest', 'Grassland', 'Mountain', 'Swamp'], [2.5, 2.5, 7], 'wood', 0, 0, 0, 'rustic road crossroads sign'], ['fence', 'Fence', 'Camp and work', ['Grassland', 'City', 'Camp'], [10, 2.5, 3.5], 'wood', 0, 0, 0, 'rustic farm rail'], ['trough', 'Water trough', 'Camp and work', ['Camp', 'City', 'Grassland'], [5, 2.5, 2], 'wood', 1, 0, 0, 'rustic farm horse stable'], ['haybale', 'Hay bale', 'Camp and work', ['Camp', 'Grassland', 'City'], [5, 2.5, 2.5], 'rope', 0, 1, 0, 'rustic farm straw'], ['stall', 'Market stall', 'Camp and work', ['City', 'Camp'], [10, 5, 7], 'wood', 0, 0, 0, 'shop vendor merchant booth'], ['rowboat', 'Rowboat', 'Camp and work', ['Coast', 'Swamp'], [5, 10, 2], 'wood', 1, 0, 0, 'rustic boat canoe'], ['stocks', 'Stocks', 'Camp and work', ['City', 'Dungeon'], [5, 2.5, 4.5], 'wood', 1, 0, 0, 'pillory prison punishment'], ['cookfire', 'Cooking fire', 'Camp and work', ['Camp', 'Forest'], [5, 5, 4], 'iron', 0, 0, 0, 'rustic pot stew campfire kitchen'],
 // miscellaneous
-['brokentable', 'Broken table', 'Miscellaneous', ['Tavern', 'Home', 'Dungeon'], [5, 5, 1.5], 'wood', 0, 0, 0, 'ruined wood debris furniture'], ['brokencart', 'Broken cart', 'Miscellaneous', ['Camp', 'City', 'Forest', 'Grassland', 'Mountain'], [5, 10, 2], 'wood', 0, 0, 0, 'ruined wagon wood debris'], ['brokenshelf', 'Collapsed shelf', 'Miscellaneous', ["Wizard's study", 'Home', 'Dungeon'], [5, 5, 1], 'wood', 0, 0, 0, 'ruined bookshelf books wood debris'], ['brokenwall', 'Broken wall', 'Miscellaneous', ['Dungeon', 'Temple', 'City', 'Desert'], [10, 2.5, 5], 'stone', 1, 0, 0, 'ruined stone rubble debris ruins'], ['coins', 'Scattered coins', 'Miscellaneous', ['Dungeon', 'Tavern', 'Home'], [2.5, 2.5, 0.5], 'iron', 0, 0, 0, 'royal gold treasure money loot hoard'], ['cobweb', 'Cobweb', 'Miscellaneous', ['Dungeon', 'Underdark', 'Home'], [5, 5, 0.5], 'cloth', 0, 0, 0, 'ruined spider web'], ['skeleton', 'Skeleton', 'Miscellaneous', ['Dungeon', 'Desert', 'Underdark', 'Swamp'], [2.5, 5, 0.5], 'bone', 0, 0, 0, 'ruined unholy bones dead remains body'], ['potsherds', 'Broken pottery', 'Miscellaneous', ['Home', 'Dungeon', 'Temple'], [2.5, 2.5, 0.5], 'stone', 0, 0, 0, 'ruined clay pot debris shards'], ['bookpile', 'Pile of books', 'Miscellaneous', ["Wizard's study", 'Home', 'Temple'], [2.5, 2.5, 1.5], 'paper', 0, 0, 0, 'arcane stack library'], ['papers', 'Scattered papers', 'Miscellaneous', ["Wizard's study", 'Home'], [5, 5, 0.5], 'paper', 0, 0, 0, 'arcane notes pages parchment'], ['rope', 'Coil of rope', 'Miscellaneous', ['Camp', 'Coast', 'Dungeon'], [2.5, 2.5, 0.5], 'rope', 0, 0, 0, 'rustic'], ['puddle', 'Puddle', 'Miscellaneous', ['Dungeon', 'City', 'Swamp', 'Forest'], [5, 5, 0.5], 'ice', 0, 0, 0, 'water spill pool'], ['stairs', 'Stairs', 'Structures', ['Dungeon', 'City', 'Mountain', 'Underdark'], [10, 5, 10], 'stone', 1, 0, 0, 'steps staircase up down floor'], ['spiral', 'Spiral stairs', 'Structures', ['Dungeon', 'City'], [5, 5, 10], 'stone', 1, 0, 0, 'steps staircase tower up down floor winding'], ['ladder', 'Ladder', 'Structures', ['Dungeon', 'City', 'Camp', 'Mountain', 'Underdark'], [2.5, 2.5, 10], 'wood', 0, 0, 0, 'climb rungs up down'], ['hatch', 'Hatch', 'Structures', ['Dungeon', 'City', 'Coast'], [5, 5, 0.5], 'wood', 0, 0, 0, 'trapdoor trap door cellar floor down'], ['bridge', 'Bridge', 'Structures', ['Forest', 'Swamp', 'Mountain', 'Grassland', 'Coast', 'City', 'Arctic', 'Underdark', 'Dungeon'], [15, 5, 3], 'wood', 1, 0, 0, 'rope plank timber stone river ravine crossing']];
+['brokentable', 'Broken table', 'Miscellaneous', ['Tavern', 'Home', 'Dungeon'], [5, 5, 1.5], 'wood', 0, 0, 0, 'ruined wood debris furniture'], ['brokencart', 'Broken cart', 'Miscellaneous', ['Camp', 'City', 'Forest', 'Grassland', 'Mountain'], [5, 10, 2], 'wood', 0, 0, 0, 'ruined wagon wood debris'], ['brokenshelf', 'Collapsed shelf', 'Miscellaneous', ["Wizard's study", 'Home', 'Dungeon'], [5, 5, 1], 'wood', 0, 0, 0, 'ruined bookshelf books wood debris'], ['brokenwall', 'Broken wall', 'Miscellaneous', ['Dungeon', 'Temple', 'City', 'Desert'], [10, 2.5, 5], 'stone', 1, 0, 0, 'ruined stone rubble debris ruins'], ['coins', 'Scattered coins', 'Miscellaneous', ['Dungeon', 'Tavern', 'Home'], [2.5, 2.5, 0.5], 'iron', 0, 0, 0, 'royal gold treasure money loot hoard'], ['cobweb', 'Cobweb', 'Miscellaneous', ['Dungeon', 'Underdark', 'Home'], [5, 5, 0.5], 'cloth', 0, 0, 0, 'ruined spider web'], ['skeleton', 'Skeleton', 'Miscellaneous', ['Dungeon', 'Desert', 'Underdark', 'Swamp'], [2.5, 5, 0.5], 'bone', 0, 0, 0, 'ruined unholy bones dead remains body'], ['potsherds', 'Broken pottery', 'Miscellaneous', ['Home', 'Dungeon', 'Temple'], [2.5, 2.5, 0.5], 'stone', 0, 0, 0, 'ruined clay pot debris shards'], ['bookpile', 'Pile of books', 'Miscellaneous', ["Wizard's study", 'Home', 'Temple'], [2.5, 2.5, 1.5], 'paper', 0, 0, 0, 'arcane stack library'], ['papers', 'Scattered papers', 'Miscellaneous', ["Wizard's study", 'Home'], [5, 5, 0.5], 'paper', 0, 0, 0, 'arcane notes pages parchment'], ['rope', 'Coil of rope', 'Miscellaneous', ['Camp', 'Coast', 'Dungeon'], [2.5, 2.5, 0.5], 'rope', 0, 0, 0, 'rustic'], ['puddle', 'Puddle', 'Miscellaneous', ['Dungeon', 'City', 'Swamp', 'Forest'], [5, 5, 0.5], 'ice', 0, 0, 0, 'water spill pool'], ['stairs', 'Stairs', 'Structures', ['Dungeon', 'City', 'Mountain', 'Underdark'], [10, 5, 10], 'stone', 1, 0, 0, 'steps staircase up down floor'], ['spiral', 'Spiral stairs', 'Structures', ['Dungeon', 'City'], [5, 5, 10], 'stone', 1, 0, 0, 'steps staircase tower up down floor winding'], ['ladder', 'Ladder', 'Structures', ['Dungeon', 'City', 'Camp', 'Mountain', 'Underdark'], [2.5, 2.5, 10], 'wood', 0, 0, 0, 'climb rungs up down'], ['hatch', 'Hatch', 'Structures', ['Dungeon', 'City', 'Coast'], [5, 5, 0.5], 'wood', 0, 0, 0, 'trapdoor trap door cellar floor down'], ['portcullis', 'Portcullis', 'Structures', ['Dungeon', 'City', 'Mountain', 'Underdark'], [10, 1, 10], 'iron', 1, 0, 0, 'gate bars grille castle iron raise lower'], ['gate', 'Gate', 'Structures', ['Dungeon', 'City', 'Camp', 'Grassland', 'Forest', 'Mountain', 'Coast', 'Swamp', 'Arctic', 'Desert', 'Underdark'], [10, 1, 8], 'wood', 1, 0, 0, 'double gate doors fence wall entrance'], ['archway', 'Archway', 'Structures', ['Dungeon', 'City', 'Camp', 'Grassland', 'Forest', 'Mountain', 'Coast', 'Swamp', 'Arctic', 'Desert', 'Underdark'], [10, 2.5, 12], 'stone', 1, 0, 0, 'arch opening entrance pillars columns'], ['fence', 'Fence', 'Structures', ['Dungeon', 'City', 'Camp', 'Grassland', 'Forest', 'Mountain', 'Coast', 'Swamp', 'Arctic', 'Desert', 'Underdark'], [10, 0.5, 4], 'wood', 0, 0, 0, 'rail posts paddock pen yard iron stone'], ['palisade', 'Palisade', 'Structures', ['Camp', 'Forest', 'Grassland', 'Swamp', 'Mountain', 'Coast'], [10, 1.5, 10], 'wood', 1, 0, 0, 'stockade logs sharpened stakes fort wall'], ['wallseg', 'Wall', 'Structures', ['Dungeon', 'City', 'Camp', 'Grassland', 'Forest', 'Mountain', 'Coast', 'Swamp', 'Arctic', 'Desert', 'Underdark'], [10, 2, 10], 'stone', 1, 0, 0, 'free-standing wall section masonry ruin'], ['battlement', 'Battlements', 'Structures', ['Dungeon', 'City', 'Mountain'], [10, 2, 5], 'stone', 1, 0, 0, 'crenellations merlons parapet castle wall top half cover'], ['railing', 'Railing', 'Structures', ['Dungeon', 'City', 'Camp', 'Grassland', 'Forest', 'Mountain', 'Coast', 'Swamp', 'Arctic', 'Desert', 'Underdark'], [10, 0.5, 3.5], 'wood', 0, 0, 0, 'balustrade balcony handrail banister'], ['cellbars', 'Cell bars', 'Structures', ['Dungeon', 'City', 'Underdark'], [5, 0.5, 8], 'iron', 1, 0, 0, 'prison jail cage cell grille'], ['grate', 'Floor grate', 'Structures', ['Dungeon', 'City', 'Underdark'], [5, 5, 0.25], 'iron', 1, 0, 0, 'drain sewer grille floor bars'], ['drawbridge', 'Drawbridge', 'Structures', ['Dungeon', 'City', 'Mountain'], [10, 15, 0.5], 'wood', 1, 0, 0, 'bridge moat castle gate lowered'], ['dock', 'Dock', 'Structures', ['Coast', 'Swamp', 'City', 'Arctic'], [15, 5, 3], 'wood', 1, 0, 0, 'pier jetty wharf boardwalk harbor'], ['scaffold', 'Scaffolding', 'Structures', ['City', 'Dungeon', 'Camp', 'Mountain'], [10, 5, 10], 'wood', 0, 0, 0, 'scaffold building works poles platform climb'], ['curtain', 'Curtain', 'Decor', ['Tavern', 'Temple', 'Manor', 'City', 'Dungeon', 'Camp'], [10, 0.5, 8], 'cloth', 0, 0, 0, 'drape hanging cloth screen veil stage'], ['bridge', 'Bridge', 'Structures', ['Forest', 'Swamp', 'Mountain', 'Grassland', 'Coast', 'City', 'Arctic', 'Underdark', 'Dungeon'], [15, 5, 3], 'wood', 1, 0, 0, 'rope plank timber stone river ravine crossing']];
 OBJ_NEW.forEach(function (_ref116) {
   var _ref117 = _slicedToArray(_ref116, 10),
     k = _ref117[0],
@@ -19135,7 +19191,7 @@ var bloom = function bloom(c, r) {
     });
   }), kc(0, 0, r * 0.35, mid, 0.8));
 }; // a flower seen from above
-var OBJ_3D = {
+var OBJ_3D = (_OBJ_3D = {
   vgcabbage: function vgcabbage(q, H, r, L, W) {
     return rows3(q, H, L, W, 1.6, 1.3, function (X, Y) {
       q.ball(X, Y, 0.35, 0.42, '#7fb062');
@@ -19165,6 +19221,135 @@ var OBJ_3D = {
       q.ball(X, Y, H * 0.35, 0.5, (i + j) % 2 ? '#5f9a4c' : '#6aa656');
       if ((i + j) % 3 === 0) q.plan(X + 0.15, Y - 0.1, H * 0.7, /*#__PURE__*/React.createElement("g", null, bloom('#f2eef8', 3.2, 5, '#e8c64a')));
     });
+  },
+  portcullis: function portcullis(q, H, r, L, W) {
+    var n = Math.max(3, Math.round(L / 0.8));
+    for (var i = 0; i < n; i++) {
+      var x = -L / 2 + (i + 0.5) * L / n;
+      q.box(x, 0, 0.35, 0.18, 0.18, H - 0.35, '#4a4e54');
+      q.line([[x, 0, 0.35], [x, 0, 0]], '#5a5e64', 2.4);
+    }
+    [0.25, 0.55, 0.85].forEach(function (f) {
+      return q.box(0, 0, H * f, L, 0.24, 0.2, '#3c4046');
+    });
+    q.box(0, 0, H - 0.25, L, 0.3, 0.25, '#33363b');
+  },
+  gate: function gate(q, H, r, L, W) {
+    [-1, 1].forEach(function (s) {
+      q.box(s * L / 4, 0, 0, L / 2 - 0.15, Math.min(W, 0.4), H, '#8a5a32');
+      for (var x = 0.5; x < L / 2 - 0.2; x += 0.6) q.line([[s * x, -0.21, 0.1], [s * x, -0.21, H - 0.1]], '#6b4423', 1);
+      q.line([[s * 0.25, -0.22, 0.6], [s * (L / 2 - 0.3), -0.22, H - 0.6]], '#6b4423', 3);
+      [0.7, H - 0.7].forEach(function (z) {
+        return q.line([[s * 0.1, -0.22, z], [s * (L / 2 - 0.1), -0.22, z]], '#3c4046', 2.4);
+      });
+      post3(q, s * (L / 2 + 0.2), 0, 0, H + 0.6, 0.5, '#6b4423');
+    });
+  },
+  archway: function archway(q, H, r, L, W) {
+    var p = Math.min(1.5, L / 5),
+      sp = H * 0.62,
+      R = L / 2 - p / 2;
+    [-1, 1].forEach(function (s) {
+      return q.box(s * R, 0, 0, p, W, sp, '#9a968c');
+    });
+    for (var i = 0; i <= 12; i++) {
+      var a = Math.PI - Math.PI * i / 12;
+      q.box(Math.cos(a) * R, 0, sp + Math.sin(a) * (H - sp - 0.8), p * 0.95, W, 0.9, i === 6 ? '#b0ab9f' : i % 2 ? '#a29e94' : '#99958b');
+    }
+  },
+  fence: function fence(q, H, r, L, W) {
+    var n = Math.max(1, Math.round(L / 5));
+    [0.38, 0.8].forEach(function (f) {
+      return q.box(0, 0, H * f - 0.15, L, 0.22, 0.32, '#9a6a3d');
+    });
+    for (var i = 0; i <= n; i++) post3(q, -L / 2 + i * L / n, 0, 0, H, 0.4, '#7a5030');
+  },
+  palisade: function palisade(q, H, r, L, W) {
+    var n = Math.max(2, Math.round(L / 1.1));
+    for (var i = 0; i < n; i++) {
+      var x = -L / 2 + (i + 0.5) * L / n,
+        h = H - i * 7 % 3 * 0.3;
+      q.lat(x, 0, [[0, 0.52], [h - 1.1, 0.5], [h, 0.06]], i % 2 ? '#8a6038' : '#7d5532', {
+        top: '#c9a26a'
+      });
+    }
+    q.box(0, -0.4, H * 0.45, L, 0.2, 0.3, '#5c3d22');
+  },
+  wallseg: function wallseg(q, H, r, L, W) {
+    q.box(0, 0, 0, L, W, H, '#8f8b82');
+    for (var z = 1; z < H; z += 1) q.line([[-L / 2, -W / 2 - 0.01, z], [L / 2, -W / 2 - 0.01, z]], '#6f6b63', 1.2);
+  },
+  battlement: function battlement(q, H, r, L, W) {
+    var base = H * 0.6,
+      n = Math.max(3, Math.round(L / 2.5) | 1);
+    q.box(0, 0, 0, L, W, base, '#9a968c');
+    for (var i = 0; i < n; i += 2) q.box(-L / 2 + (i + 0.5) * L / n, 0, base, L / n, W, H - base, '#a29e94');
+  },
+  railing: function railing(q, H, r, L, W) {
+    q.box(0, 0, H - 0.22, L, 0.32, 0.22, '#8a5a32');
+    q.box(0, 0, 0.2, L, 0.25, 0.18, '#7a5030');
+    var n = Math.max(2, Math.round(L / 0.8));
+    for (var i = 0; i <= n; i++) post3(q, -L / 2 + i * L / n, 0, 0.2, H - 0.22, i % Math.max(1, Math.round(n / Math.max(1, L / 5))) ? 0.16 : 0.34, '#7a5030');
+  },
+  cellbars: function cellbars(q, H, r, L, W) {
+    var n = Math.max(3, Math.round(L / 0.7));
+    for (var i = 0; i < n; i++) q.box(-L / 2 + (i + 0.5) * L / n, 0, 0.2, 0.15, 0.15, H - 0.4, '#4a4e54');
+    q.box(0, 0, 0, L, 0.3, 0.2, '#33363b');
+    q.box(0, 0, H - 0.2, L, 0.3, 0.2, '#33363b');
+    q.box(0, 0, H * 0.5, L, 0.2, 0.15, '#3c4046');
+  },
+  grate: function grate(q, H, r, L, W) {
+    q.box(0, 0, 0, L, W, H, '#16181b');
+    var n = Math.max(3, Math.round(L / 0.6));
+    for (var i = 0; i <= n; i++) {
+      var x = -L / 2 + i * L / n;
+      q.line([[x, -W / 2, H], [x, W / 2, H]], '#5a5e64', 2.6);
+    }
+    [-W / 2, W / 2].forEach(function (y) {
+      return q.line([[-L / 2, y, H], [L / 2, y, H]], '#5a5e64', 3);
+    });
+  },
+  drawbridge: function drawbridge(q, H, r, L, W) {
+    q.box(0, 0, 0, L, W, H, '#8a5a32');
+    for (var x = -L / 2 + 0.8; x < L / 2; x += 0.8) q.line([[x, -W / 2, H + 0.01], [x, W / 2, H + 0.01]], '#6b4423', 1.2);
+    [-W / 3, W / 3].forEach(function (y) {
+      return q.line([[-L / 2, y, H + 0.02], [L / 2, y, H + 0.02]], '#3c4046', 3);
+    });
+    [-1, 1].forEach(function (s) {
+      return q.line([[s * (L / 2 - 0.4), W / 2, H], [s * (L / 2 - 0.4), W / 2 + 0.6, H + 0.5]], '#4a4e54', 2.4);
+    });
+  },
+  dock: function dock(q, H, r, L, W) {
+    var n = Math.max(1, Math.round(L / 5));
+    var _loop20 = function _loop20(i) {
+      [-1, 1].forEach(function (s) {
+        return post3(q, -L / 2 + 0.3 + i * (L - 0.6) / n, s * (W / 2 - 0.3), -1, H + 0.6, 0.5, '#6b4a2e');
+      });
+    };
+    for (var i = 0; i <= n; i++) {
+      _loop20(i);
+    }
+    q.box(0, 0, H - 0.35, L, W, 0.35, '#9a6a3d');
+    for (var x = -L / 2 + 0.7; x < L / 2; x += 0.7) q.line([[x, -W / 2, H + 0.01], [x, W / 2, H + 0.01]], '#7a5030', 1.1);
+  },
+  scaffold: function scaffold(q, H, r, L, W) {
+    var nx = Math.max(1, Math.round(L / 5)),
+      ny = Math.max(1, Math.round(W / 5));
+    for (var i = 0; i <= nx; i++) for (var j = 0; j <= ny; j++) post3(q, -L / 2 + i * L / nx, -W / 2 + j * W / ny, 0, H, 0.22, '#9a7a52');
+    [H / 2, H].forEach(function (z) {
+      return q.box(0, 0, z - 0.18, L, W, 0.18, '#a5774a');
+    });
+    for (var _i20 = 0; _i20 < nx; _i20++) {
+      var x0 = -L / 2 + _i20 * L / nx,
+        x1 = x0 + L / nx;
+      q.line([[x0, -W / 2, 0], [x1, -W / 2, H / 2]], '#8a6a44', 1.8);
+      q.line([[x1, -W / 2, H / 2], [x0, -W / 2, H]], '#8a6a44', 1.8);
+    }
+  },
+  curtain: function curtain(q, H, r, L, W) {
+    var n = Math.max(4, Math.round(L / 0.55));
+    for (var i = 0; i < n; i++) q.box(-L / 2 + (i + 0.5) * L / n, i % 2 ? 0.08 : -0.08, 0, L / n * 1.05, 0.18, H - 0.3, i % 2 ? '#7a2a2a' : '#8f3434');
+    q.line([[-L / 2 - 0.2, 0, H - 0.1], [L / 2 + 0.2, 0, H - 0.1]], '#c9a24a', 3);
   },
   vgbean: function vgbean(q, H, r, L, W) {
     return rows3(q, H, L, W, 1.8, 1.25, function (X, Y, i) {
@@ -19451,7 +19636,7 @@ var OBJ_3D = {
       return post3(q, s * (L / 2 - 0.2), -W / 2 + 0.4, 0, H * 0.5, 0.25);
     });
     for (var i = 0; i < n; i++) {
-      var _loop20 = function _loop20() {
+      var _loop21 = function _loop21() {
         var x = -L / 2 + (i + 0.5) * w,
           y = j ? W / 4 - 0.05 : -W / 4 - 0.02,
           z = j ? 0 : H * 0.35,
@@ -19472,7 +19657,7 @@ var OBJ_3D = {
         });
       };
       for (var j = 0; j < 2; j++) {
-        _loop20();
+        _loop21();
       }
     }
   },
@@ -20994,595 +21179,570 @@ var OBJ_3D = {
       return [Math.cos(a) * 0.22, y(z), z];
     }), c, 2.6);
     q.line([[0.1, y(H * 0.9), H * 0.88], [0.7, 0.5, H * 0.35], [0.5, 1, 0], [-0.4, 1.05, 0]], GD.rope, 2.6);
-  },
-  palisade: function palisade(q, H, r, L, W) {
-    var n = objCount(L, 0.8),
-      w = L / n;
-    objEven(n, L).forEach(function (x, i) {
-      var a = x - L / 2,
-        h = H * (0.9 + i * 7 % 5 * 0.025);
-      q.lat(a, 0, [[0, w * 0.5], [h - 2.2, w * 0.49], [h, 0.04]], i % 3 === 1 ? '#8a5a32' : i % 3 ? '#7a4f2a' : '#95683c', {
-        top: 0
-      });
+  }
+}, _defineProperty(_defineProperty(_defineProperty(_defineProperty(_defineProperty(_defineProperty(_defineProperty(_defineProperty(_defineProperty(_defineProperty(_OBJ_3D, "palisade", function palisade(q, H, r, L, W) {
+  var n = objCount(L, 0.8),
+    w = L / n;
+  objEven(n, L).forEach(function (x, i) {
+    var a = x - L / 2,
+      h = H * (0.9 + i * 7 % 5 * 0.025);
+    q.lat(a, 0, [[0, w * 0.5], [h - 2.2, w * 0.49], [h, 0.04]], i % 3 === 1 ? '#8a5a32' : i % 3 ? '#7a4f2a' : '#95683c', {
+      top: 0
     });
-    q.g = 1;
-    [0.3, 0.72].forEach(function (t) {
-      return q.line([[-L / 2 + 0.05, w * 0.5 * (q.rot === 180 ? -1 : 1), H * t], [L / 2 - 0.05, w * 0.5 * (q.rot === 180 ? -1 : 1), H * t]], GD.rope, 2.6);
-    });
-  },
-  sundial: function sundial(q, H) {
-    q.lat(0, 0, [[0, 0.9], [0.25, 0.85], [0.4, 0.4], [H * 0.8, 0.35], [H * 0.88, 0.6], [H * 0.9, 1.05], [H, 1.05]], STN, {
-      top: '#bdbbb1'
-    });
-    q.g = 1;
-    q.plan(0, 0, H, /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("circle", {
-      r: "16.5",
-      fill: "none",
-      stroke: "#7f7d74",
-      strokeWidth: "1.4"
-    }), Array.from({
-      length: 12
-    }, function (_, i) {
-      var a = i * Math.PI / 6;
-      return kl("M".concat(Math.cos(a) * 13, " ").concat(Math.sin(a) * 13, "L").concat(Math.cos(a) * 16, " ").concat(Math.sin(a) * 16), '#55534c', 1.6, i);
-    })));
-    q.g = 2;
-    q.face([[0, -0.55, H], [0, 0.35, H], [0, -0.5, H + 0.75]], '#b8912a', 1.6);
-    if (!(q.rot % 180)) q.line([[0, -0.55, H], [0, -0.5, H + 0.75], [0, 0.35, H]], '#b8912a', 2.4);
-  },
-  noticeboard: function noticeboard(q, H, r, L) {
-    var X = L / 2 - 0.3;
-    [-1, 1].forEach(function (s) {
-      return q.line([[s * X, 0, 0], [s * X, 0, H * 0.96]], W1, 5);
-    });
-    q.g = 1;
-    var z0 = H * 0.22,
-      z1 = H * 0.9;
-    q.slab([[-X, z0], [X, z0], [X, z1], [-X, z1]], 0.1, 0.2, '#a8743f', {
-      art: function art(F) {
-        return [].concat(_toConsumableArray([0.33, 0.66].map(function (t) {
-          return F.l([[-X + 0.1, z0 + (z1 - z0) * t], [X - 0.1, z0 + (z1 - z0) * t]], '#00000035', 1.4);
-        })), _toConsumableArray([[-1.5, 0.62, 0.75, 0.55], [-0.55, 0.45, 0.7, 0.8], [0.35, 0.68, 0.8, 0.5], [1.4, 0.5, 0.7, 0.75], [0.4, 0.2, 0.75, 0.32], [-1.5, 0.18, 0.7, 0.3]].filter(function (_ref435) {
-          var _ref436 = _slicedToArray(_ref435, 1),
-            x = _ref436[0];
-          return Math.abs(x) < X - 0.3;
-        }).flatMap(function (_ref437, i) {
-          var _ref438 = _slicedToArray(_ref437, 4),
-            x = _ref438[0],
-            t = _ref438[1],
-            w = _ref438[2],
-            h = _ref438[3];
-          var b = z0 + (z1 - z0) * (t - h / 2),
-            c = z0 + (z1 - z0) * Math.min(0.96, t + h / 2);
-          return [F.p([[x - w / 2, b], [x + w / 2, b + 0.08], [x + w / 2 - 0.03, c], [x - w / 2 + 0.03, c - 0.06]], i % 2 ? GD.paper : '#e2d0a0', 1), F.l([[x - w * 0.3, (b + c) / 2 + 0.1], [x + w * 0.3, (b + c) / 2 + 0.1]], '#8a7a5a', 0.9), F.c(x, c - 0.15, 0.06, GD.red, 0.5)];
-        })));
-      },
-      back: function back(F) {
-        return [0.33, 0.66].map(function (t) {
-          return F.l([[-X + 0.1, z0 + (z1 - z0) * t], [X - 0.1, z0 + (z1 - z0) * t]], '#00000035', 1.4);
-        });
-      }
-    });
-    q.g = 2;
-    q.slab([[-X - 0.35, H * 0.9], [X + 0.35, H * 0.9], [0, H]], -0.1, 0.45, '#7a4f2a');
-  },
-  hitchingpost: function hitchingpost(q, H, r, L) {
-    [-1, 1].forEach(function (s) {
-      return q.line([[s * (L / 2 - 0.5), 0, 0], [s * (L / 2 - 0.5), 0, H]], W2, 6);
-    });
-    q.g = 1;
-    q.line([[-L / 2 + 0.2, 0, H * 0.8], [L / 2 - 0.2, 0, H * 0.8]], W1, 6);
-    q.g = 2;
-    [-0.6, 0.7].forEach(function (x) {
-      q.line([[x, 0.12, H * 0.86], [x, 0.16, H * 0.7]], GD.rope, 4);
-      q.line([[x, 0.16, H * 0.7], [x + 0.25, 0.3, H * 0.25], [x + 0.5, 0.5, H * 0.35]], GD.rope, 2);
-    });
-  },
-  igloo: function igloo(q, H) {
-    var R = 4.4,
-      p = [0, 0.28, 0.54, 0.76, 0.92, 1].map(function (t, i) {
-        return [t * H, R * Math.cos(Math.asin(Math.min(1, t)) * 0.97)];
-      });
-    q.lat(0, -0.4, p.map(function (_ref439) {
-      var _ref440 = _slicedToArray(_ref439, 2),
-        z = _ref440[0],
-        w = _ref440[1];
-      return [z, Math.max(0.5, w)];
-    }), ['#dcebf4', '#e6f1f8', '#eef6fb', '#f4fafd', '#f8fcfe'], {
-      top: '#f8fcfe',
-      rim: 1
-    });
-    q.g = 1;
-    for (var j = 0; j < 4; j++) {
-      var n = 14 - j * 2;
-      for (var i = 0; i < n; i++) {
-        var a = (i + j % 2 / 2) / n * Math.PI * 2,
-          A = [Math.cos(a) * p[j][1], -0.4 + Math.sin(a) * p[j][1], p[j][0]],
-          B = [Math.cos(a) * p[j + 1][1], -0.4 + Math.sin(a) * p[j + 1][1], p[j + 1][0]];
-        if (q.yOf(A[0], A[1] + 0.4) > 0 || !q.zf) q.line([A, B], '#a8c4d6', 1.4, 1);
-      }
-    }
-    q.g = 2;
-    var o = function o(y, k) {
-      return Array.from({
-        length: 9
-      }, function (_, i) {
-        var a = Math.PI - i / 8 * Math.PI;
-        return [Math.cos(a) * 1.5 * k, y, Math.sin(a) * H * 0.5 * k];
-      });
-    };
-    q.add(1, /*#__PURE__*/React.createElement("g", null, /*#__PURE__*/React.createElement("path", {
-      d: dOf(hullOf([].concat(_toConsumableArray(o(2.6, 1)), _toConsumableArray(o(4.8, 1))).map(q.P))),
-      fill: "#dcebf4",
-      stroke: K,
-      strokeWidth: "2.6",
-      strokeLinejoin: "round"
-    }), q.rot === 0 ? kp(dOf(q.zf ? o(4.8, 0.72).map(q.P) : [[-1, 4.2, 0], [1, 4.2, 0], [1, 4.9, 0], [-1, 4.9, 0]].map(q.P)), '#2a3a4a', 1.6) : null));
-  },
-  // ── nature, by biome ──
-  glowshroom: function glowshroom(q, H) {
-    return [[-1.3, -0.9, 0.7, 0.75], [0.3, -1.3, 1, 1], [1.5, -0.2, 0.62, 0.7], [-0.4, 0.4, 0.85, 0.85], [-1.6, 1.1, 0.5, 0.5], [0.9, 1.3, 0.6, 0.6]].forEach(function (_ref441, i) {
-      var _ref442 = _slicedToArray(_ref441, 4),
-        x = _ref442[0],
-        y = _ref442[1],
-        w = _ref442[2],
-        t = _ref442[3];
-      var z = H * t,
-        _q$P65 = q.P([x, y, z]),
-        _q$P66 = _slicedToArray(_q$P65, 2),
-        a = _q$P66[0],
-        b = _q$P66[1];
-      q.add(-9, /*#__PURE__*/React.createElement("g", null, [1.9, 1.35].map(function (k) {
-        return /*#__PURE__*/React.createElement("ellipse", {
-          key: k,
-          cx: a,
-          cy: b,
-          rx: w * 20 * k,
-          ry: w * 17 * k,
-          fill: GD.glow,
-          opacity: ".13"
-        });
+  });
+  q.g = 1;
+  [0.3, 0.72].forEach(function (t) {
+    return q.line([[-L / 2 + 0.05, w * 0.5 * (q.rot === 180 ? -1 : 1), H * t], [L / 2 - 0.05, w * 0.5 * (q.rot === 180 ? -1 : 1), H * t]], GD.rope, 2.6);
+  });
+}), "sundial", function sundial(q, H) {
+  q.lat(0, 0, [[0, 0.9], [0.25, 0.85], [0.4, 0.4], [H * 0.8, 0.35], [H * 0.88, 0.6], [H * 0.9, 1.05], [H, 1.05]], STN, {
+    top: '#bdbbb1'
+  });
+  q.g = 1;
+  q.plan(0, 0, H, /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("circle", {
+    r: "16.5",
+    fill: "none",
+    stroke: "#7f7d74",
+    strokeWidth: "1.4"
+  }), Array.from({
+    length: 12
+  }, function (_, i) {
+    var a = i * Math.PI / 6;
+    return kl("M".concat(Math.cos(a) * 13, " ").concat(Math.sin(a) * 13, "L").concat(Math.cos(a) * 16, " ").concat(Math.sin(a) * 16), '#55534c', 1.6, i);
+  })));
+  q.g = 2;
+  q.face([[0, -0.55, H], [0, 0.35, H], [0, -0.5, H + 0.75]], '#b8912a', 1.6);
+  if (!(q.rot % 180)) q.line([[0, -0.55, H], [0, -0.5, H + 0.75], [0, 0.35, H]], '#b8912a', 2.4);
+}), "noticeboard", function noticeboard(q, H, r, L) {
+  var X = L / 2 - 0.3;
+  [-1, 1].forEach(function (s) {
+    return q.line([[s * X, 0, 0], [s * X, 0, H * 0.96]], W1, 5);
+  });
+  q.g = 1;
+  var z0 = H * 0.22,
+    z1 = H * 0.9;
+  q.slab([[-X, z0], [X, z0], [X, z1], [-X, z1]], 0.1, 0.2, '#a8743f', {
+    art: function art(F) {
+      return [].concat(_toConsumableArray([0.33, 0.66].map(function (t) {
+        return F.l([[-X + 0.1, z0 + (z1 - z0) * t], [X - 0.1, z0 + (z1 - z0) * t]], '#00000035', 1.4);
+      })), _toConsumableArray([[-1.5, 0.62, 0.75, 0.55], [-0.55, 0.45, 0.7, 0.8], [0.35, 0.68, 0.8, 0.5], [1.4, 0.5, 0.7, 0.75], [0.4, 0.2, 0.75, 0.32], [-1.5, 0.18, 0.7, 0.3]].filter(function (_ref435) {
+        var _ref436 = _slicedToArray(_ref435, 1),
+          x = _ref436[0];
+        return Math.abs(x) < X - 0.3;
+      }).flatMap(function (_ref437, i) {
+        var _ref438 = _slicedToArray(_ref437, 4),
+          x = _ref438[0],
+          t = _ref438[1],
+          w = _ref438[2],
+          h = _ref438[3];
+        var b = z0 + (z1 - z0) * (t - h / 2),
+          c = z0 + (z1 - z0) * Math.min(0.96, t + h / 2);
+        return [F.p([[x - w / 2, b], [x + w / 2, b + 0.08], [x + w / 2 - 0.03, c], [x - w / 2 + 0.03, c - 0.06]], i % 2 ? GD.paper : '#e2d0a0', 1), F.l([[x - w * 0.3, (b + c) / 2 + 0.1], [x + w * 0.3, (b + c) / 2 + 0.1]], '#8a7a5a', 0.9), F.c(x, c - 0.15, 0.06, GD.red, 0.5)];
       })));
-      q.lat(x, y, [[0, w * 0.22], [z * 0.75, w * 0.18]], '#d6ece6');
-      q.lat(x, y + 0.001, [[z * 0.62, w * 0.95], [z * 0.85, w * 0.75], [z, w * 0.3]], i % 2 ? '#3fa8a8' : '#4a8ac8', {
-        top: 0
-      });
-    });
-  },
-  giantweb: function giantweb(q, H, r, L) {
-    var X = L / 2 - 0.2,
-      c = [0, H * 0.52],
-      n = 12,
-      rim = function rim(i) {
-        var a = i / n * Math.PI * 2;
-        return [Math.max(-X, Math.min(X, Math.cos(a) * X * 1.15)), Math.max(0.1, Math.min(H, c[1] + Math.sin(a) * H * 0.58))];
-      },
-      P2 = function P2(_ref443) {
-        var _ref444 = _slicedToArray(_ref443, 2),
-          x = _ref444[0],
-          z = _ref444[1];
-        return q.P([x, 0, z]);
-      };
-    var st = function st(d, w, k) {
-      return /*#__PURE__*/React.createElement("path", {
-        key: k,
-        d: d,
-        fill: "none",
-        stroke: GD.web,
-        strokeWidth: w,
-        opacity: ".92"
-      });
-    };
-    var out = [];
-    for (var i = 0; i < n; i++) out.push(st(dOf([P2(c), P2(rim(i))], 1), 1.5, 's' + i));
-    [0.2, 0.38, 0.56, 0.74, 0.92].forEach(function (t, j) {
-      return out.push(st(Array.from({
-        length: n + 1
-      }, function (_, i) {
-        var at = function at(k) {
-            var p = rim(k % n);
-            return P2([c[0] + (p[0] - c[0]) * t, c[1] + (p[1] - c[1]) * t]);
-          },
-          a = at(i),
-          b = at(i + n - 1),
-          m = P2(c),
-          v = [(a[0] + b[0]) / 2 * 0.86 + m[0] * 0.14, (a[1] + b[1]) / 2 * 0.86 + m[1] * 0.14];
-        return i ? "Q".concat(v[0].toFixed(1), " ").concat(v[1].toFixed(1), " ").concat(a[0].toFixed(1), " ").concat(a[1].toFixed(1)) : "M".concat(a[0].toFixed(1), " ").concat(a[1].toFixed(1));
-      }).join(''), 1.2, 'r' + j));
-    });
-    q.add(0, /*#__PURE__*/React.createElement("g", null, /*#__PURE__*/React.createElement("path", {
-      d: dOf(Array.from({
-        length: n
-      }, function (_, i) {
-        return P2(rim(i));
-      })),
-      fill: "rgba(230,232,230,.10)"
-    }), out));
-    q.g = 1;
-    var _q$P67 = q.P([L * 0.22, 0.05, H * 0.32]),
-      _q$P68 = _slicedToArray(_q$P67, 2),
-      a = _q$P68[0],
-      b = _q$P68[1];
-    if (q.zf) q.add(1, /*#__PURE__*/React.createElement("g", {
-      transform: "translate(".concat(a, " ").concat(b, ") rotate(20)")
-    }, kc(0, 0, 6, '#dcdcd4', 1.4, undefined, 10), kl('M-5 -5Q0 -2 5 -5M-6 0Q0 3 6 0M-5 5Q0 8 5 5', '#a8a89c', 1.2)));
-  },
-  eggsacs: function eggsacs(q, H) {
-    q.plan(0, 0, 0, /*#__PURE__*/React.createElement(React.Fragment, null, [[0, 0, 44, 36]].map(function (_ref445, i) {
-      var _ref446 = _slicedToArray(_ref445, 4),
-        x = _ref446[0],
-        y = _ref446[1],
-        a = _ref446[2],
-        b = _ref446[3];
-      return /*#__PURE__*/React.createElement("ellipse", {
-        key: i,
-        cx: x,
-        cy: y,
-        rx: a,
-        ry: b,
-        fill: "rgba(230,232,230,.35)"
-      });
-    }), kl('M-46 -20L-20 -8M46 -24L22 -8M-44 26L-18 12M46 22L20 12M0 -44V-18M4 42V20', GD.web, 1.8)));
-    q.g = 1;
-    [[-1, -0.8, 0.8], [0.9, -0.9, 0.72], [0, 0, 0.95], [-1.4, 0.75, 0.62], [1.3, 0.7, 0.7], [0.1, 1.35, 0.58]].forEach(function (_ref447, i) {
-      var _ref448 = _slicedToArray(_ref447, 3),
-        x = _ref448[0],
-        y = _ref448[1],
-        w = _ref448[2];
-      var z = H * w;
-      q.lat(x, y, [[0, w * 0.55], [z * 0.35, w * 0.82], [z * 0.75, w * 0.66], [z, w * 0.26]], i % 2 ? '#e2ddcc' : '#d6cfba', {
-        top: 0
-      });
-      var _q$P69 = q.P([x, y + w * 0.4, z * 0.45]),
-        _q$P70 = _slicedToArray(_q$P69, 2),
-        a = _q$P70[0],
-        b = _q$P70[1];
-      q.add(q.yOf(x, y) + 0.01, /*#__PURE__*/React.createElement("g", null, kc(a, b, w * 6, 'rgba(120,90,60,.45)', 0), kl("M".concat(a - w * 13, " ").concat(b - 2, "Q").concat(a, " ").concat(b + 5, " ").concat(a + w * 13, " ").concat(b - 3), '#b8b09a', 1.3)));
-    });
-  },
-  cavecolumn: function cavecolumn(q, H) {
-    var w = [1, 0.88, 1.06, 0.94, 1.1, 0.9];
-    q.loft([ring(0, 0, 0, 2.2, 11, 0.2, w), ring(0, 0, H * 0.12, 1.5, 11, 0.2, w), ring(0.05, 0, H * 0.4, 0.95, 11, 0.2, w), ring(0.05, 0, H * 0.6, 0.9, 11, 0.2, w), ring(0, 0, H * 0.88, 1.4, 11, 0.2, w), ring(0, 0, H, 1.65, 11, 0.2, w)], '#8f867a', {
-      top: '#a59c8e'
-    });
-    if (q.zf) {
-      q.g = 1;
-      [0.1, 0.24, 0.72].forEach(function (t, i) {
-        var _q$P71 = q.P([i % 2 ? 0.4 : -0.3, 1, H * t]),
-          _q$P72 = _slicedToArray(_q$P71, 2),
-          a = _q$P72[0],
-          b = _q$P72[1];
-        q.add(1, kl("M".concat(a, " ").concat(b, "v").concat(-H * q.zf * 0.1), '#6a6258', 2));
+    },
+    back: function back(F) {
+      return [0.33, 0.66].map(function (t) {
+        return F.l([[-X + 0.1, z0 + (z1 - z0) * t], [X - 0.1, z0 + (z1 - z0) * t]], '#00000035', 1.4);
       });
     }
-  },
-  cairn: function cairn(q, H) {
-    var k = [[0, 1.05, '#8f8d85'], [0.24, 0.9, '#a39f94'], [0.44, 0.72, '#7f7d74'], [0.62, 0.56, '#99958a'], [0.78, 0.4, '#8a877c'], [0.9, 0.24, '#a7a59c']];
-    k.forEach(function (_ref449, i) {
-      var _ref450 = _slicedToArray(_ref449, 3),
-        t = _ref450[0],
-        w = _ref450[1],
-        c = _ref450[2];
-      q.g = i;
-      var x = i % 2 ? 0.08 : -0.06,
-        z = H * t,
-        z1 = H * (k[i + 1] ? k[i + 1][0] : 1),
-        v = [1, 0.9, 1.06, 0.94];
-      q.loft([ring(x, 0, z, w * 0.86, 9, i, v), ring(x, 0, (z + z1) / 2, w, 9, i, v), ring(x, 0, z1, w * 0.8, 9, i, v)], c, {
-        line: '#00000030'
-      });
+  });
+  q.g = 2;
+  q.slab([[-X - 0.35, H * 0.9], [X + 0.35, H * 0.9], [0, H]], -0.1, 0.45, '#7a4f2a');
+}), "hitchingpost", function hitchingpost(q, H, r, L) {
+  [-1, 1].forEach(function (s) {
+    return q.line([[s * (L / 2 - 0.5), 0, 0], [s * (L / 2 - 0.5), 0, H]], W2, 6);
+  });
+  q.g = 1;
+  q.line([[-L / 2 + 0.2, 0, H * 0.8], [L / 2 - 0.2, 0, H * 0.8]], W1, 6);
+  q.g = 2;
+  [-0.6, 0.7].forEach(function (x) {
+    q.line([[x, 0.12, H * 0.86], [x, 0.16, H * 0.7]], GD.rope, 4);
+    q.line([[x, 0.16, H * 0.7], [x + 0.25, 0.3, H * 0.25], [x + 0.5, 0.5, H * 0.35]], GD.rope, 2);
+  });
+}), "igloo", function igloo(q, H) {
+  var R = 4.4,
+    p = [0, 0.28, 0.54, 0.76, 0.92, 1].map(function (t, i) {
+      return [t * H, R * Math.cos(Math.asin(Math.min(1, t)) * 0.97)];
     });
-  },
-  snowman: function snowman(q, H) {
-    var c = '#f4f9fc',
-      b = function b(z, w, g) {
-        q.g = g;
-        q.lat(0, 0, [[z - w * 0.8, w * 0.55], [z - w * 0.35, w * 0.94], [z, w], [z + w * 0.4, w * 0.9], [z + w * 0.8, w * 0.5]], c, {
-          top: '#ffffff'
-        });
-      };
-    b(H * 0.17, 1.05, 0);
-    b(H * 0.48, 0.76, 1);
-    b(H * 0.72, 0.52, 3);
-    q.g = 2;
-    [-1, 1].forEach(function (s) {
-      return q.line([[s * 0.6, 0, H * 0.5], [s * 1.2, 0.1, H * 0.64]], W2, 2.4);
-    });
-    q.g = 4;
-    q.lat(0, 0, [[H * 0.82, 0.58], [H * 0.84, 0.58], [H * 0.845, 0.36], [H, 0.34]], '#2c2c34', {
-      top: '#3a3a44'
-    });
-    if (q.rot === 0 && q.zf) {
-      var s = Math.min(1.3, q.zf / 5),
-        _q$P73 = q.P([0, 0.5, H * 0.73]),
-        _q$P74 = _slicedToArray(_q$P73, 2),
-        a = _q$P74[0],
-        y = _q$P74[1];
-      q.g = 5;
-      q.add(1, /*#__PURE__*/React.createElement("g", null, [-3, 3].map(function (x) {
-        return kc(a + x, y - 1 * s, 1.1, K, 0, x);
-      }), kp("M".concat(a - 1, " ").concat(y, "L").concat(a + 1, " ").concat(y + 3, "L").concat(a + 1, " ").concat(y, "Z"), GD.carrot, 1), [0.42, 0.52].map(function (t) {
-        var _q$P75 = q.P([0, 0.76, H * t]),
-          _q$P76 = _slicedToArray(_q$P75, 2),
-          m = _q$P76[0],
-          n = _q$P76[1];
-        return kc(m, n, 1.2, K, 0, t);
-      })));
-    }
-  },
-  ribs: function ribs(q, H, r, L, W) {
-    var c = '#e3d8bc',
-      n = objCount(L, 1.7);
-    q.line([[-L / 2 + 0.3, 0, 0.2], [L / 2 - 0.9, 0, 0.35]], c, 6);
-    objEven(n, L - 1.6).forEach(function (x, i) {
-      var a = x - L / 2 + 0.5,
-        t = 0.65 + 0.35 * Math.sin((i + 0.8) / (n + 0.4) * Math.PI),
-        h = H * t,
-        w = (W / 2 - 0.25) * t;
-      [-1, 1].forEach(function (s) {
-        q.g = q.yOf(a, s) > 0 ? 1 : 0;
-        if (q.rot % 180) q.g = 0;
-        q.line([[a, 0, 0.25], [a + 0.1, s * w * 0.75, 0.3], [a + 0.15, s * w, h * 0.45], [a + 0.2, s * w * 0.75, h * 0.85], [a + 0.25, s * w * 0.3, h]], i % 2 ? '#d6c9a8' : c, 5);
-      });
-    });
-    q.g = 2;
-    q.plan(L / 2 - 0.7, 0, 0.3, /*#__PURE__*/React.createElement(React.Fragment, null, kp('M-16 -10Q0 -16 10 -6L20 -2V4L10 8Q0 16 -16 10Q-20 0 -16 -10Z', '#ece2c8', 2), kc(-2, -6, 3.6, GD.dark, 0), kc(-2, 6, 3.6, GD.dark, 0), kl('M12 1H19', GD.dark, 1.4)));
-  },
-  animalskull: function animalskull(q, H) {
-    return q.plan(0, 0, 0.2, /*#__PURE__*/React.createElement(React.Fragment, null, [-1, 1].map(function (s) {
-      return /*#__PURE__*/React.createElement("g", {
-        key: s
-      }, kt("M".concat(s * 8, " -8Q").concat(s * 20, " -10 ").concat(s * 21, " -20"), '#d6c9a8', 4));
-    }), kp('M-9 -12Q0 -16 9 -12Q11 -3 6 3L4.5 14Q0 18 -4.5 14L-6 3Q-11 -3 -9 -12Z', '#ece2c8', 2), kc(-5, -4, 2.8, GD.dark, 0), kc(5, -4, 2.8, GD.dark, 0), kl('M-1.6 8V13M1.6 8V13', GD.dark, 1.5)));
-  },
-  tumbleweed: function tumbleweed(q, H, r) {
-    var _q$P77 = q.P([0, 0, H * 0.5]),
-      _q$P78 = _slicedToArray(_q$P77, 2),
-      a = _q$P78[0],
-      b = _q$P78[1],
-      R = 20;
-    q.add(0, /*#__PURE__*/React.createElement("g", null, kc(a, b, R, 'rgba(150,115,60,.35)', 0), Array.from({
-      length: 17
-    }, function (_, i) {
-      var t = r() * 6.28,
-        u = t + 1.6 + r() * 2.4,
-        m = (r() - 0.5) * 26,
-        n = (r() - 0.5) * 26;
-      return kl("M".concat((a + Math.cos(t) * R).toFixed(1), " ").concat((b + Math.sin(t) * R).toFixed(1), "Q").concat((a + m).toFixed(1), " ").concat((b + n).toFixed(1), " ").concat((a + Math.cos(u) * R).toFixed(1), " ").concat((b + Math.sin(u) * R).toFixed(1)), i % 3 ? '#8a6a38' : '#b8935a', i % 3 ? 2 : 1.6, i);
-    })));
-  },
-  agave: function agave(q, H) {
-    for (var j = 0; j < 2; j++) {
-      q.g = j;
-      var n = j ? 7 : 11;
-      for (var i = 0; i < n; i++) leaf3(q, i / n * Math.PI * 2 + j * 0.3, j ? 0.62 : 1.1, 0.05, H * (j ? 0.65 : 0.35), H * (j ? 1 : 0.6), j ? 0.13 : 0.17, i % 2 ? '#7fa88a' : '#6a9478', '#a8c8b0');
-    }
-  },
-  berrybush: function berrybush(q, H, r) {
-    var _q$P79 = q.P([0, 0, H * 0.42]),
-      _q$P80 = _slicedToArray(_q$P79, 2),
-      a = _q$P80[0],
-      b = _q$P80[1],
-      p = objPuffs(r, 92, 78, 13);
-    q.add(0, /*#__PURE__*/React.createElement("g", null, p.map(function (_ref451, i) {
-      var _ref452 = _slicedToArray(_ref451, 3),
-        x = _ref452[0],
-        y = _ref452[1],
-        w = _ref452[2];
-      return /*#__PURE__*/React.createElement("circle", {
-        key: 'a' + i,
-        cx: a + x,
-        cy: b + y,
-        r: w,
-        fill: "#3f6f3c",
-        stroke: K,
-        strokeWidth: "2.4"
-      });
-    }), p.map(function (_ref453, i) {
-      var _ref454 = _slicedToArray(_ref453, 3),
-        x = _ref454[0],
-        y = _ref454[1],
-        w = _ref454[2];
-      return /*#__PURE__*/React.createElement("circle", {
-        key: 'b' + i,
-        cx: a + x - w * 0.2,
-        cy: b + y - w * 0.22,
-        r: w * 0.55,
-        fill: "#558a4a"
-      });
-    }), p.flatMap(function (_ref455, i) {
-      var _ref456 = _slicedToArray(_ref455, 3),
-        x = _ref456[0],
-        y = _ref456[1],
-        w = _ref456[2];
-      return [[0.3, 0.2], [-0.35, 0.35], [0.05, -0.4]].map(function (_ref457, j) {
-        var _ref458 = _slicedToArray(_ref457, 2),
-          m = _ref458[0],
-          n = _ref458[1];
-        return (i + j) % 3 === 2 ? null : kc(a + x + m * w, b + y + n * w, 3, i % 4 === 3 ? '#6a3a8a' : '#c0302f', 1, i + '-' + j);
-      });
-    })));
-  },
-  fairyring: function fairyring(q, H) {
-    q.plan(0, 0, 0, /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("circle", {
-      r: "38",
-      fill: "rgba(120,180,90,.28)"
-    }), /*#__PURE__*/React.createElement("circle", {
-      r: "38",
-      fill: "none",
-      stroke: "rgba(90,150,70,.55)",
-      strokeWidth: "5"
-    })));
-    q.g = 1;
-    var n = 11;
+  q.lat(0, -0.4, p.map(function (_ref439) {
+    var _ref440 = _slicedToArray(_ref439, 2),
+      z = _ref440[0],
+      w = _ref440[1];
+    return [z, Math.max(0.5, w)];
+  }), ['#dcebf4', '#e6f1f8', '#eef6fb', '#f4fafd', '#f8fcfe'], {
+    top: '#f8fcfe',
+    rim: 1
+  });
+  q.g = 1;
+  for (var j = 0; j < 4; j++) {
+    var n = 14 - j * 2;
     for (var i = 0; i < n; i++) {
-      var a = i / n * Math.PI * 2 + 0.2,
-        x = Math.cos(a) * 1.9,
-        y = Math.sin(a) * 1.9,
-        t = 0.7 + i * 5 % 4 * 0.12;
-      q.lat(x, y, [[0, 0.09], [H * 0.6 * t, 0.08]], '#efe6cf');
-      q.lat(x, y + 0.001, [[H * 0.55 * t, 0.32 * t], [H * 0.8 * t, 0.26 * t], [H * t, 0.08]], i % 3 ? '#c0473c' : '#e0c9a0', {
-        top: 0
-      });
+      var a = (i + j % 2 / 2) / n * Math.PI * 2,
+        A = [Math.cos(a) * p[j][1], -0.4 + Math.sin(a) * p[j][1], p[j][0]],
+        B = [Math.cos(a) * p[j + 1][1], -0.4 + Math.sin(a) * p[j + 1][1], p[j + 1][0]];
+      if (q.yOf(A[0], A[1] + 0.4) > 0 || !q.zf) q.line([A, B], '#a8c4d6', 1.4, 1);
     }
-  },
-  anthill: function anthill(q, H, r) {
-    q.loft([ring(0, 0, 0, 2.3, 13, 0.2, [1, 0.9, 1.05, 0.95]), ring(0, 0, H * 0.4, 1.5, 13, 0.2, [1, 0.94]), ring(0.05, 0, H * 0.8, 0.8, 13, 0.2), ring(0.05, 0, H, 0.45, 13, 0.2)], '#a5744a', {
-      top: '#2c1c10',
-      line: '#00000028'
-    });
-    q.g = 1;
-    Array.from({
+  }
+  q.g = 2;
+  var o = function o(y, k) {
+    return Array.from({
       length: 9
     }, function (_, i) {
-      var a = 0.3 + i * 0.75,
-        t = 0.15 + r() * 0.6,
-        d = 2.2 - t * 1.6;
-      var x = Math.cos(a) * d,
-        y = Math.sin(a) * d;
-      if (q.yOf(x, y) > -0.3) {
-        var _q$P81 = q.P([x, y, H * t]),
-          _q$P82 = _slicedToArray(_q$P81, 2),
-          m = _q$P82[0],
-          n = _q$P82[1];
-        q.add(1, /*#__PURE__*/React.createElement("g", null, kl("M".concat(m - 2, " ").concat(n - 2, "l-2 -1.6M").concat(m + 2, " ").concat(n - 2, "l2 -1.6M").concat(m - 2, " ").concat(n + 1, "l-2 1.6M").concat(m + 2, " ").concat(n + 1, "l2 1.6"), K, 0.9), kc(m, n + 1.6, 2, '#4a2018', 0), kc(m, n - 1.4, 1.5, '#4a2018', 0)));
-      }
+      var a = Math.PI - i / 8 * Math.PI;
+      return [Math.cos(a) * 1.5 * k, y, Math.sin(a) * H * 0.5 * k];
     });
-  },
-  nest: function nest(q, H, r) {
-    q.lat(0, 0, [[0, 1.8], [H * 0.6, 2.3], [H, 2.2]], '#8a6a3c', {
-      top: '#5a4226'
-    });
-    q.g = 1;
-    var _q$P83 = q.P([0, 0, H]),
-      _q$P84 = _slicedToArray(_q$P83, 2),
-      a = _q$P84[0],
-      b = _q$P84[1],
-      yf = q.yf;
-    q.add(0, /*#__PURE__*/React.createElement("g", null, Array.from({
-      length: 44
-    }, function (_, i) {
-      var t = i / 44 * 6.283 + r() * 0.2,
-        R = 36 + r() * 12,
-        u = t + 0.35 + r() * 0.4,
-        R2 = 36 + r() * 12;
-      return kl("M".concat((a + Math.cos(t) * R).toFixed(1), " ").concat((b + Math.sin(t) * R * yf).toFixed(1), "L").concat((a + Math.cos(u) * R2).toFixed(1), " ").concat((b + Math.sin(u) * R2 * yf).toFixed(1)), ['#b8935a', '#7a5a30', '#d0b070'][i % 3], 2.4, i);
-    })));
-    q.g = 2;
-    [[-0.6, -0.2], [0.5, -0.4], [0.05, 0.55]].forEach(function (_ref459) {
-      var _ref460 = _slicedToArray(_ref459, 2),
-        x = _ref460[0],
-        y = _ref460[1];
-      var _q$P85 = q.P([x, y, H * 0.9]),
-        _q$P86 = _slicedToArray(_q$P85, 2),
-        m = _q$P86[0],
-        n = _q$P86[1];
-      q.add(y, /*#__PURE__*/React.createElement("g", null, kc(m, n, 9, GD.egg, 1.8, undefined, 11), [[-3, 2], [3, -3], [2, 5]].map(function (_ref461, i) {
-        var _ref462 = _slicedToArray(_ref461, 2),
-          c = _ref462[0],
-          d = _ref462[1];
-        return kc(m + c, n + d, 1.1, '#b8a888', 0, i);
-      })));
-    });
-  },
-  driftwood: function driftwood(q, H, r, L) {
-    var c = '#a59a88';
-    q.line([[-L / 2 + 0.3, 0.3, 0.3], [-0.6, -0.1, 0.5], [0.9, 0.1, 0.4], [L / 2 - 0.4, -0.3, 0.6]], c, 11);
-    q.g = 1;
-    q.line([[-0.5, -0.1, 0.6], [-0.9, -0.7, H]], '#b5ab98', 5);
-    q.line([[1, 0.1, 0.5], [1.5, 0.8, H * 0.7]], '#b5ab98', 4.4);
-    q.line([[-L / 2 + 0.5, 0.25, 0.5], [-0.6, -0.15, 0.75], [0.9, 0.05, 0.65]], '#857b6a', 1.4, 1);
-  },
-  steamvent: function steamvent(q, H) {
-    q.loft([ring(0, 0, 0, 1.15, 9, 0.2, [1, 0.88, 1.08, 0.94]), ring(0, 0, 0.5, 0.72, 9, 0.2, [1, 0.9])], '#7f776c', {
-      top: '#1f1a18'
-    });
-    q.g = 1;
-    q.add(0, /*#__PURE__*/React.createElement("g", null, (q.zf ? [[0, 0.8, 8], [0.12, 1.6, 10], [-0.15, 2.6, 12], [0.1, 3.8, 13]] : [[0, 0, 9], [0.3, 0.2, 10], [-0.3, 0.3, 8]]).map(function (_ref463, i) {
-      var _ref464 = _slicedToArray(_ref463, 3),
-        x = _ref464[0],
-        z = _ref464[1],
-        R = _ref464[2];
-      var _q$P87 = q.P(q.zf ? [x, 0, 0.4 + z / 4 * (H - 0.5)] : [x, z, 0]),
-        _q$P88 = _slicedToArray(_q$P87, 2),
-        a = _q$P88[0],
-        b = _q$P88[1];
-      return /*#__PURE__*/React.createElement("circle", {
-        key: i,
+  };
+  q.add(1, /*#__PURE__*/React.createElement("g", null, /*#__PURE__*/React.createElement("path", {
+    d: dOf(hullOf([].concat(_toConsumableArray(o(2.6, 1)), _toConsumableArray(o(4.8, 1))).map(q.P))),
+    fill: "#dcebf4",
+    stroke: K,
+    strokeWidth: "2.6",
+    strokeLinejoin: "round"
+  }), q.rot === 0 ? kp(dOf(q.zf ? o(4.8, 0.72).map(q.P) : [[-1, 4.2, 0], [1, 4.2, 0], [1, 4.9, 0], [-1, 4.9, 0]].map(q.P)), '#2a3a4a', 1.6) : null));
+}), "glowshroom", function glowshroom(q, H) {
+  return [[-1.3, -0.9, 0.7, 0.75], [0.3, -1.3, 1, 1], [1.5, -0.2, 0.62, 0.7], [-0.4, 0.4, 0.85, 0.85], [-1.6, 1.1, 0.5, 0.5], [0.9, 1.3, 0.6, 0.6]].forEach(function (_ref441, i) {
+    var _ref442 = _slicedToArray(_ref441, 4),
+      x = _ref442[0],
+      y = _ref442[1],
+      w = _ref442[2],
+      t = _ref442[3];
+    var z = H * t,
+      _q$P65 = q.P([x, y, z]),
+      _q$P66 = _slicedToArray(_q$P65, 2),
+      a = _q$P66[0],
+      b = _q$P66[1];
+    q.add(-9, /*#__PURE__*/React.createElement("g", null, [1.9, 1.35].map(function (k) {
+      return /*#__PURE__*/React.createElement("ellipse", {
+        key: k,
         cx: a,
         cy: b,
-        r: R,
-        fill: "rgba(238,242,246,.5)"
+        rx: w * 20 * k,
+        ry: w * 17 * k,
+        fill: GD.glow,
+        opacity: ".13"
       });
     })));
-  },
-  wheat: function wheat(q, H, r, L, W) {
-    var n = objCount(L, 0.5),
-      m = objCount(W, 0.62);
-    grid3(n, m, function (i, j) {
-      var x = -L / 2 + (i + 0.5) * L / n + (r() - 0.5) * 0.15,
-        y = -W / 2 + (j + 0.5) * W / m,
-        h = H * (0.82 + r() * 0.18),
-        s = (r() - 0.5) * 0.25;
-      q.line([[x, y, 0], [x + s, y + 0.05, h]], '#c9a13e', 1.8, 1);
-      var _q$P89 = q.P([x + s, y + 0.05, h]),
-        _q$P90 = _slicedToArray(_q$P89, 2),
-        a = _q$P90[0],
-        b = _q$P90[1];
-      q.add(q.yOf(x, y) + 0.01, kc(a, b, 2.2, '#e8c45a', 1, undefined, 4.6));
+    q.lat(x, y, [[0, w * 0.22], [z * 0.75, w * 0.18]], '#d6ece6');
+    q.lat(x, y + 0.001, [[z * 0.62, w * 0.95], [z * 0.85, w * 0.75], [z, w * 0.3]], i % 2 ? '#3fa8a8' : '#4a8ac8', {
+      top: 0
     });
-  },
-  vegpatch: function vegpatch(q, H, r, L, W) {
-    q.plan(0, 0, 0, /*#__PURE__*/React.createElement(React.Fragment, null, objEven(objCount(W, 1.6), W * 20).map(function (y, i) {
-      return kr(-L * 10 + 4, y - W * 10 - 12, L * 20 - 8, 24, '#6b4a30', 1.6, 7, i);
-    })));
+  });
+}), "giantweb", function giantweb(q, H, r, L) {
+  var X = L / 2 - 0.2,
+    c = [0, H * 0.52],
+    n = 12,
+    rim = function rim(i) {
+      var a = i / n * Math.PI * 2;
+      return [Math.max(-X, Math.min(X, Math.cos(a) * X * 1.15)), Math.max(0.1, Math.min(H, c[1] + Math.sin(a) * H * 0.58))];
+    },
+    P2 = function P2(_ref443) {
+      var _ref444 = _slicedToArray(_ref443, 2),
+        x = _ref444[0],
+        z = _ref444[1];
+      return q.P([x, 0, z]);
+    };
+  var st = function st(d, w, k) {
+    return /*#__PURE__*/React.createElement("path", {
+      key: k,
+      d: d,
+      fill: "none",
+      stroke: GD.web,
+      strokeWidth: w,
+      opacity: ".92"
+    });
+  };
+  var out = [];
+  for (var i = 0; i < n; i++) out.push(st(dOf([P2(c), P2(rim(i))], 1), 1.5, 's' + i));
+  [0.2, 0.38, 0.56, 0.74, 0.92].forEach(function (t, j) {
+    return out.push(st(Array.from({
+      length: n + 1
+    }, function (_, i) {
+      var at = function at(k) {
+          var p = rim(k % n);
+          return P2([c[0] + (p[0] - c[0]) * t, c[1] + (p[1] - c[1]) * t]);
+        },
+        a = at(i),
+        b = at(i + n - 1),
+        m = P2(c),
+        v = [(a[0] + b[0]) / 2 * 0.86 + m[0] * 0.14, (a[1] + b[1]) / 2 * 0.86 + m[1] * 0.14];
+      return i ? "Q".concat(v[0].toFixed(1), " ").concat(v[1].toFixed(1), " ").concat(a[0].toFixed(1), " ").concat(a[1].toFixed(1)) : "M".concat(a[0].toFixed(1), " ").concat(a[1].toFixed(1));
+    }).join(''), 1.2, 'r' + j));
+  });
+  q.add(0, /*#__PURE__*/React.createElement("g", null, /*#__PURE__*/React.createElement("path", {
+    d: dOf(Array.from({
+      length: n
+    }, function (_, i) {
+      return P2(rim(i));
+    })),
+    fill: "rgba(230,232,230,.10)"
+  }), out));
+  q.g = 1;
+  var _q$P67 = q.P([L * 0.22, 0.05, H * 0.32]),
+    _q$P68 = _slicedToArray(_q$P67, 2),
+    a = _q$P68[0],
+    b = _q$P68[1];
+  if (q.zf) q.add(1, /*#__PURE__*/React.createElement("g", {
+    transform: "translate(".concat(a, " ").concat(b, ") rotate(20)")
+  }, kc(0, 0, 6, '#dcdcd4', 1.4, undefined, 10), kl('M-5 -5Q0 -2 5 -5M-6 0Q0 3 6 0M-5 5Q0 8 5 5', '#a8a89c', 1.2)));
+}), "eggsacs", function eggsacs(q, H) {
+  q.plan(0, 0, 0, /*#__PURE__*/React.createElement(React.Fragment, null, [[0, 0, 44, 36]].map(function (_ref445, i) {
+    var _ref446 = _slicedToArray(_ref445, 4),
+      x = _ref446[0],
+      y = _ref446[1],
+      a = _ref446[2],
+      b = _ref446[3];
+    return /*#__PURE__*/React.createElement("ellipse", {
+      key: i,
+      cx: x,
+      cy: y,
+      rx: a,
+      ry: b,
+      fill: "rgba(230,232,230,.35)"
+    });
+  }), kl('M-46 -20L-20 -8M46 -24L22 -8M-44 26L-18 12M46 22L20 12M0 -44V-18M4 42V20', GD.web, 1.8)));
+  q.g = 1;
+  [[-1, -0.8, 0.8], [0.9, -0.9, 0.72], [0, 0, 0.95], [-1.4, 0.75, 0.62], [1.3, 0.7, 0.7], [0.1, 1.35, 0.58]].forEach(function (_ref447, i) {
+    var _ref448 = _slicedToArray(_ref447, 3),
+      x = _ref448[0],
+      y = _ref448[1],
+      w = _ref448[2];
+    var z = H * w;
+    q.lat(x, y, [[0, w * 0.55], [z * 0.35, w * 0.82], [z * 0.75, w * 0.66], [z, w * 0.26]], i % 2 ? '#e2ddcc' : '#d6cfba', {
+      top: 0
+    });
+    var _q$P69 = q.P([x, y + w * 0.4, z * 0.45]),
+      _q$P70 = _slicedToArray(_q$P69, 2),
+      a = _q$P70[0],
+      b = _q$P70[1];
+    q.add(q.yOf(x, y) + 0.01, /*#__PURE__*/React.createElement("g", null, kc(a, b, w * 6, 'rgba(120,90,60,.45)', 0), kl("M".concat(a - w * 13, " ").concat(b - 2, "Q").concat(a, " ").concat(b + 5, " ").concat(a + w * 13, " ").concat(b - 3), '#b8b09a', 1.3)));
+  });
+}), "cavecolumn", function cavecolumn(q, H) {
+  var w = [1, 0.88, 1.06, 0.94, 1.1, 0.9];
+  q.loft([ring(0, 0, 0, 2.2, 11, 0.2, w), ring(0, 0, H * 0.12, 1.5, 11, 0.2, w), ring(0.05, 0, H * 0.4, 0.95, 11, 0.2, w), ring(0.05, 0, H * 0.6, 0.9, 11, 0.2, w), ring(0, 0, H * 0.88, 1.4, 11, 0.2, w), ring(0, 0, H, 1.65, 11, 0.2, w)], '#8f867a', {
+    top: '#a59c8e'
+  });
+  if (q.zf) {
     q.g = 1;
-    objEven(objCount(W, 1.6), W).forEach(function (y, j) {
-      return objEven(objCount(L, 1.2), L - 0.4).forEach(function (x, i) {
-        var X = x - L / 2 + 0.2,
-          Y = y - W / 2,
-          _q$P91 = q.P([X, Y, H * 0.3]),
-          _q$P92 = _slicedToArray(_q$P91, 2),
-          a = _q$P92[0],
-          b = _q$P92[1];
-        q.add(q.yOf(X, Y), j % 3 === 0 ? /*#__PURE__*/React.createElement("g", null, kc(a, b, 8.4, '#6fa858', 1.6), kc(a, b, 5.6, GD.cabbage, 0), kl("M".concat(a, " ").concat(b + 5, "V").concat(b - 4, "M").concat(a, " ").concat(b, "l-4 -3M").concat(a, " ").concat(b, "l4 -3"), '#d6ecc0', 1.1)) : j % 3 === 1 ? /*#__PURE__*/React.createElement("g", null, kc(a, b + 2, 3.4, GD.carrot, 1.2), kl("M".concat(a, " ").concat(b, "l-5 -7M").concat(a, " ").concat(b, "v-9M").concat(a, " ").concat(b, "l5 -7"), '#5f9a4a', 2)) : /*#__PURE__*/React.createElement("g", null, [-1, 0, 1].map(function (k) {
-          return /*#__PURE__*/React.createElement("ellipse", {
-            key: k,
-            cx: a + k * 4,
-            cy: b,
-            rx: "3",
-            ry: "7",
-            transform: "rotate(".concat(k * 28, " ").concat(a, " ").concat(b + 4, ")"),
-            fill: "#7fae5a",
-            stroke: K,
-            strokeWidth: "1.1"
-          });
-        })));
-      });
-    });
-  },
-  pumpkins: function pumpkins(q, H) {
-    q.line([[-1, 0.6, 0.05], [-0.4, 0.75, 0.05], [0.3, 0.4, 0.05], [0.9, -0.7, 0.05]], '#5f8a3c', 2.2, 1);
-    [[-0.45, -0.25, 0.7, '#e08a2e'], [0.6, 0.3, 0.52, '#e8a03c'], [-0.6, 0.75, 0.34, '#d07a22']].forEach(function (_ref465, i) {
-      var _ref466 = _slicedToArray(_ref465, 4),
-        x = _ref466[0],
-        y = _ref466[1],
-        w = _ref466[2],
-        c = _ref466[3];
-      var z = H * w * 1.3;
-      q.lat(x, y, [[0, w * 0.62], [z * 0.3, w * 0.95], [z * 0.62, w], [z * 0.9, w * 0.68]], c, {
-        top: 0
-      });
-      var _q$P93 = q.P([x, y, z * 0.9]),
-        _q$P94 = _slicedToArray(_q$P93, 2),
-        a = _q$P94[0],
-        b = _q$P94[1];
-      q.add(q.yOf(x, y) + 0.01, /*#__PURE__*/React.createElement("g", null, [-0.5, 0, 0.5].map(function (k) {
-        return kl("M".concat(a + k * w * 8, " ").concat(b, "Q").concat(a + k * w * 26, " ").concat(b + w * 5, " ").concat(a + k * w * 24, " ").concat(b + w * 15), '#00000030', 1.4, k);
-      }), kt("M".concat(a, " ").concat(b, "l2 -4"), '#5f7a34', 2.4)));
+    [0.1, 0.24, 0.72].forEach(function (t, i) {
+      var _q$P71 = q.P([i % 2 ? 0.4 : -0.3, 1, H * t]),
+        _q$P72 = _slicedToArray(_q$P71, 2),
+        a = _q$P72[0],
+        b = _q$P72[1];
+      q.add(1, kl("M".concat(a, " ").concat(b, "v").concat(-H * q.zf * 0.1), '#6a6258', 2));
     });
   }
-};
+}), "cairn", function cairn(q, H) {
+  var k = [[0, 1.05, '#8f8d85'], [0.24, 0.9, '#a39f94'], [0.44, 0.72, '#7f7d74'], [0.62, 0.56, '#99958a'], [0.78, 0.4, '#8a877c'], [0.9, 0.24, '#a7a59c']];
+  k.forEach(function (_ref449, i) {
+    var _ref450 = _slicedToArray(_ref449, 3),
+      t = _ref450[0],
+      w = _ref450[1],
+      c = _ref450[2];
+    q.g = i;
+    var x = i % 2 ? 0.08 : -0.06,
+      z = H * t,
+      z1 = H * (k[i + 1] ? k[i + 1][0] : 1),
+      v = [1, 0.9, 1.06, 0.94];
+    q.loft([ring(x, 0, z, w * 0.86, 9, i, v), ring(x, 0, (z + z1) / 2, w, 9, i, v), ring(x, 0, z1, w * 0.8, 9, i, v)], c, {
+      line: '#00000030'
+    });
+  });
+}), _defineProperty(_defineProperty(_defineProperty(_defineProperty(_defineProperty(_defineProperty(_defineProperty(_defineProperty(_defineProperty(_defineProperty(_OBJ_3D, "snowman", function snowman(q, H) {
+  var c = '#f4f9fc',
+    b = function b(z, w, g) {
+      q.g = g;
+      q.lat(0, 0, [[z - w * 0.8, w * 0.55], [z - w * 0.35, w * 0.94], [z, w], [z + w * 0.4, w * 0.9], [z + w * 0.8, w * 0.5]], c, {
+        top: '#ffffff'
+      });
+    };
+  b(H * 0.17, 1.05, 0);
+  b(H * 0.48, 0.76, 1);
+  b(H * 0.72, 0.52, 3);
+  q.g = 2;
+  [-1, 1].forEach(function (s) {
+    return q.line([[s * 0.6, 0, H * 0.5], [s * 1.2, 0.1, H * 0.64]], W2, 2.4);
+  });
+  q.g = 4;
+  q.lat(0, 0, [[H * 0.82, 0.58], [H * 0.84, 0.58], [H * 0.845, 0.36], [H, 0.34]], '#2c2c34', {
+    top: '#3a3a44'
+  });
+  if (q.rot === 0 && q.zf) {
+    var s = Math.min(1.3, q.zf / 5),
+      _q$P73 = q.P([0, 0.5, H * 0.73]),
+      _q$P74 = _slicedToArray(_q$P73, 2),
+      a = _q$P74[0],
+      y = _q$P74[1];
+    q.g = 5;
+    q.add(1, /*#__PURE__*/React.createElement("g", null, [-3, 3].map(function (x) {
+      return kc(a + x, y - 1 * s, 1.1, K, 0, x);
+    }), kp("M".concat(a - 1, " ").concat(y, "L").concat(a + 1, " ").concat(y + 3, "L").concat(a + 1, " ").concat(y, "Z"), GD.carrot, 1), [0.42, 0.52].map(function (t) {
+      var _q$P75 = q.P([0, 0.76, H * t]),
+        _q$P76 = _slicedToArray(_q$P75, 2),
+        m = _q$P76[0],
+        n = _q$P76[1];
+      return kc(m, n, 1.2, K, 0, t);
+    })));
+  }
+}), "ribs", function ribs(q, H, r, L, W) {
+  var c = '#e3d8bc',
+    n = objCount(L, 1.7);
+  q.line([[-L / 2 + 0.3, 0, 0.2], [L / 2 - 0.9, 0, 0.35]], c, 6);
+  objEven(n, L - 1.6).forEach(function (x, i) {
+    var a = x - L / 2 + 0.5,
+      t = 0.65 + 0.35 * Math.sin((i + 0.8) / (n + 0.4) * Math.PI),
+      h = H * t,
+      w = (W / 2 - 0.25) * t;
+    [-1, 1].forEach(function (s) {
+      q.g = q.yOf(a, s) > 0 ? 1 : 0;
+      if (q.rot % 180) q.g = 0;
+      q.line([[a, 0, 0.25], [a + 0.1, s * w * 0.75, 0.3], [a + 0.15, s * w, h * 0.45], [a + 0.2, s * w * 0.75, h * 0.85], [a + 0.25, s * w * 0.3, h]], i % 2 ? '#d6c9a8' : c, 5);
+    });
+  });
+  q.g = 2;
+  q.plan(L / 2 - 0.7, 0, 0.3, /*#__PURE__*/React.createElement(React.Fragment, null, kp('M-16 -10Q0 -16 10 -6L20 -2V4L10 8Q0 16 -16 10Q-20 0 -16 -10Z', '#ece2c8', 2), kc(-2, -6, 3.6, GD.dark, 0), kc(-2, 6, 3.6, GD.dark, 0), kl('M12 1H19', GD.dark, 1.4)));
+}), "animalskull", function animalskull(q, H) {
+  return q.plan(0, 0, 0.2, /*#__PURE__*/React.createElement(React.Fragment, null, [-1, 1].map(function (s) {
+    return /*#__PURE__*/React.createElement("g", {
+      key: s
+    }, kt("M".concat(s * 8, " -8Q").concat(s * 20, " -10 ").concat(s * 21, " -20"), '#d6c9a8', 4));
+  }), kp('M-9 -12Q0 -16 9 -12Q11 -3 6 3L4.5 14Q0 18 -4.5 14L-6 3Q-11 -3 -9 -12Z', '#ece2c8', 2), kc(-5, -4, 2.8, GD.dark, 0), kc(5, -4, 2.8, GD.dark, 0), kl('M-1.6 8V13M1.6 8V13', GD.dark, 1.5)));
+}), "tumbleweed", function tumbleweed(q, H, r) {
+  var _q$P77 = q.P([0, 0, H * 0.5]),
+    _q$P78 = _slicedToArray(_q$P77, 2),
+    a = _q$P78[0],
+    b = _q$P78[1],
+    R = 20;
+  q.add(0, /*#__PURE__*/React.createElement("g", null, kc(a, b, R, 'rgba(150,115,60,.35)', 0), Array.from({
+    length: 17
+  }, function (_, i) {
+    var t = r() * 6.28,
+      u = t + 1.6 + r() * 2.4,
+      m = (r() - 0.5) * 26,
+      n = (r() - 0.5) * 26;
+    return kl("M".concat((a + Math.cos(t) * R).toFixed(1), " ").concat((b + Math.sin(t) * R).toFixed(1), "Q").concat((a + m).toFixed(1), " ").concat((b + n).toFixed(1), " ").concat((a + Math.cos(u) * R).toFixed(1), " ").concat((b + Math.sin(u) * R).toFixed(1)), i % 3 ? '#8a6a38' : '#b8935a', i % 3 ? 2 : 1.6, i);
+  })));
+}), "agave", function agave(q, H) {
+  for (var j = 0; j < 2; j++) {
+    q.g = j;
+    var n = j ? 7 : 11;
+    for (var i = 0; i < n; i++) leaf3(q, i / n * Math.PI * 2 + j * 0.3, j ? 0.62 : 1.1, 0.05, H * (j ? 0.65 : 0.35), H * (j ? 1 : 0.6), j ? 0.13 : 0.17, i % 2 ? '#7fa88a' : '#6a9478', '#a8c8b0');
+  }
+}), "berrybush", function berrybush(q, H, r) {
+  var _q$P79 = q.P([0, 0, H * 0.42]),
+    _q$P80 = _slicedToArray(_q$P79, 2),
+    a = _q$P80[0],
+    b = _q$P80[1],
+    p = objPuffs(r, 92, 78, 13);
+  q.add(0, /*#__PURE__*/React.createElement("g", null, p.map(function (_ref451, i) {
+    var _ref452 = _slicedToArray(_ref451, 3),
+      x = _ref452[0],
+      y = _ref452[1],
+      w = _ref452[2];
+    return /*#__PURE__*/React.createElement("circle", {
+      key: 'a' + i,
+      cx: a + x,
+      cy: b + y,
+      r: w,
+      fill: "#3f6f3c",
+      stroke: K,
+      strokeWidth: "2.4"
+    });
+  }), p.map(function (_ref453, i) {
+    var _ref454 = _slicedToArray(_ref453, 3),
+      x = _ref454[0],
+      y = _ref454[1],
+      w = _ref454[2];
+    return /*#__PURE__*/React.createElement("circle", {
+      key: 'b' + i,
+      cx: a + x - w * 0.2,
+      cy: b + y - w * 0.22,
+      r: w * 0.55,
+      fill: "#558a4a"
+    });
+  }), p.flatMap(function (_ref455, i) {
+    var _ref456 = _slicedToArray(_ref455, 3),
+      x = _ref456[0],
+      y = _ref456[1],
+      w = _ref456[2];
+    return [[0.3, 0.2], [-0.35, 0.35], [0.05, -0.4]].map(function (_ref457, j) {
+      var _ref458 = _slicedToArray(_ref457, 2),
+        m = _ref458[0],
+        n = _ref458[1];
+      return (i + j) % 3 === 2 ? null : kc(a + x + m * w, b + y + n * w, 3, i % 4 === 3 ? '#6a3a8a' : '#c0302f', 1, i + '-' + j);
+    });
+  })));
+}), "fairyring", function fairyring(q, H) {
+  q.plan(0, 0, 0, /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("circle", {
+    r: "38",
+    fill: "rgba(120,180,90,.28)"
+  }), /*#__PURE__*/React.createElement("circle", {
+    r: "38",
+    fill: "none",
+    stroke: "rgba(90,150,70,.55)",
+    strokeWidth: "5"
+  })));
+  q.g = 1;
+  var n = 11;
+  for (var i = 0; i < n; i++) {
+    var a = i / n * Math.PI * 2 + 0.2,
+      x = Math.cos(a) * 1.9,
+      y = Math.sin(a) * 1.9,
+      t = 0.7 + i * 5 % 4 * 0.12;
+    q.lat(x, y, [[0, 0.09], [H * 0.6 * t, 0.08]], '#efe6cf');
+    q.lat(x, y + 0.001, [[H * 0.55 * t, 0.32 * t], [H * 0.8 * t, 0.26 * t], [H * t, 0.08]], i % 3 ? '#c0473c' : '#e0c9a0', {
+      top: 0
+    });
+  }
+}), "anthill", function anthill(q, H, r) {
+  q.loft([ring(0, 0, 0, 2.3, 13, 0.2, [1, 0.9, 1.05, 0.95]), ring(0, 0, H * 0.4, 1.5, 13, 0.2, [1, 0.94]), ring(0.05, 0, H * 0.8, 0.8, 13, 0.2), ring(0.05, 0, H, 0.45, 13, 0.2)], '#a5744a', {
+    top: '#2c1c10',
+    line: '#00000028'
+  });
+  q.g = 1;
+  Array.from({
+    length: 9
+  }, function (_, i) {
+    var a = 0.3 + i * 0.75,
+      t = 0.15 + r() * 0.6,
+      d = 2.2 - t * 1.6;
+    var x = Math.cos(a) * d,
+      y = Math.sin(a) * d;
+    if (q.yOf(x, y) > -0.3) {
+      var _q$P81 = q.P([x, y, H * t]),
+        _q$P82 = _slicedToArray(_q$P81, 2),
+        m = _q$P82[0],
+        n = _q$P82[1];
+      q.add(1, /*#__PURE__*/React.createElement("g", null, kl("M".concat(m - 2, " ").concat(n - 2, "l-2 -1.6M").concat(m + 2, " ").concat(n - 2, "l2 -1.6M").concat(m - 2, " ").concat(n + 1, "l-2 1.6M").concat(m + 2, " ").concat(n + 1, "l2 1.6"), K, 0.9), kc(m, n + 1.6, 2, '#4a2018', 0), kc(m, n - 1.4, 1.5, '#4a2018', 0)));
+    }
+  });
+}), "nest", function nest(q, H, r) {
+  q.lat(0, 0, [[0, 1.8], [H * 0.6, 2.3], [H, 2.2]], '#8a6a3c', {
+    top: '#5a4226'
+  });
+  q.g = 1;
+  var _q$P83 = q.P([0, 0, H]),
+    _q$P84 = _slicedToArray(_q$P83, 2),
+    a = _q$P84[0],
+    b = _q$P84[1],
+    yf = q.yf;
+  q.add(0, /*#__PURE__*/React.createElement("g", null, Array.from({
+    length: 44
+  }, function (_, i) {
+    var t = i / 44 * 6.283 + r() * 0.2,
+      R = 36 + r() * 12,
+      u = t + 0.35 + r() * 0.4,
+      R2 = 36 + r() * 12;
+    return kl("M".concat((a + Math.cos(t) * R).toFixed(1), " ").concat((b + Math.sin(t) * R * yf).toFixed(1), "L").concat((a + Math.cos(u) * R2).toFixed(1), " ").concat((b + Math.sin(u) * R2 * yf).toFixed(1)), ['#b8935a', '#7a5a30', '#d0b070'][i % 3], 2.4, i);
+  })));
+  q.g = 2;
+  [[-0.6, -0.2], [0.5, -0.4], [0.05, 0.55]].forEach(function (_ref459) {
+    var _ref460 = _slicedToArray(_ref459, 2),
+      x = _ref460[0],
+      y = _ref460[1];
+    var _q$P85 = q.P([x, y, H * 0.9]),
+      _q$P86 = _slicedToArray(_q$P85, 2),
+      m = _q$P86[0],
+      n = _q$P86[1];
+    q.add(y, /*#__PURE__*/React.createElement("g", null, kc(m, n, 9, GD.egg, 1.8, undefined, 11), [[-3, 2], [3, -3], [2, 5]].map(function (_ref461, i) {
+      var _ref462 = _slicedToArray(_ref461, 2),
+        c = _ref462[0],
+        d = _ref462[1];
+      return kc(m + c, n + d, 1.1, '#b8a888', 0, i);
+    })));
+  });
+}), "driftwood", function driftwood(q, H, r, L) {
+  var c = '#a59a88';
+  q.line([[-L / 2 + 0.3, 0.3, 0.3], [-0.6, -0.1, 0.5], [0.9, 0.1, 0.4], [L / 2 - 0.4, -0.3, 0.6]], c, 11);
+  q.g = 1;
+  q.line([[-0.5, -0.1, 0.6], [-0.9, -0.7, H]], '#b5ab98', 5);
+  q.line([[1, 0.1, 0.5], [1.5, 0.8, H * 0.7]], '#b5ab98', 4.4);
+  q.line([[-L / 2 + 0.5, 0.25, 0.5], [-0.6, -0.15, 0.75], [0.9, 0.05, 0.65]], '#857b6a', 1.4, 1);
+}), _defineProperty(_defineProperty(_defineProperty(_defineProperty(_OBJ_3D, "steamvent", function steamvent(q, H) {
+  q.loft([ring(0, 0, 0, 1.15, 9, 0.2, [1, 0.88, 1.08, 0.94]), ring(0, 0, 0.5, 0.72, 9, 0.2, [1, 0.9])], '#7f776c', {
+    top: '#1f1a18'
+  });
+  q.g = 1;
+  q.add(0, /*#__PURE__*/React.createElement("g", null, (q.zf ? [[0, 0.8, 8], [0.12, 1.6, 10], [-0.15, 2.6, 12], [0.1, 3.8, 13]] : [[0, 0, 9], [0.3, 0.2, 10], [-0.3, 0.3, 8]]).map(function (_ref463, i) {
+    var _ref464 = _slicedToArray(_ref463, 3),
+      x = _ref464[0],
+      z = _ref464[1],
+      R = _ref464[2];
+    var _q$P87 = q.P(q.zf ? [x, 0, 0.4 + z / 4 * (H - 0.5)] : [x, z, 0]),
+      _q$P88 = _slicedToArray(_q$P87, 2),
+      a = _q$P88[0],
+      b = _q$P88[1];
+    return /*#__PURE__*/React.createElement("circle", {
+      key: i,
+      cx: a,
+      cy: b,
+      r: R,
+      fill: "rgba(238,242,246,.5)"
+    });
+  })));
+}), "wheat", function wheat(q, H, r, L, W) {
+  var n = objCount(L, 0.5),
+    m = objCount(W, 0.62);
+  grid3(n, m, function (i, j) {
+    var x = -L / 2 + (i + 0.5) * L / n + (r() - 0.5) * 0.15,
+      y = -W / 2 + (j + 0.5) * W / m,
+      h = H * (0.82 + r() * 0.18),
+      s = (r() - 0.5) * 0.25;
+    q.line([[x, y, 0], [x + s, y + 0.05, h]], '#c9a13e', 1.8, 1);
+    var _q$P89 = q.P([x + s, y + 0.05, h]),
+      _q$P90 = _slicedToArray(_q$P89, 2),
+      a = _q$P90[0],
+      b = _q$P90[1];
+    q.add(q.yOf(x, y) + 0.01, kc(a, b, 2.2, '#e8c45a', 1, undefined, 4.6));
+  });
+}), "vegpatch", function vegpatch(q, H, r, L, W) {
+  q.plan(0, 0, 0, /*#__PURE__*/React.createElement(React.Fragment, null, objEven(objCount(W, 1.6), W * 20).map(function (y, i) {
+    return kr(-L * 10 + 4, y - W * 10 - 12, L * 20 - 8, 24, '#6b4a30', 1.6, 7, i);
+  })));
+  q.g = 1;
+  objEven(objCount(W, 1.6), W).forEach(function (y, j) {
+    return objEven(objCount(L, 1.2), L - 0.4).forEach(function (x, i) {
+      var X = x - L / 2 + 0.2,
+        Y = y - W / 2,
+        _q$P91 = q.P([X, Y, H * 0.3]),
+        _q$P92 = _slicedToArray(_q$P91, 2),
+        a = _q$P92[0],
+        b = _q$P92[1];
+      q.add(q.yOf(X, Y), j % 3 === 0 ? /*#__PURE__*/React.createElement("g", null, kc(a, b, 8.4, '#6fa858', 1.6), kc(a, b, 5.6, GD.cabbage, 0), kl("M".concat(a, " ").concat(b + 5, "V").concat(b - 4, "M").concat(a, " ").concat(b, "l-4 -3M").concat(a, " ").concat(b, "l4 -3"), '#d6ecc0', 1.1)) : j % 3 === 1 ? /*#__PURE__*/React.createElement("g", null, kc(a, b + 2, 3.4, GD.carrot, 1.2), kl("M".concat(a, " ").concat(b, "l-5 -7M").concat(a, " ").concat(b, "v-9M").concat(a, " ").concat(b, "l5 -7"), '#5f9a4a', 2)) : /*#__PURE__*/React.createElement("g", null, [-1, 0, 1].map(function (k) {
+        return /*#__PURE__*/React.createElement("ellipse", {
+          key: k,
+          cx: a + k * 4,
+          cy: b,
+          rx: "3",
+          ry: "7",
+          transform: "rotate(".concat(k * 28, " ").concat(a, " ").concat(b + 4, ")"),
+          fill: "#7fae5a",
+          stroke: K,
+          strokeWidth: "1.1"
+        });
+      })));
+    });
+  });
+}), "pumpkins", function pumpkins(q, H) {
+  q.line([[-1, 0.6, 0.05], [-0.4, 0.75, 0.05], [0.3, 0.4, 0.05], [0.9, -0.7, 0.05]], '#5f8a3c', 2.2, 1);
+  [[-0.45, -0.25, 0.7, '#e08a2e'], [0.6, 0.3, 0.52, '#e8a03c'], [-0.6, 0.75, 0.34, '#d07a22']].forEach(function (_ref465, i) {
+    var _ref466 = _slicedToArray(_ref465, 4),
+      x = _ref466[0],
+      y = _ref466[1],
+      w = _ref466[2],
+      c = _ref466[3];
+    var z = H * w * 1.3;
+    q.lat(x, y, [[0, w * 0.62], [z * 0.3, w * 0.95], [z * 0.62, w], [z * 0.9, w * 0.68]], c, {
+      top: 0
+    });
+    var _q$P93 = q.P([x, y, z * 0.9]),
+      _q$P94 = _slicedToArray(_q$P93, 2),
+      a = _q$P94[0],
+      b = _q$P94[1];
+    q.add(q.yOf(x, y) + 0.01, /*#__PURE__*/React.createElement("g", null, [-0.5, 0, 0.5].map(function (k) {
+      return kl("M".concat(a + k * w * 8, " ").concat(b, "Q").concat(a + k * w * 26, " ").concat(b + w * 5, " ").concat(a + k * w * 24, " ").concat(b + w * 15), '#00000030', 1.4, k);
+    }), kt("M".concat(a, " ").concat(b, "l2 -4"), '#5f7a34', 2.4)));
+  });
+}));
 // ══ TRADES: the tools of every trade, games and instruments, lying flat and drawn from above, then the places where each trade works ══
 // TL: one tool each, drawn 20 units a foot around 0, 0, pointing up. at(x, y, turn, tool) puts one down. Their colors are GD's, so painting the roll leaves them alone
 var at3 = function at3(x, y, a, el) {
@@ -23190,7 +23350,7 @@ function objKitDraw(_ref575) {
         return goldFace(w, h, 1);
       }
     });
-    var _loop21 = function _loop21(i) {
+    var _loop22 = function _loop22(i) {
       ps.push({
         x: Math.min(Lu - arm - 5, Math.max(5, i * Lu / _n9 - arm / 2)),
         y: bk + 2,
@@ -23212,7 +23372,7 @@ function objKitDraw(_ref575) {
       });
     };
     for (var i = 0; i <= _n9; i++) {
-      _loop21(i);
+      _loop22(i);
     }
     var q = Lu / _n9,
       _top = function _top(x) {
@@ -23752,7 +23912,7 @@ function objKitDraw(_ref575) {
         }
       };
     if (top) {
-      for (var _i20 = 0; _i20 < 6; _i20++) _grow2(cx, fd / 2, _i20 / 6 * Math.PI * 2 + rng() * 0.5, fw * 0.21, 6, 1);
+      for (var _i21 = 0; _i21 < 6; _i21++) _grow2(cx, fd / 2, _i21 / 6 * Math.PI * 2 + rng() * 0.5, fw * 0.21, 6, 1);
     } else {
       var y0 = by - ht * 0.42;
       limbs.push([cx, by, cx + 1, y0, fw * 0.11]);
@@ -24317,18 +24477,18 @@ function objKitDraw(_ref575) {
       _y4 = obl ? fd * 0.5 : 4,
       _step4 = top ? 0 : obl ? _r * 1.7 : _r * 0.9;
     var _bark = ['#7a5230', '#6b4423', '#845a34'];
-    if (_long2) for (var row = 0; row < (top ? 1 : rows); row++) for (var _i21 = 0; _i21 < _n12 - row; _i21++) {
-      var x = pad + _r * 1.05 * (1 + row) + _i21 * _r * 2.1,
+    if (_long2) for (var row = 0; row < (top ? 1 : rows); row++) for (var _i22 = 0; _i22 < _n12 - row; _i22++) {
+      var x = pad + _r * 1.05 * (1 + row) + _i22 * _r * 2.1,
         yb = top ? fd - 6 : fd - _r - 2 - row * _step4;
       out.push(/*#__PURE__*/React.createElement("g", {
-        key: row + '-' + _i21
+        key: row + '-' + _i22
       }, /*#__PURE__*/React.createElement("rect", {
         x: x - _r,
         y: _y4 - row * _step4 + 2,
         width: _r * 2,
         height: Math.max(2, yb - (_y4 - row * _step4 + 2)),
         rx: "4",
-        fill: _bark[(_i21 + row) % 3],
+        fill: _bark[(_i22 + row) % 3],
         stroke: ink,
         strokeWidth: "1.8"
       }), !top && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("circle", {
@@ -24349,17 +24509,17 @@ function objKitDraw(_ref575) {
     } else {
       var _m = top ? 1 : rows,
         sy = obl ? 0.5 : 1;
-      for (var _row = 0; _row < _m; _row++) for (var _i22 = 0; _i22 < _n12 - _row; _i22++) {
-        var y = _y4 - (top ? 4 : 0) + (pad + _r * 1.05 * (1 + _row) + _i22 * _r * 2.1) * sy - _row * _step4;
+      for (var _row = 0; _row < _m; _row++) for (var _i23 = 0; _i23 < _n12 - _row; _i23++) {
+        var y = _y4 - (top ? 4 : 0) + (pad + _r * 1.05 * (1 + _row) + _i23 * _r * 2.1) * sy - _row * _step4;
         out.push(/*#__PURE__*/React.createElement("g", {
-          key: _row + '-' + _i22
+          key: _row + '-' + _i23
         }, /*#__PURE__*/React.createElement("rect", {
           x: "4",
           y: y - _r,
           width: fw - 8,
           height: _r * 2,
           rx: "6",
-          fill: _bark[(_i22 + _row) % 3],
+          fill: _bark[(_i23 + _row) % 3],
           stroke: ink,
           strokeWidth: "1.8"
         }), /*#__PURE__*/React.createElement("path", {
@@ -25562,16 +25722,16 @@ function objTop(k, Lu, Wu, P) {
       stroke: "#b98450",
       strokeWidth: "2"
     }));
-    for (var _i23 = 1; _i23 < n; _i23++) out.push(/*#__PURE__*/React.createElement("path", {
-      key: 's' + _i23,
-      d: "M".concat(Lu * _i23 / n, " 2V").concat(Wu - 2),
+    for (var _i24 = 1; _i24 < n; _i24++) out.push(/*#__PURE__*/React.createElement("path", {
+      key: 's' + _i24,
+      d: "M".concat(Lu * _i24 / n, " 2V").concat(Wu - 2),
       stroke: "#5a381b",
       strokeWidth: "2.5"
     }));
-    if (det) for (var _i24 = 0; _i24 < n * 2; _i24++) {
+    if (det) for (var _i25 = 0; _i25 < n * 2; _i25++) {
       var _x9 = 6 + r() * (Lu - 24);
       out.push(/*#__PURE__*/React.createElement("path", {
-        key: 'g' + _i24,
+        key: 'g' + _i25,
         d: "M".concat(_x9, " ").concat(Wu * (0.35 + r() * 0.3), "h").concat(10 + r() * 14),
         stroke: "#74491f",
         strokeWidth: "1.2"
@@ -25968,9 +26128,9 @@ function objFace(k, side, w, h, P) {
           x += b + 0.4;
         }
       }
-      for (var _i25 = 1; _i25 < n; _i25++) out.push(/*#__PURE__*/React.createElement("rect", {
-        key: 'd' + _i25,
-        x: _i25 * sw2 - 2,
+      for (var _i26 = 1; _i26 < n; _i26++) out.push(/*#__PURE__*/React.createElement("rect", {
+        key: 'd' + _i26,
+        x: _i26 * sw2 - 2,
         y: "0",
         width: "4",
         height: h,
@@ -25978,9 +26138,9 @@ function objFace(k, side, w, h, P) {
       }));
     } else {
       var _n16 = Math.max(1, Math.round(w / 60));
-      for (var _i26 = 1; _i26 < _n16; _i26++) out.push(/*#__PURE__*/React.createElement("path", {
-        key: 's' + _i26,
-        d: "M".concat(w * _i26 / _n16, " 2V").concat(h - 2),
+      for (var _i27 = 1; _i27 < _n16; _i27++) out.push(/*#__PURE__*/React.createElement("path", {
+        key: 's' + _i27,
+        d: "M".concat(w * _i27 / _n16, " 2V").concat(h - 2),
         stroke: "#4a2f17",
         strokeWidth: "2"
       }));
@@ -25998,10 +26158,10 @@ function objFace(k, side, w, h, P) {
       stroke: ink,
       strokeWidth: sw
     }));
-    for (var _i27 = 0; _i27 < legs; _i27++) {
-      var _x0 = 3 + _i27 * (w - 12) / (legs - 1);
+    for (var _i28 = 0; _i28 < legs; _i28++) {
+      var _x0 = 3 + _i28 * (w - 12) / (legs - 1);
       out.push(/*#__PURE__*/React.createElement("rect", {
-        key: 'l' + _i27,
+        key: 'l' + _i28,
         x: _x0,
         y: h * 0.3,
         width: "6",
@@ -26048,16 +26208,16 @@ function objFace(k, side, w, h, P) {
     {
       var _n17 = objCount(w, 50),
         q = w / _n17;
-      for (var _i28 = 0; _i28 < _n17; _i28++) {
-        if (_i28) out.push(/*#__PURE__*/React.createElement("path", {
-          key: 'v' + _i28,
-          d: "M".concat(_i28 * q, " 2V").concat(h - 2),
+      for (var _i29 = 0; _i29 < _n17; _i29++) {
+        if (_i29) out.push(/*#__PURE__*/React.createElement("path", {
+          key: 'v' + _i29,
+          d: "M".concat(_i29 * q, " 2V").concat(h - 2),
           stroke: "#6b4a26",
           strokeWidth: "4"
         }));
         if (h > 18) out.push(/*#__PURE__*/React.createElement("path", {
-          key: 'x' + _i28,
-          d: "M".concat(_i28 * q + 5, " 4L").concat((_i28 + 1) * q - 5, " ").concat(h - 4, "M").concat((_i28 + 1) * q - 5, " 4L").concat(_i28 * q + 5, " ").concat(h - 4),
+          key: 'x' + _i29,
+          d: "M".concat(_i29 * q + 5, " 4L").concat((_i29 + 1) * q - 5, " ").concat(h - 4, "M").concat((_i29 + 1) * q - 5, " 4L").concat(_i29 * q + 5, " ").concat(h - 4),
           stroke: "#6b4a26",
           strokeWidth: "2.5"
         }));
@@ -26152,23 +26312,23 @@ function objFace(k, side, w, h, P) {
     else if (k === 'wardrobe') {
       var _n19 = objCount(w, 100),
         _q3 = w / _n19;
-      var _loop22 = function _loop22(_i29) {
-        var x = _i29 * _q3;
-        if (_i29) out.push(/*#__PURE__*/React.createElement("path", {
-          key: 'v' + _i29,
+      var _loop23 = function _loop23(_i30) {
+        var x = _i30 * _q3;
+        if (_i30) out.push(/*#__PURE__*/React.createElement("path", {
+          key: 'v' + _i30,
           d: "M".concat(x, " 1V").concat(h - 1),
           stroke: ink,
           strokeWidth: "3"
         }));
         out.push(/*#__PURE__*/React.createElement("path", {
-          key: 'm' + _i29,
+          key: 'm' + _i30,
           d: "M".concat(x + _q3 / 2, " 2V").concat(h - 2),
           stroke: ink,
           strokeWidth: "1.8"
         }));
         [x + 6, x + _q3 / 2 + 4].forEach(function (x2, j) {
           return out.push(/*#__PURE__*/React.createElement("rect", {
-            key: 'p' + _i29 + j,
+            key: 'p' + _i30 + j,
             x: x2,
             y: Math.max(3, h * 0.1),
             width: _q3 / 2 - 10,
@@ -26178,21 +26338,21 @@ function objFace(k, side, w, h, P) {
             strokeWidth: "1.8"
           }));
         });
-        knob('k' + _i29, x + _q3 / 2 - 4.5, h / 2);
-        knob('l' + _i29, x + _q3 / 2 + 4.5, h / 2);
+        knob('k' + _i30, x + _q3 / 2 - 4.5, h / 2);
+        knob('l' + _i30, x + _q3 / 2 + 4.5, h / 2);
       };
-      for (var _i29 = 0; _i29 < _n19; _i29++) {
-        _loop22(_i29);
+      for (var _i30 = 0; _i30 < _n19; _i30++) {
+        _loop23(_i30);
       }
     } else if (k === 'dresser' || k === 'desk') {
       var _n20 = k === 'desk' ? Math.max(2, objCount(w, 50)) : objCount(w, 50),
         _q4 = w / _n20,
         _rows = k === 'desk' ? 1 : Math.max(1, Math.min(Math.round(P.H / 1.2), Math.floor(h / 9))),
         dh = k === 'desk' ? Math.min(h, Math.max(h * 0.4, 8)) : h / _rows;
-      for (var _i30 = 0; _i30 < _n20; _i30++) for (var _j3 = 0; _j3 < _rows; _j3++) {
+      for (var _i31 = 0; _i31 < _n20; _i31++) for (var _j3 = 0; _j3 < _rows; _j3++) {
         out.push(/*#__PURE__*/React.createElement("rect", {
-          key: 'd' + _i30 + '-' + _j3,
-          x: _i30 * _q4 + 3.5,
+          key: 'd' + _i31 + '-' + _j3,
+          x: _i31 * _q4 + 3.5,
           y: _j3 * dh + 2,
           width: _q4 - 7,
           height: dh - 4,
@@ -26201,7 +26361,7 @@ function objFace(k, side, w, h, P) {
           stroke: dark,
           strokeWidth: "1.6"
         }));
-        knob('k' + _i30 + '-' + _j3, (_i30 + 0.5) * _q4, (_j3 + 0.5) * dh);
+        knob('k' + _i31 + '-' + _j3, (_i31 + 0.5) * _q4, (_j3 + 0.5) * dh);
       }
       if (k === 'desk' && h > dh + 4) objEven(objCount(w, 100), w).forEach(function (x, i) {
         return out.push(/*#__PURE__*/React.createElement("rect", {
@@ -26218,9 +26378,9 @@ function objFace(k, side, w, h, P) {
     } else {
       var _n21 = objCount(w, k === 'altar' ? 34 : 50),
         _q5 = w / _n21;
-      for (var _i31 = 0; _i31 < _n21; _i31++) out.push(/*#__PURE__*/React.createElement("rect", {
-        key: 'pn' + _i31,
-        x: _i31 * _q5 + 4,
+      for (var _i32 = 0; _i32 < _n21; _i32++) out.push(/*#__PURE__*/React.createElement("rect", {
+        key: 'pn' + _i32,
+        x: _i32 * _q5 + 4,
         y: "3",
         width: _q5 - 8,
         height: Math.max(2, h - 6),
@@ -26855,7 +27015,7 @@ function coverBits(k, T, u) {
     R = function R(a, b) {
       return a + rng() * (b - a);
     };
-  var _loop23 = function _loop23() {
+  var _loop24 = function _loop24() {
     var x = R(0, T),
       y = R(0, T),
       r = u * R(c[2], c[3]),
@@ -26886,7 +27046,7 @@ function coverBits(k, T, u) {
     });
   };
   for (var i = 0; i < c[1]; i++) {
-    _loop23();
+    _loop24();
   } // soft-edged patches, wrapping at the tile's edges
   return out;
 }
@@ -26992,7 +27152,7 @@ function groundBits(k, T, u) {
     }
     return out;
   }
-  for (var _i32 = 0; _i32 < n; _i32++) {
+  for (var _i33 = 0; _i33 < n; _i33++) {
     var _x10 = R(0, T),
       _y0 = R(0, T),
       _a8 = R(0, 360),
@@ -27014,10 +27174,10 @@ function groundBits(k, T, u) {
       strokeWidth: u * .15
     }));
     if (k === 'savanna' || k === 'grass') {
-      var _c = k === 'grass' ? pick(['#5f9a43', '#4a8236', '#77ad4f', '#3f6f2d']) : pick(['#c9a95a', '#b08f44', '#d8bd70', '#9d8040']);
+      var _c2 = k === 'grass' ? pick(['#5f9a43', '#4a8236', '#77ad4f', '#3f6f2d']) : pick(['#c9a95a', '#b08f44', '#d8bd70', '#9d8040']);
       put(_x10, _y0, /*#__PURE__*/React.createElement("path", {
         d: "M0 0l".concat(-u * .7, " ").concat(-u * 1.8 * z, "M0 0l").concat(u * .1, " ").concat(-u * 2.2 * z, "M0 0l").concat(u * .8, " ").concat(-u * 1.6 * z),
-        stroke: _c,
+        stroke: _c2,
         strokeWidth: u * .3,
         strokeLinecap: "round",
         transform: "rotate(".concat(R(-25, 25), ")")
@@ -27785,7 +27945,7 @@ var pathPts = function pathPts(d) {
   var n = function n() {
     return +t[i++];
   };
-  var _loop24 = function _loop24() {
+  var _loop25 = function _loop25() {
       if (/[a-zA-Z]/.test(t[i])) {
         c = t[i++];
         if (/z/i.test(c)) {
@@ -27856,7 +28016,7 @@ var pathPts = function pathPts(d) {
     },
     _ret5;
   while (i < t.length) {
-    _ret5 = _loop24();
+    _ret5 = _loop25();
     if (_ret5 === 0) break;
     if (_ret5 === 1) continue;
   }
@@ -27922,7 +28082,7 @@ function wearMarks(P, m, r, area, stuffed, web) {
     },
     many = Math.min(5, Math.max(1, Math.round(area / 2600)));
   var spot = function spot(room) {
-    var _loop25 = function _loop25() {
+    var _loop26 = function _loop26() {
         var x = x0 + w * r(),
           y = y0 + h * r();
         if (inPts(P, x, y) && [0, 1.57, 3.14, 4.71].every(function (a) {
@@ -27933,7 +28093,7 @@ function wearMarks(P, m, r, area, stuffed, web) {
       },
       _ret6;
     for (var i = 0; i < 16; i++) {
-      _ret6 = _loop25();
+      _ret6 = _loop26();
       if (_ret6) return _ret6.v;
     }
     return null;
@@ -27999,15 +28159,15 @@ function wearMarks(P, m, r, area, stuffed, web) {
     var d = "M".concat(F(x), " ").concat(F(y)),
       n = 5,
       mid = null;
-    for (var _i33 = 0; _i33 < n; _i33++) {
-      var b = a + (_i33 % 2 ? -1 : 1) * (0.35 + r() * 0.5),
+    for (var _i34 = 0; _i34 < n; _i34++) {
+      var b = a + (_i34 % 2 ? -1 : 1) * (0.35 + r() * 0.5),
         X = x + Math.cos(b) * len / n,
         Y = y + Math.sin(b) * len / n;
       if (!inPts(P, X, Y)) break;
       x = X;
       y = Y;
       d += "L".concat(F(x), " ").concat(F(y));
-      if (_i33 === 2) mid = [x, y, a + (r() < 0.5 ? 0.9 : -0.9)];
+      if (_i34 === 2) mid = [x, y, a + (r() < 0.5 ? 0.9 : -0.9)];
     }
     add(d, {
       fill: 'none',
@@ -28022,7 +28182,7 @@ function wearMarks(P, m, r, area, stuffed, web) {
     stain('rgba(52,34,18,.22)');
     if (area > 1800) stain('rgba(52,34,18,.17)', 1.3);
     if (sm > 11) {
-      var _loop26 = function _loop26() {
+      var _loop27 = function _loop27() {
         var l = Math.min(sm * 0.3, (6 + r() * 3) * u),
           g = l * 0.34,
           p = spot(l * 0.95);
@@ -28062,7 +28222,7 @@ function wearMarks(P, m, r, area, stuffed, web) {
         })));
       };
       for (var j = 0; j < (many > 2 ? 2 : 1); j++) {
-        if (_loop26()) continue;
+        if (_loop27()) continue;
       }
     }
   } else if (m === 'wood') {
@@ -28072,7 +28232,7 @@ function wearMarks(P, m, r, area, stuffed, web) {
       scratch('rgba(248,232,200,.4)', 0.8);
     }
     if (sm > 7) {
-      var _loop27 = function _loop27() {
+      var _loop28 = function _loop28() {
         var across = h > w,
           t = 0.18 + r() * 0.64,
           s = r() < 0.5 ? 1 : -1,
@@ -28095,12 +28255,12 @@ function wearMarks(P, m, r, area, stuffed, web) {
         });
       };
       for (var _j5 = 0; _j5 < (many > 2 ? 2 : 1); _j5++) {
-        if (_loop27()) continue;
+        if (_loop28()) continue;
       }
     }
   } else if (m === 'iron' || m === 'steel') {
     var n = m === 'iron' ? many + 1 : 1;
-    var _loop28 = function _loop28() {
+    var _loop29 = function _loop29() {
       var z = Math.min(sm * 0.28, (3.6 + r() * 4) * u),
         p = spot(z * 0.8);
       if (!p) return 1; // continue
@@ -28126,7 +28286,7 @@ function wearMarks(P, m, r, area, stuffed, web) {
       })));
     };
     for (var _j6 = 0; _j6 < n; _j6++) {
-      if (_loop28()) continue;
+      if (_loop29()) continue;
     }
     scratch('rgba(255,255,255,.45)', 0.8);
     scratch('rgba(20,20,24,.5)', 0.8);
@@ -30082,14 +30242,14 @@ function jumpCells(G, from, to) {
     b = G.center(to.x, to.y),
     n = Math.max(1, Math.ceil(G.dist(from, to) * 6)),
     out = []; // every space a straight jump passes over, both ends included
-  var _loop29 = function _loop29() {
+  var _loop30 = function _loop30() {
     var c = G.cellAt(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n);
     if (c && !out.some(function (o) {
       return o.x === c.x && o.y === c.y;
     })) out.push(c);
   };
   for (var i = 0; i <= n; i++) {
-    _loop29();
+    _loop30();
   }
   return out;
 }
@@ -32935,9 +33095,9 @@ function MapView(_ref680) {
           _b0 = _G$toPx6[1],
           _G$toPx7 = G.toPx(G.W, j),
           _G$toPx8 = _slicedToArray(_G$toPx7, 2),
-          _c2 = _G$toPx8[0],
+          _c3 = _G$toPx8[0],
           _e2 = _G$toPx8[1];
-        d += "M".concat(f(_a14), " ").concat(f(_b0), "L").concat(f(_c2), " ").concat(f(_e2));
+        d += "M".concat(f(_a14), " ").concat(f(_b0), "L").concat(f(_c3), " ").concat(f(_e2));
       }
       return d;
     }
@@ -35175,10 +35335,10 @@ function MapView(_ref680) {
       low = objs(mid).filter(function (o) {
         return objDims(o)[2] <= dist / 4;
       });
-      var tall = objs(mid).filter(function (o) {
+      var _tall = objs(mid).filter(function (o) {
         return objDims(o)[2] > dist / 4;
       })[0];
-      if (tall) issues.push("The ".concat(nameOf(tall), " in the way is ").concat(objDims(tall)[2], " feet tall: a ").concat(dist, "-foot jump clears only things up to ").concat(Math.floor(dist / 4 * 10) / 10, " feet."));
+      if (_tall) issues.push("The ".concat(nameOf(_tall), " in the way is ").concat(objDims(_tall)[2], " feet tall: a ").concat(dist, "-foot jump clears only things up to ").concat(Math.floor(dist / 4 * 10) / 10, " feet."));
       var far = leap ? leap.ft : J.rangeL;
       if (dist > far) issues.push("That is ".concat(dist, " feet, and this jump goes ").concat(far, " feet").concat(!leap && J.rangeL < J.fullL ? " (".concat(J.fullL, " after moving 10 feet right before it)") : '', "."));
       if (leap && leap.used) issues.push("".concat(c.name, " has already used that jump this turn."));
@@ -35205,7 +35365,22 @@ function MapView(_ref680) {
         });
       }),
       before = firstIn > 0 ? path[firstIn - 1] : jumpAt;
+    var tall = false;
+    if (high && top) {
+      if (top <= J.rangeH) {
+        if (!window.confirm("Use ".concat(cost, " feet of movement to jump on top of the ").concat(onto, "?"))) return;
+      } else {
+        if (!window.confirm("The ".concat(onto, " is ").concat(top, " feet tall, and ").concat(c.name, " can jump ").concat(J.rangeH, " feet. Try anyway? (The DM decides.)"))) return;
+        tall = true;
+        var i = issues.findIndex(function (t) {
+          return t.startsWith("The ".concat(onto, " is"));
+        });
+        if (i >= 0) issues.splice(i, 1);
+      }
+    } // jumping on top of an item asks first
     onJump(c, {
+      tall: tall,
+      have: high ? J.rangeH : 0,
       kind: jump.kind,
       to: {
         x: cell.x,
@@ -35420,8 +35595,8 @@ function MapView(_ref680) {
       return;
     } // guessing the space of a creature it can't locate
     if (land) {
-      var _c3 = cellAt(ev);
-      if (landOk(_c3)) onLand(landFrom, _c3);
+      var _c4 = cellAt(ev);
+      if (landOk(_c4)) onLand(landFrom, _c4);
       return;
     }
     if (jumpFrom) {
@@ -35437,9 +35612,9 @@ function MapView(_ref680) {
       return;
     } // "click where": it lands under the pointer
     if (boxPlace) {
-      var _c4 = cellAt(ev);
-      if (_c4) {
-        if (boxPlace.kind === 'groups') boxGroupOut(boxPlace.i, _c4);else boxOut([boxPlace.i], _c4);
+      var _c5 = cellAt(ev);
+      if (_c5) {
+        if (boxPlace.kind === 'groups') boxGroupOut(boxPlace.i, _c5);else boxOut([boxPlace.i], _c5);
         setBoxPlace(null);
       }
       return;
@@ -35451,9 +35626,9 @@ function MapView(_ref680) {
         py = _pxOf0[1],
         hit = _objAt(px, py);
       if (linking) {
-        var _c5 = G.cellAt(px, py),
-          _near = hit >= 0 && WAYS[map.objects[hit][2]] ? hit : _c5 ? (map.objects || []).findIndex(function (o) {
-            return WAYS[o[2]] && objCellsOf(G, o).has(cellKey(_c5.x, _c5.y));
+        var _c6 = G.cellAt(px, py),
+          _near = hit >= 0 && WAYS[map.objects[hit][2]] ? hit : _c6 ? (map.objects || []).findIndex(function (o) {
+            return WAYS[o[2]] && objCellsOf(G, o).has(cellKey(_c6.x, _c6.y));
           }) : -1;
         if (_near >= 0) {
           endLink(_near);
@@ -35559,21 +35734,21 @@ function MapView(_ref680) {
       return;
     }
     if (placeTok) {
-      var _c6 = cellAt(ev),
+      var _c7 = cellAt(ev),
         who = byId(placeTok);
-      if (_c6 && who) tryMove(who, _c6);
-      if (_c6 || !who) setPlaceTok('');
+      if (_c7 && who) tryMove(who, _c7);
+      if (_c7 || !who) setPlaceTok('');
       return;
     }
     if (addPlace) {
-      var _c7 = cellAt(ev);
-      if (_c7) {
+      var _c8 = cellAt(ev);
+      if (_c8) {
         onAddCreature(addPlace.n, {
           name: addPlace.name,
           see: addPlace.see,
           pos: {
-            x: _c7.x,
-            y: _c7.y
+            x: _c8.x,
+            y: _c8.y
           },
           slot: slot
         });
@@ -35637,14 +35812,14 @@ function MapView(_ref680) {
         }));
         return;
       }
-      var _c8 = G.cellAt(_px7, _py5);
-      if (!_c8) return;
-      var m = G.center(_c8.x, _c8.y);
+      var _c9 = G.cellAt(_px7, _py5);
+      if (!_c9) return;
+      var m = G.center(_c9.x, _c9.y);
       var sp = /^spell:/.test(lightKind) && LIGHT_SPELLS[lightKind.slice(6)];
       if (sp && sp.how === 'hit') {
         var n = Math.max(1, Math.round(20 / MAP_FT)),
-          x0 = _c8.x - Math.floor((n - 1) / 2),
-          y0 = _c8.y - Math.floor((n - 1) / 2),
+          x0 = _c9.x - Math.floor((n - 1) / 2),
+          y0 = _c9.y - Math.floor((n - 1) / 2),
           inCube = function inCube(cr) {
             return cellsOf(G, cr).some(function (_ref790) {
               var _ref791 = _slicedToArray(_ref790, 2),
@@ -35708,13 +35883,13 @@ function MapView(_ref680) {
         _pxOf20 = _slicedToArray(_pxOf19, 2),
         _px8 = _pxOf20[0],
         _py6 = _pxOf20[1],
-        _i34 = (map.lights || []).findIndex(function (l) {
+        _i35 = (map.lights || []).findIndex(function (l) {
           return Math.hypot(l[0] - _px8, l[1] - _py6) < cs * 0.3 && (isDM || l[7] && l[7] === myId);
         });
-      if (_i34 >= 0) {
+      if (_i35 >= 0) {
         ev.stopPropagation();
         setDrag({
-          lightIdx: _i34,
+          lightIdx: _i35,
           px: _px8,
           py: _py6
         });
@@ -35731,14 +35906,14 @@ function MapView(_ref680) {
         _pxOf22 = _slicedToArray(_pxOf21, 2),
         _px9 = _pxOf22[0],
         _py7 = _pxOf22[1],
-        _i35 = wallAt(_px9, _py7, true);
-      if (_i35 >= 0 && toggleDoor(_i35, ev)) return;
+        _i36 = wallAt(_px9, _py7, true);
+      if (_i36 >= 0 && toggleDoor(_i36, ev)) return;
     }
     if (tool === 'template') {
       var at = _callSpread(G.toPlane, G, _toConsumableArray(pxOf(ev))),
-        _c9 = _callSpread(G.cellAt, G, _toConsumableArray(pxOf(ev)));
+        _c0 = _callSpread(G.cellAt, G, _toConsumableArray(pxOf(ev)));
       if ((tpl.shape === 'cone' || tpl.shape === 'line') && !tplFrom) {
-        if (_c9) setTplFrom(_c9);
+        if (_c0) setTplFrom(_c0);
         return;
       }
       var cells = tplCells(at);
@@ -35755,7 +35930,7 @@ function MapView(_ref680) {
     if (tool === 'move' && !pick) {
       var c0 = cellAt(ev),
         zs = map.zones || [];
-      var _i36 = c0 ? zs.map(function (_, k) {
+      var _i37 = c0 ? zs.map(function (_, k) {
         return k;
       }).reverse().find(function (k) {
         return (zoneMap.cells[k] || []).some(function (_ref792) {
@@ -35765,8 +35940,8 @@ function MapView(_ref680) {
           return x === c0.x && y === c0.y;
         }) && (isDM || byId(zs[k].caster) && canControl(byId(zs[k].caster)));
       }) : undefined;
-      if (_i36 != null) {
-        setSelZone(zs[_i36].sid || 'i' + _i36);
+      if (_i37 != null) {
+        setSelZone(zs[_i37].sid || 'i' + _i37);
         setZoneGear(false);
         setLookOpen(false);
         return;
@@ -35947,10 +36122,10 @@ function MapView(_ref680) {
       return;
     }
     if (painting) {
-      var _c0 = cellAt(ev);
-      setBrushAt(_c0 ? {
-        x: _c0.x,
-        y: _c0.y
+      var _c1 = cellAt(ev);
+      setBrushAt(_c1 ? {
+        x: _c1.x,
+        y: _c1.y
       } : null);
     }
     if (tool === 'walls' && drag && drag.wall) {
@@ -36358,17 +36533,17 @@ function MapView(_ref680) {
     }
     if (drag && drag.id) {
       var _document$elementFrom5;
-      var _c1 = byId(drag.id);
+      var _c10 = byId(drag.id);
       setDrag(null);
-      if (_c1 && drag.moved && isDM && (_document$elementFrom5 = document.elementFromPoint(ev.clientX, ev.clientY)) !== null && _document$elementFrom5 !== void 0 && _document$elementFrom5.closest('.ready-box, .ready-peek')) {
-        if (_c1.type === 'player') {
-          boxIn(_c1);
+      if (_c10 && drag.moved && isDM && (_document$elementFrom5 = document.elementFromPoint(ev.clientX, ev.clientY)) !== null && _document$elementFrom5 !== void 0 && _document$elementFrom5.closest('.ready-box, .ready-peek')) {
+        if (_c10.type === 'player') {
+          boxIn(_c10);
           return;
         }
-        askBox(ev, _c1.name, function () {
-          return boxIn(_c1);
+        askBox(ev, _c10.name, function () {
+          return boxIn(_c10);
         }, function () {
-          var snap = onReadyIn(_c1, {
+          var snap = onReadyIn(_c10, {
             reset: false
           });
           if (snap) {
@@ -36385,16 +36560,16 @@ function MapView(_ref680) {
         });
         return;
       } // dropped on the Ready to Play box
-      if (_c1 && drag.moved && drag.can) {
-        if (map.snap) tryMove(_c1, cellAt(ev), undefined, ev.shiftKey);else tryMove(_c1, cellAt(ev), freeSpot(_c1, ev), ev.shiftKey);
+      if (_c10 && drag.moved && drag.can) {
+        if (map.snap) tryMove(_c10, cellAt(ev), undefined, ev.shiftKey);else tryMove(_c10, cellAt(ev), freeSpot(_c10, ev), ev.shiftKey);
         return;
       }
-      if (_c1 && !drag.moved) {
-        if (pick && !pick.area) pickToken(_c1);else if (pick && pick.area && !ask) placeArea(snapAt(_callSpread(G.toPlane, G, _toConsumableArray(pxOf(ev)))));else if (!pick) {
-          var el = document.querySelector("[data-testid=map-token][data-id=\"".concat(_c1.id, "\"]")),
+      if (_c10 && !drag.moved) {
+        if (pick && !pick.area) pickToken(_c10);else if (pick && pick.area && !ask) placeArea(snapAt(_callSpread(G.toPlane, G, _toConsumableArray(pxOf(ev)))));else if (!pick) {
+          var el = document.querySelector("[data-testid=map-token][data-id=\"".concat(_c10.id, "\"]")),
             _r4 = el ? el.getBoundingClientRect() : null;
           setMenu({
-            id: _c1.id,
+            id: _c10.id,
             x: _r4 ? Math.min(window.innerWidth - 230, _r4.right + 14) : ev.clientX,
             y: _r4 ? Math.max(8, _r4.top - 4) : ev.clientY
           });
@@ -36448,8 +36623,8 @@ function MapView(_ref680) {
         lng = [],
         mine = cellsOf(G, caster),
         lim = Math.max(rCells, longCells);
-      var _loop30 = function _loop30(x) {
-        var _loop31 = function _loop31(y) {
+      var _loop31 = function _loop31(x) {
+        var _loop32 = function _loop32(y) {
           var d = _callSpread(Math.min, Math, _toConsumableArray(mine.map(function (_ref802) {
             var _ref803 = _slicedToArray(_ref802, 2),
               a = _ref803[0],
@@ -36465,11 +36640,11 @@ function MapView(_ref680) {
           if (d > lim) out.push([x, y]);else if (d > rCells) lng.push([x, y]);
         };
         for (var y = 0; y < G.H; y++) {
-          _loop31(y);
+          _loop32(y);
         }
       };
       for (var x = 0; x < G.W; x++) {
-        _loop30(x);
+        _loop31(x);
       }
       return [out, lng];
     }(),
@@ -43938,8 +44113,8 @@ function MapView(_ref680) {
       }, 2500);
     };
     if (objMenu.door != null) {
-      var _i37 = objMenu.door,
-        k = walls[_i37][4],
+      var _i38 = objMenu.door,
+        k = walls[_i38][4],
         names = {
           1: 'Closed',
           2: 'Open',
@@ -43966,17 +44141,17 @@ function MapView(_ref680) {
             say("It's locked.");
             return;
           }
-          if (!nearDoor(walls[_i37])) {
+          if (!nearDoor(walls[_i38])) {
             say('Move one of your creatures next to it first.');
             return;
           }
-          setDoor(_i37, next);
+          setDoor(_i38, next);
         }
       }, names[k], " \u25B8"), k === 3 && !isDM && /*#__PURE__*/React.createElement("button", {
         "data-testid": "obj-menu-unlock",
-        title: "Pick the lock: a Dexterity check with Thieves' Tools against DC ".concat(lockDC(walls[_i37])),
+        title: "Pick the lock: a Dexterity check with Thieves' Tools against DC ".concat(lockDC(walls[_i38])),
         onClick: function onClick() {
-          var w = walls[_i37],
+          var w = walls[_i38],
             cl = G.cellAt((w[0] + w[2]) / 2, (w[1] + w[3]) / 2),
             near = cl ? nextTo([[cl.x, cl.y]].concat(_toConsumableArray([[0, -1], [0, 1], [-1, 0], [1, 0]].map(function (_ref1006) {
               var _ref1007 = _slicedToArray(_ref1006, 2),
@@ -43995,7 +44170,7 @@ function MapView(_ref680) {
           }
           setObjMenu(null);
           onPickLock(c.id, lockDC(w), function (ok) {
-            if (ok) setDoor(_i37, 1);
+            if (ok) setDoor(_i38, 1);
           });
         }
       }, "Unlock it (Thieves' Tools)"), isDM && k === 3 && /*#__PURE__*/React.createElement("label", {
@@ -44021,10 +44196,10 @@ function MapView(_ref680) {
           background: '#0F1923',
           color: '#EDE4D3'
         },
-        value: lockDC(walls[_i37]),
+        value: lockDC(walls[_i38]),
         onChange: function onChange(e) {
           return onSetMap(_objectSpread(_objectSpread({}, map), {}, {
-            locks: _objectSpread(_objectSpread({}, map.locks || {}), {}, _defineProperty({}, wallKey(walls[_i37]), Math.max(1, Math.min(40, Math.round(+e.target.value) || 15))))
+            locks: _objectSpread(_objectSpread({}, map.locks || {}), {}, _defineProperty({}, wallKey(walls[_i38]), Math.max(1, Math.min(40, Math.round(+e.target.value) || 15))))
           }));
         }
       })));
@@ -50465,7 +50640,7 @@ function App() {
     if (!isDM) return;
     var n0 = Math.max(1, Math.min(20, +count || 1));
     var made = [];
-    var _loop32 = function _loop32() {
+    var _loop33 = function _loop33() {
         var prof = npcProf(group, profName);
         if (!prof) return 0; // continue
         var m = MONSTERS.find(function (x) {
@@ -50487,7 +50662,7 @@ function App() {
       },
       _ret7;
     for (var i = 0; i < n0; i++) {
-      _ret7 = _loop32();
+      _ret7 = _loop33();
       if (_ret7 === 0) continue;
     }
     if (!made.length) return;
@@ -50642,7 +50817,7 @@ function App() {
     var _iterator5 = _createForOfIteratorHelper(pay),
       _step6;
     try {
-      var _loop33 = function _loop33() {
+      var _loop34 = function _loop34() {
           var _step6$value = _slicedToArray(_step6.value, 2),
             id = _step6$value[0],
             v = _step6$value[1];
@@ -50658,7 +50833,7 @@ function App() {
         },
         _ret8;
       for (_iterator5.s(); !(_step6 = _iterator5.n()).done;) {
-        _ret8 = _loop33();
+        _ret8 = _loop34();
         if (_ret8) return _ret8.v;
       }
     } catch (err) {
@@ -52963,9 +53138,9 @@ function App() {
       var c0 = Gm.cellAt.apply(Gm, _toConsumableArray(recent || mid));
       spots = c0 ? [Gm.center(c0.x, c0.y)] : [mid];
     } else {
-      var _c10 = Gm.cellAt.apply(Gm, _toConsumableArray(mid));
+      var _c11 = Gm.cellAt.apply(Gm, _toConsumableArray(mid));
       spots = [mid];
-      if (_c10) spots = Gm.neighbors(_c10.x, _c10.y).slice(0, L.count || 4).map(function (_ref1085) {
+      if (_c11) spots = Gm.neighbors(_c11.x, _c11.y).slice(0, L.count || 4).map(function (_ref1085) {
         var _ref1086 = _slicedToArray(_ref1085, 2),
           x = _ref1086[0],
           y = _ref1086[1];
@@ -53262,7 +53437,7 @@ function App() {
   };
   var doJump = function doJump(c, j) {
     setJump(null);
-    if (!j.over.length && !j.low.length) {
+    if (!j.tall && !j.over.length && !j.low.length) {
       finishJump(c.id, j);
       return;
     }
@@ -53279,7 +53454,7 @@ function App() {
     });
   };
   var jumpOver = function jumpOver(j) {
-    return [].concat(_toConsumableArray(j.over), _toConsumableArray(j.low.map(function (n) {
+    return j.tall ? "the ".concat(j.onto) : [].concat(_toConsumableArray(j.over), _toConsumableArray(j.low.map(function (n) {
       return "the ".concat(n);
     }))).join(' and ');
   };
@@ -53300,6 +53475,17 @@ function App() {
       return;
     }
     if (how === 'roll') {
+      var d0 = q.j.tall ? 10 + Math.max(0, Math.ceil(q.j.top - q.j.have)) * 2 : 10,
+        sk0 = 'Athletics',
+        ans = window.prompt('The check to ask for: a skill and a DC (Athletics or Acrobatics).', "".concat(sk0, " ").concat(d0));
+      if (ans == null) {
+        setPrompts(function (prev) {
+          return [].concat(_toConsumableArray(prev), [q]);
+        });
+        return;
+      }
+      var sk = /acro/i.test(ans) ? 'Acrobatics' : 'Athletics',
+        dc = +(ans.match(/\d+/) || [])[0] || d0;
       setPrompts(function (prev) {
         return [].concat(_toConsumableArray(prev), [plain({
           id: newId(),
@@ -53308,10 +53494,10 @@ function App() {
           targetId: c.id,
           actorId: '',
           actorName: 'The DM',
-          ability: 'Strength',
-          skill: 'Athletics',
-          dc: 10,
-          name: "clear ".concat(jumpOver(q.j)).slice(0, 80),
+          ability: sk === 'Acrobatics' ? 'Dexterity' : 'Strength',
+          skill: sk,
+          dc: dc,
+          name: (q.j.tall ? "jump on top of ".concat(jumpOver(q.j)) : "clear ".concat(jumpOver(q.j))).slice(0, 80),
           jump: {
             clear: true,
             j: q.j
@@ -53319,7 +53505,7 @@ function App() {
         })]);
       });
       return;
-    }
+    } // too tall: DC 10, plus 2 for each foot over
     finishJump(c.id, q.j);
   };
   // ---- Influence: the DM hears the request, sets how the creature feels, and picks a DC (or says yes or no) ----
@@ -53405,7 +53591,16 @@ function App() {
   var jumpRolled = function jumpRolled(c, q, total) {
     var ok = total != null && total >= (+q.dc || 10);
     if (q.jump.clear) {
-      if (ok) finishJump(c.id, q.jump.j);else finishJump(c.id, _objectSpread(_objectSpread({}, q.jump.j), {}, {
+      if (ok) finishJump(c.id, q.jump.j);else if (q.jump.j.tall) finishJump(c.id, _objectSpread(_objectSpread({}, q.jump.j), {}, {
+        to: {
+          x: Math.round(c.pos.x),
+          y: Math.round(c.pos.y)
+        },
+        dist: 0,
+        top: 0,
+        onto: '',
+        up: q.jump.j.have
+      }));else finishJump(c.id, _objectSpread(_objectSpread({}, q.jump.j), {}, {
         to: q.jump.j.before,
         dist: q.jump.j.beforeFt,
         cost: q.jump.j.kind === 'leap' ? q.jump.j.cost : Math.max(0, q.jump.j.beforeFt),
@@ -53589,7 +53784,7 @@ function App() {
       uy = (pull ? -dy : dy) / len;
     var cur = _objectSpread({}, t.pos),
       steps = Math.floor(feet / MAP_FT);
-    var _loop34 = function _loop34(i) {
+    var _loop35 = function _loop35(i) {
         var nx = tx + ux * Gm.s * i,
           ny = ty + uy * Gm.s * i,
           c2 = Gm.cellAt(nx, ny);
@@ -53613,7 +53808,7 @@ function App() {
       },
       _ret9;
     for (var i = 1; i <= steps; i++) {
-      _ret9 = _loop34(i);
+      _ret9 = _loop35(i);
       if (_ret9 === 0) break;
     }
     if (cur.x === t.pos.x && cur.y === t.pos.y) return;
@@ -56553,7 +56748,7 @@ function App() {
   };
   var rollMass = /*#__PURE__*/function () {
     var _rollMass = _asyncToGenerator(/*#__PURE__*/_regenerator().m(function _callee3() {
-      var run, _iterator6, _step7, _loop35, _t5;
+      var run, _iterator6, _step7, _loop36, _t5;
       return _regenerator().w(function (_context4) {
         while (1) switch (_context4.p = _context4.n) {
           case 0:
@@ -56567,7 +56762,7 @@ function App() {
             setMassRun(null);
             _iterator6 = _createForOfIteratorHelper(run.ids);
             _context4.p = 2;
-            _loop35 = /*#__PURE__*/_regenerator().m(function _loop35() {
+            _loop36 = /*#__PURE__*/_regenerator().m(function _loop36() {
               var id, t, _iterator7, _step8, a, _t4;
               return _regenerator().w(function (_context3) {
                 while (1) switch (_context3.p = _context3.n) {
@@ -56628,7 +56823,7 @@ function App() {
                   case 8:
                     return _context3.a(2);
                 }
-              }, _loop35, null, [[2, 6, 7, 8]]);
+              }, _loop36, null, [[2, 6, 7, 8]]);
             });
             _iterator6.s();
           case 3:
@@ -56636,7 +56831,7 @@ function App() {
               _context4.n = 6;
               break;
             }
-            return _context4.d(_regeneratorValues(_loop35()), 4);
+            return _context4.d(_regeneratorValues(_loop36()), 4);
           case 4:
             if (!_context4.v) {
               _context4.n = 5;
@@ -64807,7 +65002,7 @@ function App() {
       keys.forEach(function (k) {
         out[k] = n[k];
       });
-      var _loop36 = function _loop36() {
+      var _loop37 = function _loop37() {
           try {
             window.localStorage.setItem('hba-token-lib', JSON.stringify(out));
             return 0; // break
@@ -64823,7 +65018,7 @@ function App() {
         },
         _ret0;
       for (;;) {
-        _ret0 = _loop36();
+        _ret0 = _loop37();
         if (_ret0 === 0) break;
       } // full: the oldest pictures give way
       return out;
@@ -80272,7 +80467,7 @@ function App() {
       key: q.id,
       className: "prompt-item yours",
       "data-testid": "prompt-jumpask"
-    }, /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("strong", null, c.name), " jumps ", q.j.dist, " feet over ", /*#__PURE__*/React.createElement("strong", null, jumpOver(q.j)), ". Does it clear ", q.j.over.length + q.j.low.length > 1 ? 'them' : 'it', "?"), /*#__PURE__*/React.createElement("span", {
+    }, /*#__PURE__*/React.createElement("span", null, q.j.tall ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("strong", null, c.name), " tries to jump on top of ", /*#__PURE__*/React.createElement("strong", null, jumpOver(q.j)), ", ", q.j.top, " feet tall, but can jump ", q.j.have, " feet. Does it make it?") : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("strong", null, c.name), " jumps ", q.j.dist, " feet over ", /*#__PURE__*/React.createElement("strong", null, jumpOver(q.j)), ". Does it clear ", q.j.over.length + q.j.low.length > 1 ? 'them' : 'it', "?")), /*#__PURE__*/React.createElement("span", {
       className: "p-btns"
     }, /*#__PURE__*/React.createElement("button", {
       className: "btn btn-primary btn-sm",
@@ -80280,14 +80475,14 @@ function App() {
       onClick: function onClick() {
         return jumpAnswer(q, 'yes');
       }
-    }, "Yes, it clears ", q.j.over.length + q.j.low.length > 1 ? 'them' : 'it'), /*#__PURE__*/React.createElement("button", {
+    }, q.j.tall ? 'Yes, it makes it' : "Yes, it clears ".concat(q.j.over.length + q.j.low.length > 1 ? 'them' : 'it')), /*#__PURE__*/React.createElement("button", {
       className: "btn btn-ghost btn-sm",
       "data-testid": "jumpask-roll",
-      title: "Strength (Athletics), DC 10. On a failure it hits the obstacle and stops right before it.",
+      title: q.j.tall ? 'Strength (Athletics). On a failure it stays where it is and the movement is used.' : 'Strength (Athletics), DC 10. On a failure it hits the obstacle and stops right before it.',
       onClick: function onClick() {
         return jumpAnswer(q, 'roll');
       }
-    }, "Ask for Athletics (DC 10)"), /*#__PURE__*/React.createElement("button", {
+    }, "Ask for a check\u2026"), /*#__PURE__*/React.createElement("button", {
       className: "btn btn-ghost btn-sm",
       "data-testid": "jumpask-no",
       onClick: function onClick() {
