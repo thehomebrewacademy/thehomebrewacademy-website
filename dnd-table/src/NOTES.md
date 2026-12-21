@@ -144,3 +144,8 @@ Not now: the isometric view (a later phase).
 - Hide eye: NOT for lights (it would defeat their purpose). Others still to do.
 - Floors: placing a floor asks its elevation; the next floor up starts higher than that; walls are built on it.
 - Gathering is approved (see the Gather plan above).
+- DONE Dec 21: "Stand on it" (sturdy items: built in, or at least 2.5 ft across and wood/stone/metal; Design setting yes/no overrides).
+- Add a creature tags (decided): scene (from the tray), type, Challenge Rating, size, source, legendary; plus typing to search.
+- Picking up (decided): one free hand up to 5 lb. per point of Strength, two hands up to carrying capacity (Str x 15 lb.), heavier only pushed or dragged; small items into the inventory. Whatever is in hand can be used as an improvised weapon, swung or thrown (2024: 1d4, thrown 20/60), each with a custom option for different damage.
+- Doors (decided): two doors placed side by side become a double door (the second faces the other way). Override: a Flip button in the item panel next to Turn, and the F key while the see-through door follows the pointer. A door placed apart and dragged next to another keeps the way it faces (the double-door default only happens when placing).
+- Roofs (decided): Roof tile in Structures; rooms light up on hover, click roofs one, or drag a box (can reach past walls); options: roof type, material (wooden shingles, slate, clay tiles, thatch), soffits on/off and length; each section keeps its own settings, new ones start with the last choices. Windows moved away leave plain wall.
