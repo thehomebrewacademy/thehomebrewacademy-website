@@ -2,6 +2,8 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'An item\'s right-click menu shows what fits the mode: in Build, its settings (Breakable, Settings, Lock DC); in Play, what you can do with it (Pick it up, Break it, Gather, Unlock).',
+      'Archways are drawn as flat stone faces, so the two sides mirror in every view. The gather box puts one thing on each line.',
       'Pick it up: right-click an item next to your creature. One hand holds up to 5 lb. for each point of Strength, two hands up to 15 lb. for each point; anything heavier can only be pushed or dragged. It goes into the Inventory, and anything held can be swung or thrown as an Improvised Weapon.',
       'Improvised Weapons have Custom damage…: set other dice and a damage type for a swing or a throw (a table leg, a broken bottle).',
       'New structure: Murder holes, the holes in a gatehouse ceiling.',
