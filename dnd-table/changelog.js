@@ -2,6 +2,11 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Plants for every scene: flower beds (bluebells, violets, marigolds, geraniums, desert marigolds, cactus blooms, snowdrops, arctic poppies, gentians, alpine asters, swamp irises, sea pinks, beach roses, glowcaps, ghost blooms, an anemone garden), crops (wheat, barley, herbs, berries, lettuce and onions, melons, chili peppers, turnips, rice, taro, kale, seaweed racks, a fungus farm, cave moss, a kelp farm) and wild plants (thistles, aloe, desert sage, lichen, cotton grass, heather, juniper, cattails, pitcher plants, beach grass, sea holly, pale fungus, kelp, seagrass, anemones). Each shows only in the scenes it grows in.',
+      'Flower beds and crops can be in the ground or a raised bed 1 foot tall (Design: Bed), and crops can have 1, 2 or 3 rows (Design: Rows). Plants are Difficult Terrain to walk through, never walls.',
+      'A new Underwater scene: the whole map is under water, so no air, swimming, the underwater attack rules and Resistance to Fire are always on there.',
+      'Add a creature has "From this scene": only the creatures that live in the map\'s scene. Every creature in the rules lists where it lives.',
+      'Fixed: the Add a creature box could run off the right edge of a phone screen.',
       'Items get in the way. An item that fills a square and stands 3 feet or taller blocks walking; you climb over it at 1 extra foot per foot (a Climb Speed skips that), if it is built in or heavier than a typical character. Glass cases, portcullises, cell bars and palisades cannot be climbed. Knee-high items are Difficult Terrain. Fences, bars and railings block the squares they run along. Flying creatures pass over.',
       'Jumping on top of an item asks first: "Use X feet of movement to jump on top of this?" If it is too tall, it says how high you can jump and asks whether to try anyway; the DM then says yes, no, or asks for a check, choosing the skill (Athletics or Acrobatics) and the DC.',
       'New structures: Portcullis, Gate, Archway, Fence, Palisade, Wall, Battlements, Railing, Cell bars, Floor grate, Drawbridge, Dock and Scaffolding, plus a Curtain in Decor. Docks and drawbridges can be walked on over water like bridges.',
