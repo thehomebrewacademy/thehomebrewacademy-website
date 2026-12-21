@@ -2,6 +2,7 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Gathering: in Build, Props, press Make gatherable and click an item, then say what it gives (with suggestions as you type), how many, and whether it is free, takes an action, or takes a check. Players right-click it and choose Gather; what they gather goes into their Inventory.',
       'Add a creature has tags: Scene (it starts as the scene open in the Build tray), Type, Challenge Rating, Size, Source and Legendary, along with typing to search. Underwater is now a scene in the tray.',
       'Raised flower beds and crop beds put side by side join into one bed with no plank edge between them.',
       'What can be climbed and stood on: built-in structures and rocks, and anything at least 2.5 feet across made of wood, stone or metal (crates, barrels, tables, wagons). Glass, cloth, paper, plants and small things cannot. Each item has a "Stand on it" setting under Design for the DM to say yes or no.',
