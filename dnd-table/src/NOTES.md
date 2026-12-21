@@ -132,3 +132,15 @@ Not now: the isometric view (a later phase).
   - Seen by that creature only: an enemy whose Passive Perception meets the Stealth total sees the hider; the hider stays hidden from everyone else.
   - Ends hiding: an enemy whose Passive Perception meets the Stealth total finds the hider.
 - The Invisible condition is never removed because someone can see the creature (See Invisibility, Truesight, Blindsight, a passive notice). Only its Advantage and Disadvantage stop against that viewer. Hiding ends only by the four things the Hide action lists: a sound louder than a whisper, an enemy finds you, an attack roll, or a spell with a Verbal component.
+
+## Dec 21 2026 requests (Lincoln, in this order: all of this, then weather, then elevation, then trace the picture)
+- Doors, windows, arrow slits, murder holes are things ADDED to walls (not walls). Two doors placed side by side become a double door (the second turns the other way by default). Many placements should have such defaults with a way to override when placing.
+- Gates work like doors: single or double. Archways and gates get more options under Design (opening width, pillar thickness, arch shape).
+- Roofs: rooms get highlighted and a roof put over them; click to add or remove; or drag a box to roof any area at the walls' height (can reach past the walls). Roof types; soffits on or off with their length, per section; options carry over until changed; material (shingles of several kinds, thatch...). A roof only hides what is under it from above (it blocks line of sight like a ceiling), never from someone under it.
+- "From this scene" must follow the scene open in the tray, not the map (a map mixes scenes). Add a creature gets preset tags: the tray's scene, plus a second tag (to settle), plus typing to search.
+- Items can be picked up: one or two free hands; small items can go into the inventory.
+- Climbing onto crates (higher ground) is a trope: settle the rule for what can be climbed and stood on.
+- Fix: Bluebells showing as Violets on a map with no scene; raised flower beds side by side should join.
+- Hide eye: NOT for lights (it would defeat their purpose). Others still to do.
+- Floors: placing a floor asks its elevation; the next floor up starts higher than that; walls are built on it.
+- Gathering is approved (see the Gather plan above).

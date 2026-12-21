@@ -2,6 +2,7 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'What can be climbed and stood on: built-in structures and rocks, and anything at least 2.5 feet across made of wood, stone or metal (crates, barrels, tables, wagons). Glass, cloth, paper, plants and small things cannot. Each item has a "Stand on it" setting under Design for the DM to say yes or no.',
       'The Archway is a real rounded arch of wedge stones, every joint pointing at its middle. Flower beds grow leaves under their flowers, and grain crops have green stalks with full heads.',
       'Gates and cell doors open, close and lock; a portcullis can be raised and a drawbridge raised or lowered (right-click it). Open or raised ones no longer block the way, and a raised drawbridge is no longer a bridge. You can walk through an archway.',
       'Plants for every scene: flower beds (bluebells, violets, marigolds, geraniums, desert marigolds, cactus blooms, snowdrops, arctic poppies, gentians, alpine asters, swamp irises, sea pinks, beach roses, glowcaps, ghost blooms, an anemone garden), crops (wheat, barley, herbs, berries, lettuce and onions, melons, chili peppers, turnips, rice, taro, kale, seaweed racks, a fungus farm, cave moss, a kelp farm) and wild plants (thistles, aloe, desert sage, lichen, cotton grass, heather, juniper, cattails, pitcher plants, beach grass, sea holly, pale fungus, kelp, seagrass, anemones). Each shows only in the scenes it grows in.',
