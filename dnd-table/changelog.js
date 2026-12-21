@@ -2,6 +2,7 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Each archway is drawn as one solid arch: the stone between its front and back is filled in, so it no longer looks like two arches.',
       'An item\'s right-click menu shows what fits the mode: in Build, its settings (Breakable, Settings, Lock DC); in Play, what you can do with it (Pick it up, Break it, Gather, Unlock).',
       'Archways are drawn as flat stone faces, so the two sides mirror in every view. The gather box puts one thing on each line.',
       'Pick it up: right-click an item next to your creature. One hand holds up to 5 lb. for each point of Strength, two hands up to 15 lb. for each point; anything heavier can only be pushed or dragged. It goes into the Inventory, and anything held can be swung or thrown as an Improvised Weapon.',
