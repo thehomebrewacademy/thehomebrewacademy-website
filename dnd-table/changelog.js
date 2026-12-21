@@ -2,6 +2,9 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Pick it up: right-click an item next to your creature. One hand holds up to 5 lb. for each point of Strength, two hands up to 15 lb. for each point; anything heavier can only be pushed or dragged. It goes into the Inventory, and anything held can be swung or thrown as an Improvised Weapon.',
+      'Improvised Weapons have Custom damage…: set other dice and a damage type for a swing or a throw (a table leg, a broken bottle).',
+      'New structure: Murder holes, the holes in a gatehouse ceiling.',
       'Doors show which side they hang on. Two doors put side by side make a double door, each hanging on its outer side. To turn the next door the other way and keep it single, press Flip (next to the walls options) or the F key. A door moved next to another keeps the way it faces.',
       'Arrow slits: add them to a wall like a window. You can see and shoot through, but not walk through.',
       'Gates are single now, like doors: two side by side make a double gate. Under Design a gate can be planks, iron bars or lattice. An archway can be round, pointed or flat, with thin, normal or thick pillars.',
