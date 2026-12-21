@@ -2,6 +2,7 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Gathering has an Action type (Free, Action, Bonus Action, 1 minute, 10 minutes, 1 hour or 8 hours) and, on its own line, whether it takes a check (with the skill and DC). Archways are back to the earlier look.',
       'Each archway is drawn as one solid arch: the stone between its front and back is filled in, so it no longer looks like two arches.',
       'An item\'s right-click menu shows what fits the mode: in Build, its settings (Breakable, Settings, Lock DC); in Play, what you can do with it (Pick it up, Break it, Gather, Unlock).',
       'Archways are drawn as flat stone faces, so the two sides mirror in every view. The gather box puts one thing on each line.',
