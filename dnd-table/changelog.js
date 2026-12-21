@@ -2,6 +2,9 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Doors show which side they hang on. Two doors put side by side make a double door, each hanging on its outer side. To turn the next door the other way and keep it single, press Flip (next to the walls options) or the F key. A door moved next to another keeps the way it faces.',
+      'Arrow slits: add them to a wall like a window. You can see and shoot through, but not walk through.',
+      'Gates are single now, like doors: two side by side make a double gate. Under Design a gate can be planks, iron bars or lattice. An archway can be round, pointed or flat, with thin, normal or thick pillars.',
       'Gathering: in Build, Props, press Make gatherable and click an item, then say what it gives (with suggestions as you type), how many, and whether it is free, takes an action, or takes a check. Players right-click it and choose Gather; what they gather goes into their Inventory.',
       'Add a creature has tags: Scene (it starts as the scene open in the Build tray), Type, Challenge Rating, Size, Source and Legendary, along with typing to search. Underwater is now a scene in the tray.',
       'Raised flower beds and crop beds put side by side join into one bed with no plank edge between them.',
