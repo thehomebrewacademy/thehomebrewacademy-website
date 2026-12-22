@@ -2,6 +2,8 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Walls are black lines and players can see them (fog of war and secret doors still apply). Walls have a height: 10 feet unless you set it, 5 at the least. With the Wall tool in hand, set Height before you draw, or click a wall you already drew to give it that height. In the angled view a wall stands up at a quarter of its height, the same as items, and in the side view at the same scale as items there. Walls hide what is behind them and things in front of them stand in front. Doors show as 7 feet tall, windows as glass.',
+      'Fences get another rail about every 1.6 feet as they get taller.',
       'A taller bunk bed gets more bunks: the space between bunks grows as you make it taller, until there is room for another bunk.',
       'Making an item taller or longer now adds more of its parts instead of stretching them: a taller bookshelf, potion shelf, cabinet, shop shelf or bread rack gets more shelves or drawers, a taller scaffold gets a deck every 5 feet, a taller stack of crates gets more crates, and a battlement keeps its merlons the same size. Turn on Scale details to grow the whole thing instead. Parts look the same in every view.',
       'Gathering has an Action type (Free, Action, Bonus Action, 1 minute, 10 minutes, 1 hour or 8 hours) and, on its own line, whether it takes a check (with the skill and DC). Archways are back to the earlier look.',

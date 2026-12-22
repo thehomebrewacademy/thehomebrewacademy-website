@@ -309,6 +309,10 @@ Later phases: Phase 2 objects (materials, doors and locks, debris), Phase 3 elev
 
 ## 14. Making map items: the full guide (read all of it before making one)
 
+**Round repeating (Lincoln, Dec 21).** Count = size / spacing, rounded (`lvls`, `objCount`). The gap grows until another part fits, then they close up. Used by shelves, drawers, bunks (4.4 ft), fence rails (1.6 ft), ladder rungs (1 ft), stair steps (1 ft of length), scaffold decks (5 ft).
+
+**Walls (Lincoln, Dec 21).** Black line centered on the grid line in top-down. Height w[6], default 10, minimum 5. Angled view: a quarter of its height (Q_UP, same as items). Side view: the same scale as items there (0.55). Wall faces sort with items by their front edge. Players see walls.
+
 **Repeat, don't stretch (Lincoln, Dec 21).** If you'd add more parts in real life, the item repeats parts: they keep their real size and only the count changes. Taller adds shelves, drawers, rungs, steps, layers, decks and stone courses; longer or wider adds pillows, posts, seats, plants and book columns. One solid piece stretches (boulder, statue, chest, barrel, door, plain rug, tabletop). Ends keep their size and the middle stretches or repeats (pillar top and base, table legs). Scale details on makes everything bigger, parts included. The part count depends only on real size, never on the view. Helpers: `lvls(H, gap, z0)` for shelf heights, `stk(n, H, k)` for face rows, `OBJ_STACK` for items that stack whole copies (crates).
 
 This is how every item on the map is made, so that items made at different times by different people look and behave like one set. Everything is in `src/resolver.html`; search for the names in `code style`. The drawing pieces are under the heading "THE ITEM KIT".
