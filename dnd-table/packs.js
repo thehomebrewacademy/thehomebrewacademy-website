@@ -5,7 +5,7 @@
 (function () {
   var PACKS_KEY = 'hba-content-packs', BATCHES_KEY = 'hba-content-batches', ITEMS_KEY = 'hba-content-items-off';
   var OBJ_KEYS = ['classes', 'subclasses', 'species', 'backgrounds', 'feats']; // sections keyed by name
-  var ARR_KEYS = ['spells', 'items', 'abilities', 'monsters', 'rules', 'slotTypes']; // sections that are lists of entries with a name
+  var ARR_KEYS = ['spells', 'items', 'abilities', 'monsters', 'rules', 'slotTypes', 'downtime']; // sections that are lists of entries with a name
   var SECTIONS = OBJ_KEYS.concat(ARR_KEYS);
   function ls(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
   function clone(v) { return JSON.parse(JSON.stringify(v)); }

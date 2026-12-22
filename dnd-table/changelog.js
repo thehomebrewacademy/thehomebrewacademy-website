@@ -2,6 +2,11 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'A toolbox in the map\'s top left corner: Ruler (R), Area shapes (A, and Tab changes the shape), Ping (Alt + click, or hold P and click: everyone sees it flash), Pen (D: lines fade after 20 seconds, Shift + D clears them) and Range rings (G: click a square). Escape puts the tool away.',
+      'Map settings are in three folding sections: Grid, Distance and areas, and Players. One is open at a time.',
+      'A small Legend chip in the map\'s top right, in Play: click it to see what the token colors mean.',
+      'Each character keeps its own version of every Content Pack: switching characters switches the versions. A new character at a DM\'s table starts with the DM\'s versions; one that already uses another version keeps it, and the Content Packs tab lists what is different before you update.',
+      'Content Packs can add any downtime activity, or change a built-in one (Crafting, Recuperating) by using its name: how many days, the cost and a check.',
       'Hiring a caster: each player enters their own amount (each box says Enter your amount, with the suggested even share under it to click), or Pays it all. What you put up is yours alone: one player can no longer make the whole party pay.',
       'NPCs: a player\'s right-click menu on an NPC has Talk (Influence, with the DC from its Intelligence), Read them (Insight), Give an item and Offer gold; innkeepers rent rooms and sell meals at the 2024 prices for each lifestyle; artisans take commissions and repairs; adventurers can be hired as companions. New roles: Innkeeper, Artisan and Adventurer for hire.',
       'Trading is one window: their wares and yours side by side. A merchant\'s stock and coin are limited, and Haggle is a Persuasion check (once per merchant) for 10% better prices. Every NPC has a lifestyle (the seven 2024 lifestyles), its coin and whether it has magic items.',

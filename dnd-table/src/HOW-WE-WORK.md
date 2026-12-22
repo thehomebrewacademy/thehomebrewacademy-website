@@ -308,6 +308,8 @@ Later phases: Phase 2 objects (materials, doors and locks, debris), Phase 3 elev
 
 **Round repeating (Lincoln, Dec 21).** Count = size / spacing, rounded (`lvls`, `objCount`). The gap grows until another part fits, then they close up. Used by shelves, drawers, bunks (4.4 ft), fence rails (1.6 ft), ladder rungs (1 ft), stair steps (1 ft of length), scaffold decks (5 ft).
 
+**Secrets (Lincoln, Dec 21; keep them out of the changelog).** A natural 20 on Initiative: the token shimmers gold and the log says "Ready before the bards finish tuning." A natural 1: "Zzz" on the token until its first turn is over. Clicking the round counter seven times: a dragon flies across the initiative list. The Konami code (up up down down left right left right B A) with the map open: retro mode on that screen, typed again to turn it off. Hovering your own token and typing "stache": a mustache everyone sees, typed again to take it off.
+
 **Roofs and sight (Lincoln, Dec 21, said many times).** A roof never blocks sight from the ground; only walls do. A roof hides what is under it only from someone above it. Players outside see the roof, with what they can actually see under it (by the walls) showing through.
 
 **Walls (Lincoln, Dec 21).** Black line with a light blue (#7fa8dc) stripe down the middle, centered on the grid line in top-down. Height w[6], default 10, minimum 5. Angled view: a quarter of its height (Q_UP, same as items). Side view: the same scale as items there (0.55). Wall faces sort with items by their front edge. Players see walls.

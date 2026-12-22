@@ -221,6 +221,7 @@ HOW THE PROVING GROUNDS PLAYS THE GAME. Code to how the program works, so that a
   - Walls: each wall is [x1, y1, x2, y2, kind, hinge, height]. Height is in feet, 10 if left out, 5 at the least. Every wall, battlement and wall item uses the same height scale as items in each view.
   - Round repeating: a repeating part has a real spacing (a bunk about every 4.4 ft, a shelf every 1.5 to 2 ft, a fence rail every 1.6 ft, a ladder rung every 1 ft, a stair step every 1 ft of length, a scaffold deck every 5 ft). The count is the size divided by the spacing, rounded; the gap grows a little as the item grows, then another part fits and they close back up. Give the spacing for each repeating part.
   - Sizing items: when an item is made taller, longer or wider, parts that would really be added repeat at their real size (shelves, drawers, rungs, steps, decks, stone courses, crates in a stack; pillows, posts, seats, plants, book columns). One solid piece (a boulder, statue, chest, barrel, door, plain rug, tabletop) stretches. Pieces with ends keep their ends (a pillar's top and base, a table's legs). Mark which parts repeat and the real size of one. Scale details on grows everything, parts included. Part counts never depend on the view.
+  - Downtime activities: "downtime" is a list of {name, text, days (how many days it takes), cost (GP, optional), check: {skill, dc} (optional)}. A pack can add any activity (Carousing, Research...) or change a built-in one by using its name (Crafting, Recuperating).
   - Gathering: any item can be gatherable: what it gives (an item name), how many, and how (free, an action, or a skill check with a DC). Players right-click it and choose Gather; what they gather goes into the inventory.
   - Habitats: every creature lists the scenes it lives in ("hab": a list of scene names such as Forest, Swamp, Underwater, City, Tavern, Dungeon), so "From this scene" in Add a creature can find it. The Underwater scene puts the whole map under water: no air, swimming, the underwater attack rules and Resistance to Fire for everyone in it.
   - Movement: on a 5-foot grid (or free movement), with Difficult Terrain, squeezing, crawling, swimming, Prone, grappling and dragging, and every Speed a creature has (walk, fly, swim, climb, burrow). Code a Speed or a movement change as an effect; the program spends the feet.
@@ -2344,6 +2345,8 @@ function checkPack(raw) {
     (pack.monsters = pack.monsters || []).push(out);
   });
   // Rules for the Rules Index: a new rule, or a homebrew version of an SRD rule with the same name (the Rules Index marks it as changed)
+  pArr(raw.downtime).slice(0, 100).forEach((d0) => { const d = pObj(d0), n = pStr(d.name, 60).trim(); if (!n) return; const ck = pObj(d.check), sk = pStr(ck.skill, 30).trim(); // a downtime activity: new, or (with the name of a built-in one, like Crafting) a change to it
+    (pack.downtime = pack.downtime || []).push({ name: n, text: pStr(d.text, 3000).trim(), days: Math.max(1, Math.min(365, parseInt(d.days, 10) || 1)), ...(+d.cost > 0 ? { cost: Math.round(+d.cost * 100) / 100 } : {}), ...(sk ? { check: { skill: sk, ...(parseInt(ck.dc, 10) > 0 ? { dc: Math.min(40, parseInt(ck.dc, 10)) } : {}) } } : {}) }); });
   pArr(raw.rules).slice(0, 300).forEach((r0, i) => { const r = pObj(r0), n = pStr(r.name, 80).trim(), t = pStr(r.text, 8000).trim();
     if (!n || !t) { errors.push(`Rule ${n || "#" + (i + 1)}: it needs a "name" and a "text". It was skipped.`); return; }
     const RULE_CATS = ["Combat", "Movement and Position", "Equipment and Hands", "Spellcasting", "Sight and Hiding", "Exploration and Rest", "Social", "Other"], cat = RULE_CATS.find(c => c.toLowerCase() === pStr(r.category, 40).trim().toLowerCase()), tg = pStr(r.toggle, 40).trim();
@@ -2571,7 +2574,7 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
   const [report] = useState(() => { try { const r = JSON.parse(window.sessionStorage.getItem("hba-pack-report") || "null"); window.sessionStorage.removeItem("hba-pack-report"); return r; } catch (e) { return null; } });
   const btn = { background: colors.brass, color: "#1A1408", border: "none", borderRadius: 8, padding: "9px 16px", fontFamily: "Inter, system-ui, sans-serif", fontWeight: 600, fontSize: 15, cursor: "pointer" };
   const ghost = { ...btn, background: "transparent", color: colors.parchment, border: "1px solid #2A3646" };
-  const reloadHere = () => { try { window.sessionStorage.setItem("hba-tab", "packs"); } catch (e) {} window.location.reload(); };
+  const reloadHere = () => { try { window.sessionStorage.setItem("hba-tab", "packs"); window.sessionStorage.setItem("hba-packuse-keep", "1"); } catch (e) {} window.location.reload(); }; /* the open character takes the version just picked */
   // One document per source: the pack with its patches applied, each changed entry noting which patch changed it (newest last), and removed entries kept and marked rather than erased
   const annotatedSource = (parts0) => { const P = window.HBA_PACKS, pats = P.patchesOf(parts0[0]).filter((x) => !x.off), parts = parts0.map((p) => { const q = JSON.parse(JSON.stringify(p)); delete q.patches; delete q.off; delete q.batch; return q; });
     const noteOn = (sec, name, note) => parts.forEach((p) => { const v = p[sec]; if (Array.isArray(v)) v.forEach((x) => { if (x && typeof x === "object" && String(P.entryName(x)).toLowerCase() === String(name).toLowerCase()) x._patches = [...(x._patches || []), note]; }); else if (v && typeof v === "object") Object.keys(v).forEach((k) => { if (k.toLowerCase() === String(name).toLowerCase() && v[k] && typeof v[k] === "object") v[k]._patches = [...(v[k]._patches || []), note]; }); });
@@ -2836,7 +2839,7 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
                     const fl = P.flags(g); if (vars.length < 2 && !differs && !fl.length) return null; return (
                     <div style={{ margin: "6px 0 0 28px", fontSize: 15, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }} data-testid="pack-versions">
                       {vars.length > 1 && <label>Using: <select data-testid="pack-using" value={use} onChange={(e) => { P.setUsing(g, e.target.value); reloadHere(); }}>{vars.map((v) => <option key={v} value={v}>{v ? `${g}, ${v}` : `${g}, my copy`}</option>)}</select></label>}
-                      {differs ? <span data-testid="pack-table-differs">{tp.table} plays a different version. <button style={{ ...ghost, padding: "2px 10px", fontSize: 13 }} data-testid="pack-use-dm" onClick={() => adoptTable(g, tp, tparts)}>{vars.includes(`from ${tp.table}`) ? "Update to the DM's version" : "Use the DM's version from now on"}</button></span> : null}
+                      {differs ? <span data-testid="pack-table-differs">{tp.table} plays a different version{(() => { const mapOf = (arr) => { const m = {}; arr.forEach((q) => P.entries(q).forEach(([key, , label]) => { m[key] = [label, JSON.stringify(P.valueOf([q], key))]; })); return m; }, a = mapOf(usedE), b = mapOf(tparts), keys = Array.from(new Set([...Object.keys(a), ...Object.keys(b)])).filter((k) => !a[k] || !b[k] || a[k][1] !== b[k][1]); return keys.length ? <span data-testid="pack-diff-list">: {keys.slice(0, 12).map((k) => `${(a[k] || b[k])[0]}${!a[k] ? " (only the DM's)" : !b[k] ? " (only yours)" : ""}`).join(", ")}{keys.length > 12 ? ` and ${keys.length - 12} more` : ""}.</span> : "."; })()} <button style={{ ...ghost, padding: "2px 10px", fontSize: 13 }} data-testid="pack-use-dm" onClick={() => adoptTable(g, tp, tparts)}>{vars.includes(`from ${tp.table}`) ? "Update to the DM's version" : "Use the DM's version from now on"}</button></span> : null}
                       {fl.length > 0 && <span data-testid="pack-flags" style={{ color: "#e8a87c" }}>⚠ {fl.length} {fl.length === 1 ? "entry needs" : "entries need"} attention <button style={{ ...ghost, padding: "2px 10px", fontSize: 13 }} data-testid="pack-fix" onClick={() => setFixing(fixing === g ? "" : g)}>{fixing === g ? "Close" : "Fix it"}</button></span>}
                     </div>); })()}
                   {fixing === g && (() => { const P = window.HBA_PACKS, fl = P.flags(g); return (
@@ -3998,6 +4001,7 @@ function CharacterSheet() {
   function buildCharacterFile() {
     return {
       format: "homebrew-academy-character",
+      packUse: (() => { try { return JSON.parse(window.localStorage.getItem("hba-pack-using") || "{}") || {}; } catch (e) { return {}; } })(), // which version of each Content Pack this character uses
       version: 3,
       charId, ...(portrait ? { portrait, portraitThumb } : {}),
       ...(companions.length || autoPals.length ? { companions: [...autoPals, ...companions] } : {}), ...(Object.keys(palEdits).length ? { palEdits } : {}),
@@ -4167,6 +4171,12 @@ function CharacterSheet() {
 
   function applyCharacterFile(data) {
     if (!data || data.format !== "homebrew-academy-character") { alert("That file is not a Character Builder save."); return; }
+    const keepUse = (() => { try { const k = window.sessionStorage.getItem("hba-packuse-keep"); window.sessionStorage.removeItem("hba-packuse-keep"); return !!k; } catch (e) { return false; } })(); /* a version was just switched in Content Packs: the open character takes it */
+    if (!keepUse && data.packUse && typeof data.packUse === "object" && window.HBA_PACKS) { const P = window.HBA_PACKS, have = (() => { try { return JSON.parse(window.localStorage.getItem(P.USING_KEY) || "{}") || {}; } catch (e) { return {}; } })(), want = {};
+      Object.keys(data.packUse).forEach((g) => { const v = String(data.packUse[g] || ""); if (!v || P.variantsOf(g, storedPacks()).includes(v)) want[g] = v; }); /* each character keeps its own version of each pack (if this computer has it) */
+      Object.keys(have).forEach((g) => { if (!(g in want)) want[g] = ""; });
+      const norm = (o) => JSON.stringify(Object.keys(o).sort().filter((k) => o[k]).map((k) => [k, o[k]]));
+      if (norm(want) !== norm(have)) { try { window.localStorage.setItem(P.USING_KEY, JSON.stringify(Object.fromEntries(Object.entries(want).filter(([, v]) => v)))); window.localStorage.setItem(charKey(playerCode), JSON.stringify(data)); } catch (e) {} window.location.reload(); return; } } /* the packs are applied when the page loads: switch and reload, with this character opened */
     const s = data.builder || {};
     const arr = (v) => Array.isArray(v) ? v : [];
     setCharId(typeof data.charId === "string" && /^[a-z0-9]{4,20}$/.test(data.charId) ? data.charId : newCharId());
@@ -4250,7 +4260,8 @@ function CharacterSheet() {
 
   // The character menu
   function openCharacter(id) { const d = readOne(playerCode, id); if (d) { applyCharacterFile(d); setShowRoster(false); } }
-  function newCharacter() { applyCharacterFile({ format: "homebrew-academy-character", charId: newCharId() }); setShowRoster(false); }
+  function newCharacter() { const P = window.HBA_PACKS, tp = P && P.tablePacks(), use = {}; if (tp) (tp.packs || []).forEach((x) => { const g = P.groupOf(x), lab = `from ${tp.table}`; if (P.variantsOf(g, storedPacks()).includes(lab)) use[g.toLowerCase()] = lab; }); /* a new character at a DM's table starts with the DM's versions */
+    applyCharacterFile({ format: "homebrew-academy-character", charId: newCharId(), ...(tp ? { packUse: { ...(() => { try { return JSON.parse(window.localStorage.getItem("hba-pack-using") || "{}") || {}; } catch (e) { return {}; } })(), ...use } } : {}) }); setShowRoster(false); }
   function deleteCharacter(id) {
     const d = readOne(playerCode, id); if (!window.confirm(`Delete ${(d && d.name) || "this character"} from this computer? Save it to a file first if you may want it back.`)) return;
     try { window.localStorage.removeItem(oneKey(playerCode, id)); } catch (e) {}
