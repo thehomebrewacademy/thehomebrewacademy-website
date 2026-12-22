@@ -159,3 +159,5 @@ Not now: the isometric view (a later phase).
 
 - DONE Dec 21: repeat-don't-stretch rule coded (shelves, drawers, scaffold decks, crate stacks, battlement merlons). Bunk beds add a bunk about every 4.4 ft.
 - DONE Dec 21: walls black, seen by players, height (default 10, min 5) with faces in angled and side views; fence rails round-repeat.
+- DONE Dec 21: roofs (Roof tile, room highlight, click/drag, type, material, soffits, height from walls; players under a roof see inside; DM sees them at half). Creature menu has the name header like the item menu, with a DM hide eye (c.dmHid). Spell areas/hazards: eye button beside the gear (z.hidden).
+- ASKED Dec 21: where the hide eye goes for painted ground (proposed: an eye toggle in the options panel while painting, so what you paint next is hidden). Floors asking their elevation waits for elevation (after weather).

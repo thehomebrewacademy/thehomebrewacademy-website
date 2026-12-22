@@ -2,6 +2,9 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Roofs: a Roof tile in Structures. Point at a room and it lights up; click to roof it, or click a roof to take it away. Drag a box to roof any area, even past the walls. Choose the type (gable, hip, flat or shed), the material (wooden shingles, slate, clay tiles or thatch), and soffits with how far they overhang; the next roof starts with your last choices. A roof sits at the height of its walls. Players outside see the roof and not what is under it; anyone with a creature under it sees inside. The DM sees roofs see-through.',
+      'The DM can hide a creature\'s token from the players: the eye at the top of its right-click menu (those who control it still see it). Spell areas and hazards have the same eye next to their settings button.',
+      'A creature\'s right-click menu looks like an item\'s: its name at the top, then what you can do.',
       'Walls have a light blue stripe down the middle of the black line, so they stand out on dark ground and light ground.',
       'Walls are black lines and players can see them (fog of war and secret doors still apply). Walls have a height: 10 feet unless you set it, 5 at the least. With the Wall tool in hand, set Height before you draw, or click a wall you already drew to give it that height. In the angled view a wall stands up at a quarter of its height, the same as items, and in the side view at the same scale as items there. Walls hide what is behind them and things in front of them stand in front. Doors show as 7 feet tall, windows as glass.',
       'Fences get another rail about every 1.6 feet as they get taller.',
