@@ -155,3 +155,6 @@ Not now: the isometric view (a later phase).
 - DONE Dec 21: door hinges, double doors, Flip button + F key, arrow slits (wall kind 5), gates single/double + styles, archway shape/pillars.
 - DONE Dec 21: murder holes, Pick it up (item menu, hands by Strength), Custom damage for improvised weapons (c.impDmg).
 - STILL TO BUILD from Dec 21 list: roofs (tool as decided); floors asking their elevation; hide eye for tokens, painted ground, hazards, spell areas (not lights). Then weather, elevation, trace the picture; then triggers/traps/advanced props phase.
+- Decided Dec 21: the creature right-click menu should look like the item menu (same single-window style). Walls in angled views: style and thickness still being decided (never see-through; a creature next to a wall is drawn over it).
+
+- DONE Dec 21: repeat-don't-stretch rule coded (shelves, drawers, scaffold decks, crate stacks, battlement merlons). Not yet: bunk beds adding bunks by height.

@@ -2,6 +2,7 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Making an item taller or longer now adds more of its parts instead of stretching them: a taller bookshelf, potion shelf, cabinet, shop shelf or bread rack gets more shelves or drawers, a taller scaffold gets a deck every 5 feet, a taller stack of crates gets more crates, and a battlement keeps its merlons the same size. Turn on Scale details to grow the whole thing instead. Parts look the same in every view.',
       'Gathering has an Action type (Free, Action, Bonus Action, 1 minute, 10 minutes, 1 hour or 8 hours) and, on its own line, whether it takes a check (with the skill and DC). Archways are back to the earlier look.',
       'Each archway is drawn as one solid arch: the stone between its front and back is filled in, so it no longer looks like two arches.',
       'An item\'s right-click menu shows what fits the mode: in Build, its settings (Breakable, Settings, Lock DC); in Play, what you can do with it (Pick it up, Break it, Gather, Unlock).',
