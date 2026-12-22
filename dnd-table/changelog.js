@@ -2,6 +2,7 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Soffits never hide the ground under them from players: the overhang shows faded over it, like the rest of a roof over anything a player can see.',
       'A toolbox in the map\'s top left corner: Ruler (R), Area shapes (A, and Tab changes the shape), Ping (Alt + click, or hold P and click: everyone sees it flash), Pen (D: lines fade after 20 seconds, Shift + D clears them) and Range rings (G: click a square). Escape puts the tool away.',
       'Map settings are in three folding sections: Grid, Distance and areas, and Players. One is open at a time.',
       'A small Legend chip in the map\'s top right, in Play: click it to see what the token colors mean.',
