@@ -2,6 +2,13 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Hiring a caster: each player enters their own amount (each box says Enter your amount, with the suggested even share under it to click), or Pays it all. What you put up is yours alone: one player can no longer make the whole party pay.',
+      'NPCs: a player\'s right-click menu on an NPC has Talk (Influence, with the DC from its Intelligence), Read them (Insight), Give an item and Offer gold; innkeepers rent rooms and sell meals at the 2024 prices for each lifestyle; artisans take commissions and repairs; adventurers can be hired as companions. New roles: Innkeeper, Artisan and Adventurer for hire.',
+      'Trading is one window: their wares and yours side by side. A merchant\'s stock and coin are limited, and Haggle is a Persuasion check (once per merchant) for 10% better prices. Every NPC has a lifestyle (the seven 2024 lifestyles), its coin and whether it has magic items.',
+      'Giving an item: tick Unknown, then choose Looks normal (a Vicious Warhammer shows as a warhammer), Type only (Unidentified Weapon) or Completely unknown.',
+      'The creature sheet in the Combat Resolver has the new look: dark boxes, sheet-style headings and action cards.',
+      'On a phone: the Log tab no longer has its own dice roller (the floating dice button is on every page), and the Something that takes time box and an empty Active Effects panel no longer show under the sheet.',
+      'Roofs don\'t block sight from the ground: what a player can see under a roof (through a door or a window, by the walls) shows through, with the roof faded over it.',
       'Roofs: a Roof tile in Structures. Point at a room and it lights up; click to roof it, or click a roof to take it away. Drag a box to roof any area, even past the walls. Choose the type (gable, hip, flat or shed), the material (wooden shingles, slate, clay tiles or thatch), and soffits with how far they overhang; the next roof starts with your last choices. A roof sits at the height of its walls. Players outside see the roof and not what is under it; anyone with a creature under it sees inside. The DM sees roofs see-through.',
       'The DM can hide a creature\'s token from the players: the eye at the top of its right-click menu (those who control it still see it). Spell areas and hazards have the same eye next to their settings button.',
       'A creature\'s right-click menu looks like an item\'s: its name at the top, then what you can do.',
