@@ -168,4 +168,4 @@ Not now: the isometric view (a later phase).
 - WITH ELEVATION: when a new floor or structure is built, choose which floor it is (buildings at different elevations, different floor levels). Floor switcher on the right of the map when a map has more than one floor.
 - Pen: each person picks Instant (default) or Fade 5 s and a color (localStorage hba-pen); lines shared live while drawn (live: 1). No DM slider, no pen eraser (Lincoln). DM Marker (M): map.marks, permanent, Eraser + Erase all. Tool options pop out right of the toolbox (tb-pop). Pings shared (map.ping / c.ping). Key hints: keyHint 15 s, tb-keys button.
 - DONE Dec 22: Ball of light tool (L, lampShape rays, local only, drawn under fog). Pen: no thickness, no arrow (Lincoln).
-- ASKED Dec 22: range rings redesign (click and hold a square or creature, ring from the cursor snapped to the grid, scroll wheel sizes it with the size shown, faint rings and numbers inside, drag to move). Waiting on go-ahead.
+- DONE Dec 22: range ring (hold, drag, wheel 5 ft), DM fog brush (map.rev 1/-1, Hide is dark even if explored), DM spot notes (map.spots), lamp only blocked by known walls/items.

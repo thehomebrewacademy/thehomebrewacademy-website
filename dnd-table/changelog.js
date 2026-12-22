@@ -2,6 +2,10 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Range ring (G): click and hold a square or creature and the ring comes out from there, snapped to the grid; drag to move it, and the scroll wheel makes it bigger or smaller, 5 feet at a time. Its size shows on it, with faint rings and numbers for the distances inside.',
+      'Fog brush (B, DM): paint squares the players always see (Reveal), never see even in view (Hide), or Undo, one square or 3 by 3 at a time.',
+      'Spot notes (N, DM): click a square to pin a note only you see; hover the pin to read it, click it to change or remove it.',
+      'The ball of light is only stopped by walls and items you already know about, so it can never give away a hidden door or anything out of sight.',
       'A Ball of light in the toolbox (L): drag it anywhere and it shines in every direction until it hits a wall or a tall item (it passes open doors and windows), so you see what that spot could see. Only you see it, and it never shows anything you don\'t already know.',
       'The pen\'s options come out from the toolbox: Instant (the line is gone when you let go) or Fade (5 seconds), and its color; everyone picks their own, and others see your line while you draw it. The DM has a Marker (M): lines that stay on the map, in any color, with an Eraser to drag over them and Erase all.',
       'Pen lines are seen by everyone (the DM\'s gold, players\' blue) and last 8 seconds; with the pen open the DM has a slider for how long they last for everyone, and everyone has an eraser (the DM\'s erases every line, a player\'s their own). Picking a toolbox tool shows its keys for 15 seconds; then the keyboard button at the bottom of the toolbox shows them, with every tool\'s keys under the open one.',
