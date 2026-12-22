@@ -2,6 +2,7 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'The pen\'s options come out from the toolbox: Instant (the line is gone when you let go) or Fade (5 seconds), and its color; everyone picks their own, and others see your line while you draw it. The DM has a Marker (M): lines that stay on the map, in any color, with an Eraser to drag over them and Erase all.',
       'Pen lines are seen by everyone (the DM\'s gold, players\' blue) and last 8 seconds; with the pen open the DM has a slider for how long they last for everyone, and everyone has an eraser (the DM\'s erases every line, a player\'s their own). Picking a toolbox tool shows its keys for 15 seconds; then the keyboard button at the bottom of the toolbox shows them, with every tool\'s keys under the open one.',
       'Soffits never hide the ground under them from players: the overhang shows faded over it, like the rest of a roof over anything a player can see.',
       'A toolbox in the map\'s top left corner: Ruler (R), Area shapes (A, and Tab changes the shape), Ping (Alt + click, or hold P and click: everyone sees it flash), Pen (D: lines fade after 20 seconds, Shift + D clears them) and Range rings (G: click a square). Escape puts the tool away.',
