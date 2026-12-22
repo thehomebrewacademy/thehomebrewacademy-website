@@ -157,4 +157,5 @@ Not now: the isometric view (a later phase).
 - STILL TO BUILD from Dec 21 list: roofs (tool as decided); floors asking their elevation; hide eye for tokens, painted ground, hazards, spell areas (not lights). Then weather, elevation, trace the picture; then triggers/traps/advanced props phase.
 - Decided Dec 21: the creature right-click menu should look like the item menu (same single-window style). Walls in angled views: style and thickness still being decided (never see-through; a creature next to a wall is drawn over it).
 
-- DONE Dec 21: repeat-don't-stretch rule coded (shelves, drawers, scaffold decks, crate stacks, battlement merlons). Not yet: bunk beds adding bunks by height.
+- DONE Dec 21: repeat-don't-stretch rule coded (shelves, drawers, scaffold decks, crate stacks, battlement merlons). Bunk beds add a bunk about every 4.4 ft.
+- ASKED Dec 21: walls drawn with height (3/4 view at 1/4 scale, side view at actual height?). Waiting on Lincoln: which walls, side-view scale for items, default wall height.
