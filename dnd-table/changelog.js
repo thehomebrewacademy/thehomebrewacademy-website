@@ -2,6 +2,9 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Rain: one Rain tile with Light (looks only) or Heavy (the 2024 rules: Lightly Obscured, Disadvantage on Perception, flames go out). It falls straight down with no wind, splashing on the ground, and slants the wind\'s way, harder on a gust.',
+      'Snow: one Snow tile with Light (looks only) or Heavy (the rules). Light snow salts the ground, the tops of items and roofs; heavy snow covers them in white. Under a roof it only gets 5 feet in from the open edge (with wind, another 5 feet salted), and walls keep it out.',
+      'Wind gusts: turn on Gusts, pick a die and its numbers. Each round the die is rolled; on your numbers a gust brings Strong Wind for that round, and the rest of the time it is calm.',
       'Range ring (G): click and hold a square or creature and the ring comes out from there, snapped to the grid; drag to move it, and the scroll wheel makes it bigger or smaller, 5 feet at a time. Its size shows on it, with faint rings and numbers for the distances inside.',
       'Fog brush (B, DM): paint squares the players always see (Reveal), never see even in view (Hide), or Undo, one square or 3 by 3 at a time.',
       'Spot notes (N, DM): click a square to pin a note only you see; hover the pin to read it, click it to change or remove it.',
