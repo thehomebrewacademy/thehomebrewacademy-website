@@ -2,6 +2,7 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Haggling: the DM decides now. A player asks for a better price (in percent), rolls Charisma (Persuasion), and the DM sets the deal in the merchant\'s NPC settings (better or worse, any amount). Merchants have a markup on what they sell and a buy percent on what they buy, both changeable. The trade window shows the total value of each side.',
       'Extreme Heat now shows a warm haze with wavy shimmer rising off the ground. Extreme Cold shows frost creeping in at the edges, ice crystals glittering in the air, and breath puffing from creatures.',
       'Acid rain: a new weather tile. Like hail, but each round it does one die of Acid damage (you pick the die) to every creature out in it. Optional Eats items: items out in the open lose Hit Points each round and break at 0 (stone and adamantine are immune). It falls as yellow-green rain.',
       'Adamantine items are now immune to every storm.',

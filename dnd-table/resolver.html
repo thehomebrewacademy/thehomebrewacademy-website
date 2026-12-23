@@ -56099,8 +56099,9 @@ function App() {
       return Math.round(base * (100 + (+m.npc.markup || 0)) * (1 - dealOf(m, who) / 100)) / 100;
     },
     sellPr = function sellPr(m, who, base) {
-      return Math.floor(base * 50 * (1 + dealOf(m, who) / 100)) / 100;
-    }; // a good haggle: 10% off what you buy and 10% more for what you sell, with this merchant
+      var _m$npc$buyPct;
+      return Math.floor(base * ((_m$npc$buyPct = m.npc.buyPct) !== null && _m$npc$buyPct !== void 0 ? _m$npc$buyPct : 50) * (1 + dealOf(m, who) / 100)) / 100;
+    }; // the deal the DM settles after a haggle: that much off what you buy and that much more for what you sell (negative: worse)
   var coinTo = function coinTo(m, d) {
     return setCombatants(function (prev) {
       return prev.map(function (x) {
@@ -56245,16 +56246,20 @@ function App() {
     });
   };
   var haggle = function haggle(m, who) {
-    var dc = Math.max(15, +(m.scores || {}).Intelligence || 10),
-      tot = rollTest(who, 'check', 'Charisma', 'Persuasion', dc, 'Haggle with ' + m.name);
+    var a = window.prompt("How much better a price do you ask ".concat(m.name, " for, in percent? (Off what you buy, and more for what you sell)"), '10');
+    if (a === null) return;
+    var pct = Math.max(1, Math.min(100, Math.round(+a) || 0));
+    if (!pct) return; // haggling: the player asks, rolls Persuasion, and the DM settles the deal
+    var tot = rollTest(who, 'check', 'Charisma', 'Persuasion', null, 'Haggle with ' + m.name);
     if (tot == null) return;
-    var won = tot >= dc; // the Influence action (2024): DC 15 or its Intelligence score, whichever is higher
     setCombatants(function (prev) {
       return prev.map(function (x) {
         return x.id !== m.id ? x : _objectSpread(_objectSpread({}, x), {}, {
           npc: _objectSpread(_objectSpread({}, x.npc), {}, {
-            deal: _objectSpread(_objectSpread({}, (x.npc || {}).deal || {}), {}, _defineProperty({}, who.id, won ? 10 : 0)),
-            haggled: _objectSpread(_objectSpread({}, (x.npc || {}).haggled || {}), {}, _defineProperty({}, who.id, 1))
+            ask: _objectSpread(_objectSpread({}, (x.npc || {}).ask || {}), {}, _defineProperty({}, who.id, {
+              pct: pct,
+              roll: tot
+            }))
           })
         });
       });
@@ -56263,7 +56268,7 @@ function App() {
       return [].concat(_toConsumableArray(prev), [stamp({
         type: 'roll',
         forId: who.id,
-        html: "<strong>".concat(esc(who.name), "</strong> haggles with ").concat(esc(m.name), ": ").concat(won ? 'a better deal (10% off buying, 10% more for selling)' : 'no better deal')
+        html: "<strong>".concat(esc(who.name), "</strong> haggles with ").concat(esc(m.name), ", asking for ").concat(pct, "% better prices: Persuasion ").concat(tot, "<div class=\"log-detail\">The DM decides the deal (in ").concat(esc(m.name), "'s NPC settings).</div>")
       })]);
     });
   };
@@ -81058,7 +81063,7 @@ function App() {
         return crimeDo(cr, 'alarm');
       }
     }, "Raise the alarm")))));
-  }(), shopId && function () {
+  }(), shopId && function (_m$npc$buyPct2) {
     var m = combatants.find(function (x) {
       return x.id === shopId;
     });
@@ -81097,7 +81102,7 @@ function App() {
       },
       coin = npcCoin(m),
       deal = buyer ? dealOf(m, buyer) : 0,
-      tried = buyer && (m.npc.haggled || {})[buyer.id];
+      asked = buyer && (m.npc.ask || {})[buyer.id];
     return /*#__PURE__*/React.createElement("div", {
       className: "modal-overlay",
       "data-testid": "shop",
@@ -81145,18 +81150,18 @@ function App() {
       style: {
         fontSize: 12
       }
-    }, m.name, " sells at ", (+m.npc.markup || 0) >= 0 ? "".concat(+m.npc.markup || 0, "% over") : "".concat(-m.npc.markup, "% under"), " the list price and buys at half.", deal ? ' Your haggling got you 10% better prices.' : ''), /*#__PURE__*/React.createElement("button", {
+    }, m.name, " sells at ", (+m.npc.markup || 0) >= 0 ? "".concat(+m.npc.markup || 0, "% over") : "".concat(-m.npc.markup, "% under"), " the list price and buys at ", (_m$npc$buyPct2 = m.npc.buyPct) !== null && _m$npc$buyPct2 !== void 0 ? _m$npc$buyPct2 : 50, "% of it.", deal ? " Your deal: ".concat(deal > 0 ? deal + '% better' : -deal + '% worse', " prices.") : ''), /*#__PURE__*/React.createElement("button", {
       className: "pp-chip on",
       "data-testid": "shop-haggle",
-      disabled: !!tried,
-      title: tried ? 'You already haggled with this merchant' : "Influence: a Charisma (Persuasion) check against DC ".concat(Math.max(15, +(m.scores || {}).Intelligence || 10), ". Success: 10% off what you buy and 10% more for what you sell"),
+      disabled: !!asked,
+      title: asked ? 'Waiting for the DM to settle your haggle' : 'Ask for a better price: you roll Charisma (Persuasion), and the DM decides the deal',
       onClick: function onClick() {
         return haggle(m, buyer);
       },
       style: {
         marginLeft: 'auto'
       }
-    }, tried ? deal ? 'Haggled: better prices' : 'Haggled: no luck' : 'Haggle')), /*#__PURE__*/React.createElement("div", {
+    }, asked ? "Asked ".concat(asked.pct, "% better: waiting for the DM") : 'Haggle')), /*#__PURE__*/React.createElement("div", {
       style: {
         display: 'flex',
         gap: 10,
@@ -81179,7 +81184,16 @@ function App() {
         fontWeight: 400,
         fontFamily: 'inherit'
       }
-    }, "\xB7 has ", coin, " GP")), /*#__PURE__*/React.createElement("div", {
+    }, "\xB7 has ", coin, " GP \xB7 all of it: ", /*#__PURE__*/React.createElement("span", {
+      "data-testid": "shop-total-theirs"
+    }, Math.round((stock.reduce(function (a, e) {
+      return a + buyPr(m, buyer, gpOfCost(e.cost));
+    }, 0) + (npcMagicOn(m) ? (m.npc.magic || []).reduce(function (a, n) {
+      var it = (window.HBA_ITEMS || []).find(function (x) {
+        return x.name === n;
+      });
+      return a + (it ? buyPr(m, buyer, MAGIC_VALUE[it.rarity] || 0) : 0);
+    }, 0) : 0)) * 100) / 100, " GP"))), /*#__PURE__*/React.createElement("div", {
       style: {
         maxHeight: 320,
         overflow: 'auto'
@@ -81241,7 +81255,20 @@ function App() {
         margin: '0 0 4px',
         textAlign: 'left'
       }
-    }, "Your wares"), /*#__PURE__*/React.createElement("div", {
+    }, "Your wares ", /*#__PURE__*/React.createElement("span", {
+      className: "pp-muted",
+      style: {
+        fontWeight: 400,
+        fontFamily: 'inherit'
+      }
+    }, "\xB7 all of it: ", /*#__PURE__*/React.createElement("span", {
+      "data-testid": "shop-total-yours"
+    }, Math.round(sellable.reduce(function (a, n) {
+      var e = E.find(function (x) {
+        return x.n === n;
+      });
+      return a + (e ? sellPr(m, buyer, gpOfCost(e.cost)) : 0);
+    }, 0) * 100) / 100, " GP"))), /*#__PURE__*/React.createElement("div", {
       style: {
         maxHeight: 320,
         overflow: 'auto'
@@ -82324,7 +82351,7 @@ function App() {
         return setNpcMenu(false);
       }
     }, "Close")))));
-  }(), isDM && npcEdit && function (_d$coin, _d$markup, _d$wage, _d$commission, _npcSet$commission) {
+  }(), isDM && npcEdit && function (_d$coin, _d$buyPct, _d$markup, _d$wage, _d$commission, _npcSet$commission) {
     var c = combatants.find(function (x) {
       return x.id === npcEdit;
     });
@@ -82518,6 +82545,69 @@ function App() {
         value: k
       }, n, ": ", t);
     }))), d.roles.includes('merchant') && /*#__PURE__*/React.createElement("div", {
+      style: {
+        margin: '4px 0',
+        display: 'flex',
+        gap: 10,
+        flexWrap: 'wrap',
+        alignItems: 'center'
+      }
+    }, /*#__PURE__*/React.createElement("label", {
+      title: "What it pays for what players sell it, as a percent of the list price"
+    }, "Buys at ", /*#__PURE__*/React.createElement("input", {
+      type: "number",
+      className: "pp-input",
+      "data-testid": "npc-buypct",
+      style: {
+        width: 60
+      },
+      value: (_d$buyPct = d.buyPct) !== null && _d$buyPct !== void 0 ? _d$buyPct : 50,
+      onChange: function onChange(e) {
+        return setNpc(c.id, function (x) {
+          return _objectSpread(_objectSpread({}, x), {}, {
+            buyPct: Math.max(0, Math.min(300, parseInt(e.target.value, 10) || 0))
+          });
+        });
+      }
+    }), "% of the price"), Object.keys(_objectSpread(_objectSpread({}, d.ask || {}), d.deal || {})).map(function (pid) {
+      var _pid;
+      var who = combatants.find(function (x) {
+          return x.id === pid;
+        }),
+        ask = (d.ask || {})[pid];
+      if (!who) return null;
+      return /*#__PURE__*/React.createElement("span", {
+        key: pid,
+        style: {
+          display: 'inline-flex',
+          gap: 4,
+          alignItems: 'center'
+        },
+        "data-testid": "npc-deal-row"
+      }, who.name, ask ? /*#__PURE__*/React.createElement("span", {
+        className: "pp-muted"
+      }, "(asked ", ask.pct, "% better, Persuasion ", ask.roll, ")") : null, ": deal ", /*#__PURE__*/React.createElement("input", {
+        type: "number",
+        className: "pp-input",
+        "data-testid": "npc-deal",
+        style: {
+          width: 56
+        },
+        value: (_pid = (d.deal || {})[pid]) !== null && _pid !== void 0 ? _pid : '',
+        placeholder: "0",
+        onChange: function onChange(e) {
+          var v = e.target.value === '' ? 0 : Math.max(-100, Math.min(100, parseInt(e.target.value, 10) || 0));
+          setNpc(c.id, function (x) {
+            var ak = _objectSpread({}, x.ask || {});
+            delete ak[pid];
+            return _objectSpread(_objectSpread({}, x), {}, {
+              deal: _objectSpread(_objectSpread({}, x.deal || {}), {}, _defineProperty({}, pid, v)),
+              ask: ak
+            });
+          });
+        }
+      }), "% better");
+    })), d.roles.includes('merchant') && /*#__PURE__*/React.createElement("div", {
       style: {
         margin: '4px 0'
       }
