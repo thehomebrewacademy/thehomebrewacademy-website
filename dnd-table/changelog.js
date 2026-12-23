@@ -2,6 +2,8 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Sandstorm: a new weather tile that blows the way the wind is set. Pick Lightly or Heavily Obscured (both give Disadvantage on Perception checks). Each round the sand rolls d20 plus your To hit (1 to 10) against everyone and everything out in it: 10 plus a creature\'s armor bonus (Dexterity does not count), or an item\'s AC, dealing your Slashing dice. Items lose Hit Points and can wear away. Optional Blinds: a Constitution save each round or Blinded until the end of the next turn. Roofs and walls shelter you.',
+      'Lightning: steel, mithral and adamantine items now draw bolts too, along with iron.',
       'Hail: a new weather tile. Each round, every creature out in the open takes one die of Bludgeoning damage (you pick the die). A roof keeps it off, though with wind it slants 5 feet in under the roof edge on the side it blows from. Walls block it. White pellets fall and bounce on the map.',
       'Thunder: a new weather tile. At most once a round, either with the lightning (around each bolt) or on its own die and numbers. Creatures within your range make a Constitution save at your DC or are Deafened until the end of their next turn, with optional Thunder damage dice. Walls block it; doors and windows let it through. Only outside: nobody under a roof is affected.',
       'Lightning: Strike here lets the DM click a square to call a bolt down there. The blinding flash now has a range you set, and walls and closed doors block it.',
