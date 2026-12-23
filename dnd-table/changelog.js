@@ -2,6 +2,9 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'DM: Add items… on any container and on the ground: search every item in the game, click to add, and a check mark puts them there.',
+      'Hand or toss an item: right-click your creature. Next to the other creature, you hand it over. Farther away (up to 60 feet), you toss it, and the DM decides: caught, or ask the catcher for a check (Dexterity (Acrobatics) DC 10 to start). Miss it, and it lands at their feet.',
+      'Falling Unconscious drops whatever the creature is holding, on its square (2024 rules).',
       'Setting things down and putting them away: right-click the ground next to your creature and pick Set down… to put down what is in your hands (or tick to see everything you carry); a little pack marks the square, and Pick up… takes things back. Right-click a chest, crate, barrel, sack, cart, wagon or other container for Put in it… (your whole inventory) and Take out…. Unknown items stay unknown, and the log says who moved what.',
       'Character Builder, Features: Ability Score Improvement levels now sit in the Feats section, as feat slots where you take the improvement or a feat. The Feature Ledger no longer lists an Ability Score Improvement twice.',
       'Thieves\' Cant now asks for the extra language you learn with it (2024 rules).',
