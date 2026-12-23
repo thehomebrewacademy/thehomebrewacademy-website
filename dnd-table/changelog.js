@@ -2,6 +2,8 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Light: a new tile in Weather. Pick Sunny, Partly cloudy (cloud shadows drift by) or Overcast (soft, faint shadows), and the time of day. Day is sunlight, dawn and dusk are dim, night is dark, and the map\'s light follows it. Place the sun: click toward where the sun is. The sun also moves across the sky as you change the time.',
+      'Real shadows: with Light on, every item and wall casts a shadow from its side outline (a flag on its pole, a tent\'s triangle), laid away from the sun. They are long at dawn and dusk and short at noon, as wide as the item is across the shadow, and gone at night. Items under a roof cast none.',
       'Fog heights: set where fog starts and stops (Fog from ... to ... ft). A creature whose eyes are above the top sees over it, and one below the bottom sees under it.',
       'Sandstorm: a new weather tile that blows the way the wind is set. Pick Lightly or Heavily Obscured (both give Disadvantage on Perception checks). Each round the sand rolls d20 plus your To hit (1 to 10) against everyone and everything out in it: 10 plus a creature\'s armor bonus (Dexterity does not count), or an item\'s AC, dealing your Slashing dice. Items lose Hit Points and can wear away. Optional Blinds: a Constitution save each round or Blinded until the end of the next turn. Roofs and walls shelter you.',
       'Lightning: steel, mithral and adamantine items now draw bolts too, along with iron.',
