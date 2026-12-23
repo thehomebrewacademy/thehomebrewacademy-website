@@ -2,6 +2,7 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Light: Link to Time follows the time of day in the Trackers (DM tab, Open the Trackers, Keep track of the time of day), so the sun moves as rounds, rests and Pass Time go by; moving the time slider sets the Trackers clock too. A day-length button (its picture changes when you click it): regular days, long days where the sun hardly sets, or long nights where it barely rises. Sun strength: under 50% even noon is dim, 125% and up dawn and dusk stay bright, and shadows follow it.',
       'Weather settings: the fog settings now show only while a fog tile (Light fog, Heavy fog or Erase fog) is picked, in their own Fog section.',
       'Sleet: a new weather tile. Rain with icy bits. Each round an exact share of the open ground ices over, starting next to ice and speeding up as the ground gets colder (the last round about double the first), until it is all ice by the round you set. Already iced does it all at once. Ice is slippery (Difficult Terrain, DC 10 Dexterity save or Prone), fire melts the ice next to it, and roofs and walls keep it off.',
       'Lightning color: pick any color for the bolts.',
