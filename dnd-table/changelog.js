@@ -2,6 +2,8 @@
 window.HBA_VERSION = '5.9';
 window.HBA_CHANGELOG = [
   {v: '5.9', date: 'December 23, 2026', title: 'Items, trading and haggling', items: [
+      'Cover from items now uses the same line from the eyes as sight, so the two always agree: an item that hides a creature completely gives it Total Cover. Up close you look over a low crate; from far away it hides more.',
+      'Glass can be seen through but still gives cover, and so does the glass of a display case. An open gate, open cell bars and a raised portcullis no longer give cover. Curtains, railings, cell bars, scaffolding and portcullises now count at their full width.',
       'Every solid item now blocks sight by height, not only those 6 feet or taller. The program draws a line from a creature\'s eyes to the other creature\'s head, middle and feet, and hides it when nothing clears the item. Behind a 4-foot crate a halfling can\'t see a halfling, but from farther back it sees a human\'s head over it. Items with gaps (tables, fences) don\'t block sight.',
       'Character Builder: Humans and Tieflings choose their size, Medium or Small, right under Species (2024 rules).',
       'Your character\'s height now matters. The height in the Journal\'s Appearance section (like 5\'9", 5 ft 9 in, 69 in or 175 cm) decides what your character sees over and how much of it cover hides. It can be up to 1 foot outside your species\' range: a dwarf (4 to 5 feet) can be anywhere from 3 to 6. Leave it empty and your character is the usual height for its size and species. Growing or shrinking changes it, and so do crouching and being Prone.',

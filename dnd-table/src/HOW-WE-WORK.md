@@ -435,10 +435,13 @@ For things that lie about in numbers and are put down many squares at a time. Th
 
 ### 14.4e How much cover it gives (`OBJ_SOLID`)
 
-Cover goes by how much of the target an item really hides from the attacker's best corner: half of it is Half Cover, three quarters is Three-Quarters Cover, all of it is Total Cover. Both width and height count, so a Small, crouching or Prone creature gets more from the same thing.
+Cover goes by how much of the target an item really hides from the attacker's eyes: half of it is Half Cover, three quarters is Three-Quarters Cover, all of it is Total Cover. Both width and height count, so a Small, crouching or Prone creature gets more from the same thing.
 
 - An item is taken as solid over its whole space unless it is in `OBJ_SOLID`: `[how wide, how deep, how much of its height, how much of that is not gaps]`, in feet at its standard size. `0` gives no cover at all.
 - Add a row when the solid part is narrower than the space it stands on (a trunk, a pole, a statue), or when you can see through it (a fence, a cage, table legs).
+- **How much of it is open** (Lincoln, Dec 23 2026): ask this of every item when it is designed, and again when it is checked. The last number is the share that is not open. Half open (0.5): it is seen through and gives at most Half Cover. Open in the middle, like a frame: `0`, no cover, blocks nothing. Only an item with no gaps (0.95 or more) blocks sight.
+- Sight and cover use the same lines, from the eyes: an item that hides a creature completely gives it Total Cover. Glass is the exception: it is seen through and still gives cover (`seeThru`: glass items except mirrors, and the glass part of a display case).
+- The widths are real feet at the item's standard size, never a share (a 10 ft portcullis is 10, not 1).
 - For scale: a trunk is 4 ft wide, a palm 1 ft, a lamp post 5 inches. Flat things and loose things on the ground give none.
 
 The rows with many choices are lists (`DesignPick`), two to a line: Style and Material, or Species and Season. Colors stay in sight as swatches. The styles go by quality: crude, plain, fancy, royal (and ruined, for broken scenery). Themes such as arcane, holy or unholy are not styles here; they will come as packs people add; an item lists only the ones that have a drawing.
