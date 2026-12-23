@@ -2,6 +2,7 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Hail: a new weather tile. Each round, every creature out in the open takes one die of Bludgeoning damage (you pick the die). A roof keeps it off, though with wind it slants 5 feet in under the roof edge on the side it blows from. Walls block it. White pellets fall and bounce on the map.',
       'Thunder: a new weather tile. At most once a round, either with the lightning (around each bolt) or on its own die and numbers. Creatures within your range make a Constitution save at your DC or are Deafened until the end of their next turn, with optional Thunder damage dice. Walls block it; doors and windows let it through. Only outside: nobody under a roof is affected.',
       'Lightning: Strike here lets the DM click a square to call a bolt down there. The blinding flash now has a range you set, and walls and closed doors block it.',
       'Lightning: a new weather tile. Each round the die is rolled as many times as you set, and every roll on your numbers is a bolt. You set the Dexterity save DC, the damage dice and the chance that flammable things nearby catch fire. Bolts can favor tall things, metal things (including creatures in metal armor or carrying metal weapons) or always hit the tallest thing outside. The map flashes white, and with Blinds on, a flash has your chance to blind creatures outside within 30 feet (Constitution save, your DC).',
