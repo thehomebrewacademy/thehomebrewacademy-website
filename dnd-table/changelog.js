@@ -2,6 +2,10 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Character Builder, Features: Ability Score Improvement levels now sit in the Feats section, as feat slots where you take the improvement or a feat. The Feature Ledger no longer lists an Ability Score Improvement twice.',
+      'Thieves\' Cant now asks for the extra language you learn with it (2024 rules).',
+      'Weapon Mastery: with Further Customization on, weapons your class can\'t master are marked in red in the list, and a red note names any you picked.',
+      'Choices a magic item asks for (Bag of Tricks\' color, Ammunition of Slaying\'s creature type, and others) moved from Features to a new Item Choices section on the Inventory tab.',
       'Content Pack versions: when a player joins a table whose packs differ from theirs, a pop-up lists what is different and how to switch (Character Builder, Content Packs, Using), and the DM gets a note in the log naming the player and the differences.',
       'Disguised items: when you give an unknown magic item set to Looks normal, type what it looks like (like Old iron warhammer). That is what the player sees until it is identified.',
       'Inventory: a thin rarity column, one colored letter per item (C, U, R, V, L, A) under a little star; hover for the word. Unknown items show a ? there, and disguised ones nothing.',

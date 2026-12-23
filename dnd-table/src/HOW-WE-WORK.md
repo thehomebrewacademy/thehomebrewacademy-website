@@ -293,7 +293,6 @@ CSS watch-outs: rules for `.sheet-acts .action-btn` once leaked into the paper s
 
 - Start version 5.6.
 - Item storage: named stored places that don't count weight and can't be used; containers separate; DM sees all.
-- Features tab rework: Bag of Tricks color to Inventory, the missing Thieves' Cant choice, merge ASI slots into Feats, remove the duplicate ASI in the Ledger, mark illegal Weapon Mastery options.
 
 Later phases: Phase 2 objects (materials, doors and locks, debris), Phase 3 elevation, Phase 4 triggers, Phase 5 smart outline, Phase 6 homebrew builder (the NPC creator moves into it). See `src/NOTES.md` for the full open list.
 

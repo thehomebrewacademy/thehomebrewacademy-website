@@ -3079,7 +3079,7 @@ function activeMechanics(ch) {
       keys.forEach((key, i) => {
         const picked = pickedAll[i], others = pickedAll.filter((x, j) => j !== i);
         const choices = e.options.choices.filter(c => meets(c) && (c.repeatable || c.name === picked || !others.includes(c.name))).map(c => c.name);
-        optionSlots.push({ key, label: (e.options.label || e.name) + (n > 1 ? ` ${i + 1}` : ""), feature: e.name, choices, picked, changeOn: e.options.changeOn === "short" || e.options.changeOn === "long" ? e.options.changeOn : "" });
+        optionSlots.push({ key, item: !!(raw.grantedBy && raw.grantedBy.type === "item"), label: (e.options.label || e.name) + (n > 1 ? ` ${i + 1}` : ""), feature: e.name, choices, picked, changeOn: e.options.changeOn === "short" || e.options.changeOn === "long" ? e.options.changeOn : "" });
         const c = e.options.choices.find(x => x.name === picked);
         if (c && meets(c)) entries.push({ ...resolveLevels(atLevelOf(c, L), L), feature: e.name, grantedBy: raw.grantedBy, pickKey: key, classLevel: L });
       });
@@ -3628,7 +3628,8 @@ function CharacterSheet() {
         text: `${f.key === "origin" ? "Origin Feat" : "Feat"}: ${f.name}${picked.filter(Boolean).length ? ` (${picked.filter(Boolean).join("; ")})` : ""}${text ? ". " + text : ""}` });
     });
     featSkills.tools.forEach(t => entries.push({ level: 1, text: `Tool Proficiency: ${t.tool}`, source: t.source }));
-    return entries.sort((a, b) => a.level - b.level);
+    const chosenAt = new Set(entries.filter(e => /^Ability Score Improvement: /.test(e.text) || (e.source === "Feat" && e.level > 1)).map(e => e.level)); // the class's plain "Ability Score Improvement" line is the same thing as what was chosen there: show it once
+    return entries.filter(e => !(/^Ability Score Improvement$/.test(String(e.text).trim()) && chosenAt.has(e.level))).sort((a, b) => a.level - b.level);
   }, [species, lineage, bgEff, className, subclassName, level, classesKey, asiSlots, asiChoices, takenFeats, featSkills]);
 
   // Each save: "class" (granted), "added" (custom), "removed" (granted but taken away) or "".
@@ -3890,7 +3891,7 @@ function CharacterSheet() {
     const list = (kind) => {
       const out = [];
       const fits = (c) => c === "short" || (c === "long" && kind === "long"); // "short" means a Short or Long Rest
-      mech.optionSlots.forEach(o => { if (o.changeOn && fits(o.changeOn)) out.push({ key: o.key, tab: "features", text: `${o.feature}${o.label !== o.feature ? ` (${o.label})` : ""}: ${o.picked || "not chosen yet"}` }); });
+      mech.optionSlots.forEach(o => { if (o.changeOn && fits(o.changeOn)) out.push({ key: o.key, tab: o.item ? "inventory" : "features", text: `${o.feature}${o.label !== o.feature ? ` (${o.label})` : ""}: ${o.picked || "not chosen yet"}` }); });
       if (kind === "long" && derived.masteryCount > 0) out.push({ key: "mastery", tab: "features", text: `Weapon Mastery: one of your ${derived.masteryCount} weapon choices` });
       if (kind === "long" && cls && cls.preparedChange === "all") out.push({ key: "spells", tab: "spells", text: "Prepared spells: you can change your list" });
       if (kind === "long" && cls && +cls.preparedChange > 0) out.push({ key: "spells", tab: "spells", text: `Prepared spells: you can replace ${+cls.preparedChange === 1 ? "one spell" : cls.preparedChange + " spells"}` });
@@ -3909,13 +3910,13 @@ function CharacterSheet() {
     const stats = {}; Object.entries(pObj(cp.stats)).slice(0, 8).forEach(([k, f]) => { const n = evalFormula(f, ctx); if (Number.isFinite(n)) stats[pStr(k, 12)] = Math.round(n); });
     return { id, name: ed.name != null ? ed.name : pStr(cp.name || e.name, 60), kind: pStr(cp.kind, 30), base: pStr(cp.base, 80), from: e.name, stats, init: ed.init || (["after", "shared", "roll"].includes(cp.init) ? cp.init : "after"), count: Math.max(1, Math.min(12, parseInt(ed.count || evalFormula(cp.count || 1, ctx)) || 1)), ac: stats.ac || 0, hp: stats.hp || 0, speed: stats.speed || 0 }; });
   const pending = (() => {
-    const keys = new Set(), count = { identity: 0, skills: 0, features: 0, spells: 0 };
+    const keys = new Set(), count = { identity: 0, skills: 0, features: 0, spells: 0, inventory: 0 };
     if (cls && cls.subclassLevel && level >= cls.subclassLevel && !subclassName && cls.subclasses && Object.keys(cls.subclasses).length) { keys.add("subclass"); count.identity++; }
     if (SPECIES[species] && SPECIES[species].lineage && !lineage) { keys.add("lineage"); count.identity++; }
     mcList.forEach(x => { const xc = CLASSES[x.name]; if (xc.subclassLevel && x.level >= xc.subclassLevel && !x.sub && Object.keys(xc.subclasses || {}).length) { keys.add("subclass:" + x.name); count.identity++; }
     });
     const sk = (skillInfo.classLeft || 0) + (skillInfo.speciesLeft || 0) + (skillInfo.anyLeft || 0) + (skillInfo.mcLeft || 0); if (sk > 0) { keys.add("skills"); count.skills += sk; }
-    mech.optionSlots.forEach(o => { if (!o.picked && o.choices.length) { keys.add(o.key); count.features++; } });
+    mech.optionSlots.forEach(o => { if (!o.picked && o.choices.length) { keys.add(o.key); count[o.item ? "inventory" : "features"]++; } });
     if (derived.masteryCount > 0 && masteries.filter(Boolean).length < derived.masteryCount) { keys.add("mastery"); count.features++; }
     reachedAsiLevels.forEach(l => { const ch = asiChoices[l] || { type: "asi", abilities: [null, null] }; if (ch.type === "feat" ? !ch.name : !(ch.abilities && ch.abilities[0] && ch.abilities[1])) { keys.add("asi" + l); count.features++; } });
     derived.spellPicks.forEach(q => { const cur = String(featureChoices["spells:" + q.key] || "").split("|").filter(Boolean).length; if (cur < q.count) { keys.add("spells:" + q.key); count.spells += q.count - cur; } });
@@ -4599,7 +4600,7 @@ function CharacterSheet() {
           <CombatTab {...{ hpRows, conPerLevel: finalMods.Constitution, totalLevel, hitDiceText: mcList.length ? [`${level}d${cls.hitDie}`, ...mcList.map(x => `${x.level}d${CLASSES[x.name].hitDie}`)].join(" + ") : `${level}d${cls.hitDie}`, possibleMaxHp, averageHp: maxHp, setHpTotal, statAdj, setStatAdj, inventory: Object.assign(characterItems.map(i => i && i.name).filter(Boolean), { typed: "", prof, items: characterItems, shieldBonus: gear.shieldBonus, shieldName: gear.shieldName }), masteries, setMasteries, custom, masteryGlow: glowOf("mastery"), armor, setArmor, shield, setShield, weapons, setWeapons, ac: { value: armorClass, how: ac.how }, sheetActions, pools, derived, cls, level, effectiveMaxHp, currentHp, setCurrentHp, tempHp, setTempHp, hitDiceUsed, setHitDiceUsed, finalMods, armorClass, initiative, speed, colors, fontDisplay }} />
         )}
         {tab === "features" && (
-          <FeaturesTab {...{ asiLabel: (k) => (asiOf(k) || { label: `Level ${k}` }).label, attnEdge, masteries, setMasteries, masteryCount: derived.masteryCount, className, glowOf, optionSlots: mech.optionSlots, featureChoices, setFeatureChoices, featureLedger, reachedAsiLevels, asiChoices, setAsiAbilities, setAsiType, setFeatName, setAsiFeatChoices, colors, fontDisplay, slots, featPicks, setFeatPick, extraFeats, setExtraFeats, takenFeats, custom }} />
+          <FeaturesTab {...{ asiLabel: (k) => (asiOf(k) || { label: `Level ${k}` }).label, attnEdge, masteries, setMasteries, masteryCount: derived.masteryCount, className, glowOf, optionSlots: mech.optionSlots.filter(o => !o.item), featureChoices, setFeatureChoices, featureLedger, reachedAsiLevels, asiChoices, setAsiAbilities, setAsiType, setFeatName, setAsiFeatChoices, colors, fontDisplay, slots, featPicks, setFeatPick, extraFeats, setExtraFeats, takenFeats, custom }} />
         )}
         {tab === "spells" && (
           <>{mcSpellInfo.length > 0 && (
@@ -4617,7 +4618,7 @@ function CharacterSheet() {
         )}
         {tab === "inventory" && <FundsBox money={{ ...money, gold }} setMoney={setMoney} colors={colors} fontDisplay={fontDisplay} />}
         {tab === "inventory" && (
-          <InventoryTab {...{ inv, prof, colors, fontDisplay, components, setComponents, spellMats: spellActions.filter(a => a.spell && (a.comp || "").includes("M")),
+          <InventoryTab {...{ itemSlots: mech.optionSlots.filter(o => o.item), featureChoices, setFeatureChoices, inv, prof, colors, fontDisplay, components, setComponents, spellMats: spellActions.filter(a => a.spell && (a.comp || "").includes("M")),
             magic: { itemSearch, setItemSearch, itemRarityFilter, setItemRarityFilter, itemTypeFilter, setItemTypeFilter, itemAttunementFilter, setItemAttunementFilter, selectedItem, setSelectedItem },
             mundane: { mundaneSearch, setMundaneSearch, mundaneTypeFilter, setMundaneTypeFilter, selectedMundane, setSelectedMundane } }} />
         )}
@@ -5406,11 +5407,12 @@ function FeaturesTab({ asiLabel = (k) => `Level ${k}`, attnEdge = () => ({}), ma
                     <option value="">Choose a weapon...</option>
                     {WEAPON_GROUPS.map(([cat, fits]) => {
                       const list = WEAPONS.filter(w => fits(w) && (custom || masteryEligible(className, w) || w.name === masteries[i]) && (!masteries.includes(w.name) || masteries[i] === w.name));
-                      return list.length ? <optgroup key={cat} label={cat}>{list.map(w => <option key={w.name} value={w.name}>{w.name} ({w.mastery})</option>)}</optgroup> : null;
+                      return list.length ? <optgroup key={cat} label={cat}>{list.map(w => <option key={w.name} value={w.name} style={masteryEligible(className, w) ? undefined : { color: CUSTOM_RED }}>{w.name} ({w.mastery}){masteryEligible(className, w) ? "" : " (beyond the rules: not a weapon your class can master)"}</option>)}</optgroup> : null;
                     })}
                   </select>
                 ))}
                 <span style={{ fontSize: 13, opacity: 0.7 }}>can change one on a Long Rest</span>
+                {(() => { const bad = masteries.slice(0, masteryCount).filter(n => { const w = WEAPONS.find(x => x.name === n); return w && !masteryEligible(className, w); }); return bad.length ? <span data-testid="mastery-illegal" style={{ fontSize: 13, color: CUSTOM_RED }}>Beyond the rules: {bad.join(", ")} {bad.length > 1 ? "are not weapons" : "is not a weapon"} your class can master</span> : null; })()}
                 {masteries.length > masteryCount && <span style={{ fontSize: 13, color: CUSTOM_RED }}>Also, beyond the rules: {masteries.slice(masteryCount).join(", ")}</span>}
               </div>);
           })()}
@@ -5452,12 +5454,8 @@ function FeaturesTab({ asiLabel = (k) => `Level ${k}`, attnEdge = () => ({}), ma
             {f.name && <FeatChoices name={f.name} choices={f.choices} onChange={ch => setExtraFeats(prev => prev.map((x, k) => k === i ? { ...x, choices: ch } : x))} colors={colors} />}
           </div>
         ))}
-        {custom && <button data-testid="add-extra-feat" onClick={() => setExtraFeats(prev => [...prev, { name: "", choices: {} }])} style={{ background: "transparent", border: `1px dashed ${CUSTOM_RED}`, color: CUSTOM_RED, borderRadius: 6, padding: "6px 14px", fontSize: 15, cursor: "pointer" }}>+ Add an extra feat</button>}
-      </FoldSection>
-
-      <FoldSection id="asi" title="Ability Score Improvements & Feats" colors={colors} fontDisplay={fontDisplay}>
-        {reachedAsiLevels.length === 0 && <div style={{ fontSize: 15, opacity: 0.7 }}>No ASI levels reached yet.</div>}
-        {reachedAsiLevels.map(lvl => {
+        {/* Ability Score Improvement levels sit with the feats (as in D&D Beyond): each is a feat slot where you take the Ability Score Improvement feat or another feat */}
+                {reachedAsiLevels.map(lvl => {
           const choice = asiChoices[lvl] || { type: "asi", abilities: [null, null] };
           const p = problemOf("asi" + lvl);
           return (
@@ -5484,7 +5482,9 @@ function FeaturesTab({ asiLabel = (k) => `Level ${k}`, attnEdge = () => ({}), ma
             </div>
           );
         })}
+        {custom && <button data-testid="add-extra-feat" onClick={() => setExtraFeats(prev => [...prev, { name: "", choices: {} }])} style={{ background: "transparent", border: `1px dashed ${CUSTOM_RED}`, color: CUSTOM_RED, borderRadius: 6, padding: "6px 14px", fontSize: 15, cursor: "pointer" }}>+ Add an extra feat</button>}
       </FoldSection>
+
 
       <Section title="Feature Ledger" colors={colors} fontDisplay={fontDisplay}>
         <div style={{ fontSize: 13, opacity: 0.7, marginBottom: 12 }}>
@@ -6336,7 +6336,7 @@ function inventoryGroup(item) {
 // "15 gp", "2 sp", "1,500 gp" -> gold pieces
 function costInGp(cost) { const m = String(cost || "").replace(/,/g, "").match(/([\d.]+)\s*(cp|sp|ep|gp|pp)/i); if (!m) return 0; return (+m[1] || 0) * ({ cp: 0.01, sp: 0.1, ep: 0.5, gp: 1, pp: 10 })[m[2].toLowerCase()]; }
 let inventoryFolded = false, inventoryOnlyProf = false; // stay as you left them while the page is open
-function InventoryTab({ inv, prof, magic, mundane, components, setComponents, spellMats, colors, fontDisplay }) {
+function InventoryTab({ itemSlots = [], featureChoices = {}, setFeatureChoices = () => {}, inv, prof, magic, mundane, components, setComponents, spellMats, colors, fontDisplay }) {
   const isCaster = (item) => /component pouch|arcane focus|druidic focus|holy symbol/i.test(item.name);
   const [folded, setFoldedState] = React.useState(inventoryFolded);
   const setFolded = (v) => { inventoryFolded = v; setFoldedState(v); };
@@ -6361,6 +6361,16 @@ function InventoryTab({ inv, prof, magic, mundane, components, setComponents, sp
   );
   return (
     <div>
+      {itemSlots.length > 0 && <Section title="Item Choices" colors={colors} fontDisplay={fontDisplay}>{/* choices a magic item asks for (Bag of Tricks' color, Ammunition of Slaying's creature type...) */}
+        {itemSlots.map(o => (
+          <div key={o.key} data-testid="item-choice" style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8, flexWrap: "wrap" }}>
+            <span style={{ fontFamily: fontDisplay, color: colors.brassLight, minWidth: 220 }}>{o.feature}{o.label !== o.feature ? `: ${o.label}` : ""}{!o.picked && o.choices.length > 0 && attnBadge(1, "Choose one")}</span>
+            <select aria-label={`Choice for ${o.feature}`} value={o.picked} onChange={e => setFeatureChoices(prev => ({ ...prev, [o.key]: e.target.value }))} style={{ ...fieldStyle(colors), width: 260 }}>
+              <option value="">Choose...</option>
+              {o.choices.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>))}
+      </Section>}
       <div style={{ marginBottom: 24 }} data-testid="inventory-section" data-folded={folded ? "yes" : ""}>
         <h3 data-testid="inventory-fold" onClick={() => setFolded(!folded)} style={{ fontFamily: fontDisplay, color: colors.brassLight, fontSize: 16, letterSpacing: "0.04em", textTransform: "uppercase", borderBottom: `1px solid ${colors.brass}55`, paddingBottom: 8, marginBottom: 14, cursor: "pointer" }}>{folded ? "▸" : "▾"} Your Inventory ({inv.items.length})</h3>
         {!folded && (<>

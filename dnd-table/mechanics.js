@@ -373,7 +373,7 @@
     cls("Ranger", 17, "Precise Hunter", { statics: { passives: { advVsMarked: "Hunter's Mark" } } }),
     sub("Ranger", "Hunter", 3, "Hunter's Lore", { statics: { passives: { revealMarked: "Hunter's Mark" } } }));
   // Rogue
-  M.push(cls("Rogue", 1, "Thieves' Cant", { statics: { languages: ["Thieves' Cant"] } }),
+  M.push(cls("Rogue", 1, "Thieves' Cant", { statics: { languages: ["Thieves' Cant"] }, options: { label: "Language", count: 1, choices: ["Common Sign Language", "Draconic", "Dwarvish", "Elvish", "Giant", "Gnomish", "Goblin", "Halfling", "Orc", "Abyssal", "Celestial", "Deep Speech", "Druidic", "Infernal", "Primordial", "Sylvan", "Undercommon"].map((l) => ({ name: l, statics: { languages: [l] } })) } }), // 2024: Thieves' Cant and one other language of your choice
     cls("Rogue", 7, "Reliable Talent", { statics: { passives: { reliableTalent: 10 } } }),
     cls("Rogue", 18, "Elusive", { statics: { passives: { elusive: true } } }),
     sub("Rogue", "Thief", 3, "Second-Story Work", { statics: { moves: ["Climb Speed equal to your Speed"], passives: { jumpDex: true } } }),

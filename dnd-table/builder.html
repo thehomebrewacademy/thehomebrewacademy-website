@@ -9952,6 +9952,7 @@ function activeMechanics(ch) {
         });
         optionSlots.push({
           key: key,
+          item: !!(raw.grantedBy && raw.grantedBy.type === "item"),
           label: (e.options.label || e.name) + (n > 1 ? " ".concat(i + 1) : ""),
           feature: e.name,
           choices: choices,
@@ -11704,7 +11705,14 @@ function CharacterSheet() {
         source: t.source
       });
     });
-    return entries.sort(function (a, b) {
+    var chosenAt = new Set(entries.filter(function (e) {
+      return /^Ability Score Improvement: /.test(e.text) || e.source === "Feat" && e.level > 1;
+    }).map(function (e) {
+      return e.level;
+    })); // the class's plain "Ability Score Improvement" line is the same thing as what was chosen there: show it once
+    return entries.filter(function (e) {
+      return !(/^Ability Score Improvement$/.test(String(e.text).trim()) && chosenAt.has(e.level));
+    }).sort(function (a, b) {
       return a.level - b.level;
     });
   }, [species, lineage, bgEff, className, subclassName, level, classesKey, asiSlots, asiChoices, takenFeats, featSkills]);
@@ -12442,7 +12450,7 @@ function CharacterSheet() {
       mech.optionSlots.forEach(function (o) {
         if (o.changeOn && fits(o.changeOn)) out.push({
           key: o.key,
-          tab: "features",
+          tab: o.item ? "inventory" : "features",
           text: "".concat(o.feature).concat(o.label !== o.feature ? " (".concat(o.label, ")") : "", ": ").concat(o.picked || "not chosen yet")
         });
       });
@@ -12524,7 +12532,8 @@ function CharacterSheet() {
         identity: 0,
         skills: 0,
         features: 0,
-        spells: 0
+        spells: 0,
+        inventory: 0
       };
     if (cls && cls.subclassLevel && level >= cls.subclassLevel && !subclassName && cls.subclasses && Object.keys(cls.subclasses).length) {
       keys.add("subclass");
@@ -12549,7 +12558,7 @@ function CharacterSheet() {
     mech.optionSlots.forEach(function (o) {
       if (!o.picked && o.choices.length) {
         keys.add(o.key);
-        count.features++;
+        count[o.item ? "inventory" : "features"]++;
       }
     });
     if (derived.masteryCount > 0 && masteries.filter(Boolean).length < derived.masteryCount) {
@@ -15438,7 +15447,9 @@ function CharacterSheet() {
     masteryCount: derived.masteryCount,
     className: className,
     glowOf: glowOf,
-    optionSlots: mech.optionSlots,
+    optionSlots: mech.optionSlots.filter(function (o) {
+      return !o.item;
+    }),
     featureChoices: featureChoices,
     setFeatureChoices: setFeatureChoices,
     featureLedger: featureLedger,
@@ -15567,6 +15578,11 @@ function CharacterSheet() {
     colors: colors,
     fontDisplay: fontDisplay
   }), tab === "inventory" && /*#__PURE__*/React.createElement(InventoryTab, {
+    itemSlots: mech.optionSlots.filter(function (o) {
+      return o.item;
+    }),
+    featureChoices: featureChoices,
+    setFeatureChoices: setFeatureChoices,
     inv: inv,
     prof: prof,
     colors: colors,
@@ -18471,8 +18487,11 @@ function FeaturesTab(_ref146) {
         }, list.map(function (w) {
           return /*#__PURE__*/React.createElement("option", {
             key: w.name,
-            value: w.name
-          }, w.name, " (", w.mastery, ")");
+            value: w.name,
+            style: masteryEligible(className, w) ? undefined : {
+              color: CUSTOM_RED
+            }
+          }, w.name, " (", w.mastery, ")", masteryEligible(className, w) ? "" : " (beyond the rules: not a weapon your class can master)");
         })) : null;
       }));
     }), /*#__PURE__*/React.createElement("span", {
@@ -18480,7 +18499,21 @@ function FeaturesTab(_ref146) {
         fontSize: 13,
         opacity: 0.7
       }
-    }, "can change one on a Long Rest"), masteries.length > masteryCount && /*#__PURE__*/React.createElement("span", {
+    }, "can change one on a Long Rest"), function () {
+      var bad = masteries.slice(0, masteryCount).filter(function (n) {
+        var w = WEAPONS.find(function (x) {
+          return x.name === n;
+        });
+        return w && !masteryEligible(className, w);
+      });
+      return bad.length ? /*#__PURE__*/React.createElement("span", {
+        "data-testid": "mastery-illegal",
+        style: {
+          fontSize: 13,
+          color: CUSTOM_RED
+        }
+      }, "Beyond the rules: ", bad.join(", "), " ", bad.length > 1 ? "are not weapons" : "is not a weapon", " your class can master") : null;
+    }(), masteries.length > masteryCount && /*#__PURE__*/React.createElement("span", {
       style: {
         fontSize: 13,
         color: CUSTOM_RED
@@ -18638,36 +18671,7 @@ function FeaturesTab(_ref146) {
       },
       colors: colors
     }));
-  }), custom && /*#__PURE__*/React.createElement("button", {
-    "data-testid": "add-extra-feat",
-    onClick: function onClick() {
-      return setExtraFeats(function (prev) {
-        return [].concat(_toConsumableArray(prev), [{
-          name: "",
-          choices: {}
-        }]);
-      });
-    },
-    style: {
-      background: "transparent",
-      border: "1px dashed ".concat(CUSTOM_RED),
-      color: CUSTOM_RED,
-      borderRadius: 6,
-      padding: "6px 14px",
-      fontSize: 15,
-      cursor: "pointer"
-    }
-  }, "+ Add an extra feat")), /*#__PURE__*/React.createElement(FoldSection, {
-    id: "asi",
-    title: "Ability Score Improvements & Feats",
-    colors: colors,
-    fontDisplay: fontDisplay
-  }, reachedAsiLevels.length === 0 && /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: 15,
-      opacity: 0.7
-    }
-  }, "No ASI levels reached yet."), reachedAsiLevels.map(function (lvl) {
+  }), reachedAsiLevels.map(function (lvl) {
     var choice = asiChoices[lvl] || {
       type: "asi",
       abilities: [null, null]
@@ -18742,7 +18746,26 @@ function FeaturesTab(_ref146) {
       },
       colors: colors
     }), warn(p)));
-  })), /*#__PURE__*/React.createElement(Section, {
+  }), custom && /*#__PURE__*/React.createElement("button", {
+    "data-testid": "add-extra-feat",
+    onClick: function onClick() {
+      return setExtraFeats(function (prev) {
+        return [].concat(_toConsumableArray(prev), [{
+          name: "",
+          choices: {}
+        }]);
+      });
+    },
+    style: {
+      background: "transparent",
+      border: "1px dashed ".concat(CUSTOM_RED),
+      color: CUSTOM_RED,
+      borderRadius: 6,
+      padding: "6px 14px",
+      fontSize: 15,
+      cursor: "pointer"
+    }
+  }, "+ Add an extra feat")), /*#__PURE__*/React.createElement(Section, {
     title: "Feature Ledger",
     colors: colors,
     fontDisplay: fontDisplay
@@ -21895,7 +21918,13 @@ function costInGp(cost) {
 var inventoryFolded = false,
   inventoryOnlyProf = false; // stay as you left them while the page is open
 function InventoryTab(_ref162) {
-  var inv = _ref162.inv,
+  var _ref162$itemSlots = _ref162.itemSlots,
+    itemSlots = _ref162$itemSlots === void 0 ? [] : _ref162$itemSlots,
+    _ref162$featureChoice = _ref162.featureChoices,
+    featureChoices = _ref162$featureChoice === void 0 ? {} : _ref162$featureChoice,
+    _ref162$setFeatureCho = _ref162.setFeatureChoices,
+    setFeatureChoices = _ref162$setFeatureCho === void 0 ? function () {} : _ref162$setFeatureCho,
+    inv = _ref162.inv,
     prof = _ref162.prof,
     magic = _ref162.magic,
     mundane = _ref162.mundane,
@@ -21989,7 +22018,47 @@ function InventoryTab(_ref162) {
       }
     }, text);
   };
-  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+  return /*#__PURE__*/React.createElement("div", null, itemSlots.length > 0 && /*#__PURE__*/React.createElement(Section, {
+    title: "Item Choices",
+    colors: colors,
+    fontDisplay: fontDisplay
+  }, itemSlots.map(function (o) {
+    return /*#__PURE__*/React.createElement("div", {
+      key: o.key,
+      "data-testid": "item-choice",
+      style: {
+        display: "flex",
+        alignItems: "center",
+        gap: 12,
+        marginBottom: 8,
+        flexWrap: "wrap"
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontFamily: fontDisplay,
+        color: colors.brassLight,
+        minWidth: 220
+      }
+    }, o.feature, o.label !== o.feature ? ": ".concat(o.label) : "", !o.picked && o.choices.length > 0 && attnBadge(1, "Choose one")), /*#__PURE__*/React.createElement("select", {
+      "aria-label": "Choice for ".concat(o.feature),
+      value: o.picked,
+      onChange: function onChange(e) {
+        return setFeatureChoices(function (prev) {
+          return _objectSpread(_objectSpread({}, prev), {}, _defineProperty({}, o.key, e.target.value));
+        });
+      },
+      style: _objectSpread(_objectSpread({}, fieldStyle(colors)), {}, {
+        width: 260
+      })
+    }, /*#__PURE__*/React.createElement("option", {
+      value: ""
+    }, "Choose..."), o.choices.map(function (c) {
+      return /*#__PURE__*/React.createElement("option", {
+        key: c,
+        value: c
+      }, c);
+    })));
+  })), /*#__PURE__*/React.createElement("div", {
     style: {
       marginBottom: 24
     },
