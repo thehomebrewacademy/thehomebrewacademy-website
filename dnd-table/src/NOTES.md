@@ -178,3 +178,4 @@ Not now: the isometric view (a later phase).
 - DONE Dec 22: Light Link to Time (sky.link, worldHr/onWorldHr from the Trackers clock), day length (sky.len reg/long/short, DAY_LEN), sun strength (sky.int 25-150%).
 - DONE Dec 22: heat haze (map-heat), cold frost/crystals/breath (map-cold), Acid rain (LAND.acidDie, acidItems), adamantine immune to storms (sand, acid). Wild magic storm dropped (the surge table is not SRD).
 - DONE Dec 22: haggling reworked (npc.ask {pct, roll} per player; DM sets npc.deal % in NPC settings; npc.buyPct default 50; trade window totals). Merchant coin 100 days of lifestyle: Lincoln OK. Still asking: a 'looks like' box for Looks-normal unknown items; hide eye switch while painting ground.
+- DONE Dec 23: give 'Looks like' box (it.looks, unidLabel), inventory rarity letter column (.item-row.rar, item-rar). Asked next: hide eye switch while painting ground.
