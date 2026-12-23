@@ -441,6 +441,7 @@ Cover goes by how much of the target an item really hides from the attacker's ey
 - Add a row when the solid part is narrower than the space it stands on (a trunk, a pole, a statue), or when you can see through it (a fence, a cage, table legs).
 - **How much of it is open** (Lincoln, Dec 23 2026): ask this of every item when it is designed, and again when it is checked. The last number is the share that is not open. Half open (0.5): it is seen through and gives at most Half Cover. Open in the middle, like a frame: `0`, no cover, blocks nothing. Only an item with no gaps (0.95 or more) blocks sight.
 - Sight and cover use the same lines, from the eyes: an item that hides a creature completely gives it Total Cover. Glass is the exception: it is seen through and still gives cover (`seeThru`: glass items except mirrors, and the glass part of a display case).
+- **Solid on one side only**: a list of pieces instead of one, each `[how wide, how deep, how much of its height, share not open, feet right of the middle, feet below the middle]`. Write only the solid pieces; what is left is open. Each piece hides by itself, so what is behind the solid side is hidden and what is behind the open side is not. They turn and flip with the item.
 - The widths are real feet at the item's standard size, never a share (a 10 ft portcullis is 10, not 1).
 - For scale: a trunk is 4 ft wide, a palm 1 ft, a lamp post 5 inches. Flat things and loose things on the ground give none.
 
