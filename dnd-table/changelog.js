@@ -4,7 +4,10 @@ window.HBA_CHANGELOG = [
   {v: '5.9', date: 'December 23, 2026', title: 'Items, trading and haggling', items: [
       'Flying: up and down buttons right beside the creature, above and below its height. Each click is 5 feet, and on its turn in combat it uses 5 feet of flying movement (before, going up was free). You can still type a height and press Enter.',
       'Creatures in the air: in the three-quarter view they are drawn higher up the map, half a square for every 10 feet, on the same scale as walls. A shadow always marks the space they are really in, even with shadows off. Drag the creature and its shadow goes along.',
-      'Climb on also works for tall, sturdy things with no flat top, like a tree or a statue: say how high, and your creature hangs on there.',
+      'Climb on also works for tall things with no flat top, like a tree or a statue: your creature hangs on, and the up and down buttons beside it take it higher or lower at climbing cost. A tree has a branch to stand on, 10 feet up (15 on tall trees).',
+      'The Character and Hotkeys windows now start just to the right of the map toolbox instead of on top of it. If you have moved one, it stays where you put it.',
+      'Fragile things (curtains, tents, banners, paper) no longer give cover: an arrow goes straight through. They still block sight, so an attack on somebody behind one is an attack on a target you cannot see.',
+      'Climb on only shows for a creature the item can hold, going by how thick it is, what it is made of and whether it is rooted. Point at Climb on to see the biggest size it holds.',
       'Distance now counts height: reach, range, senses and Opportunity Attacks use the larger of how far across and how far up (2024 grid rule: diagonals count 5 feet). A flyer 30 feet up is 30 feet away from the one below.',
       'New map tool for the DM: Line of sight (the eye in the toolbox, or S). Click two squares and it draws the line between them and says whether they see each other. Point at the answer for the reason: what is in the way, the eye heights and the cover each has.',
       'Ball of light: a small creature switch chooses whether creatures stop the light. Off, they are ignored, in case they move. For players it now goes by what they last saw, so a door or item that moved out of their sight gives nothing away.',
