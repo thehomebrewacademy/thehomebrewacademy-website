@@ -2,6 +2,7 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Haggling: a Haggling switch in a merchant\'s NPC settings lets the DM stop it. The log marks a second try ("haggles again") so the DM notices. With no DM at the table, a player gets one try per merchant, settled by the suggested answer (Persuasion against DC 15 or its Intelligence, whichever is higher; up to 10% better on a success).',
       'DM: Add items… on any container and on the ground: search every item in the game, click to add, and a check mark puts them there.',
       'Hand or toss an item: right-click your creature. Next to the other creature, you hand it over. Farther away (up to 60 feet), you toss it, and the DM decides: caught, or ask the catcher for a check (Dexterity (Acrobatics) DC 10 to start). Miss it, and it lands at their feet.',
       'Falling Unconscious drops whatever the creature is holding, on its square (2024 rules).',

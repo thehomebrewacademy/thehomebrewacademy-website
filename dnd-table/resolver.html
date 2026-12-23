@@ -57038,13 +57038,44 @@ function App() {
       })]);
     });
   };
+  var dmHere = function dmHere() {
+    return !room || dmId === myId || Object.keys(((aims || {})['scr-' + dmId] || {}).dev || {}).length > 0;
+  }; // is the DM at the table (connected) right now?
   var haggle = function haggle(m, who) {
+    var nd = m.npc || {};
+    if (nd.noHaggle) return;
+    var solo = !dmHere(),
+      again = !!((nd.ask || {})[who.id] || (nd.deal || {})[who.id] != null || (nd.haggled || {})[who.id]);
+    if (solo && (nd.haggled || {})[who.id]) return; // haggling: the player asks, rolls Persuasion, and the DM settles the deal. With no DM at the table: one try, settled by the suggested answer
     var a = window.prompt("How much better a price do you ask ".concat(m.name, " for, in percent? (Off what you buy, and more for what you sell)"), '10');
     if (a === null) return;
     var pct = Math.max(1, Math.min(100, Math.round(+a) || 0));
-    if (!pct) return; // haggling: the player asks, rolls Persuasion, and the DM settles the deal
-    var tot = rollTest(who, 'check', 'Charisma', 'Persuasion', null, 'Haggle with ' + m.name);
+    if (!pct) return;
+    var dc = Math.max(15, +(m.scores || {}).Intelligence || 10),
+      tot = rollTest(who, 'check', 'Charisma', 'Persuasion', solo ? dc : null, 'Haggle with ' + m.name);
     if (tot == null) return;
+    if (solo) {
+      var won = tot >= dc,
+        got = won ? Math.min(pct, 10) : 0;
+      setCombatants(function (prev) {
+        return prev.map(function (x) {
+          return x.id !== m.id ? x : _objectSpread(_objectSpread({}, x), {}, {
+            npc: _objectSpread(_objectSpread({}, x.npc), {}, {
+              deal: _objectSpread(_objectSpread({}, (x.npc || {}).deal || {}), {}, _defineProperty({}, who.id, got)),
+              haggled: _objectSpread(_objectSpread({}, (x.npc || {}).haggled || {}), {}, _defineProperty({}, who.id, 1))
+            })
+          });
+        });
+      });
+      setLog(function (prev) {
+        return [].concat(_toConsumableArray(prev), [stamp({
+          type: 'roll',
+          forId: who.id,
+          html: "<strong>".concat(esc(who.name), "</strong> haggles with ").concat(esc(m.name), ", asking for ").concat(pct, "% better prices: Persuasion ").concat(tot, " against DC ").concat(dc, ": ").concat(won ? "".concat(got, "% better prices") : 'no better deal', "<div class=\"log-detail\">No DM at the table: the suggested answer (the Influence action: DC 15 or its Intelligence, whichever is higher; up to 10% better on a success). One try per merchant.</div>")
+        })]);
+      });
+      return;
+    }
     setCombatants(function (prev) {
       return prev.map(function (x) {
         return x.id !== m.id ? x : _objectSpread(_objectSpread({}, x), {}, {
@@ -57052,7 +57083,8 @@ function App() {
             ask: _objectSpread(_objectSpread({}, (x.npc || {}).ask || {}), {}, _defineProperty({}, who.id, {
               pct: pct,
               roll: tot
-            }))
+            })),
+            haggled: _objectSpread(_objectSpread({}, (x.npc || {}).haggled || {}), {}, _defineProperty({}, who.id, 1))
           })
         });
       });
@@ -57061,7 +57093,7 @@ function App() {
       return [].concat(_toConsumableArray(prev), [stamp({
         type: 'roll',
         forId: who.id,
-        html: "<strong>".concat(esc(who.name), "</strong> haggles with ").concat(esc(m.name), ", asking for ").concat(pct, "% better prices: Persuasion ").concat(tot, "<div class=\"log-detail\">The DM decides the deal (in ").concat(esc(m.name), "'s NPC settings).</div>")
+        html: "<strong>".concat(esc(who.name), "</strong> haggles ").concat(again ? '<span class="log-result">again</span> ' : '', "with ").concat(esc(m.name), ", asking for ").concat(pct, "% better prices: Persuasion ").concat(tot, "<div class=\"log-detail\">The DM decides the deal (in ").concat(esc(m.name), "'s NPC settings)").concat(again ? '. The DM can stop haggling with this merchant there too' : '', ". Suggested: up to 10% better on DC ").concat(dc, " or higher.</div>")
       })]);
     });
   };
@@ -82195,18 +82227,22 @@ function App() {
       style: {
         fontSize: 12
       }
-    }, m.name, " sells at ", (+m.npc.markup || 0) >= 0 ? "".concat(+m.npc.markup || 0, "% over") : "".concat(-m.npc.markup, "% under"), " the list price and buys at ", (_m$npc$buyPct2 = m.npc.buyPct) !== null && _m$npc$buyPct2 !== void 0 ? _m$npc$buyPct2 : 50, "% of it.", deal ? " Your deal: ".concat(deal > 0 ? deal + '% better' : -deal + '% worse', " prices.") : ''), /*#__PURE__*/React.createElement("button", {
-      className: "pp-chip on",
-      "data-testid": "shop-haggle",
-      disabled: !!asked,
-      title: asked ? 'Waiting for the DM to settle your haggle' : 'Ask for a better price: you roll Charisma (Persuasion), and the DM decides the deal',
-      onClick: function onClick() {
-        return haggle(m, buyer);
-      },
-      style: {
-        marginLeft: 'auto'
-      }
-    }, asked ? "Asked ".concat(asked.pct, "% better: waiting for the DM") : 'Haggle')), /*#__PURE__*/React.createElement("div", {
+    }, m.name, " sells at ", (+m.npc.markup || 0) >= 0 ? "".concat(+m.npc.markup || 0, "% over") : "".concat(-m.npc.markup, "% under"), " the list price and buys at ", (_m$npc$buyPct2 = m.npc.buyPct) !== null && _m$npc$buyPct2 !== void 0 ? _m$npc$buyPct2 : 50, "% of it.", deal ? " Your deal: ".concat(deal > 0 ? deal + '% better' : -deal + '% worse', " prices.") : ''), function () {
+      var off = !!m.npc.noHaggle,
+        once = !dmHere() && (m.npc.haggled || {})[buyer.id];
+      return /*#__PURE__*/React.createElement("button", {
+        className: "pp-chip on",
+        "data-testid": "shop-haggle",
+        disabled: !!asked || off || !!once,
+        title: off ? "".concat(m.name, " won't haggle") : once ? 'With no DM at the table, one try per merchant' : asked ? 'Waiting for the DM to settle your haggle' : 'Ask for a better price: you roll Charisma (Persuasion), and the DM decides the deal',
+        onClick: function onClick() {
+          return haggle(m, buyer);
+        },
+        style: {
+          marginLeft: 'auto'
+        }
+      }, off ? "Won't haggle" : once ? 'Haggled' : asked ? "Asked ".concat(asked.pct, "% better: waiting for the DM") : 'Haggle');
+    }()), /*#__PURE__*/React.createElement("div", {
       style: {
         display: 'flex',
         gap: 10,
@@ -83598,6 +83634,19 @@ function App() {
         alignItems: 'center'
       }
     }, /*#__PURE__*/React.createElement("label", {
+      title: "Off: players can't haggle with it (for someone who keeps trying)"
+    }, /*#__PURE__*/React.createElement("input", {
+      type: "checkbox",
+      "data-testid": "npc-haggle-on",
+      checked: !d.noHaggle,
+      onChange: function onChange(e) {
+        return setNpc(c.id, function (x) {
+          return _objectSpread(_objectSpread({}, x), {}, {
+            noHaggle: !e.target.checked || undefined
+          });
+        });
+      }
+    }), " Haggling"), /*#__PURE__*/React.createElement("label", {
       title: "What it pays for what players sell it, as a percent of the list price"
     }, "Buys at ", /*#__PURE__*/React.createElement("input", {
       type: "number",
