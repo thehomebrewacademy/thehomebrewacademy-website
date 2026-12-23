@@ -2,6 +2,9 @@
 window.HBA_VERSION = '5.9';
 window.HBA_CHANGELOG = [
   {v: '5.9', date: 'December 23, 2026', title: 'Items, trading and haggling', items: [
+      'Sight lines now have height (the first step toward floors). A roof hides what is under it from anyone flying above, and hides a flyer from those under it. A flyer sees over tall items like bookcases when it is high enough, and sees through a window or an open door only at an angle that fits the opening. On the ground, everything is seen as before.',
+      'Cover counts height for flying creatures: a creature standing between you no longer gives cover when the line passes over its head, and a roof between you is Total Cover.',
+      'Darkvision, Blindsight and Truesight count height: Darkvision 60 feet does not reach the ground from 100 feet up. Fog that hangs between two heights now counts for attack rolls and for spells that need a target you can see, not only on the map.',
       'Haggling: a Haggling switch in a merchant\'s NPC settings lets the DM stop it. The log marks a second try ("haggles again") so the DM notices. With no DM at the table, a player gets one try per merchant, settled by the suggested answer (Persuasion against DC 15 or its Intelligence, whichever is higher; up to 10% better on a success).',
       'DM: Add items… on any container and on the ground: search every item in the game, click to add, and a check mark puts them there.',
       'Hand or toss an item: right-click your creature. Next to the other creature, you hand it over. Farther away (up to 60 feet), you toss it, and the DM decides: caught, or ask the catcher for a check (Dexterity (Acrobatics) DC 10 to start). Miss it, and it lands at their feet.',

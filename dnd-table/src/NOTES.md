@@ -186,6 +186,15 @@ Not now: the isometric view (a later phase).
 - DONE Dec 23: haggling DM switch (npc.noHaggle), 'again' log, no DM present (dmHere: the DM's device in aim/scr-<dm>) = one try with the suggested answer. AGREED, still to do: every DM question gets a suggested answer that happens on its own with no DM present (for solo play); split the 5.5 changelog by theme into versions up to 5.9; loot; thrown items landing; Change properties; pickup action economy.
 
 ## Road to version 6.0 (Lincoln, Dec 23 2026)
-1. Elevation and floors (in a new chat).
+1. Elevation and floors (started Dec 23 2026; see Elevation progress below).
 2. The two-step sweep: first update every older feature to the current rules (2024, SRD 5.2.1), one system at a time; then check everything that was updated for new bugs.
 3. Then version 6.0 goes live (set window.HBA_VERSION to '6.0' and start a 6.0 section in changelog.js).
+- DM defaults (Lincoln, Dec 23 2026), built during the sweep: everything that asks the DM gets a recommended answer, used when no DM is present. It is the standard, strict reading of the rules. Where a ruling is arguable, the players can change it in settings. The goal: encounters people load and play themselves without a DM.
+- The sweep also makes every feature organized, easy to follow and built on the same design philosophy.
+
+### Elevation progress
+- Decided Dec 23 (Lincoln): **what makes a floor.** Build walls, and the surface on top of them is the next floor (in a cave: walls, solid rock, and the surface on top). Otherwise the DM sets floor heights by hand ("this height starts floor two, this height starts floor three"), for things like a spiraling cave.
+- BUILT Dec 23: sight lines with height. `sightBlocker` (walls, windows, open doors, tall items, roofs), `sightCells(..., tgt)` asks about one creature at its own height, `creSight` in MapView, `sightOf(c).of(x)`, heights in `coverFrom` and `objHides`. Checked: 60 random ground-level maps give the same sight and cover as before.
+- READY BUT OFF: `map.openTop`. Off (every map today), a wall goes up to a ceiling and stops every line. On, a wall stops lines only up to its height (`wallH`), so flyers and giants see over it and a 5 ft wall gives cover by how much it hides. Nothing in the program turns it on yet. ASKED: what is above a wall when there is no roof or floor on it?
+- Not yet: light still spreads flat. Distances between creatures (`gapCells`, `GAP_FT`) are flat too: range should count height. Then floors, then the drawing (the ground drawing in, the floor switcher).
+- Found for the sweep: arrow slits and closed windows give Total Cover today; by the 2024 rules an arrow slit is Three-Quarters Cover.
