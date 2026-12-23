@@ -6543,7 +6543,7 @@ function sheetToFields(data) {
       return ['', x];
     })
   });
-  return _objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread({
+  return _objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread({
     name: str(data.name, 60) || 'Unnamed Hero',
     type: 'player',
     pic: typeof data.portraitThumb === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(data.portraitThumb) && data.portraitThumb.length < 40000 ? data.portraitThumb : '',
@@ -6570,7 +6570,8 @@ function sheetToFields(data) {
     level: level,
     maxHP: maxHP,
     gold: Math.max(0, num(data.gold, 0)),
-    size: SIZES.includes(data.size) ? data.size : 'Medium',
+    size: SIZES.includes(data.size) ? data.size : 'Medium'
+  }, tallOf(data)), {}, {
     xp: Math.max(0, num(data.xp, 0)),
     currentHP: Math.max(0, Math.min(maxHP, num(data.currentHP, maxHP))),
     hitDiceUsed: Math.max(0, Math.min(level, num(data.hitDiceUsed, 0))),
@@ -6622,7 +6623,7 @@ function sheetToFields(data) {
 // Wild Shape and Polymorph: the creature takes on a beast's stat block. Its own numbers wait in formBase and come back when the form ends.
 // wild (Wild Shape, 2024): keeps its creature type, Hit Points, Intelligence, Wisdom and Charisma, Proficiency Bonus, and its own skill and save proficiencies if better.
 // poly (Polymorph and the like): every game statistic is the beast's; its Temporary Hit Points are the beast's Hit Points.
-var FORM_KEYS = ['ac', 'speed', 'speedExtra', 'senses', 'size', 'scores', 'saves', 'res', 'imm', 'vul', 'ci', 'sub', 'skills'];
+var FORM_KEYS = ['tall', 'ac', 'speed', 'speedExtra', 'senses', 'size', 'scores', 'saves', 'res', 'imm', 'vul', 'ci', 'sub', 'skills'];
 var druidLevelOf = function druidLevelOf(c) {
   var m = String(c.classLine || '').match(/druid\s+(\d+)/i);
   if (m) return +m[1];
@@ -6681,6 +6682,7 @@ function formSwap(c, m, how) {
     } : {});
   });
   var out = _objectSpread(_objectSpread({}, c), {}, {
+    tall: null,
     formOf: m.n,
     formHow: how,
     formBase: base,
@@ -9325,16 +9327,33 @@ var wallKey = function wallKey(w) {
   wallHid = function wallHid(map, w) {
     return map && map.hid && map.hid[wallKey(w)] || null;
   }; // a secret door // a hidden item: the DC to find it, and who has
-var CRE_TALL = {
-  Tiny: 1.5,
-  Small: 3,
-  Medium: 6,
-  Large: 10,
-  Huge: 15,
-  Gargantuan: 20
-}; // how tall a creature of each size stands, in feet, for cover
+// How tall one of a species usually stands, at this size or at the one it has (a stat block's size can differ)
+var speciesTall = function speciesTall(n, size) {
+  var T = window.HBA_TALL,
+    sp = T.species[n],
+    sz = sp && (sp[size] ? size : Object.keys(sp)[0]);
+  return sp ? T.of(sp[sz], '', sz) : 0;
+};
+var typedTall = function typedTall(t) {
+  return (/\bheight:?\s*([^,;]*?)(?=\. |[,;]|$)/i.exec(String(t || '')) || [])[1] || '';
+}; // the height written in a sheet's Appearance
+// A character file's height: worked out by the Character Builder, or here for a file saved before heights counted
+function tallOf(data) {
+  var T = window.HBA_TALL,
+    size = SIZES.includes(data.size) ? data.size : 'Medium',
+    rng = T.clean(data.tallRange) || T.range(String(data.species || ''), size);
+  if (!rng) return {};
+  var ap = (data.journal || {}).appearance || {};
+  return {
+    tall: T.of(rng, +data.tall > 0 ? String(+data.tall) : ap.height, size),
+    tallRange: rng
+  };
+}
+var CRE_TALL = window.HBA_TALL.bySize; // how tall a creature of each size stands, in feet, for cover
 var standsTall = function standsTall(c) {
-  var h = CRE_TALL[c.size] || 6;
+  var sz = sizeOf(c),
+    own = c.type !== 'player' && c.npc && c.npc.species && !c.formOf ? speciesTall(c.npc.species, c.size) : +c.tall || 0,
+    h = own ? own * CRE_TALL[sz] / (CRE_TALL[c.size] || 6) : CRE_TALL[sz] || 6;
   return hasCond(c, 'Prone') ? Math.min(h, Math.max(1, h * 0.25)) : c.crouch ? h * 0.5 : h;
 };
 function objSolids(G, map) {
@@ -9580,8 +9599,8 @@ var WIN_SILL = 3,
   WIN_TOP = 7,
   DOOR_TOP = 7;
 var eyeFt = function eyeFt(c) {
-  return (+c.elev || 0) + standsTall(c);
-};
+  return (+c.elev || 0) + standsTall(c) * 0.93;
+}; // the eyes sit a little below the top of the head
 var wallTopOf = function wallTopOf(map, w) {
   return map.openTop ? wallH(w) : Infinity;
 };
@@ -9691,7 +9710,7 @@ function coverFrom(G, map, list, a, t) {
         x = _ref87[0],
         y = _ref87[1];
       var k = cellKey(x, y);
-      occ.set(k, [].concat(_toConsumableArray(occ.get(k) || []), [[+o.elev || 0, eyeFt(o)]]));
+      occ.set(k, [].concat(_toConsumableArray(occ.get(k) || []), [[+o.elev || 0, (+o.elev || 0) + standsTall(o)]]));
     });
   });
   var eyeAt = _callSpread(G.toPx, G, _toConsumableArray(tokenMid(G, a))),
@@ -79682,7 +79701,9 @@ function App() {
                 sheet: _objectSpread(_objectSpread({}, x.sheet || {}), {}, {
                   journal: _objectSpread(_objectSpread({}, (x.sheet || {}).journal || {}), {}, _defineProperty({}, k, v))
                 })
-              });
+              }, k === 'appearance' && x.tallRange ? {
+                tall: window.HBA_TALL.of(x.tallRange, typedTall(v), x.size)
+              } : {});
             });
           });
           setJrEdit('');

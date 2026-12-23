@@ -226,6 +226,7 @@ HOW THE PROVING GROUNDS PLAYS THE GAME. Code to how the program works, so that a
   - Habitats: every creature lists the scenes it lives in ("hab": a list of scene names such as Forest, Swamp, Underwater, City, Tavern, Dungeon), so "From this scene" in Add a creature can find it. The Underwater scene puts the whole map under water: no air, swimming, the underwater attack rules and Resistance to Fire for everyone in it.
   - Movement: on a 5-foot grid (or free movement), with Difficult Terrain, squeezing, crawling, swimming, Prone, grappling and dragging, and every Speed a creature has (walk, fly, swim, climb, burrow). Code a Speed or a movement change as an effect; the program spends the feet.
   - Height: a creature off the ground has a height in feet. Falling asks the DM, then deals 1d6 per 10 feet.
+  - How tall a creature stands: a character's own height, up to 1 foot outside its species' range; with none written, the usual height for its size, inside the range (Tiny 1.5, Small 3, Medium 6, Large 10, Huge 15, Gargantuan 20 feet). Its eyes are a little below the top of its head. Changing size changes it, crouching halves it, Prone makes it a quarter. Sight lines and cover from items use it. Never code a creature's view over things as an ability.
   - Reactions: Opportunity Attacks and reaction spells or features are offered as prompts when their trigger happens ("trigger"). A reaction spell lets the caster pick the slot level.
   - Concentration: one Concentration effect at a time; starting another asks first. Damage asks for the saving throw.
   - Conditions and effects: a condition from the condition list, or an effect with effect keys and a duration, is applied, shown and ended by the program (a save each turn, at the end of a turn, on a rest).
@@ -354,8 +355,10 @@ SPECIES, BACKGROUNDS, FEATS
 ---------------------------------------------------------------------
 
 "species": {
-  "Emberkin": { "speed": 30, "traits": ["Darkvision (60 ft.)", "Kindled Blood: Resistance to Fire damage.", "Cinder Breath: Bonus Action, each creature in a 15-foot Cone makes a Dexterity saving throw."] }
+  "Emberkin": { "size": "Medium", "height": [5, 6], "speed": 30, "traits": ["Darkvision (60 ft.)", "Kindled Blood: Resistance to Fire damage.", "Cinder Breath: Bonus Action, each creature in a 15-foot Cone makes a Dexterity saving throw."] }
 }
+"size": the species' size category as written. If the text lets the player choose between sizes, write the larger one and add a warning that names the other.
+"height": [shortest, tallest] in feet for that size, copied from the text ("about 4 to 5 feet tall" is [4, 5]; inches as decimals, 6 inches is 0.5). It is mechanical: a character can be up to 1 foot shorter or taller than it (the program adds that; do not widen the range yourself), and the program uses the character's height for what the character sees over and how much of it cover hides. If the text gives no height, leave "height" out; never guess one.
 Write senses exactly as "Darkvision (60 ft.)", "Blindsight (30 ft.)", "Tremorsense (30 ft.)" or "Truesight (30 ft.)" so the sheet picks them up.
 If the species lets the player choose a skill proficiency, add "skillChoice": { "count": 1, "from": ["Insight", "Perception", "Survival"] }. Leave "from" empty for any skill.
 If the species has a lineage, ancestry or legacy to choose from, add "lineage": { "label": "Ember Lineage", "options": { "Ashborn": { "traits": ["Ash Step: full text."] }, "Flameborn": { "traits": ["Flame Skin: full text."] } } }. What each option does goes in "abilities" with grantedBy type "lineage".
@@ -2244,6 +2247,9 @@ function checkPack(raw) {
   Object.keys(pObj(raw.species)).slice(0, 80).forEach((key) => {
     const name = pStr(key, 40).trim(); const sp = pObj(raw.species[key]); if (!name) return;
     pack.species[name] = { speed: Math.max(0, Math.min(120, parseInt(sp.speed, 10) || 30)), traits: pArr(sp.traits).map((x) => pStr(x, 600)).filter(Boolean) };
+    if (["Tiny", "Small", "Medium", "Large", "Huge", "Gargantuan"].includes(sp.size)) pack.species[name].size = sp.size;
+    else if (sp.size != null) warnings.push(`${name}: size must be Tiny, Small, Medium, Large, Huge or Gargantuan. It counts as Medium.`);
+    if (sp.height != null) { const h = window.HBA_TALL.clean(sp.height); if (h) pack.species[name].height = h; else warnings.push(`${name}: height must be [shortest, tallest] in feet, like [4, 5]. It was left out.`); }
     const sk = pObj(sp.skillChoice);
     if (parseInt(sk.count, 10) > 0) pack.species[name].skillChoice = { count: Math.min(18, parseInt(sk.count, 10)), from: pArr(sk.from).filter((k) => ALL_SKILLS.includes(k)) };
     const ln = pObj(sp.lineage), lo = pObj(ln.options);
@@ -4089,7 +4095,9 @@ function CharacterSheet() {
         }; })(),
       ...(mcList.length ? { hitDice: allClasses.filter(x => CLASSES[x.name]).map(x => ({ name: x.name, die: CLASSES[x.name].hitDie, level: x.level, used: +hdUsedBy[x.name] || 0 })) } : {}),
       hitDie: cls ? cls.hitDie : null, hitDiceUsed, xp, gold, coins: money.coins, moneyX: money.moneyX, funds: money.funds, ...(moneyAt ? { moneyAt } : {}),
-      size: (((RULES && RULES.species || {})[species] || {}).size) || "Medium",
+      ...(() => { // its size, and how tall it stands: the Journal's height, up to 1 foot outside the species' range (the Combat Resolver uses it for sight and cover)
+        const sp = SPECIES[species] || {}, size = sp.size || (((RULES && RULES.species || {})[species] || {}).size) || "Medium", range = sp.height || window.HBA_TALL.range(species, size);
+        return { size, ...(range ? { tall: window.HBA_TALL.of(range, journal.appearance.height, size), tallRange: range } : {}) }; })(),
       equipment,
       items: Array.from(new Set(characterItems.map(i => i && i.name).filter(Boolean))),
       origin: originCustom ? { custom: true, ...originCustom } : null,

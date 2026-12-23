@@ -2,6 +2,25 @@
 // Content Packs shared by the Character Builder and the Combat Resolver: which packs are switched on, and patches.
 // A pack is kept on this computer exactly as it was uploaded. Its patches are kept with it and applied every time
 // the page loads, so a patch can be switched off or removed and the pack goes back to how it was.
+// How tall creatures stand, in feet: shared by both pages, because height decides what a creature sees over and how much of it cover hides.
+// species: the size each species can be and how tall it is at that size [shortest, tallest] (SRD 5.2.1). A Content Pack species brings its own ("size", "height").
+window.HBA_TALL = (function () {
+  var species = {Dragonborn: {Medium: [5, 7]}, Dwarf: {Medium: [4, 5]}, Elf: {Medium: [5, 6]}, Gnome: {Small: [3, 4]}, Goliath: {Medium: [7, 8]}, Halfling: {Small: [2, 3]}, Human: {Medium: [4, 7], Small: [2, 4]}, Orc: {Medium: [6, 7]}, Tiefling: {Medium: [4, 7], Small: [3, 4]}};
+  // What a player typed as a height, in feet (0: it says none): 5'10", 5 ft 10 in, 5.5, 70 in, 178 cm, 1.78 m. A bare number is feet up to 20, then inches, then centimeters from 100
+  function read(t) { var x = String(t == null ? '' : t).toLowerCase().replace(/[\u2018\u2019\u2032`]/g, "'").replace(/[\u201c\u201d\u2033]|''/g, '"').replace(/(\d),(\d)/g, '$1.$2').trim(), m;
+    if ((m = /(\d+(?:\.\d+)?)\s*(?:'|ft\b\.?|feet\b|foot\b)\s*(?:(?:and\s*)?(\d+(?:\.\d+)?)(?:\s*("|in\b|inch|$|[^\d\s]))?)?/.exec(x))) return +m[1] + (m[2] ? +m[2] / 12 : 0);
+    if ((m = /(\d+(?:\.\d+)?)\s*(?:cm\b|centimet)/.exec(x))) return +m[1] / 30.48;
+    if ((m = /(\d+(?:\.\d+)?)\s*(?:m\b|met(?:er|re))/.exec(x))) return +m[1] / 0.3048;
+    if ((m = /(\d+(?:\.\d+)?)\s*(?:"|in\b|inch)/.exec(x))) return +m[1] / 12;
+    if ((m = /^(\d+(?:\.\d+)?)$/.exec(x))) return +m[1] <= 20 ? +m[1] : +m[1] < 100 ? +m[1] / 12 : +m[1] / 30.48;
+    return 0; }
+  function range(name, size) { var sp = species[name]; return (sp && sp[size]) || null; }
+  var bySize = {Tiny: 1.5, Small: 3, Medium: 6, Large: 10, Huge: 15, Gargantuan: 20}, SPARE = 1; // SPARE: a character can be this many feet shorter or taller than its species' range (a 5'9" dwarf)
+  // The height the game uses. Typed: that height, up to 1 foot outside the species' range. Nothing readable typed: the usual height for its size, kept inside the range itself. 0 with no range
+  function of(rng, typed, size) { if (!rng) return 0; var h = read(typed), x = h ? SPARE : 0; if (!h) h = bySize[size] || 6; return Math.round(Math.max(rng[0] - x, 0.5, Math.min(rng[1] + x, h)) * 100) / 100; }
+  function clean(r) { if (!Array.isArray(r) || r.length !== 2) return null; var a = +r[0], b = +r[1]; return a > 0 && b >= a && b <= 60 ? [a, b] : null; }
+  return {bySize: bySize, species: species, read: read, range: range, of: of, clean: clean};
+})();
 (function () {
   var PACKS_KEY = 'hba-content-packs', BATCHES_KEY = 'hba-content-batches', ITEMS_KEY = 'hba-content-items-off';
   var OBJ_KEYS = ['classes', 'subclasses', 'species', 'backgrounds', 'feats']; // sections keyed by name

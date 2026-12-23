@@ -2,6 +2,8 @@
 window.HBA_VERSION = '5.9';
 window.HBA_CHANGELOG = [
   {v: '5.9', date: 'December 23, 2026', title: 'Items, trading and haggling', items: [
+      'Your character\'s height now matters. The height in the Journal\'s Appearance section (like 5\'9", 5 ft 9 in, 69 in or 175 cm) decides what your character sees over and how much of it cover hides. It can be up to 1 foot outside your species\' range: a dwarf (4 to 5 feet) can be anywhere from 3 to 6. Leave it empty and your character is the usual height for its size and species. Growing or shrinking changes it, and so do crouching and being Prone.',
+      'Content Packs: a homebrew species can now bring its size and its height range. Before, every homebrew species counted as Medium.',
       'Sight lines now have height (the first step toward floors). A roof hides what is under it from anyone flying above, and hides a flyer from those under it. A flyer sees over tall items like bookcases when it is high enough, and sees through a window or an open door only at an angle that fits the opening. On the ground, everything is seen as before.',
       'Cover counts height for flying creatures: a creature standing between you no longer gives cover when the line passes over its head, and a roof between you is Total Cover.',
       'Darkvision, Blindsight and Truesight count height: Darkvision 60 feet does not reach the ground from 100 feet up. Fog that hangs between two heights now counts for attack rolls and for spells that need a target you can see, not only on the map.',
