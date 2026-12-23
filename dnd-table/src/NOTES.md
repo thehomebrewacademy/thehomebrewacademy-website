@@ -179,3 +179,4 @@ Not now: the isometric view (a later phase).
 - DONE Dec 22: heat haze (map-heat), cold frost/crystals/breath (map-cold), Acid rain (LAND.acidDie, acidItems), adamantine immune to storms (sand, acid). Wild magic storm dropped (the surge table is not SRD).
 - DONE Dec 22: haggling reworked (npc.ask {pct, roll} per player; DM sets npc.deal % in NPC settings; npc.buyPct default 50; trade window totals). Merchant coin 100 days of lifestyle: Lincoln OK. Still asking: a 'looks like' box for Looks-normal unknown items; hide eye switch while painting ground.
 - DONE Dec 23: give 'Looks like' box (it.looks, unidLabel), inventory rarity letter column (.item-row.rar, item-rar). Asked next: hide eye switch while painting ground.
+- DONE Dec 23: pack version differences pop up for the player on joining (HBA_PACKS.tableDiffs) and the DM gets a log note. Hide switch for painted ground: skipped (Lincoln indifferent). Asked next: Unknown switch on the same line as its checkbox.

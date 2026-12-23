@@ -126,10 +126,18 @@
     return o; }
   // The packs to load: patched, only those switched on, and without the entries switched off
   function active() { var sw = switches(), off = itemsOff(); return effective().filter(function (p) { return isOn(p, sw); }).map(function (p) { return trimmed(p, off); }); }
+  // Where this player's packs differ from the table's (the DM's versions): [{group, labels}] — the same test the Character Builder uses
+  function tableDiffs() { var tp = tablePacks(); if (!tp) return []; var st = stored(), low = function (x) { return String(x || '').toLowerCase(); }, out = [], seen = {};
+    tp.packs.forEach(function (tq) { var g = groupOf(tq); if (seen[low(g)]) return; seen[low(g)] = 1; var tparts = tp.packs.filter(function (x) { return low(groupOf(x)) === low(g); }), mine = st.filter(function (q) { return low(groupOf(q)) === low(g); }); if (!mine.length) return;
+      var usedE = effective(mine.map(function (q) { var o = clone(q); o.patches = []; return o; })), strip = function (arr) { return JSON.stringify(arr.map(function (q) { var o = stripLocal(q); delete o.group; delete o.name; return o; })); };
+      if (strip(usedE) === strip(tparts)) return; var mapOf = function (arr) { var m = {}; arr.forEach(function (q) { entries(q).forEach(function (e) { m[e[0]] = [e[2], JSON.stringify(valueOf([q], e[0]))]; }); }); return m; }, a = mapOf(usedE), b = mapOf(tparts);
+      var labels = Object.keys(Object.assign({}, a, b)).filter(function (k) { return !a[k] || !b[k] || a[k][1] !== b[k][1]; }).map(function (k) { return (a[k] || b[k])[0] + (!a[k] ? " (only the DM's)" : !b[k] ? ' (only yours)' : ''); });
+      out.push({group: g, labels: labels, table: tp.table}); });
+    return out; }
   function stripLocal(p) { var o = clone(p); delete o.off; delete o.batch; delete o.patches; delete o.tableVersion; delete o.obsolete; delete o.variant; delete o.allowCopy; return o; }
   window.HBA_PACKS = { PACKS_KEY: PACKS_KEY, BATCHES_KEY: BATCHES_KEY, SECTIONS: SECTIONS, OBJ_KEYS: OBJ_KEYS, ARR_KEYS: ARR_KEYS,
     stored: stored, builtin: builtin, setBuiltinOff: setBuiltinOff, switches: switches, batchOf: batchOf, groupOf: groupOf, isOn: isOn, patchesOf: patchesOf, patchFits: patchFits,
     applyPatch: applyPatch, effective: effective, active: active, entryName: entryName, stripLocal: stripLocal,
     ITEMS_KEY: ITEMS_KEY, itemsOff: itemsOff, setItemOff: setItemOff, entries: entries, trimmed: trimmed,
-    hash: hash, valueOf: valueOf, patchKeys: patchKeys, baseFor: baseFor, withoutKeys: withoutKeys, flags: flags, using: using, setUsing: setUsing, variantsOf: variantsOf, tablePacks: tablePacks, TABLE_KEY: TABLE_KEY, USING_KEY: USING_KEY };
+    tableDiffs: tableDiffs, hash: hash, valueOf: valueOf, patchKeys: patchKeys, baseFor: baseFor, withoutKeys: withoutKeys, flags: flags, using: using, setUsing: setUsing, variantsOf: variantsOf, tablePacks: tablePacks, TABLE_KEY: TABLE_KEY, USING_KEY: USING_KEY };
 })();

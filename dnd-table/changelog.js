@@ -2,6 +2,7 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Content Pack versions: when a player joins a table whose packs differ from theirs, a pop-up lists what is different and how to switch (Character Builder, Content Packs, Using), and the DM gets a note in the log naming the player and the differences.',
       'Disguised items: when you give an unknown magic item set to Looks normal, type what it looks like (like Old iron warhammer). That is what the player sees until it is identified.',
       'Inventory: a thin rarity column, one colored letter per item (C, U, R, V, L, A) under a little star; hover for the word. Unknown items show a ? there, and disguised ones nothing.',
       'Haggling: the DM decides now. A player asks for a better price (in percent), rolls Charisma (Persuasion), and the DM sets the deal in the merchant\'s NPC settings (better or worse, any amount). Merchants have a markup on what they sell and a buy percent on what they buy, both changeable. The trade window shows the total value of each side.',
