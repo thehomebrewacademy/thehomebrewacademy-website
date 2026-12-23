@@ -2,6 +2,7 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Setting things down and putting them away: right-click the ground next to your creature and pick Set down… to put down what is in your hands (or tick to see everything you carry); a little pack marks the square, and Pick up… takes things back. Right-click a chest, crate, barrel, sack, cart, wagon or other container for Put in it… (your whole inventory) and Take out…. Unknown items stay unknown, and the log says who moved what.',
       'Character Builder, Features: Ability Score Improvement levels now sit in the Feats section, as feat slots where you take the improvement or a feat. The Feature Ledger no longer lists an Ability Score Improvement twice.',
       'Thieves\' Cant now asks for the extra language you learn with it (2024 rules).',
       'Weapon Mastery: with Further Customization on, weapons your class can\'t master are marked in red in the list, and a red note names any you picked.',
