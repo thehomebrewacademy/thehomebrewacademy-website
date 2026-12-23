@@ -137,7 +137,7 @@ The Content Packs tab offers a prompt file that people give to an AI with their 
 
 **What it holds:** only how things are coded and how they are interacted with, written as specifically as possible so that everything is coded the same way by anyone's AI. It never lists specific features, items or content (Lincoln, Dec 18 2026).
 
-**Every change gets this check (Lincoln, Dec 20 2026):** for every change to the program, without exception, decide whether it should update the Content Pack instructions, and say in the report which way you decided. Ask it this way (Dec 23 2026): does this present a new rule that could change how things are coded in the future, or set a ruling for future cases? If so, update them.
+**Every change gets this check (Lincoln, Dec 20 2026):** for every change to the program, without exception, decide whether it should update the Content Pack instructions, and say in the report which way you decided. Ask it this way (Dec 23 2026): does this present a new rule that could change how things are coded in the future, or set a ruling for future cases? If so, update them. **Every decision gets a written rule** (Lincoln, Dec 23 2026), not only object settings: every aspect, in the instructions, so two people's AIs always code the same thing the same way. Some decisions take several rules together; write each one down.
 
 **When to update it:** only when a change sets a **new standard for how content is coded**: new information content can carry, something that applies to new content, or a more consistent way to encode something. Then update the prompt and `checkPack()` in the same change. Do **not** add a code for every program change (moving a button, restyling the sheet, a new UI view needs nothing there). The list of known rule switches in the prompt must match the Combat Resolver's.
 
@@ -211,6 +211,7 @@ Keys added since the first version of this guide (all in the prompt and `checkPa
 
 General:
 
+- **Hover tells more** (Lincoln, Dec 23 2026): pointing at most things gives new information (the reason, the rule, the numbers), never just the same words again. Use it to save room: show a short word, a switch or a small picture, and put the rest in the hover. A phone has no hover, so nothing a player must know may be only there. Tool options are as compact as they can be.
 - **Fold-out sub-menus wherever possible.** Sections fold; folded they take one line with just their name (example: "▸ Common actions", nothing after it).
 - **Map layout:** tools that change the map itself sit around the outside; the more "right now" something is, the closer to the center it goes.
 - Anything the rules say you can't do is **greyed out but still usable**: it says why and asks to do it anyway; going ahead logs a red error banner in the combat log.
