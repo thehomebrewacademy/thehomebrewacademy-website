@@ -2,6 +2,7 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Weather settings: the fog settings now show only while a fog tile (Light fog, Heavy fog or Erase fog) is picked, in their own Fog section.',
       'Sleet: a new weather tile. Rain with icy bits. Each round an exact share of the open ground ices over, starting next to ice and speeding up as the ground gets colder (the last round about double the first), until it is all ice by the round you set. Already iced does it all at once. Ice is slippery (Difficult Terrain, DC 10 Dexterity save or Prone), fire melts the ice next to it, and roofs and walls keep it off.',
       'Lightning color: pick any color for the bolts.',
       'Shadows now use the item as seen from the sun\'s side (the nearest of its four sides).',
