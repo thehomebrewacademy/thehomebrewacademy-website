@@ -3694,6 +3694,7 @@ function onStoneAt(G, map, c) { if (!G || !map || !c || !c.pos) return null; con
 // A line of sight runs from an eye (feet up) to a point (feet up), so what blocks it depends on how high the line is where it crosses.
 // Walls: map.openTop says walls have open air above them, so a high enough line passes over (its height is wallH). Without it a wall goes up to the ceiling and stops every line, as on a flat map.
 // Windows and arrow slits let a line through between their sill and top, open doors below their top. That only counts when somebody is off the ground: on the flat you see through them as always.
+// Every solid item (no gaps) hides a creature behind it by how much of the view it covers: a creature is seen when any line from the eye to its head, middle or feet clears the item. Only items of 6 ft or more darken the map itself, so furniture doesn't leave dark patches.
 // Roofs stop a line that crosses their height over a roofed square, from above or below. Tall solid items stop a line that is lower than their top somewhere over them.
 const WIN_SILL = 3, WIN_TOP = 7, DOOR_TOP = 7;
 const eyeFt = c => (+c.elev || 0) + standsTall(c) * 0.93; // the eyes sit a little below the top of the head
@@ -3701,8 +3702,9 @@ const wallTopOf = (map, w) => map.openTop ? wallH(w) : Infinity;
 const roofFt = map => { const out = new Map(); (map.roofs || []).forEach(q => (q.c || []).forEach(k => out.set(k, Math.max(out.get(k) || 0, +q.h || 10)))); return out; }; // square -> how high its roof is
 const crossAt = (ax, ay, bx, by, w) => { const d = (bx - ax) * (w[3] - w[1]) - (by - ay) * (w[2] - w[0]); return ((w[0] - ax) * (w[3] - w[1]) - (w[1] - ay) * (w[2] - w[0])) / d; }; // how far along a-b a line that segCross says it crosses is met, 0 to 1
 function boxSpan(q, a, b) { let t0 = 0, t1 = 1; for (const [p, v, lo, hi] of [[a[0], b[0] - a[0], q.x0, q.x1], [a[1], b[1] - a[1], q.y0, q.y1]]) { if (Math.abs(v) < 1e-6) { if (p <= lo || p >= hi) return null; continue; } const m = (lo - p) / v, k = (hi - p) / v; t0 = Math.max(t0, Math.min(m, k)); t1 = Math.min(t1, Math.max(m, k)); } return t0 < t1 ? [t0, t1] : null; } // where a-b runs over a box
-function sightBlocker(G, map) { // (a, za, b, zb) => is the line stopped?
-  const walls = map.walls || [], solid = walls.filter(w => ![2, 4, 5].includes(w[4])), holes = walls.filter(w => [2, 4, 5].includes(w[4])), tall = objSightBlocks(G, map), roofs = roofFt(map);
+function sightBlocker(G, map, low) { // low: short items count too (asked about a creature, not the ground)
+  // (a, za, b, zb) => is the line stopped?
+  const walls = map.walls || [], solid = walls.filter(w => ![2, 4, 5].includes(w[4])), holes = walls.filter(w => [2, 4, 5].includes(w[4])), tall = low ? objSolids(G, map).filter(q => q.f >= 0.95) : objSightBlocks(G, map), roofs = roofFt(map);
   return (a, za, b, zb, flat) => { const zAt = t => za + (zb - za) * t;
     if (solid.some(w => segCross(a[0], a[1], b[0], b[1], w[0], w[1], w[2], w[3]) && (!map.openTop || zAt(crossAt(a[0], a[1], b[0], b[1], w)) < wallH(w)))) return true;
     if (!flat && holes.some(w => { if (!segCross(a[0], a[1], b[0], b[1], w[0], w[1], w[2], w[3])) return false; const z = zAt(crossAt(a[0], a[1], b[0], b[1], w)); return z < wallTopOf(map, w) && !(w[4] === 2 ? z <= DOOR_TOP : z >= WIN_SILL && z <= WIN_TOP); })) return true;
@@ -3733,7 +3735,7 @@ function coverFrom(G, map, list, a, t) { if (!G || !map || !a.pos || !t.pos) ret
 // tgt: ask about one creature instead of the ground. Its squares are in `seen` when any part of it (head, middle or feet) can be seen where it is, however high.
 function sightCells(G, map, viewers, light, tgt) {
   const seen = new Set(), dim = new Set(), clear = new Set(); if (!G || !viewers.length) return {seen, dim};
-  const fogs = map.fogs || {}, foggy = Object.keys(fogs).length > 0, s = G.s, stops = sightBlocker(G, map), roofs = roofFt(map); // you see through open doors and windows
+  const fogs = map.fogs || {}, foggy = Object.keys(fogs).length > 0, s = G.s, stops = sightBlocker(G, map, !!tgt), roofs = roofFt(map); // you see through open doors and windows
   const tCells = tgt ? cellsOf(G, tgt) : null, tOnly = tgt ? new Set(tCells.map(([x, y]) => cellKey(x, y))) : null, tb = tgt ? +tgt.elev || 0 : 0, tz = tgt ? [0.95, 0.5, 0.05].map(f => underRoof(roofs, tCells, tgt, tb + standsTall(tgt) * f)) : [0];
   const fLo = +map.fogLo || 0, fHi = +map.fogHi || 0, band = fLo > 0 || fHi > 0; // fog can hang between two heights: look over it from above, or under it from below
   const fogOk = (a, b, dimOut, eye = 0, zb = 0) => { if (!foggy) return true; const len = Math.hypot(b[0] - a[0], b[1] - a[1]), steps = Math.max(1, Math.ceil(len / (s / 3))); let feet = 0, lim = Infinity, limL = Infinity;

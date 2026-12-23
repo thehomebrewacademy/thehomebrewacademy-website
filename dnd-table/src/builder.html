@@ -357,8 +357,8 @@ SPECIES, BACKGROUNDS, FEATS
 "species": {
   "Emberkin": { "size": "Medium", "height": [5, 6], "speed": 30, "traits": ["Darkvision (60 ft.)", "Kindled Blood: Resistance to Fire damage.", "Cinder Breath: Bonus Action, each creature in a 15-foot Cone makes a Dexterity saving throw."] }
 }
-"size": the species' size category as written. If the text lets the player choose between sizes, write the larger one and add a warning that names the other.
-"height": [shortest, tallest] in feet for that size, copied from the text ("about 4 to 5 feet tall" is [4, 5]; inches as decimals, 6 inches is 0.5). It is mechanical: a character can be up to 1 foot shorter or taller than it (the program adds that; do not widen the range yourself), and the program uses the character's height for what the character sees over and how much of it cover hides. If the text gives no height, leave "height" out; never guess one.
+"size": the species' size category as written. If the text lets the player choose, list every size in the order the text gives them: "size": ["Medium", "Small"]. The builder then asks the player which.
+"height": [shortest, tallest] in feet, or with several sizes one for each: "height": { "Medium": [4, 7], "Small": [2, 4] }. It is copied from the text ("about 4 to 5 feet tall" is [4, 5]; inches as decimals, 6 inches is 0.5). It is mechanical: a character can be up to 1 foot shorter or taller than it (the program adds that; do not widen the range yourself), and the program uses the character's height for what the character sees over and how much of it cover hides. If the text gives no height, leave "height" out; never guess one.
 Write senses exactly as "Darkvision (60 ft.)", "Blindsight (30 ft.)", "Tremorsense (30 ft.)" or "Truesight (30 ft.)" so the sheet picks them up.
 If the species lets the player choose a skill proficiency, add "skillChoice": { "count": 1, "from": ["Insight", "Perception", "Survival"] }. Leave "from" empty for any skill.
 If the species has a lineage, ancestry or legacy to choose from, add "lineage": { "label": "Ember Lineage", "options": { "Ashborn": { "traits": ["Ash Step: full text."] }, "Flameborn": { "traits": ["Flame Skin: full text."] } } }. What each option does goes in "abilities" with grantedBy type "lineage".
@@ -1778,6 +1778,13 @@ function sortSkills(cls, species, fixed, picks, removed, extra) { // extra: more
     classPool, classAny, classCount, classLeft, speciesPool, speciesAny, speciesCount, speciesLeft };
 }
 
+// The sizes a species can be, each with its height range in feet (null: none known): [["Medium", [4, 7]], ["Small", [2, 4]]]. The first is what it is until the player picks
+function speciesSizes(species) {
+  const sp = SPECIES[species] || {}, h = sp.height, T = window.HBA_TALL;
+  if (sp.size) return [].concat(sp.size).map(z => [z, Array.isArray(h) ? h : (h && h[z]) || null]);
+  const own = T.species[species]; if (own) return Object.keys(own).map(z => [z, own[z]]);
+  return [[((RULES && RULES.species || {})[species] || {}).size || "Medium", null]];
+}
 function traitText(species, lineage, name) { // rules text of a species trait or lineage trait
   const sp = RULES && RULES.species[species]; if (!sp) return "";
   const t = sp.traits.find(x => x.name === name) || (((sp.lineage || {}).options || {})[lineage] || { traits: [] }).traits.find(x => x.name === name || name.startsWith(x.name.split(":")[0]));
@@ -2247,9 +2254,12 @@ function checkPack(raw) {
   Object.keys(pObj(raw.species)).slice(0, 80).forEach((key) => {
     const name = pStr(key, 40).trim(); const sp = pObj(raw.species[key]); if (!name) return;
     pack.species[name] = { speed: Math.max(0, Math.min(120, parseInt(sp.speed, 10) || 30)), traits: pArr(sp.traits).map((x) => pStr(x, 600)).filter(Boolean) };
-    if (["Tiny", "Small", "Medium", "Large", "Huge", "Gargantuan"].includes(sp.size)) pack.species[name].size = sp.size;
-    else if (sp.size != null) warnings.push(`${name}: size must be Tiny, Small, Medium, Large, Huge or Gargantuan. It counts as Medium.`);
-    if (sp.height != null) { const h = window.HBA_TALL.clean(sp.height); if (h) pack.species[name].height = h; else warnings.push(`${name}: height must be [shortest, tallest] in feet, like [4, 5]. It was left out.`); }
+    { const known = ["Tiny", "Small", "Medium", "Large", "Huge", "Gargantuan"], sizes = [].concat(sp.size == null ? [] : sp.size), good = sizes.filter((z, i) => known.includes(z) && sizes.indexOf(z) === i), T = window.HBA_TALL;
+      if (good.length) pack.species[name].size = good.length > 1 ? good : good[0];
+      if (good.length < sizes.length) warnings.push(`${name}: size must be Tiny, Small, Medium, Large, Huge or Gargantuan, or a list of those to choose from.${good.length ? "" : " It counts as Medium."}`);
+      if (sp.height != null) { const one = T.clean(sp.height), per = {}; if (!one && good.length) good.forEach((z) => { const h = T.clean(pObj(sp.height)[z]); if (h) per[z] = h; });
+        if (one && good.length < 2) { pack.species[name].height = one; if (!good.length) pack.species[name].size = "Medium"; } else if (Object.keys(per).length) pack.species[name].height = per;
+        else warnings.push(`${name}: height must be [shortest, tallest] in feet, like [4, 5], or one of those for each size it can be. It was left out.`); } }
     const sk = pObj(sp.skillChoice);
     if (parseInt(sk.count, 10) > 0) pack.species[name].skillChoice = { count: Math.min(18, parseInt(sk.count, 10)), from: pArr(sk.from).filter((k) => ALL_SKILLS.includes(k)) };
     const ln = pObj(sp.lineage), lo = pObj(ln.options);
@@ -3361,6 +3371,7 @@ function CharacterSheet() {
   const [customScores, setCustomScores] = useState({Strength:8,Dexterity:8,Constitution:8,Intelligence:8,Wisdom:8,Charisma:8});
   const [abilityAdj, setAbilityAdj] = useState({});     // additional modifier to each score
   const [showCustomList, setShowCustomList] = useState(false);
+  const [sizePick, setSizePick] = useState("");        // Small or Medium, for a species that can be either
   const [lineage, setLineage] = useState("");          // species lineage, ancestry or legacy
   const [armor, setArmor] = useState("");              // armor worn
   const [shield, setShield] = useState(false);
@@ -4096,12 +4107,12 @@ function CharacterSheet() {
       ...(mcList.length ? { hitDice: allClasses.filter(x => CLASSES[x.name]).map(x => ({ name: x.name, die: CLASSES[x.name].hitDie, level: x.level, used: +hdUsedBy[x.name] || 0 })) } : {}),
       hitDie: cls ? cls.hitDie : null, hitDiceUsed, xp, gold, coins: money.coins, moneyX: money.moneyX, funds: money.funds, ...(moneyAt ? { moneyAt } : {}),
       ...(() => { // its size, and how tall it stands: the Journal's height, up to 1 foot outside the species' range (the Combat Resolver uses it for sight and cover)
-        const sp = SPECIES[species] || {}, size = sp.size || (((RULES && RULES.species || {})[species] || {}).size) || "Medium", range = sp.height || window.HBA_TALL.range(species, size);
+        const opts = speciesSizes(species), size = opts.some(o => o[0] === sizePick) ? sizePick : opts[0][0], range = opts.find(o => o[0] === size)[1];
         return { size, ...(range ? { tall: window.HBA_TALL.of(range, journal.appearance.height, size), tallRange: range } : {}) }; })(),
       equipment,
       items: Array.from(new Set(characterItems.map(i => i && i.name).filter(Boolean))),
       origin: originCustom ? { custom: true, ...originCustom } : null,
-      builder: { hpDelta, hpClass, hdUsedBy, statAdj, lineage, armor, shield, weapons, masteries, featureChoices, featPicks, extraFeats, originCustom, custom, skillRemove, saveAdd, saveRemove, abilityMode, rollPool, scorePick, customScores, abilityAdj,
+      builder: { hpDelta, hpClass, hdUsedBy, statAdj, lineage, sizePick, armor, shield, weapons, masteries, featureChoices, featPicks, extraFeats, originCustom, custom, skillRemove, saveAdd, saveRemove, abilityMode, rollPool, scorePick, customScores, abilityAdj,
         pointBuy, bgBonusMode, bgBonusChoices, skillProfs, skillExpertise, asiChoices, currentHp, tempHp, hitDiceUsed, equipment, notes, journal, components, characterItems, pinnedItems, spells, spellExtra }
     };
   }
@@ -4214,7 +4225,7 @@ function CharacterSheet() {
     setHpClass(s.hpClass && typeof s.hpClass === "object" ? Object.fromEntries(Object.entries(s.hpClass).filter(([k, v]) => Number.isFinite(+v)).map(([k, v]) => [k, Math.max(-500, Math.min(500, Math.round(+v)))])) : {});
     const sa = {}; ["ac", "initiative", "speed", "attune"].forEach(k => { const n = parseInt((s.statAdj || {})[k]); if (n && n >= -200 && n <= 200) sa[k] = n; });
     setStatAdj(sa);
-    setLineage(String(s.lineage || ""));
+    setLineage(String(s.lineage || "")); setSizePick(String(s.sizePick || ""));
     setArmor(armorOf(s.armor) ? s.armor : "");
     setShield(!!s.shield);
     setMasteries(Array.from(new Set(arr(s.masteries).filter(n => weaponOf(n)).map(weaponKind))));
@@ -4596,7 +4607,7 @@ function CharacterSheet() {
             <iframe title="Character sheet" data-testid="sheet-frame" srcDoc={html} style={{ width: "100%", height: "86vh", border: `1px solid ${colors.brass}`, borderRadius: 8, background: "#d9d9d9" }} />
           </div>); })()}
         {tab === "identity" && (
-          <IdentityTab {...{ mcCustom: custom, extraClasses, setExtraClasses, totalLevel, mcScores: finalScores, mcChoices: featureChoices, setMcChoices: setFeatureChoices, attnEdge, gold, setGold, xp, setXp, className, setClassName, subclassName, setSubclassName, level, setLevel, species, setSpecies, background, setBackground, alignment, setAlignment, cls, colors, fontDisplay, bgBonusMode, setBgBonusMode, bgBonusChoices, setBgBonusChoices, pinnedItems, setPinnedItems, inv, bgEff, originCustom, setOriginCustom, lineage, setLineage }} />
+          <IdentityTab {...{ sizePick, setSizePick, mcCustom: custom, extraClasses, setExtraClasses, totalLevel, mcScores: finalScores, mcChoices: featureChoices, setMcChoices: setFeatureChoices, attnEdge, gold, setGold, xp, setXp, className, setClassName, subclassName, setSubclassName, level, setLevel, species, setSpecies, background, setBackground, alignment, setAlignment, cls, colors, fontDisplay, bgBonusMode, setBgBonusMode, bgBonusChoices, setBgBonusChoices, pinnedItems, setPinnedItems, inv, bgEff, originCustom, setOriginCustom, lineage, setLineage }} />
         )}
         {tab === "abilities" && (
           <AbilitiesTab {...{ rollPool, setRollPool, scorePick, setScorePick, featBonuses, pointBuy, updatePointBuy, pointBuyRemaining, finalScores, finalMods, bgBonuses, asiBonuses, colors, fontDisplay, custom, abilityMode, setAbilityMode, customScores, setCustomScores, abilityAdj, setAbilityAdj, bgName: originCustom ? "customized" : background, bgAbilities: bgEff.abilityScores || [], bgBonusMode, setBgBonusMode, bgBonusChoices, setBgBonusChoices, reachedAsiLevels, asiChoices, setAsiType, setAsiAbilities, asiLabel: (k) => (asiOf(k) || { label: `Level ${k}` }).label }} />
@@ -4684,7 +4695,7 @@ function fieldStyle(colors) {
 }
 
 const XP_LEVELS = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000]; // Experience Points needed for each level
-function IdentityTab({ mcCustom = false, extraClasses = [], setExtraClasses = () => {}, totalLevel = 1, mcScores = {}, mcChoices = {}, setMcChoices = () => {}, attnEdge = () => ({}), gold, setGold, xp, setXp, className, setClassName, subclassName, setSubclassName, level, setLevel, species, setSpecies, background, setBackground, alignment, setAlignment, cls, colors, fontDisplay, bgBonusMode, setBgBonusMode, bgBonusChoices, setBgBonusChoices, pinnedItems, setPinnedItems, inv, bgEff, originCustom, setOriginCustom, lineage, setLineage }) {
+function IdentityTab({ sizePick = "", setSizePick = () => {}, mcCustom = false, extraClasses = [], setExtraClasses = () => {}, totalLevel = 1, mcScores = {}, mcChoices = {}, setMcChoices = () => {}, attnEdge = () => ({}), gold, setGold, xp, setXp, className, setClassName, subclassName, setSubclassName, level, setLevel, species, setSpecies, background, setBackground, alignment, setAlignment, cls, colors, fontDisplay, bgBonusMode, setBgBonusMode, bgBonusChoices, setBgBonusChoices, pinnedItems, setPinnedItems, inv, bgEff, originCustom, setOriginCustom, lineage, setLineage }) {
   const bg = bgEff;
   const [originOpen, setOriginOpen] = useState(false);
   const baseBg = BACKGROUNDS[background] || bgEff;
@@ -4785,9 +4796,14 @@ function IdentityTab({ mcCustom = false, extraClasses = [], setExtraClasses = ()
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }} className="two-col">
           <div>
             <label style={{ fontSize: 13, opacity: 0.8 }}>Species</label>
-            <select value={species} onChange={e => { setSpecies(e.target.value); setLineage(""); }} style={fieldStyle(colors)}>
+            <select value={species} onChange={e => { setSpecies(e.target.value); setLineage(""); setSizePick(""); }} style={fieldStyle(colors)}>
               {Object.keys(SPECIES).map(s => <option key={s} value={s}>{s}</option>)}
             </select>
+            {speciesSizes(species).length > 1 && (
+              <select aria-label="Size" data-testid="species-size" value={sizePick || speciesSizes(species)[0][0]} onChange={e => setSizePick(e.target.value)} style={{ ...fieldStyle(colors), marginTop: 8 }}>
+                {speciesSizes(species).map(([z, h]) => <option key={z} value={z}>Size: {z}{h ? ` (${h[0]} to ${h[1]} feet tall)` : ""}</option>)}
+              </select>
+            )}
             {SPECIES[species] && SPECIES[species].lineage && (
               <select aria-label={SPECIES[species].lineage.label} value={lineage} onChange={e => setLineage(e.target.value)} style={{ ...fieldStyle(colors), marginTop: 8, ...attnEdge("lineage") }}>
                 <option value="">{SPECIES[species].lineage.label}: choose...</option>
