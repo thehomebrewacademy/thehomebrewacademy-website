@@ -2,6 +2,9 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Sleet: a new weather tile. Rain with icy bits. Each round an exact share of the open ground ices over, starting next to ice and speeding up as the ground gets colder (the last round about double the first), until it is all ice by the round you set. Already iced does it all at once. Ice is slippery (Difficult Terrain, DC 10 Dexterity save or Prone), fire melts the ice next to it, and roofs and walls keep it off.',
+      'Lightning color: pick any color for the bolts.',
+      'Shadows now use the item as seen from the sun\'s side (the nearest of its four sides).',
       'Light: a new tile in Weather. Pick Sunny, Partly cloudy (cloud shadows drift by) or Overcast (soft, faint shadows), and the time of day. Day is sunlight, dawn and dusk are dim, night is dark, and the map\'s light follows it. Place the sun: click toward where the sun is. The sun also moves across the sky as you change the time.',
       'Real shadows: with Light on, every item and wall casts a shadow from its side outline (a flag on its pole, a tent\'s triangle), laid away from the sun. They are long at dawn and dusk and short at noon, as wide as the item is across the shadow, and gone at night. Items under a roof cast none.',
       'Fog heights: set where fog starts and stops (Fog from ... to ... ft). A creature whose eyes are above the top sees over it, and one below the bottom sees under it.',
