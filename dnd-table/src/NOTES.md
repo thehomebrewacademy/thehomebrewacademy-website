@@ -202,3 +202,5 @@ Not now: the isometric view (a later phase).
 - Decided Dec 23: a change of height that leads to another floor **fades over 10 feet** between the two floors, instead of snapping.
 - Decided Dec 23: a small line with a **label** says which building and floor you are on, with an on/off switch in the general elevation settings.
 - ASKED Dec 23: also a floor number in a circle, or is the floor switcher enough? Suggested: the switcher on the right is the number (your floor lit in it), and the label shows for a moment when the floor changes. Not settled. Also suggested, not confirmed: the map maker can mark something as its own floor when nothing walled is under it (a bridge over a ravine, a treehouse).
+- Decided Dec 23 (Lincoln): a floor height set by hand counts from the ground right there, not from the bottom of the map. On a hill, the hilltop is floor one and floor two starts that many feet above it. A hill is only higher ground, however tall: it makes no floors of its own.
+- Not published yet (Lincoln, Dec 23: "not yet"): the sight lines with height. ASKED: should items under 6 ft (`SIGHT_TALL`) block sight for creatures too short to see over them?
