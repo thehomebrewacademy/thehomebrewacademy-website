@@ -2,6 +2,10 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Lightning: a new weather tile. Each round the die is rolled as many times as you set, and every roll on your numbers is a bolt. You set the Dexterity save DC, the damage dice and the chance that flammable things nearby catch fire. Bolts can favor tall things, metal things (including creatures in metal armor or carrying metal weapons) or always hit the tallest thing outside. The map flashes white, and with Blinds on, a flash has your chance to blind creatures outside within 30 feet (Constitution save, your DC).',
+      'Rain puts out candles outside (not under a roof). Heavy rain or Strong Wind puts out every open flame outside, like torches and campfires. Lamps, lanterns and magic keep burning.',
+      'Snow and wind: snow drifts up on the windward side of items and walls, and the wind keeps 5 feet behind them nearly bare. Under a roof, wind blows snow in from the side it comes from. New Snow cover switch: turn it off and snow only falls.',
+      'Rain and snow can now be on at the same time.',
       'Rain: one Rain tile with Light (looks only) or Heavy (the 2024 rules: Lightly Obscured, Disadvantage on Perception, flames go out). It falls straight down with no wind, splashing on the ground, and slants the wind\'s way, harder on a gust.',
       'Snow: one Snow tile with Light (looks only) or Heavy (the rules). Light snow salts the ground, the tops of items and roofs; heavy snow covers them in white. Under a roof it only gets 5 feet in from the open edge (with wind, another 5 feet salted), and walls keep it out.',
       'Wind gusts: turn on Gusts, pick a die and its numbers. Each round the die is rolled; on your numbers a gust brings Strong Wind for that round, and the rest of the time it is calm.',
