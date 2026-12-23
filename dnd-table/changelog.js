@@ -2,6 +2,7 @@
 window.HBA_VERSION = '5.5';
 window.HBA_CHANGELOG = [
   {v: '5.5', date: 'December 6, 2026', title: 'Trays, Ready to Play and light you can see', items: [
+      'Fog heights: set where fog starts and stops (Fog from ... to ... ft). A creature whose eyes are above the top sees over it, and one below the bottom sees under it.',
       'Sandstorm: a new weather tile that blows the way the wind is set. Pick Lightly or Heavily Obscured (both give Disadvantage on Perception checks). Each round the sand rolls d20 plus your To hit (1 to 10) against everyone and everything out in it: 10 plus a creature\'s armor bonus (Dexterity does not count), or an item\'s AC, dealing your Slashing dice. Items lose Hit Points and can wear away. Optional Blinds: a Constitution save each round or Blinded until the end of the next turn. Roofs and walls shelter you.',
       'Lightning: steel, mithral and adamantine items now draw bolts too, along with iron.',
       'Hail: a new weather tile. Each round, every creature out in the open takes one die of Bludgeoning damage (you pick the die). A roof keeps it off, though with wind it slants 5 feet in under the roof edge on the side it blows from. Walls block it. White pellets fall and bounce on the map.',
