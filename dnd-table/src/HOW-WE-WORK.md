@@ -126,7 +126,7 @@ git push origin HEAD:main     # if rejected: git fetch origin && git rebase orig
 Every published change gets an entry in `changelog.js` in the same commit:
 
 - Entries are plain sentences for players and DMs: what they will notice, where it is, what it is called. No code words, no em dashes. Escape apostrophes (`\'`) inside the single-quoted strings.
-- New entries go at the top of the current version's `items` list (newest first). The current section is version `'5.9'`, titled "Items, trading and haggling" (5.6 to 5.9 were split out of 5.5 by date on Dec 23 2026). Start a new version for each new phase or theme (6.0 is saved for a big milestone, like elevation and floors), and set `window.HBA_VERSION` to match.
+- New entries go at the top of the current version's `items` list (newest first). The current section is version `'5.9'`, titled "Items, trading and haggling" (5.6 to 5.9 were split out of 5.5 by date on Dec 23 2026). Start a new version for each new phase or theme (6.0 goes live after elevation and floors and the two-step rules sweep: see the Road to version 6.0 in NOTES.md), and set `window.HBA_VERSION` to match.
 - When something listed in `src/NOTES.md` is finished, delete it there.
 
 ---

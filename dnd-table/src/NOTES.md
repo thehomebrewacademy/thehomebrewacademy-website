@@ -184,3 +184,8 @@ Not now: the isometric view (a later phase).
 - DONE Dec 23: item storage (map.drops by square, container o[9].inv, CONTAINER_KEYS, stow window, invMove in App). AGREED, to build next: loot (lootable toggle per creature item; player asks to loot, DM adds items with the add-item box and Ready to Play, running total, check mark; players then see and take), throwing items lands them as an icon (fragile ones break; sturdy take damage only if the DM says), DM 'Change properties' in Play (HP, AC...), picking up uses the free object interaction then Utilize; if the DM rules it takes an action the player un-ticks the interaction and ticks the action.
 - DONE Dec 23: DM Add items (stow op 'add'), hand/toss (stow op 'pass', passItem, prompt 'passask', check q.pass), Unconscious drops held items (effect in App, DM screen). Still to build (agreed): loot, thrown items landing (improvised throw), DM Change properties in Play, pickup action economy.
 - DONE Dec 23: haggling DM switch (npc.noHaggle), 'again' log, no DM present (dmHere: the DM's device in aim/scr-<dm>) = one try with the suggested answer. AGREED, still to do: every DM question gets a suggested answer that happens on its own with no DM present (for solo play); split the 5.5 changelog by theme into versions up to 5.9; loot; thrown items landing; Change properties; pickup action economy.
+
+## Road to version 6.0 (Lincoln, Dec 23 2026)
+1. Elevation and floors (in a new chat).
+2. The two-step sweep: first update every older feature to the current rules (2024, SRD 5.2.1), one system at a time; then check everything that was updated for new bugs.
+3. Then version 6.0 goes live (set window.HBA_VERSION to '6.0' and start a 6.0 section in changelog.js).
