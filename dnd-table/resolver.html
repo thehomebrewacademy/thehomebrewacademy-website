@@ -346,7 +346,7 @@
     .map-scroll { flex: 1; overflow: auto; border: 1px solid #2C3E50; border-radius: 6px; background: #0b1118; min-height: 200px; }
     .map-board { position: relative; touch-action: none; user-select: none; }
     .map-board.tool-terrain, .map-board.tool-ruler { cursor: crosshair; }
-    .map-board.tool-rings .map-token, .map-board.tool-pen .map-token, .map-board.tool-lamp .map-token, .map-board.tool-marker .map-token, .map-board.tool-ping .map-token, .map-board.tool-fogbrush .map-token, .map-board.tool-spot .map-token { pointer-events: none; } /* the toolbox tools work on top of creatures too */
+    .map-board.tool-rings .map-token, .map-board.tool-pen .map-token, .map-board.tool-lamp .map-token, .map-board.tool-marker .map-token, .map-board.tool-ping .map-token, .map-board.tool-fogbrush .map-token, .map-board.tool-spot .map-token, .map-board.tool-los .map-token { pointer-events: none; } /* the toolbox tools work on top of creatures too */
     .map-board.tool-pan { cursor: grab; } .map-board.tool-pan .map-token { pointer-events: none; }
     .map-trays { display: flex; gap: 2px; } .map-trays button { background: transparent; border: 1px solid #2C3E50; border-bottom: none; color: var(--text-muted); border-radius: 6px 6px 0 0; padding: 2px 10px; font-size: 12px; cursor: pointer; } .map-trays button.on { color: var(--gold); border-color: var(--brass); }
     .map-chip img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: 4px; }
@@ -382,7 +382,9 @@
     .env-swatch { display: inline-block; width: 34px; height: 34px; border-radius: 6px; border: 1px solid rgba(0,0,0,0.25); }
     span.env-swatch.map-env-fire { background: rgba(230,90,20,0.75); } span.env-swatch.map-env-water { background: rgba(40,120,200,0.6); } span.env-swatch.map-env-under { background: rgba(20,70,150,0.85); } .map-env-shallow { background: linear-gradient(135deg, #7a6a4a 0 50%, rgba(80,150,200,.7) 50%); } span.env-swatch.map-env-noair { background: rgba(110,110,110,0.75); }
     .map-elev, .map-burn { position: absolute; font-style: normal; font-size: 10px; line-height: 1; padding: 1px 3px; border-radius: 6px; pointer-events: none; }
+    .map-airshadow { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.7), rgba(0,0,0,.6) 80%, rgba(0,0,0,0)); pointer-events: none; }
     .map-elev-wrap { position: absolute; z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+    .map-elev-btn { width: 34px; height: 13px; padding: 0; font-size: 8px; line-height: 11px; border-radius: 4px; border: 1px solid #2b5d8a; background: #1b3f60; color: #fff; cursor: pointer; } .map-elev-btn:hover:not(:disabled) { background: #2b5d8a; } .map-elev-btn:disabled { opacity: .4; cursor: default; }
     .map-elev-follow { display: none; margin: 0; width: 12px; height: 12px; }
     .map-token:hover + .map-elev-wrap .map-elev-follow, .map-elev-wrap:hover .map-elev-follow, .map-elev-wrap.sel .map-elev-follow { display: block; }
     .map-elev-box { width: 34px; height: 16px; font-size: 10px; padding: 0 1px; border-radius: 4px; border: 1px solid #2b5d8a; background: #10283f; color: #fff; text-align: center; z-index: 3; }
@@ -10551,8 +10553,13 @@ var objFlatTop = function objFlatTop(o) {
   return !OBJ_NOFLAT.has(o[2]) && !TREES[o[2]] && o[2] !== 'tree' && o[2] !== 'pine' && o[2] !== 'deadtree' && o[2] !== 'palm' && objDims(o)[2] >= 1 && !OBJ_PLANT.has(o[2]) && !OBJ_SOLID_NONE(o[2]) && !OBJ_2D[o[2]];
 };
 // "Climb on" in an item's right-click menu: sturdy enough to climb, with a somewhat flat top to stand on (Lincoln, Dec 23 2026). It is only an action for players; no item has a setting for it
+var OBJ_FLIMSY = new Set('coatstand armorstand mannequin clothesrack clothesline maskstand starchart easel harp shackles potrack meatrack hideframe herbrack dartboard target dummy candelabra torch weaponrack noticeboard gong perch lute telescope screen'.split(' ')); // would tip over or give way
+// A tall sturdy thing with no level top (a tree, a statue, a lamp post) is climbed too: the creature hangs on, as high as it climbs
+var objHangOn = function objHangOn(o) {
+  return objStandSure(o) && !objFlatTop(o) && !OBJ_FLIMSY.has(o[2]) && !WAYS[o[2]] && !OBJ_SOLID_NONE(o[2]) && !OBJ_2D[o[2]] && objDims(o)[2] >= 6;
+};
 var objClimbOn = function objClimbOn(o) {
-  return objStandSure(o) && objFlatTop(o);
+  return objStandSure(o) && (objFlatTop(o) || objHangOn(o));
 };
 function objMoveCells(G, map) {
   var objs = map.objects || [];
@@ -35649,6 +35656,43 @@ function MapView(_ref724) {
       say('Move one of your creatures next to it first.');
       return false;
     }
+    if (objHangOn(o)) {
+      var _mine = onTurn(c),
+        rate = canClimb(c) ? 1 : 2,
+        was = c.perch ? +c.elev || 0 : 0,
+        _left = _mine ? Math.max(0, speedOf(c) - (+(c.turn || {}).moved || 0)) : 0,
+        can = _mine ? Math.min(top, was + Math.floor(_left / rate)) : top;
+      var v = window.prompt("How many feet up the ".concat(nm, " does ").concat(c.name, " climb? (").concat(top, " at the top.) It hangs on there.").concat(_mine ? " Each foot costs ".concat(rate === 1 ? '1 foot of movement (Climb Speed)' : '2 feet of movement', ", and it has ").concat(_left, " left.") : ''), String(can));
+      if (v == null) return false;
+      var up = Math.max(0, Math.min(top, Math.round(+v || 0)));
+      if (up === was) return false;
+      var _cost = Math.abs(up - was) * rate,
+        _issues = [];
+      if (hasCond(c, 'Prone')) _issues.push("".concat(c.name, " is Prone: it can only crawl or stand up."));
+      if (speedOf(c) <= 0) _issues.push("".concat(c.name, "'s Speed is 0."));
+      if (combatStarted && !_mine && !isDM) _issues.push("It is not ".concat(c.name, "'s turn."));
+      if (_mine && _cost > _left) _issues.push("That costs ".concat(_cost, " feet of movement, and ").concat(c.name, " has ").concat(_left, " left."));
+      if (_issues.length && !window.confirm("".concat(_issues.join('\n'), "\n\nClimb anyway? It will be flagged in the log."))) return false;
+      onJump(c, {
+        kind: 'climb',
+        hang: true,
+        to: {
+          x: Math.round(c.pos.x),
+          y: Math.round(c.pos.y)
+        },
+        dist: 0,
+        cost: _cost,
+        top: up,
+        onto: nm,
+        up: up,
+        flag: _issues.join(' '),
+        oa: [],
+        over: [],
+        low: [],
+        rough: false
+      });
+      return true;
+    }
     if (c.perch && cellsOf(G, c).some(function (_ref760) {
       var _ref761 = _slicedToArray(_ref760, 2),
         x = _ref761[0],
@@ -36525,6 +36569,46 @@ function MapView(_ref724) {
       boxRef.current.setPointerCapture(ev.pointerId);
     } catch (e) {}
   };
+  // Up and down in the air: on its turn in combat every foot is a foot of flying movement. A creature with no Fly Speed that something else holds up (Levitate) pays nothing
+  var flyLeft = function flyLeft(c) {
+      var f = c.speedUse === 'fly' ? c : _objectSpread(_objectSpread({}, c), {}, {
+        speedUse: 'fly'
+      });
+      return Math.max(0, budget(f) - used(c));
+    },
+    flies = function flies(c) {
+      return /\bfly/.test(moveKindsOf(c));
+    };
+  var flyHint = function flyHint(c, d) {
+    return "".concat(d > 0 ? '5 feet up' : '5 feet down').concat(flies(c) && onTurn(c) ? ": 5 feet of flying movement, ".concat(flyLeft(c), " left") : '');
+  };
+  var flyTo = function flyTo(c, v) {
+    var was = +c.elev || 0,
+      to = Math.max(0, Math.min(9999, Math.round(+v || 0))),
+      d = Math.abs(to - was);
+    if (!d) return true;
+    var pays = flies(c) && onTurn(c),
+      left = pays ? flyLeft(c) : 0,
+      issues = [];
+    if (combatStarted && !isDM && !onTurn(c)) issues.push("It is not ".concat(c.name, "'s turn."));
+    if (pays && d > left) issues.push("That costs ".concat(d, " feet of flying movement, and ").concat(c.name, " has ").concat(left, " left."));
+    if (issues.length && !window.confirm("".concat(issues.join('\n'), "\n\nDo it anyway? It will be flagged in the log."))) return false;
+    onFlag(c, {
+      elev: to,
+      cost: pays ? d : 0,
+      fly: flies(c),
+      why: issues.join(' ')
+    });
+    return true;
+  };
+  var below = function below(ev, c) {
+    var b = c && c.pos && +c.elev > 0 && upShare ? tokenBox(c) : null;
+    return b ? {
+      clientX: ev.clientX,
+      clientY: ev.clientY + b.ground - b.top,
+      shiftKey: ev.shiftKey
+    } : ev;
+  }; // the point under a creature in the air: moving it moves its shadow, the space it is really in
   var tplCaster = function tplCaster(cell) {
     return {
       id: '_tpl',
@@ -38946,7 +39030,8 @@ function MapView(_ref724) {
       return;
     }
     if (drag.id) {
-      var _pxOf51 = pxOf(ev),
+      var lo = below(ev, byId(drag.id)),
+        _pxOf51 = pxOf(lo),
         _pxOf52 = _slicedToArray(_pxOf51, 2),
         _px19 = _pxOf52[0],
         _py17 = _pxOf52[1];
@@ -38954,7 +39039,7 @@ function MapView(_ref724) {
         px: _px19,
         py: _py17,
         moved: true,
-        cell: p
+        cell: lo === ev ? p : cellAt(lo)
       }));
     }
   }; // a drag on a token you cannot move does nothing (and opens no menu)
@@ -39270,7 +39355,8 @@ function MapView(_ref724) {
         return;
       } // dropped on the Ready to Play box
       if (_c17 && drag.moved && drag.can) {
-        if (map.snap) tryMove(_c17, cellAt(ev), undefined, ev.shiftKey);else tryMove(_c17, cellAt(ev), freeSpot(_c17, ev), ev.shiftKey);
+        var lo = below(ev, _c17);
+        if (map.snap) tryMove(_c17, cellAt(lo), undefined, ev.shiftKey);else tryMove(_c17, cellAt(lo), freeSpot(_c17, lo), ev.shiftKey);
         return;
       }
       if (_c17 && !drag.moved) {
@@ -39723,6 +39809,10 @@ function MapView(_ref724) {
       sig: [v, x, y, near.join(';'), objView3, fk].join()
     }));
   };
+  var upShare = objView3 === 'top' ? 0 : objView3 === '3q' ? 0.25 : 0.55,
+    liftPx = function liftPx(c) {
+      return Math.max(0, +c.elev || 0) * upShare * ppf;
+    }; // how far up the picture a creature in the air is drawn, on the scale walls and items use: half a square for every 10 feet in the three-quarter view, not at all straight down
   var tokenBox = function tokenBox(c) {
     var n = tokenCells(c);
     var mid, d;
@@ -39737,12 +39827,15 @@ function MapView(_ref724) {
       mid = G.toPx(u, v);
       d = cs * n * (G.dia ? 0.62 : 0.92);
     }
+    var g = (mid[1] - d / 2) * zoom,
+      up = liftPx(c) * zoom;
     return {
       left: (mid[0] - d / 2) * zoom,
-      top: (mid[1] - d / 2) * zoom,
+      top: up ? Math.max(Math.min(g, 2), g - up) : g,
+      ground: g,
       size: d * zoom
     };
-  };
+  }; // never above the top edge of the map
   var drg = drag && drag.id && drag.moved && drag.can ? byId(drag.id) : null;
   var preview = drg && drg.pos && combatStarted && drag.cell ? moveCost(mapPlus, G, drg, list, drg.pos, drag.cell) : null;
   var rulerFt = drag && drag.ruler ? G.dist({
@@ -44284,6 +44377,25 @@ function MapView(_ref724) {
         fontSize: Math.max(10, b.size * 0.3)
       }
     }, "\u2694");
+  }), placed.filter(function (c) {
+    return +c.elev > 0 && !c.perch;
+  }).map(function (c) {
+    var lifted = drg && drg.id === c.id,
+      b = tokenBox(c),
+      off = upShare ? 0 : b.size * 0.32,
+      at = lifted ? [drag.px * zoom - b.size / 2, drag.py * zoom - b.size / 2] : [b.left, b.ground];
+    return /*#__PURE__*/React.createElement("div", {
+      key: 'air' + c.id,
+      className: "map-airshadow",
+      "data-testid": "map-airshadow",
+      "data-name": c.name,
+      style: {
+        left: at[0] + off,
+        top: at[1] + off,
+        width: b.size,
+        height: b.size
+      }
+    });
   }), placed.map(function (c) {
     var b = tokenBox(c),
       pc = picOf(c),
@@ -44321,7 +44433,7 @@ function MapView(_ref724) {
       title: "".concat(c.name).concat(c.currentHP <= 0 ? ' (down)' : '').concat(isInvis(c) && (isDM || canControl(c)) ? " (invisible".concat(c.hideParty ? ', hidden from the party' : '', ")") : ''),
       style: _objectSpread({
         left: lift ? drag.px * zoom - b.size / 2 : b.left,
-        top: lift ? drag.py * zoom - b.size / 2 : b.top,
+        top: lift ? drag.py * zoom - b.size / 2 - (b.ground - b.top) : b.top,
         width: b.size,
         height: b.size,
         transition: slide,
@@ -44376,7 +44488,7 @@ function MapView(_ref724) {
       className: "map-elev-wrap ".concat((mSel || []).includes(c.id) || drag && drag.id === c.id ? 'sel' : ''),
       style: {
         left: b.left - 37,
-        top: b.top + b.size / 2 - 8,
+        top: b.top + b.size / 2 - 21,
         transition: slide
       },
       onPointerDown: function onPointerDown(e) {
@@ -44385,22 +44497,45 @@ function MapView(_ref724) {
       onClick: function onClick(e) {
         return e.stopPropagation();
       }
-    }, /*#__PURE__*/React.createElement("input", {
+    }, /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "map-elev-btn",
+      "data-testid": "map-elev-up",
+      "aria-label": "".concat(c.name, ": 5 feet up"),
+      title: flyHint(c, 5),
+      onClick: function onClick() {
+        return flyTo(c, (+c.elev || 0) + 5);
+      }
+    }, "\u25B2"), /*#__PURE__*/React.createElement("input", {
+      key: 'el' + (+c.elev || 0),
       className: "map-elev-box",
       "data-testid": "map-elev-box",
-      type: "number",
-      min: "0",
-      max: "9999",
-      step: "5",
-      value: +c.elev || 0,
-      title: "Feet above the ground (flying or climbing). The token's height changes with it; if it can't stay up, it falls.",
+      type: "text",
+      inputMode: "numeric",
+      defaultValue: +c.elev || 0,
+      title: "Feet above the ground. Type a height and press Enter, or use the arrows: 5 feet a click. On its turn in combat it uses flying movement. If it can't stay up, it falls.",
       "aria-label": "".concat(c.name, ": feet above the ground"),
-      onChange: function onChange(e) {
-        return onFlag(c, {
-          elev: e.target.value
-        });
+      onKeyDown: function onKeyDown(e) {
+        if (e.key === 'Enter') e.currentTarget.blur();else if (e.key === 'Escape') {
+          e.currentTarget.value = +c.elev || 0;
+          e.currentTarget.blur();
+        }
+      },
+      onBlur: function onBlur(e) {
+        var v = parseInt(e.currentTarget.value, 10);
+        if (!Number.isFinite(v) || !flyTo(c, v)) e.currentTarget.value = +c.elev || 0;
       }
-    }), /*#__PURE__*/React.createElement("input", {
+    }), /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      className: "map-elev-btn",
+      "data-testid": "map-elev-down",
+      disabled: !(+c.elev > 0),
+      "aria-label": "".concat(c.name, ": 5 feet down"),
+      title: flyHint(c, -5),
+      onClick: function onClick() {
+        return flyTo(c, Math.max(0, (+c.elev || 0) - 5));
+      }
+    }, "\u25BC"), /*#__PURE__*/React.createElement("input", {
       type: "checkbox",
       className: "map-elev-follow",
       "data-testid": "map-elev-follow",
@@ -50103,7 +50238,7 @@ function MapView(_ref724) {
       }
     }, "Unlock it (Thieves' Tools)"), mode !== 'build' && objClimbOn(o) && !(objBreakable(o) && objHp(o) <= 0) && /*#__PURE__*/React.createElement("button", {
       "data-testid": "obj-menu-climb",
-      title: "Use movement to climb on top, ".concat(Math.round(objDims(o)[2] * 10) / 10, " feet up: 1 extra foot for each foot (none with a Climb Speed). To jump on it, use Jump."),
+      title: "Use movement to climb ".concat(objHangOn(o) ? 'and hang on, up to' : 'on top,', " ").concat(Math.round(objDims(o)[2] * 10) / 10, " feet up: 1 extra foot for each foot (none with a Climb Speed). To jump on it, use Jump."),
       onClick: function onClick() {
         if (climbOn(o, say)) setObjMenu(null);
       }
@@ -60786,7 +60921,7 @@ function App() {
       cost = counts ? +j.cost || 0 : 0,
       moves = j.dist > 0 && (Math.round(c.pos.x) !== j.to.x || Math.round(c.pos.y) !== j.to.y);
     var paid = cost ? " ".concat(cost, " feet of movement.") : '',
-      what = j.kind === 'climb' ? "<strong>".concat(esc(c.name), "</strong> climbs on the ").concat(esc(j.onto), "<div class=\"log-detail\">").concat(j.top, " feet up.").concat(paid, "</div>") : j.kind === 'high' ? j.top ? "<strong>".concat(esc(c.name), "</strong> jumps onto the ").concat(esc(j.onto), "<div class=\"log-detail\">").concat(j.top, " feet up.").concat(paid, "</div>") : "<strong>".concat(esc(c.name), "</strong> jumps <span class=\"log-result\">").concat(j.up, " feet</span> up<div class=\"log-detail\">With its arms up it can reach ").concat(j.up, " feet plus one and a half times its own height (").concat(j.up + 9, " feet if it is 6 feet tall).").concat(paid, "</div>") : j.hit ? "<strong>".concat(esc(c.name), "</strong> jumps, but hits ").concat(esc(j.hit), "<div class=\"log-detail\">It stops right before it.").concat(paid, "</div>") : "<strong>".concat(esc(c.name), "</strong> jumps <span class=\"log-result\">").concat(j.dist, " feet</span>").concat(j.over.length || j.low.length ? " over ".concat(esc(jumpOver(j))) : '').concat(paid ? "<div class=\"log-detail\">".concat(paid.trim(), "</div>") : '');
+      what = j.kind === 'climb' && j.hang ? j.top ? "<strong>".concat(esc(c.name), "</strong> climbs the ").concat(esc(j.onto), "<div class=\"log-detail\">Hanging on ").concat(j.top, " feet up.").concat(paid, "</div>") : "<strong>".concat(esc(c.name), "</strong> climbs down the ").concat(esc(j.onto)).concat(paid ? "<div class=\"log-detail\">".concat(paid.trim(), "</div>") : '') : j.kind === 'climb' ? "<strong>".concat(esc(c.name), "</strong> climbs on the ").concat(esc(j.onto), "<div class=\"log-detail\">").concat(j.top, " feet up.").concat(paid, "</div>") : j.kind === 'high' ? j.top ? "<strong>".concat(esc(c.name), "</strong> jumps onto the ").concat(esc(j.onto), "<div class=\"log-detail\">").concat(j.top, " feet up.").concat(paid, "</div>") : "<strong>".concat(esc(c.name), "</strong> jumps <span class=\"log-result\">").concat(j.up, " feet</span> up<div class=\"log-detail\">With its arms up it can reach ").concat(j.up, " feet plus one and a half times its own height (").concat(j.up + 9, " feet if it is 6 feet tall).").concat(paid, "</div>") : j.hit ? "<strong>".concat(esc(c.name), "</strong> jumps, but hits ").concat(esc(j.hit), "<div class=\"log-detail\">It stops right before it.").concat(paid, "</div>") : "<strong>".concat(esc(c.name), "</strong> jumps <span class=\"log-result\">").concat(j.dist, " feet</span>").concat(j.over.length || j.low.length ? " over ".concat(esc(jumpOver(j))) : '').concat(paid ? "<div class=\"log-detail\">".concat(paid.trim(), "</div>") : '');
     setLog(function (prev) {
       return [].concat(_toConsumableArray(prev), [stamp(_objectSpread(_objectSpread({
         type: 'roll',
@@ -60804,6 +60939,9 @@ function App() {
           elev: j.top,
           perch: true,
           falling: false
+        } : j.hang ? {
+          elev: 0,
+          perch: false
         } : moves && x.perch ? {
           elev: 0,
           perch: false
@@ -61368,7 +61506,15 @@ function App() {
   };
   var flagToken = function flagToken(c, patch) {
     if ('elev' in patch) {
-      setElev(c, patch.elev);
+      setElev(c, patch.elev, patch);
+      if (patch.why) setLog(function (prev) {
+        return [].concat(_toConsumableArray(prev), [stamp({
+          type: 'roll',
+          forId: c.id,
+          flag: String(patch.why).slice(0, 300),
+          html: "<strong>".concat(esc(c.name), "</strong> flies to ").concat(Math.max(0, Math.round(+patch.elev || 0)), " feet")
+        })]);
+      });
       return;
     }
     setCombatants(function (prev) {
@@ -62230,7 +62376,7 @@ function App() {
       var _by2 = combatants.find(function (c) {
           return c.id === actingRef.current;
         }),
-        _mine = function _mine(x) {
+        _mine2 = function _mine2(x) {
           return _by2 && x && (x === _by2.id || combatants.find(function (c) {
             return c.id === x;
           }) && sideOf(combatants.find(function (c) {
@@ -62238,10 +62384,10 @@ function App() {
           })) === sideOf(_by2));
         };
       var _gone2 = (tgt.effects || []).filter(function (e) {
-          return e.endsOnDamageBy && _mine(e.casterId);
+          return e.endsOnDamageBy && _mine2(e.casterId);
         }),
         gc = (tgt.conditions || []).filter(function (k) {
-          return (condInfoOf(tgt, k) || {}).endsOnDamageBy && _mine((condInfoOf(tgt, k) || {}).by);
+          return (condInfoOf(tgt, k) || {}).endsOnDamageBy && _mine2((condInfoOf(tgt, k) || {}).by);
         });
       _gone2.forEach(function (e) {
         return removeEffect(tgt.id, e.id);
@@ -63284,7 +63430,7 @@ function App() {
       });
     });
   }, [combatants]);
-  var setElev = function setElev(c, v) {
+  var setElev = function setElev(c, v, by) {
     var ft = Math.max(0, Math.min(9999, Math.round(+v || 0))),
       held = combatants.filter(function (o) {
         return o.id !== c.id && hasCond(o, 'Grappled') && (condInfoOf(o, 'Grappled') || {}).src === c.name;
@@ -63293,11 +63439,17 @@ function App() {
       }); // a creature it grapples is carried up and down with it
     setCombatants(function (prev) {
       return prev.map(function (x) {
-        return x.id === c.id ? _objectSpread(_objectSpread({}, x), {}, {
+        return x.id === c.id ? _objectSpread(_objectSpread(_objectSpread(_objectSpread({}, x), {}, {
           elev: ft,
           perch: false
         }, ft === 0 ? {
           falling: false
+        } : {}), by && by.fly && ft > 0 ? {
+          speedUse: 'fly'
+        } : {}), by && by.cost > 0 ? {
+          turn: _objectSpread(_objectSpread({}, x.turn || {}), {}, {
+            moved: (+(x.turn || {}).moved || 0) + by.cost
+          })
         } : {}) : held.includes(x.id) ? _objectSpread(_objectSpread({}, x), {}, {
           elev: ft,
           carried: ft > 0
@@ -64636,9 +64788,9 @@ function App() {
     });
     try {
       var all = JSON.parse(localStorage.getItem(PICS_KEY) || '{}'),
-        _mine2 = _objectSpread({}, all[c.name] || {});
-      if (url) _mine2[name] = url;else delete _mine2[name];
-      all[c.name] = _mine2;
+        _mine3 = _objectSpread({}, all[c.name] || {});
+      if (url) _mine3[name] = url;else delete _mine3[name];
+      all[c.name] = _mine3;
       localStorage.setItem(PICS_KEY, JSON.stringify(all));
     } catch (e) {}
     setPicVer(function (v) {
@@ -65982,7 +66134,7 @@ function App() {
           _id2 = _action.id,
           _slot = _action.slot,
           _pool = _action.pool,
-          _cost = _action.cost,
+          _cost2 = _action.cost,
           _usesMax = _action.usesMax,
           _pointCosts = _action.pointCosts,
           _maxLvl = _action.maxLvl,
@@ -66649,10 +66801,10 @@ function App() {
                 }).filter(function (a) {
                   return a && a.sneakCost;
                 }).slice(0, feat.cunningStrikes || 1),
-                _cost2 = cs.reduce(function (t, a) {
+                _cost3 = cs.reduce(function (t, a) {
                   return t + a.sneakCost;
                 }, 0); // Cunning Strike: dice given up, the effect follows the damage
-              var left = Math.max(0, feat.sneakAttackDice - _cost2),
+              var left = Math.max(0, feat.sneakAttackDice - _cost3),
                 sn = left ? parseDamage("".concat(left * (isCrit ? 2 : 1), "d6")) : {
                   total: 0,
                   parts: []
@@ -66745,7 +66897,7 @@ function App() {
                   _id3 = _action2.id,
                   _slot2 = _action2.slot,
                   _pool2 = _action2.pool,
-                  _cost3 = _action2.cost,
+                  _cost4 = _action2.cost,
                   _usesMax2 = _action2.usesMax,
                   _keep3 = _objectWithoutProperties(_action2, _excluded46);
                 setCombatants(function (prev) {
@@ -66997,7 +67149,7 @@ function App() {
           _id4 = _action4.id,
           _slot3 = _action4.slot,
           _pool3 = _action4.pool,
-          _cost4 = _action4.cost,
+          _cost5 = _action4.cost,
           _usesMax3 = _action4.usesMax,
           _pointCosts2 = _action4.pointCosts,
           _comp2 = _action4.comp,
@@ -73843,16 +73995,16 @@ function App() {
       }
       var price = gpOfCost(e.cost),
         _tools = toolsToCraft(e.n),
-        _mine3 = _tools.find(function (t) {
+        _mine4 = _tools.find(function (t) {
           return hasToolProf(c, t);
         });
       Object.assign(out, {
         name: e.n,
         cost: Math.floor(price / 2),
         days: Math.max(1, Math.ceil(price / 10)),
-        tool: _mine3 || _tools[0] || ''
+        tool: _mine4 || _tools[0] || ''
       });
-      if (!_tools.length) out.note = 'No tool is listed for it: the DM decides which one it takes.';else if (!_mine3) out.why = "It needs proficiency with ".concat(_tools.join(' or '), ".");
+      if (!_tools.length) out.note = 'No tool is listed for it: the DM decides which one it takes.';else if (!_mine4) out.why = "It needs proficiency with ".concat(_tools.join(' or '), ".");
       return out;
     }
     if (kind === 'scroll') {
@@ -81394,16 +81546,16 @@ function App() {
     }
     if (a.pool) {
       var _n40 = poolLeft(c, a.pool),
-        _cost5 = a.cost || 1,
+        _cost6 = a.cost || 1,
         _mx2 = (((c.sheet || {}).pools || {})[a.pool] || {}).max || _n40;
-      if (_n40 < _cost5) return {
+      if (_n40 < _cost6) return {
         mode: 'anyway',
         why: "".concat(c.name, " had ").concat(_n40, " of ").concat(_mx2, " ").concat(a.pool, " left for ").concat(nm),
         text: "You have ".concat(_n40, " of ").concat(_mx2, " ").concat(a.pool, " remaining. ").concat(verb.charAt(0).toUpperCase() + verb.slice(1), " anyway? The DM is told.")
       };
       return {
         mode: 'yes',
-        text: "Spend ".concat(_n40 === _cost5 ? 'your last ' : '').concat(_cost5, " ").concat(a.pool).concat(_n40 === _cost5 ? '' : " (".concat(_n40, " of ").concat(_mx2, " remaining)"), " to ").concat(verb).concat(using)
+        text: "Spend ".concat(_n40 === _cost6 ? 'your last ' : '').concat(_cost6, " ").concat(a.pool).concat(_n40 === _cost6 ? '' : " (".concat(_n40, " of ").concat(_mx2, " remaining)"), " to ").concat(verb).concat(using)
       };
     }
     if (a.usesMax) {
