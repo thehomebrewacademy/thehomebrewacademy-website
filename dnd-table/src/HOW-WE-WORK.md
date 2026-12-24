@@ -18,6 +18,7 @@ These are firm. Breaking them has cost his trust before.
 - **Screen changes are talked through first** (Dec 15 2026): anything that adds a button or changes what people see, describe it to him and wait. A fix that only works behind the scenes can just be made.
 - **Change only what he asked for.** Don't expand scope on your own. If you notice something else worth doing, mention it and ask.
 - **No progress updates.** Don't narrate what you are about to do. Report finished work only. One report at the end of a multi-part request is fine.
+- **Keep the change document up to date (Lincoln, Dec 23 2026).** "The Proving Grounds: what has changed", https://claude.ai/artifact/HsgQtTCusWL9bPDWMU8vmM. When a batch is finished, add it at the top as a new batch (Part, What changed), with the fix list codes it settles, and take what was built out of "Agreed, not built yet". `changelog.js` is still updated too.
 - **Send snapshots of finished work** (screenshots) with the report, especially for anything visual. Stitch several phone screens side by side into one image.
 - **Never use em dashes.** Not in code text, labels, notes, changelog entries or messages. Use a comma, colon, period or parentheses instead.
 - **Use 2024 Player's Handbook rules and terms** and check them, never older conventions: Bonus Action, Reaction, Short Rest, Long Rest, Advantage, Disadvantage, D20 Test, Temporary Hit Points, Origin Feat, species (never race), Heroic Inspiration. Spell levels are written "Level 3 Evocation", never "3rd-level".
