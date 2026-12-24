@@ -4475,6 +4475,7 @@ function cleanPassives(p) {
   }); // Powerful Build
   if (p.advVsMarked) out.advVsMarked = String(p.advVsMarked).slice(0, 40); // Precise Hunter
   if (p.revealMarked) out.revealMarked = String(p.revealMarked).slice(0, 40); // Hunter's Lore
+  if (p.ignoreLoading) out.ignoreLoading = true;
   if (+p.longRestSecs > 0) out.longRestSecs = Math.min(86400, Math.round(+p.longRestSecs));
   if (+p.reliableTalent > 0) out.reliableTalent = Math.min(20, Math.round(+p.reliableTalent));
   if (+p.deathCritOn > 1 && +p.deathCritOn <= 20) out.deathCritOn = Math.round(+p.deathCritOn); // Survivor: 18 to 20 counts as a 20
@@ -4562,6 +4563,11 @@ function cleanEffect(e) {
     if (Number.isFinite(n) && n) out[k] = Math.max(-200, Math.min(200, n));
   });
   if (e.critImmune) out.critImmune = true;
+  if (e.freeList) out.freeList = String(e.freeList).slice(0, 40);
+  if (e.freeNoReaction) out.freeNoReaction = true;
+  if (Array.isArray(e.freeAlso)) out.freeAlso = e.freeAlso.map(function (x) {
+    return String(x).slice(0, 60);
+  }).slice(0, 10);
   {
     var n = parseInt(e.acVsRanged, 10);
     if (n) out.acVsRanged = Math.max(-10, Math.min(10, n));
@@ -5070,11 +5076,23 @@ function cleanAction(a, i) {
   } : {}), {}, {
     stat: String(a.sctl.stat || '').slice(0, 60)
   });
-  if (a.form && _typeof(a.form) === 'object') out.form = {
+  if (a.form && _typeof(a.form) === 'object') out.form = _objectSpread(_objectSpread(_objectSpread(_objectSpread({
     on: a.form.on === 'self' ? 'self' : 'target',
     limit: String(a.form.limit || '').slice(0, 200),
     tempHP: !!a.form.tempHP
-  };
+  }, Array.isArray(a.form.kinds) ? {
+    kinds: a.form.kinds.slice(0, 14).map(function (k) {
+      return String(k).slice(0, 20);
+    })
+  } : {}), Array.isArray(a.form.notKinds) ? {
+    notKinds: a.form.notKinds.slice(0, 14).map(function (k) {
+      return String(k).slice(0, 20);
+    })
+  } : {}), a.form.maxCR === "level" || +a.form.maxCR >= 0 && a.form.maxCR != null ? {
+    maxCR: a.form.maxCR === "level" ? "level" : +a.form.maxCR
+  } : {}), a.form.maxSize ? {
+    maxSize: String(a.form.maxSize).slice(0, 12)
+  } : {});
   if (a.mv && _typeof(a.mv) === 'object') out.mv = {
     kind: String(a.mv.kind || '').slice(0, 10),
     feet: Math.max(0, +a.mv.feet || 0),
@@ -6254,6 +6272,27 @@ function effectiveAC(c) {
   });
   return ac + sumEff(c, 'ac');
 }
+// What a creature may turn into, from the spell or feature that changes it. maxCR "level": the Challenge Rating of the creature that changes, or its level if it has none.
+var formRule = function formRule(f, who) {
+  return f && (f.kinds || f.notKinds || f.maxCR != null || f.maxSize) ? _objectSpread(_objectSpread(_objectSpread(_objectSpread({}, f.kinds ? {
+    kinds: f.kinds
+  } : {}), f.notKinds ? {
+    notKinds: f.notKinds
+  } : {}), f.maxSize ? {
+    maxSize: f.maxSize
+  } : {}), f.maxCR != null ? {
+    maxCR: f.maxCR === 'level' ? who && who.type !== 'player' && who.cr != null && who.cr !== '' ? crNum(who.cr) : +(who && who.level) || 0 : f.maxCR
+  } : {}) : null;
+};
+var formOk = function formOk(m, r) {
+  return !r || !!m && (!r.kinds || r.kinds.some(function (k) {
+    return new RegExp('\\b' + k + '\\b', 'i').test(m.t);
+  })) && !(r.notKinds || []).some(function (k) {
+    return new RegExp('\\b' + k + '\\b', 'i').test(m.t);
+  }) && (r.maxCR == null || crNum(m.cr) <= r.maxCR) && !(r.noFly && /\bfly\b/i.test(m.sp || '')) && (!r.maxSize || SIZES.indexOf(SIZES.find(function (z) {
+    return m.t.includes(z);
+  }) || 'Medium') <= SIZES.indexOf(r.maxSize));
+};
 var SUMMON_RE = /^(Find Familiar|Find Steed|Summon |Animate Dead|Create Undead|Giant Insect|Animate Objects|Conjure (Elemental|Fey|Celestial))/i,
   FORM_RE = /^(Shapechange)/i;
 function ammoKind(a) {
@@ -6262,6 +6301,19 @@ function ammoKind(a) {
   var n = String(a.name || '');
   return /crossbow/i.test(n) ? 'Bolts' : /bow/i.test(n) ? 'Arrows' : /sling/i.test(n) ? 'Sling Bullets' : /blowgun/i.test(n) ? 'Needles' : /musket|pistol/i.test(n) ? 'Firearm Bullets' : '';
 }
+// A Loading weapon fires one piece of ammunition for each action, Bonus Action or Reaction, however many attacks that gives (2024). passives.ignoreLoading: a feature that ignores it.
+var LOADING = ((window.HBA_EQUIPMENT || {}).items || []).filter(function (w) {
+  return (w.props || []).includes('Loading');
+}).map(function (w) {
+  return w.n.toLowerCase();
+});
+var isLoading = function isLoading(c, a) {
+  return !!(a && a.weapon && a.ranged && !(c && c.passives || {}).ignoreLoading && ((a.props || []).some(function (p) {
+    return /^loading/i.test(p);
+  }) || LOADING.some(function (n) {
+    return String(a.name || '').toLowerCase().includes(n);
+  })));
+};
 function ammoStart(c, kind) {
   // what the character sheet carries, or 20 when it lists none
   var re = {
@@ -12050,7 +12102,7 @@ function moveField(map, G, mover, others, from, to, avoid) {
     dragX = ruleOn('grappled-condition') && others.some(function (o) {
       return o.pos && o.id !== mover.id && hasCond(o, 'Grappled') && (condInfoOf(o, 'Grappled') || {}).src === mover.name && sizeIndex(o) > 0 && sizeIndex(mover) - sizeIndex(o) < 2;
     }) ? MAP_FT : 0;
-  var iCells = ruleOn('items-block') ? objMoveCells(G, map) : {},
+  var iCells = objMoveCells(G, map),
     climbs = canClimb(mover),
     flies = mover.flying || (mover.alt || 0) > 0;
   var stepCost = function stepCost(x, y) {
@@ -66251,7 +66303,8 @@ function App() {
           conc: !!q.action.conc,
           left: q.action.concSecs || 0,
           tempHP: !!q.action.form.tempHP,
-          limit: q.action.form.limit || ''
+          limit: q.action.form.limit || '',
+          rule: formRule(q.action.form, tgt)
         })]);
       });
     } else if (q.kind === 'check') {
@@ -66650,7 +66703,8 @@ function App() {
     var turn = c.turn || {},
       isAttack = !!(action.weapon || action.unarmed);
     var allowed = isAttack ? attacksAllowed(c, action) : 1;
-    var over = isAttack && e[0] === 'a' ? (+turn.atk || 0) >= allowed : !!turn[e[0]];
+    var reload = isAttack && e[0] === 'a' && !!turn.a && (turn.loaded || []).includes(action.name); // a Loading weapon, fired already with this action
+    var over = isAttack && e[0] === 'a' ? reload || (+turn.atk || 0) >= allowed : !!turn[e[0]];
     var spare = over && (e[0] === 'b' || e[0] === 'r') && !turn['x' + e[0]] && extraFits(c, e[0] === 'b' ? 'extraBonus' : 'extraReaction', action) ? 'x' + e[0] : ''; // an extra Bonus Action or Reaction is spent before going over
     if (spare) {
       setCombatants(function (prev) {
@@ -66663,14 +66717,15 @@ function App() {
       return true;
     }
     if (over) {
-      if (!quiet && !window.confirm("".concat(c.name, " has already used ").concat(e[1], " this turn. Use ").concat(action.name, " anyway? The DM is told."))) return false;
-      flagSoon("".concat(c.name, " had already used ").concat(e[1], " this turn"), "<strong>".concat(esc(c.name), "</strong> uses <span class=\"log-result\">").concat(esc(action.name), "</span>"));
+      if (!quiet && !window.confirm(reload ? "".concat(action.name, " has the Loading property: one shot with it for each action. Use it anyway? The DM is told.") : "".concat(c.name, " has already used ").concat(e[1], " this turn. Use ").concat(action.name, " anyway? The DM is told."))) return false;
+      flagSoon(reload ? "".concat(c.name, " fired a Loading weapon twice with one action") : "".concat(c.name, " had already used ").concat(e[1], " this turn"), "<strong>".concat(esc(c.name), "</strong> uses <span class=\"log-result\">").concat(esc(action.name), "</span>"));
     }
     setCombatants(function (prev) {
       return prev.map(function (x) {
         return x.id !== c.id ? x : _objectSpread(_objectSpread({}, x), {}, {
           turn: _objectSpread(_objectSpread({}, x.turn || {}), {}, _defineProperty({}, e[0], true), isAttack && e[0] === 'a' ? {
-            atk: (+(x.turn || {}).atk || 0) + 1
+            atk: (+(x.turn || {}).atk || 0) + 1,
+            loaded: [].concat(_toConsumableArray((x.turn || {}).a ? (x.turn || {}).loaded || [] : []), _toConsumableArray(isLoading(c, action) ? [action.name] : []))
           } : {})
         });
       });
@@ -68345,7 +68400,13 @@ function App() {
         }); // the points are taken just below, with the pool
         else {
           var freeEff = effs(active).find(function (e) {
-            return +e.freeCast >= lvl;
+            if (!+e.freeCast) return false;
+            var nm = String(action.name).replace(/ \(.*\)$/, '');
+            if ((e.freeAlso || []).includes(nm)) return true;
+            var sd = (window.HBA_SPELLS || []).find(function (x) {
+              return x.n === nm;
+            });
+            return +e.freeCast >= lvl && !(e.freeNoReaction && action.activation === 'reaction') && !(e.freeList && sd && !(sd.c || []).includes(e.freeList));
           });
           if (freeEff) {
             setTimeout(function () {
@@ -69932,6 +69993,7 @@ function App() {
         left: action.concSecs || 0,
         tempHP: action.form.tempHP,
         limit: action.form.limit,
+        rule: formRule(action.form, ft),
         by: active.id,
         q: ''
       });
@@ -71604,6 +71666,8 @@ function App() {
           fateUsed: !!after.fateUsed,
           hitDiceUsed: +after.hitDiceUsed || 0
         }, longRest ? {
+          formsNew: [],
+          formSwap: 1,
           currentHP: after.currentHP,
           tempHP: 0
         } : {}) : x;
@@ -72460,9 +72524,12 @@ function App() {
     // A rest gives back the uses of features that recharge on it
     var perC = {};
     var restore = function restore(c00) {
-      var c0 = _objectSpread(_objectSpread(_objectSpread({}, envTime(c00, seconds)), longRest ? {
+      var c0 = _objectSpread(_objectSpread(_objectSpread({}, envTime(c00, seconds)), longRest ? _objectSpread({
         dayAcc: 0
-      } : {}), {}, {
+      }, skipLR.has(c00.id) ? {} : {
+        formsNew: [],
+        formSwap: 1
+      }) : {}), {}, {
         sinceLR: longRest && !skipLR.has(c00.id) ? 0 : Math.min(9e9, (c00.sinceLR != null ? c00.sinceLR : H16) + seconds)
       });
       if (!rest || longRest && skipLR.has(c0.id)) return c0;
@@ -83941,6 +84008,7 @@ function App() {
     if (act === 'action') {
       if (!mine) return 'Not its turn';
       if (t.a && !(a.type === 'attack' && !a.spell && attacksLeft(c) > 0)) return 'Action used';
+      if (t.a && (t.loaded || []).includes(a.name)) return 'Loading: one shot with it for each action';
     }
     if (act === 'bonus') {
       if (!mine) return 'Not its turn';
@@ -91971,6 +92039,7 @@ function App() {
           left: q.left || 0,
           tempHP: !!q.tempHP,
           limit: q.limit || '',
+          rule: q.rule || null,
           by: c.id,
           q: ''
         });
@@ -99077,13 +99146,17 @@ function App() {
       noFly = dl < 8,
       nKnown = dl >= 8 ? 8 : dl >= 4 ? 6 : 4,
       known = wild ? who.knownForms || [] : [];
-    var crN = function crN(cr) {
-        var t = String(cr || '0');
-        return t.includes('/') ? +t.split('/')[0] / (+t.split('/')[1] || 1) : +t || 0;
-      },
+    var rule = wild ? {
+        kinds: ['Beast'],
+        maxCR: maxCR,
+        noFly: noFly
+      } : blockPick.rule || null,
       fits = function fits(m) {
-        return crN(m.cr) <= maxCR && !(noFly && /\bfly\b/i.test(m.sp || ''));
-      }; // Wild Shape: the Beast Shapes table (Challenge Rating and Fly Speed by Druid level)
+        return formOk(m, rule);
+      },
+      mayTake = function mayTake(m) {
+        return isDM || !form || !rule || !!m && fits(m) && (!wild || known.includes(m.n));
+      }; // the DM can allow anything; everyone else gets what the rules allow. // Wild Shape: the Beast Shapes table (Challenge Rating and Fly Speed by Druid level)
     var learn = function learn(nm) {
       return setCombatants(function (prev) {
         return prev.map(function (x) {
@@ -99091,16 +99164,30 @@ function App() {
             knownForms: (x.knownForms || []).includes(nm) ? x.knownForms.filter(function (k) {
               return k !== nm;
             }) : [].concat(_toConsumableArray(x.knownForms || []), [nm]).slice(0, 12)
+          }, (x.knownForms || []).includes(nm) ? (x.formsNew || []).includes(nm) ? {
+            formsNew: x.formsNew.filter(function (k) {
+              return k !== nm;
+            })
+          } : {
+            formSwap: 0
+          } : {
+            formsNew: [].concat(_toConsumableArray(x.formsNew || []), [nm])
           });
         });
       });
     };
+    var mayForget = function mayForget(nm) {
+      var _who$formSwap;
+      return isDM || (who.formsNew || []).includes(nm) || ((_who$formSwap = who.formSwap) !== null && _who$formSwap !== void 0 ? _who$formSwap : 1) > 0;
+    }; // one known form can be replaced after each Long Rest; one learned since then can still be taken back
     var list = [].concat(_toConsumableArray(form ? [] : SPECIAL_BLOCKS(who)), _toConsumableArray(MONSTERS)).filter(function (m) {
-      return (!form || blockPick.any || /beast/i.test(m.t)) && (!q || m.n.toLowerCase().includes(q)) && !(wild && known.includes(m.n));
+      return (!form || blockPick.any || /beast/i.test(m.t)) && (!q || m.n.toLowerCase().includes(q)) && !(wild && known.includes(m.n)) && (isDM || !form || !rule || fits(m));
     }).slice(0, 40);
     var pick = function pick(name) {
       var n = String(name || '').trim().slice(0, 60);
-      if (!n) return;
+      if (!n || !mayTake(MONSTERS.find(function (x) {
+        return x.n.toLowerCase() === n.toLowerCase();
+      }))) return;
       var bid = newId(),
         boss = combatants.find(function (x) {
           return x.id === blockPick.cId;
@@ -99336,7 +99423,8 @@ function App() {
       }, m ? "CR ".concat(m.cr, " \xB7 AC ").concat(m.ac, " \xB7 ").concat(m.sp) : '', m && !fits(m) ? ' · not allowed at this level' : '', " ", /*#__PURE__*/React.createElement("button", {
         className: "btn btn-ghost btn-sm",
         "data-testid": "form-forget",
-        title: "Forget this form",
+        title: mayForget(nm) ? 'Forget this form' : 'You can replace one known form after each Long Rest',
+        disabled: !mayForget(nm),
         onClick: function onClick(e) {
           e.stopPropagation();
           learn(nm);
@@ -99391,7 +99479,7 @@ function App() {
         }));
         r.readAsDataURL(f);
       }
-    }), blockPick.pic ? ' ✓' : ''), form && /*#__PURE__*/React.createElement("label", {
+    }), blockPick.pic ? ' ✓' : ''), form && (isDM || !rule) && /*#__PURE__*/React.createElement("label", {
       className: "rule-label",
       style: {
         marginBottom: 8
@@ -99433,9 +99521,10 @@ function App() {
         key: m.n,
         className: "roster-row",
         "data-testid": "form-option",
+        title: mayTake(m) ? '' : 'Learn it first, with the star',
         style: _objectSpread({
-          cursor: 'pointer'
-        }, wild && !fits(m) ? {
+          cursor: mayTake(m) ? 'pointer' : 'default'
+        }, rule && !fits(m) ? {
           opacity: 0.55
         } : {}),
         onClick: function onClick() {
@@ -99445,11 +99534,11 @@ function App() {
         className: "r-name"
       }, m.n), /*#__PURE__*/React.createElement("span", {
         className: "r-meta"
-      }, m.t, " \xB7 CR ", m.cr, " \xB7 AC ", m.ac, " \xB7 ", m.hp, " HP", wild && !fits(m) ? ' · above your level' : '', wild && /*#__PURE__*/React.createElement("button", {
+      }, m.t, " \xB7 CR ", m.cr, " \xB7 AC ", m.ac, " \xB7 ", m.hp, " HP", form && rule && !fits(m) ? ' · not allowed by the rules' : '', wild && /*#__PURE__*/React.createElement("button", {
         className: "btn btn-ghost btn-sm",
         "data-testid": "form-learn",
         title: "Learn this form (a known form)",
-        disabled: known.length >= nKnown,
+        disabled: known.length >= nKnown || !isDM && !fits(m),
         onClick: function onClick(e) {
           e.stopPropagation();
           learn(m.n);
@@ -99457,7 +99546,7 @@ function App() {
       }, "\u2606")));
     }), list.length === 0 && /*#__PURE__*/React.createElement("div", {
       className: "empty-state"
-    }, "Nothing in the roster by that name. You can still use the name you typed.")), !form && /*#__PURE__*/React.createElement("div", {
+    }, form && rule && !isDM ? 'Nothing allowed by that name.' : 'Nothing in the roster by that name. You can still use the name you typed.')), !form && /*#__PURE__*/React.createElement("div", {
       className: "buff-note"
     }, "It joins the Initiative order straight after you, folded away. If it has no stat block here, give it: Hit Points ", /*#__PURE__*/React.createElement("input", {
       type: "number",
@@ -99495,7 +99584,9 @@ function App() {
     }, /*#__PURE__*/React.createElement("button", {
       className: "btn btn-primary",
       "data-testid": "block-use-name",
-      disabled: !(blockPick.q || '').trim(),
+      disabled: !(blockPick.q || '').trim() || !mayTake(MONSTERS.find(function (x) {
+        return x.n.toLowerCase() === (blockPick.q || '').trim().toLowerCase();
+      })),
       onClick: function onClick() {
         return pick(blockPick.q);
       }

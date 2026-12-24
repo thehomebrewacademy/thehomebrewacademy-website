@@ -104,6 +104,7 @@ Tests are Playwright (Python) scripts that open the built pages from a local ser
 - Route CDN requests (React, ReactDOM, Firebase) to local copies from `npm i react@18 react-dom@18 firebase`, and stub Firebase when a test doesn't need sync.
 - Before loading, set `localStorage['hba-tutorial'] = '{"status":"off"}'` so the tutorial doesn't cover the page.
 - Load a character by setting files on `input[type=file][accept*=json]` in the Combat Resolver, then "Roll for me" and "Add to Combat". Character files are made by the Character Builder's export.
+- **Run `node src/check-rules.js` before every publish.** It checks that every rule has a route, that everything named is in the program, and that every choice in the rules text is a choice in the program. Then try the menus themselves: for every class, compare what each list offers with what the rules allow, starting from the rules and not from the code. (Origin feats were missing from the level 4 feat list because the code was only compared with itself.)
 - Each test prints `PASS ...` / `FAIL ...` lines and `ALL OK` at the end; watch page errors (`pageerror`, console errors) too.
 - Elements carry `data-testid` attributes. When you add a control, give it one.
 

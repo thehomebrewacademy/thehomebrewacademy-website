@@ -18,6 +18,33 @@
   const byLevel = (pairs) => { const out = []; let v = 0; for (let l = 1; l <= 20; l++) { if (pairs[l] != null) v = pairs[l]; out.push(v); } return out; };
   const spellsAt = (map) => ({ spells: map }); // {3:[...], 5:[...]} always prepared from that level
   const M = [];
+  // One Metamagic option: what it costs and what it does. FIX CHAR-1: the player still applies it to the spell.
+  const meta = (name, cost, text) => ({ name, activation: "free", target: "self", roll: "none", uses: { pool: "Sorcery Points", cost }, text });
+  // Tools and languages to choose from. first: only for the class a character started with. extra: only for a class taken later.
+  const INSTRUMENTS = ["Bagpipes", "Drum", "Dulcimer", "Flute", "Horn", "Lute", "Lyre", "Pan Flute", "Shawm", "Viol"];
+  const ARTISAN = ["Alchemist's Supplies", "Brewer's Supplies", "Calligrapher's Supplies", "Carpenter's Tools", "Cartographer's Tools", "Cobbler's Tools", "Cook's Utensils", "Glassblower's Tools", "Jeweler's Tools", "Leatherworker's Tools", "Mason's Tools", "Painter's Supplies", "Potter's Tools", "Smith's Tools", "Tinker's Tools", "Weaver's Tools", "Woodcarver's Tools"];
+  const GAMES = ["Dice Set", "Dragonchess Set", "Playing Card Set", "Three-Dragon Ante Set"];
+  const pickTool = (label, count, list) => ({ options: { label, count, choices: list.map((t) => ({ name: t, statics: { proficiencies: { tools: [t] } } })) } });
+  const STANDARD_LANGUAGES = ["Common Sign Language", "Draconic", "Dwarvish", "Elvish", "Giant", "Gnomish", "Goblin", "Halfling", "Orc"];
+  // A species whose spells use Intelligence, Wisdom or Charisma: the player chooses which
+  const speciesAbility = { label: "Spellcasting ability", choices: ["Intelligence", "Wisdom", "Charisma"].map((a) => ({ name: a, statics: { speciesSpellAbility: a } })) };
+  const legacy = (s, option, statics, freeCast) => lin(s, option, `${option} ${s === "Tiefling" ? "legacy" : "lineage"}`, { statics: { ...statics, freeCast: freeCast || 1 }, options: speciesAbility });
+  M.push(
+    { name: "Languages", grantedBy: { type: "character" }, options: { label: "Language", count: 2, choices: STANDARD_LANGUAGES.map((l) => ({ name: l, statics: { languages: [l] } })) } },
+    cls("Bard", 1, "Musical Instruments", { onlyFirstClass: true, ...pickTool("Tool proficiency", 3, INSTRUMENTS) }),
+    cls("Bard", 1, "Musical Instrument", { onlyExtraClass: true, ...pickTool("Tool proficiency", 1, INSTRUMENTS) }),
+    cls("Monk", 1, "Monk Tools", { onlyFirstClass: true, ...pickTool("Tool proficiency", 1, ARTISAN.concat(INSTRUMENTS)) }),
+    cls("Druid", 1, "Druid Tools", { onlyFirstClass: true, statics: { proficiencies: { tools: ["Herbalism Kit"] } } }),
+    cls("Rogue", 1, "Rogue Tools", { statics: { proficiencies: { tools: ["Thieves' Tools"] } } })
+  );
+  // Expertise. expertiseSkills: only one of these
+  M.push(
+    cls("Rogue", 1, "Expertise", { statics: { expertise: byLevel({ 1: 2, 6: 4 }) } }),
+    cls("Bard", 2, "Expertise", { statics: { expertise: byLevel({ 1: 2, 9: 4 }) } }),
+    cls("Ranger", 9, "Expertise", { statics: { expertise: 2 } }),
+    cls("Wizard", 2, "Scholar", { statics: { expertise: 1, expertiseSkills: ["Arcana", "History", "Investigation", "Medicine", "Nature", "Religion"] } })
+  );
+  window.HBA_TOOL_KINDS = { "gaming set": GAMES, "musical instrument": INSTRUMENTS, "artisan's tools": ARTISAN }; // a background that gives "one kind of Gaming Set" lets the player choose
 
   /* ───────────── BARBARIAN ───────────── */
   const rageDmg = table("Barbarian", "rage_damage_bonus");
@@ -26,7 +53,7 @@
       activation: "bonus", target: "self", roll: "none", uses: { pool: "Rage", cost: 1 },
       onUse: { effects: [{ name: "Rage", duration: min(10), resistDamage: ["Bludgeoning", "Piercing", "Slashing"], damageBonus: rageDmg, damageBonusFor: "Strength",
         advantageOnSaves: "Strength", note: "Advantage on Strength checks. You can't maintain Concentration or cast spells. It ends early unless each round you attack, force a saving throw or spend a Bonus Action to extend it." }] } }),
-    cls("Barbarian", 1, "Weapon Mastery", { statics: { weaponMasteries: table("Barbarian", "weapon_mastery") } }),
+    cls("Barbarian", 1, "Weapon Mastery", { statics: { weaponMasteries: table("Barbarian", "weapon_mastery"), masteryOf: "melee" } }),
     cls("Barbarian", 1, "Unarmored Defense", { statics: { acBase: { formula: "10+DEX+CON", shield: true } } }),
     cls("Barbarian", 2, "Danger Sense", { statics: { saveAdvantage: ["Dexterity"], unlessIncapacitated: true } }),
     cls("Barbarian", 2, "Reckless Attack", { activation: "free", target: "self", roll: "none",
@@ -174,7 +201,7 @@
     cls("Paladin", 1, "Lay On Hands", { resource: { name: "Lay On Hands", max: "LEVEL*5", recharge: "long" } }),
     cls("Paladin", 1, "Lay On Hands (5 Hit Points)", { feature: "Lay On Hands", activation: "bonus", target: "creature", roll: "none", heal: "5", uses: { pool: "Lay On Hands", cost: 5 } }),
     cls("Paladin", 1, "Lay On Hands (1 Hit Point)", { feature: "Lay On Hands", activation: "bonus", target: "creature", roll: "none", heal: "1", uses: { pool: "Lay On Hands", cost: 1 } }),
-    cls("Paladin", 1, "Weapon Mastery", { statics: { weaponMasteries: 2 } }),
+    cls("Paladin", 1, "Weapon Mastery", { statics: { weaponMasteries: 2, masteryOf: "proficient" } }),
     cls("Paladin", 2, "Paladin's Smite", { statics: spellsAt({ 2: ["Divine Smite"] }) }),
     cls("Paladin", 3, "Channel Divinity", { resource: { name: "Channel Divinity", max: table("Paladin", "channel_divinity_charges"), recharge: "long", shortRegain: 1 } }),
     cls("Paladin", 3, "Divine Sense", { feature: "Channel Divinity", activation: "bonus", target: "self", roll: "none", uses: { pool: "Channel Divinity", cost: 1 },
@@ -199,8 +226,8 @@
   M.push(
     cls("Ranger", 1, "Favored Enemy", { statics: spellsAt({ 1: ["Hunter's Mark"] }), activation: "bonus", target: "creature", roll: "none", uses: { max: table("Ranger", "favored_enemies"), recharge: "long" },
       onUse: { effects: [{ name: "Hunter's Mark", duration: hours(1), concentration: true, extraDamageFromUser: { dice: byLevel({ 1: "1d6", 20: "1d10" }), type: "Force" } }] } }),
-    cls("Ranger", 1, "Weapon Mastery", { statics: { weaponMasteries: 2 } }),
-    cls("Ranger", 2, "Deft Explorer", { options: { label: "Language", count: 2, choices: ["Common Sign Language", "Draconic", "Dwarvish", "Elvish", "Giant", "Gnomish", "Goblin", "Halfling", "Orc", "Abyssal", "Celestial", "Deep Speech", "Druidic", "Infernal", "Primordial", "Sylvan", "Thieves' Cant", "Undercommon"].map((l) => ({ name: l, statics: { languages: [l] } })) } }),
+    cls("Ranger", 1, "Weapon Mastery", { statics: { weaponMasteries: 2, masteryOf: "proficient" } }),
+    cls("Ranger", 2, "Deft Explorer", { statics: { expertise: 1 }, options: { label: "Language", count: 2, choices: ["Common Sign Language", "Draconic", "Dwarvish", "Elvish", "Giant", "Gnomish", "Goblin", "Halfling", "Orc", "Abyssal", "Celestial", "Deep Speech", "Druidic", "Infernal", "Primordial", "Sylvan", "Thieves' Cant", "Undercommon"].map((l) => ({ name: l, statics: { languages: [l] } })) } }),
     cls("Ranger", 5, "Extra Attack", { statics: { passives: { attacks: 2 } } }),
     cls("Ranger", 6, "Roving", { statics: { speed: { formula: 10, when: "noHeavy" } } }),
     cls("Ranger", 10, "Tireless", { activation: "action", target: "self", roll: "none", onUse: { tempHP: "1d8+MAX(1,WIS)" }, uses: { max: "MAX(1,WIS)", recharge: "long" } }),
@@ -218,7 +245,7 @@
   const cunningDc = "8+DEX+PROF";
   M.push(
     cls("Rogue", 1, "Sneak Attack", { statics: { passives: { sneakAttackDice: table("Rogue", "sneak_attack").map((x) => (x && x.dice_count) || 0) } } }),
-    cls("Rogue", 1, "Weapon Mastery", { statics: { weaponMasteries: 2 } }),
+    cls("Rogue", 1, "Weapon Mastery", { statics: { weaponMasteries: 2, masteryOf: "proficient" } }),
     cls("Rogue", 2, "Cunning Action", { activation: "bonus", target: "self", roll: "none" }),
     cls("Rogue", 3, "Steady Aim", { activation: "bonus", target: "self", roll: "none", onUse: { effects: [{ name: "Steady Aim", duration: rounds(1), attackAdvantage: true, note: "For your next attack roll this turn only. Your Speed is 0 until the end of the turn." }] } }),
     cls("Rogue", 5, "Cunning Strike: Poison", { sneakCost: 1, feature: "Cunning Strike", activation: "free", target: "creature", roll: "save", save: { ability: "Constitution", dc: cunningDc },
@@ -245,8 +272,18 @@
     cls("Sorcerer", 1, "Innate Sorcery", { activation: "bonus", target: "self", roll: "none", uses: { max: 2, recharge: "long" },
       onUse: { effects: [{ name: "Innate Sorcery", duration: min(1), spellSaveDC: 1, spellAttackAdvantage: true }] } }),
     cls("Sorcerer", 2, "Font of Magic", { resource: { name: "Sorcery Points", max: table("Sorcerer", "sorcery_points"), recharge: "long" } }),
-    cls("Sorcerer", 2, "Metamagic", { activation: "free", target: "self", roll: "none", uses: { pool: "Sorcery Points", cost: 1 },
-      text: "Spend 1 Sorcery Point here each time a Metamagic option costs one. You gain two Metamagic options of your choice; note them in Equipment and Notes." }),
+    cls("Sorcerer", 2, "Metamagic", { options: { label: "Metamagic", count: byLevel({ 1: 2, 10: 4, 17: 6 }), choices: [
+      meta("Careful Spell", 1, "When you cast a spell that forces other creatures to make a saving throw, you can protect some of those creatures from the spell's full force. To do so, spend 1 Sorcery Point and choose a number of those creatures up to your Charisma modifier (minimum of one creature). A chosen creature automatically succeeds on its saving throw against the spell, and it takes no damage if it would normally take half damage on a successful save."),
+      meta("Distant Spell", 1, "When you cast a spell that has a range of at least 5 feet, you can spend 1 Sorcery Point to double the spell's range. Or when you cast a spell that has a range of Touch, you can spend 1 Sorcery Point to make the spell's range 30 feet."),
+      meta("Empowered Spell", 1, "When you roll damage for a spell, you can spend 1 Sorcery Point to reroll a number of the damage dice up to your Charisma modifier (minimum of one), and you must use the new rolls. You can use Empowered Spell even if you've already used a different Metamagic option during the casting of the spell."),
+      meta("Extended Spell", 1, "When you cast a spell that has a duration of 1 minute or longer, you can spend 1 Sorcery Point to double its duration to a maximum duration of 24 hours. If the affected spell requires Concentration, you have Advantage on any saving throw you make to maintain that Concentration."),
+      meta("Heightened Spell", 2, "When you cast a spell that forces a creature to make a saving throw, you can spend 2 Sorcery Points to give one target of the spell Disadvantage on saves against the spell."),
+      meta("Quickened Spell", 2, "When you cast a spell that has a casting time of an action, you can spend 2 Sorcery Points to change the casting time to a Bonus Action for this casting. You can't modify a spell in this way if you've already cast a level 1+ spell on the current turn, nor can you cast a level 1+ spell on this turn after modifying a spell in this way."),
+      meta("Seeking Spell", 1, "If you make an attack roll for a spell and miss, you can spend 1 Sorcery Point to reroll the d20, and you must use the new roll. You can use Seeking Spell even if you've already used a different Metamagic option during the casting of the spell."),
+      meta("Subtle Spell", 1, "When you cast a spell, you can spend 1 Sorcery Point to cast it without any Verbal, Somatic, or Material components, except Material components that are consumed by the spell or that have a cost specified in the spell."),
+      meta("Transmuted Spell", 1, "When you cast a spell that deals a type of damage from the following list, you can spend 1 Sorcery Point to change that damage type to one of the other listed types: Acid, Cold, Fire, Lightning, Poison, Thunder."),
+      meta("Twinned Spell", 1, "When you cast a spell, such as Charm Person, that can be cast with a higher-level spell slot to target an additional creature, you can spend 1 Sorcery Point to increase the spell's effective level by 1.")
+    ] } }),
     cls("Sorcerer", 5, "Sorcerous Restoration", { activation: "free", target: "self", roll: "none", uses: { max: 1, recharge: "long" } }),
     sub("Sorcerer", "Draconic Sorcery", 3, "Draconic Resilience", { statics: { hp: "LEVEL", acBase: { formula: "10+DEX+CHA", shield: true } } }),
     sub("Sorcerer", "Draconic Sorcery", 3, "Draconic Spells", { statics: spellsAt({ 3: ["Alter Self", "Chromatic Orb", "Command", "Dragon's Breath"], 5: ["Fear", "Fly"], 7: ["Arcane Eye", "Charm Monster"], 9: ["Legend Lore", "Summon Dragon"] }) }),
@@ -282,12 +319,12 @@
     spc("Dwarf", "Dwarven Toughness", { statics: { hp: "LEVEL" } }),
     spc("Dwarf", "Stonecunning", { activation: "bonus", target: "self", roll: "none", uses: { max: "PROF", recharge: "long" }, onUse: { effects: [{ name: "Stonecunning", duration: min(10), sense: "Tremorsense 60 ft.", toggle: "Works only while on or touching stone" }] } }),
     spc("Elf", "Fey Ancestry", { statics: { conditionAdvantage: ["Charmed"] } }),
-    lin("Elf", "Drow", "Drow lineage", { statics: { senses: ["Darkvision 120 ft."], spells: { 1: ["Dancing Lights"], 3: ["Faerie Fire"], 5: ["Darkness"] } } }),
-    lin("Elf", "High Elf", "High Elf lineage", { statics: spellsAt({ 1: ["Prestidigitation"], 3: ["Detect Magic"], 5: ["Misty Step"] }) }),
-    lin("Elf", "Wood Elf", "Wood Elf lineage", { statics: { speedBase: 35, spells: { 1: ["Druidcraft"], 3: ["Longstrider"], 5: ["Pass without Trace"] } } }),
+    legacy("Elf", "Drow", { senses: ["Darkvision 120 ft."], spells: { 1: ["Dancing Lights"], 3: ["Faerie Fire"], 5: ["Darkness"] } }),
+    legacy("Elf", "High Elf", spellsAt({ 1: ["Prestidigitation"], 3: ["Detect Magic"], 5: ["Misty Step"] })),
+    legacy("Elf", "Wood Elf", { speedBase: 35, spells: { 1: ["Druidcraft"], 3: ["Longstrider"], 5: ["Pass without Trace"] } }),
     spc("Gnome", "Gnomish Cunning", { statics: { saveAdvantage: ["Intelligence", "Wisdom", "Charisma"] } }),
-    lin("Gnome", "Forest Gnome", "Forest Gnome lineage", { statics: spellsAt({ 1: ["Minor Illusion", "Speak with Animals"] }) }),
-    lin("Gnome", "Rock Gnome", "Rock Gnome lineage", { statics: spellsAt({ 1: ["Mending", "Prestidigitation"] }) }),
+    legacy("Gnome", "Forest Gnome", spellsAt({ 1: ["Minor Illusion", "Speak with Animals"] }), "PROF"),
+    legacy("Gnome", "Rock Gnome", spellsAt({ 1: ["Mending", "Prestidigitation"] })),
     spc("Goliath", "Large Form", { activation: "bonus", target: "self", roll: "none", uses: { max: 1, recharge: "long" }, onUse: { effects: [{ name: "Large Form", duration: min(10), speed: 10, sizeChange: 1, note: "You are Large and have Advantage on Strength checks." }] } }, 5),
     lin("Goliath", "Cloud's Jaunt", "Cloud's Jaunt", { activation: "bonus", target: "self", roll: "none", uses: { max: "PROF", recharge: "long" } }),
     lin("Goliath", "Fire's Burn", "Fire's Burn", { activation: "free", target: "creature", roll: "none", damage: [{ dice: "1d10", type: "Fire" }], uses: { max: "PROF", recharge: "long" } }),
@@ -299,9 +336,9 @@
     spc("Orc", "Adrenaline Rush", { activation: "bonus", target: "self", roll: "none", onUse: { tempHP: "PROF" }, uses: { max: "PROF", recharge: "short" } }),
     spc("Orc", "Relentless Endurance", { activation: "free", target: "self", roll: "none", uses: { max: 1, recharge: "long" } }),
     spc("Tiefling", "Otherworldly Presence", { statics: spellsAt({ 1: ["Thaumaturgy"] }) }),
-    lin("Tiefling", "Abyssal", "Abyssal legacy", { statics: { resist: ["Poison"], spells: { 1: ["Poison Spray"], 3: ["Ray of Sickness"], 5: ["Hold Person"] } } }),
-    lin("Tiefling", "Chthonic", "Chthonic legacy", { statics: { resist: ["Necrotic"], spells: { 1: ["Chill Touch"], 3: ["False Life"], 5: ["Ray of Enfeeblement"] } } }),
-    lin("Tiefling", "Infernal", "Infernal legacy", { statics: { resist: ["Fire"], spells: { 1: ["Fire Bolt"], 3: ["Hellish Rebuke"], 5: ["Darkness"] } } }),
+    legacy("Tiefling", "Abyssal", { resist: ["Poison"], spells: { 1: ["Poison Spray"], 3: ["Ray of Sickness"], 5: ["Hold Person"] } }),
+    legacy("Tiefling", "Chthonic", { resist: ["Necrotic"], spells: { 1: ["Chill Touch"], 3: ["False Life"], 5: ["Ray of Enfeeblement"] } }),
+    legacy("Tiefling", "Infernal", { resist: ["Fire"], spells: { 1: ["Fire Bolt"], 3: ["Hellish Rebuke"], 5: ["Darkness"] } }),
     spc("Dragonborn", "Draconic Flight", { activation: "bonus", target: "self", roll: "none", uses: { max: 1, recharge: "long" }, onUse: { effects: [{ name: "Draconic Flight", duration: min(10), movement: "Fly (equal to your Speed)" }] } }, 5)
   );
   const dragon = ((R.species.Dragonborn || {}).lineage || {}).options || {};
@@ -340,8 +377,8 @@
   // Cleric
   { const b = find("Cleric", "Blessed Strikes"); const ps = b && b.options.choices.find((c) => c.name === "Potent Spellcasting");
     if (ps) ps.atLevel = { 14: { activation: "free", target: "creature", roll: "none", onUse: { tempHP: "2*WIS" }, text: "Improved Blessed Strikes: when you cast a Cleric cantrip and deal damage to a creature with it, you can give yourself or another creature within 60 feet Temporary Hit Points equal to twice your Wisdom modifier. Use this after the damage." } }; }
-  set("Cleric", "Divine Intervention", { onUse: { effects: [{ name: "Divine Intervention", duration: rounds(1), nextSpellFree: { maxLevel: 5 }, note: "Cast any Cleric spell of level 5 or lower that doesn't require a Reaction, without a spell slot or Material components." }] },
-    atLevel: { 20: { onUse: { effects: [{ name: "Divine Intervention", duration: rounds(1), nextSpellFree: { maxLevel: 9 }, note: "Greater Divine Intervention: you can choose Wish. If you do, you can't use Divine Intervention again until you finish 2d4 Long Rests (keep count with the DM)." }] } } } });
+  set("Cleric", "Divine Intervention", { onUse: { effects: [{ name: "Divine Intervention", duration: rounds(1), nextSpellFree: { maxLevel: 5, list: "Cleric", noReaction: true }, note: "Cast any Cleric spell of level 5 or lower that doesn't require a Reaction, without a spell slot or Material components." }] },
+    atLevel: { 20: { onUse: { effects: [{ name: "Divine Intervention", duration: rounds(1), nextSpellFree: { maxLevel: 5, list: "Cleric", noReaction: true, also: ["Wish"] }, note: "Greater Divine Intervention: you can choose Wish. If you do, you can't use Divine Intervention again until you finish 2d4 Long Rests (keep count with the DM)." }] } } } });
   // Druid
   M.push(cls("Druid", 5, "Wild Resurgence: Slot for Wild Shape", { activation: "free", target: "self", roll: "none", spendSlot: "any", regain: { pool: "Wild Shape", amount: 1 }, text: "Once on each of your turns, if you have no uses of Wild Shape left, you can expend a spell slot (no action required) to give yourself one use." }),
     cls("Druid", 5, "Wild Resurgence: Wild Shape for a Slot", { activation: "free", target: "self", roll: "none", uses: { max: 1, recharge: "long" }, extraCost: { pool: "Wild Shape", cost: 1 }, regain: { slot: 1 }, text: "You can expend one use of Wild Shape (no action required) to give yourself a level 1 spell slot, once per Long Rest." }),
@@ -394,16 +431,15 @@
       17: { statics: { spellPicks: [6, 7, 8, 9].map((l) => ({ label: `Mystic Arcanum (level ${l})`, count: 1, level: l, lists: ["Warlock"], cast: "once" })) } } } }));
   const inv = (name, rest, prereq) => ({ name, ...(prereq ? { prereq } : {}), ...rest });
   const free = (spell, self, extra) => ({ statics: { spells: { 1: [spell] }, spellUses: [{ spell, cast: "atWill", ...(self ? { self: true } : {}), ...(extra || {}) }] } });
-  const DMG_CANTRIPS = ["Chill Touch", "Eldritch Blast", "Mind Sliver", "Poison Spray", "Shocking Grasp", "Thunderclap", "Toll the Dead"];
   M.push(cls("Warlock", 1, "Eldritch Invocations", { options: { label: "Invocation", count: [1, 3, 3, 3, 5, 5, 6, 6, 7, 7, 7, 8, 8, 8, 9, 9, 9, 10, 10, 10], choices: [
-    ...DMG_CANTRIPS.map((c) => inv(`Agonizing Blast (${c})`, { statics: { spellMods: [{ spell: c, damage: "CHA", note: "Agonizing Blast adds your Charisma modifier to its damage." }] } }, { level: 2 })),
+    inv("Agonizing Blast ($S)", { perSpell: { list: "Warlock", level: 0, damage: true }, statics: { spellMods: [{ spell: "$S", damage: "CHA", note: "Agonizing Blast adds your Charisma modifier to its damage." }] } }, { level: 2 }),
     inv("Armor of Shadows", free("Mage Armor", true)),
     inv("Ascendant Step", free("Levitate", true), { level: 5 }),
     inv("Devil's Sight", { statics: { senses: ["Devil's Sight 120 ft. (sees normally in Dim Light and magical or nonmagical Darkness)"] } }, { level: 2 }),
     inv("Devouring Blade", { statics: { passives: { pactAttacks: 3 } } }, { level: 12, has: ["Thirsting Blade"] }),
     inv("Eldritch Mind", { statics: { passives: { concAdvantage: true } } }),
     inv("Eldritch Smite", { activation: "free", target: "creature", roll: "none", spendSlot: "pact", damage: [{ dice: "(1+PACTLEVEL)d8", type: "Force" }], text: "Once per turn when you hit a creature with your pact weapon, you can expend a Pact Magic spell slot to deal an extra 1d8 Force damage plus another 1d8 per level of the slot, and you can give the target the Prone condition if it is Huge or smaller. Use this after the hit." }, { level: 5, has: ["Pact of the Blade"] }),
-    ...["Chill Touch", "Eldritch Blast", "Mind Sliver", "Poison Spray", "Thunderclap", "Toll the Dead"].map((c) => inv(`Eldritch Spear (${c})`, { statics: { spellMods: [{ spell: c, range: "30*LEVEL", note: "Eldritch Spear adds 30 feet per Warlock level to its range." }] } }, { level: 2 })),
+    inv("Eldritch Spear ($S)", { perSpell: { list: "Warlock", level: 0, damage: true, minRange: 10 }, statics: { spellMods: [{ spell: "$S", range: "30*LEVEL", note: "Eldritch Spear adds 30 feet per Warlock level to its range." }] } }, { level: 2 }),
     inv("Fiendish Vigor", free("False Life", true, { maxRoll: true, note: "Fiendish Vigor: the Temporary Hit Points are the highest number." }), { level: 2 }),
     inv("Gaze of Two Minds", { activation: "bonus", target: "creature", roll: "none", onUse: { effects: [{ name: "Gaze of Two Minds", duration: rounds(2), note: "The Warlock perceives through this creature's senses. Maintain it with a Bonus Action each turn." }] } }, { level: 5 }),
     inv("Gift of the Depths", { statics: { moves: ["Swim Speed equal to your Speed (and breathe underwater)"], spells: { 1: ["Water Breathing"] }, spellUses: [{ spell: "Water Breathing", cast: "once" }] } }, { level: 5 }),
@@ -419,7 +455,7 @@
     inv("Pact of the Blade", { statics: { pactWeapon: true }, activation: "bonus", target: "self", roll: "none", text: "As a Bonus Action, you conjure a pact weapon (a Simple or Martial Melee weapon) or bond with a magic weapon you touch. You are proficient with it, it is a Spellcasting Focus, its attacks can use Charisma, and it can deal Necrotic, Psychic or Radiant damage. The weapon's (pact weapon) attack uses this." }),
     inv("Pact of the Chain", free("Find Familiar", false, { note: "Pact of the Chain: cast it as a Magic action. Special forms: Imp, Pseudodragon, Quasit, Skeleton, Sphinx of Wonder, Sprite or Venomous Snake." })),
     inv("Pact of the Tome", { statics: { spellPicks: [{ label: "Book of Shadows cantrips", count: 3, level: 0, lists: "any" }, { label: "Book of Shadows rituals", count: 2, level: 1, lists: "any", ritual: true }] } }),
-    ...["Chill Touch", "Eldritch Blast", "Shocking Grasp"].map((c) => inv(`Repelling Blast (${c})`, { statics: { spellMods: [{ spell: c, note: "Repelling Blast: when it hits a Large or smaller creature, you can push the creature up to 10 feet straight away from you." }] } }, { level: 2 })),
+    inv("Repelling Blast ($S)", { perSpell: { list: "Warlock", level: 0, damage: true, attack: true }, statics: { spellMods: [{ spell: "$S", note: "Repelling Blast: when it hits a Large or smaller creature, you can push the creature up to 10 feet straight away from you." }] } }, { level: 2 }),
     inv("Thirsting Blade", { statics: { passives: { pactAttacks: 2 } } }, { level: 5, has: ["Pact of the Blade"] }),
     inv("Visions of Distant Realms", free("Arcane Eye"), { level: 9 }),
     inv("Whispers of the Grave", free("Speak with Dead"), { level: 7 }),

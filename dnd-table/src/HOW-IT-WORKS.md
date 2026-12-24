@@ -52,6 +52,19 @@ Answer these in order. Stop asking as soon as the answer follows.
 10. **What happens with no DM?** Its suggested answer, from section 9.
 11. **Does it need a new rule?** Write it here and in the Content Pack instructions.
 12. **Check it** in the three views, on a computer and on a phone, with its text in the hover.
+13. **Check its rules** with the three questions below.
+
+### Every rule has a route
+
+Three questions, asked of everything, every time (Lincoln, Dec 24 2026):
+
+1. **Does every rule have a route?** For each thing the rules let somebody do, there is a place to do it that works, or the program does it by itself. Words that tell the player to do it are not a route.
+2. **Is everything it mentions here?** A spell, condition, item, feat, class or pool named by something is in the program. If it isn't, the thing that names it isn't offered.
+3. **Is anything here against the rules?** A menu offers all the rules allow and nothing they don't. Something with a requirement (a level, a class, a Challenge Rating, knowing a spell) isn't offered until it is met.
+
+Check them from the rules toward the program, starting from the rules text and looking for the place, and not from what the program already has. Reading a feature next to its own code can't show a choice that was never put in.
+
+`node src/check-rules.js` asks questions 1 and 2 of every rule, feature, spell and item. It stops if a rule has no route written in `src/routes.js`. What each menu offers and refuses is tried in the running program, for every class.
 
 ## 2. How the program operates
 
@@ -206,7 +219,11 @@ A map is a stack of layers. Each layer has one job, and a new thing belongs to e
 - Proficiency Bonus goes by total level.
 - A second class gives only the smaller multiclass set of proficiencies.
 - Spell slots from several classes are added on the shared table. Pact Magic stays apart. A class with its own table keeps its own.
-- Extra Attack from two classes doesn't add up.
+- Extra Attack from two classes doesn't add up. Weapon Mastery does: each class gives its own number of weapons, each picked from what that class allows.
+- Every character picks two standard languages, on top of Common.
+- A class's tools come only from the class the character started with. Bard and Rogue give one when taken later.
+- The spells a species gives use Intelligence, Wisdom or Charisma, picked with the lineage. Each can be cast once without a slot for each Long Rest, and with slots too.
+- An Ability Score Improvement or Epic Boon can be any feat the character qualifies for, of any kind.
 - Every feature reaches the rest of the program the same way: it names who gets it and at what level, and what it changes, makes or lets them use.
 
 **Writing a feature.** Go by what the text says, never by its name.
@@ -471,6 +488,7 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | --- | --- | --- |
 | CHAR-1 | 27 features spend their use and leave the rest to the player. Among them: Action Surge, Flurry of Blows, Cunning Action, Step of the Wind, Indomitable, Tactical Mind, Cutting Words, Stroke of Luck, Relentless Rage, Persistent Rage, Retaliation, Countercharm, Arcane Recovery, Natural Recovery, Metamagic, Stone's Endurance, Relentless Endurance, Cloud's Jaunt | Using it does what it says: gives the action, rolls again, gives slots back, lowers the damage |
 | CHAR-8 | Parts of species traits are missing: Adrenaline Rush doesn't Dash, Halfling Nimbleness and Naturally Stealthy do nothing, Large Form's Advantage on Strength checks is only a note, Powerful Build doesn't raise what you can carry, Hill's Tumble doesn't check the target's size, and the Rock Gnome's device and the High Elf's cantrip swap aren't there | Each part is coded |
+| CHAR-11 | Divine Intervention makes the next Cleric spell free, but only one that is already prepared | It opens the list of Cleric spells of level 5 or lower to cast one from, with Wish at level 20, and the wait of 2d4 Long Rests after Wish is counted |
 | CHAR-9 | Shadowy Form and Merge with Shadows don't look at the light where the character stands | The map's light turns them on and off |
 | PROP-14 | A prop's Armor Class, Hit Points and break DC are shown, but only the DM can break one, with a button | It can be attacked, or forced with a Strength check |
 | ITEM-10 | Adventuring gear is only text: Acid, Alchemist's Fire, Holy Water, Oil, Net, Caltrops, Ball Bearings, Hunting Trap, Manacles, Chain, Healer's Kit, Antitoxin, Basic Poison, Grappling Hook, Climber's Kit and more | Each has its action, save, damage and uses, and goes on the map if it covers a space |
@@ -496,6 +514,13 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 
 | Code | What is missing |
 | --- | --- |
+| CHAR-10 | Starting equipment: the choice each class and background gives between its gear and gold |
+| ITEM-13 | Only one worn item of a kind works: one cloak, one pair of boots, one pair of gloves, one pair of bracers, one hat, one suit of armor |
+| RULE-7 | Simultaneous effects: whoever's turn it is picks the order |
+| RULE-8 | Deep water, more than 100 feet down: a DC 10 Constitution save for each hour of swimming without a Swim Speed, or 1 Exhaustion level |
+| RULE-9 | Curses: a cursed item that can't be let go of until Remove Curse or the like |
+| RULE-10 | Chases |
+| RULE-11 | Fear and mental stress |
 | MAP-2 | Windows that open, close, lock, are picked and are hidden like doors, with a sill to climb and a width that decides who fits |
 | MAP-3 | Breaking doors, windows and walls with an object's Armor Class, Hit Points and break DC, and what a smashed wall leaves |
 | MAP-5 | Height in the ruler, the area shapes tool and fog from a spell high in the air |
@@ -561,6 +586,8 @@ These don't fit the rules as they are written. Each needs a rule changed or adde
 
 | Part | Checked |
 | --- | --- |
+| Every rule has a route | All 177 rules, every feature with a choice in it, and everything they name, by `src/check-rules.js`. Every menu of every class at level 20 opened and compared with the rules (Dec 24) |
+| Numbers | All 339 spells (level, school, classes, range, time, parts, length), all 330 creatures (Armor Class, Hit Points, Challenge Rating), every weapon, every class table and who can attune to each item, against a separate copy of the official rules (Dec 24) |
 | Class and subclass features | Every one's rules text against its code: actions, dice, saves, DCs, conditions, damage, rests. What didn't match was looked at by hand |
 | Species traits and feats | Every one's rules text against its code, by hand |
 | Magic items | All 348, the same way as features |

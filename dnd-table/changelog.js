@@ -2,6 +2,14 @@
 window.HBA_VERSION = '5.9';
 window.HBA_CHANGELOG = [
   {v: '5.9', date: 'December 24, 2026', title: 'Items, trading and haggling', items: [
+      'Sorcerers pick their Metamagic options from a list, and each one is on the sheet with its cost in Sorcery Points.',
+      'Every character picks two languages. Bards pick three instruments, Monks a tool or instrument, and a Soldier which gaming set.',
+      'Drow, High Elf, Wood Elf, Gnome and Tiefling spells ask which ability they use, and spellcasters can now cast them once for free each Long Rest.',
+      'Weapon Mastery from two classes adds up, and each pick has to be a weapon its class allows.',
+      'Some magic items can only be attuned to by certain classes or by spellcasters, such as the Staff of the Magi and the Holy Avenger. The builder now says who.',
+      'Warlocks are offered Agonizing Blast, Eldritch Spear and Repelling Blast only for cantrips they know. A Wizard\'s Scholar has to be one of its six skills.',
+      'Wild Shape, Polymorph, Shapechange and Animal Shapes only offer forms the rules allow. A Druid can only take a form it has learned, and changes one known form each Long Rest. The DM can still allow anything.',
+      'Crossbows and other Loading weapons fire once for each action.',
       'Monsters\' Bonus Actions, Reactions and Legendary Actions work when they have an attack or a save: a basilisk\'s gaze, a dragon\'s Cloud of Insects, a bugbear\'s Quick Grapple. They are in the monster\'s list of actions, and taking a Legendary Action picks its save for you.',
       'The price or weight of 20 pieces of gear is corrected to the 2024 rules, like the Bedroll (1 GP, 7 lb.), the Chest (5 GP, 25 lb.) and the Climber\'s Kit (12 lb.).',
       'Map items that are gear weigh what the gear weighs. Clay pots, vases and urns break like glass. Shackles are iron, and a puddle can\'t be broken.',
