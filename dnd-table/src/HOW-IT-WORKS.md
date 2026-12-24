@@ -388,7 +388,7 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 | A creature's Reaction | Used the first time its trigger happens | Waits |
 | What a spell reveals | What the program knows from the map and the sheets; the rest is story | Waits |
 | A player joining | Everyone at the table can accept | Waits |
-| Whose turn a monster takes | The players run it by its stat block | By hand |
+| Whose turn a monster takes | It fights by its own instructions (agreed, RULE-6) | By hand |
 
 ## 10. Fix list
 
@@ -427,7 +427,7 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 | SPELL-2 | 130 spells carry a note for a part that needed a map. Many were written before there was one | Go through each: play what the map can do now, keep the note only for what it can't |
 | RULE-1 | 143 of the 177 core rules have a switch that changes nothing. Most are definitions (Ally, Creature, Skill) | Definitions lose their switch. Real rules get wired |
 | RULE-3 | 3 of the 17 DM questions answer themselves when the DM is away from a session | All of them, by section 9 |
-| RULE-4 | The program doesn't know what playing without a DM is. On your own, your screen counts as the DM's, so it asks you everything and never uses a suggested answer. In a session, falling, resting, travel, weather, mounts, dropping what you hold and passing time run only on the DM's screen, so with the DM gone they stop | A "No DM" choice when a table starts. One player's screen does the DM's work, and the suggested answers are used |
+| RULE-4 | The program doesn't know what playing without a DM is. On your own, your screen counts as the DM's, so it asks you everything and never uses a suggested answer. In a session, falling, resting, travel, weather, mounts, dropping what you hold and passing time run only on the DM's screen, so with the DM gone they stop | A "No DM" choice when a table starts. Falling, resting, travel, weather, mounts and passing time all happen by themselves, and the suggested answers are used (agreed) |
 | RULE-5 | A few saves roll by themselves: against Sanctuary, on a falling mount, and for too little food | The creature's player gets the roll, as with every other save |
 | NPC-1 | An untrained hireling is given the skilled wage | 2 Gold Pieces a day if skilled, 2 Silver Pieces if not, from its trade |
 | WEAPON-1 | Push, Cleave and Nick only show a reminder | Push moves the target on the map. Cleave and Nick offer the extra attack |
@@ -447,6 +447,7 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 | ITEM-4 | Containers on the sheet that hold other items and count their weight |
 | ITEM-5 | Breaking an item somebody carries |
 | SCENE-1 | Waterfalls; weather's remaining options; lava, cliffs and rivers that flow |
+| RULE-6 | Instructions for how each creature fights, so it takes its own turns with no DM (agreed; Lincoln will set how they fight) |
 | CONTENT-1 | Map items in Content Packs |
 | CONTENT-2 | Items from Content Packs in shops, crafting, the DM's Add items box and what can be gathered. Those lists only read the built-in items |
 
