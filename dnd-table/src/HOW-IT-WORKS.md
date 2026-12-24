@@ -429,7 +429,7 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 | --- | --- | --- |
 | COND-1 | A Grappled creature attacks anyone normally | Disadvantage on attack rolls against anyone but the one grappling it |
 | COND-2 | A Frightened creature has Disadvantage all the time, and can walk toward what it fears | Only while it can see the source, which the map knows; and it can't willingly move closer |
-| COND-3 | Charmed is shown but does nothing | It can't attack or harm the charmer, who has Advantage on social checks with it |
+| COND-3 | Charmed is shown but does nothing | Agreed. For anything that would harm, whoever charmed it is gray and can't be picked. Everyone else can. The charmer's social checks with it get Advantage by themselves. An area that would catch the charmer gives a warning and still goes, because it targets a point. With the house rule Charmed and areas switched on (off to start), that area can't be placed there: a message says "Invalid: target is charming you", with nothing to click |
 | COND-4 | An Incapacitated creature rolls Initiative normally | Disadvantage on the roll |
 | DMG-1 | Damage is halved by Resistance first, and Uncanny Dodge and Deflect Attacks lower it after | What lowers or halves damage comes first, then Resistance, then Vulnerability |
 | MAP-8 | Underwater, crossbows, nets and some thrown weapons shoot normally. That is the 2014 rule | Every ranged weapon attack has Disadvantage in normal range and misses past it |

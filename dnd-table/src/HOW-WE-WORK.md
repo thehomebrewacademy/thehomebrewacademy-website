@@ -581,3 +581,5 @@ Make items in batches and look at every picture of a batch before starting the n
 Search is the magnifying glass beside the sorting pill (it opens in the pill's place): after adding items, type each style and a few everyday words and see that the right things come up.
 
 **No exceptions, only rules (Lincoln, Dec 23 2026).** Everything the program decides is worked out from written rules. Rules can have an order (one comes before another), but if something looks like an exception, write the rule that accounts for it, and put it in the Content Pack instructions too. Optional rules go in DM Controls > Rules, under where the rule comes from.
+
+**Confirm, don't ask (Lincoln, Dec 23).** Work the answer out from the rules first, then tell him what it is so he can say yes or change it. Ask an open question only when the rules really don't answer it.
