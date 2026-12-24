@@ -2031,6 +2031,8 @@ let GAP_FT = () => null; // (a, b): set by the app; feet between two creatures o
 // Core rules the program actually plays. Only these show "the program plays it"; switching one off changes what it does.
 // FIX RULE-1: every rule not listed here has a switch that changes nothing (HOW-IT-WORKS.md, section 10)
 const RULES_WIRED = new Set(['travel-pace', 'environment-extreme-cold', 'environment-extreme-heat', 'environment-high-altitude', 'environment-heavy-precipitation', 'environment-strong-wind', 'environment-frigid-water', 'environment-thin-ice', 'ready-action', 'instant-death', 'death-saving-throw', 'critical-hit', 'prone-condition', 'paralyzed-condition', 'unconscious-condition', 'ranged-attacks-in-close-combat', 'one-spell-with-a-spell-slot-per-turn', 'surprise', 'exhaustion-condition', 'long-rest', 'cover', 'difficult-terrain', 'concentration', 'improvised-weapons', 'moving-around-other-creatures', 'opportunity-attacks', 'crawling', 'swimming', 'squeezing', 'grappled-condition', 'dropping-prone-and-standing-up', 'burning-hazard', 'suffocation-hazard', 'dehydration-hazard', 'malnutrition-hazard', 'falling-hazard', 'flying', 'knocking-out-a-creature', 'underwater-combat', 'flanking', 'climb-free-hand', 'fall-onto', 'fire-spreads', 'crouching', 'milestone-leveling', 'gritty-realism', 'hide-action', 'invisible-condition', 'invisible-unknown', 'hide-last-seen', 'mounted-combat', 'environment-slippery-ice', 'influence-action', 'influence-levels', 'hero-points', 'spell-points', 'wild-shape-scores', 'wild-shape-pb-attacks', 'wild-shape-bg']);
+let AURA_OF = () => []; // (creature): set by the app; what the auras it stands in, and the light where it stands, do to it right now
+let DIM_AT = () => null; // (creature): set by the app; true in Dim Light or Darkness, false in Bright Light, null when it is not on a map
 let ENV_OF = () => ({}); // (creature): set by the app; what the map has under it: fire, water (deep water), under (underwater), noair (no breathable air)
 // Settings (a map's setting, and the rooms and biomes the trays sort by): the Ranger's old favored terrains, plus towns, dungeons and rooms. [name, group, the ground it starts on, how its Difficult Terrain looks]
 const SETTINGS = [['Tavern', 'Indoors', 'planks', 'clutter'], ['Home', 'Indoors', 'planks', 'clutter'], ['Temple', 'Indoors', 'stone', 'rubble'], ["Wizard's study", 'Indoors', 'planks', 'clutter'],
@@ -2076,6 +2078,7 @@ function exhStep(c, delta, tag) { if (delta > 0 && /Exhaustion/.test(String(c.ci
   const effects = (c.effects || []).filter(e => e.name !== 'Exhaustion'); if (l > 0) effects.push(cur ? {...cur, lvl: String(l), d20: -2 * l, speed: -5 * l} : plain({id: newId(), name: 'Exhaustion', lvl: String(l), d20: -2 * l, speed: -5 * l}));
   return {...c, effects, exhFrom: from, ...(l >= 6 && ruleOn('exhaustion-condition') ? {currentHP: 0, dead: true} : {})}; }
 const BURNING = () => plain({id: newId(), name: 'Burning', burning: true, turnDmg: {dice: '1d4', type: 'Fire', when: 'start'}, note: 'Takes 1d4 Fire damage at the start of each of its turns. Putting it out takes an action (drop Prone and roll on the ground); water puts it out too.'});
+const INCAP = ['Incapacitated', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious']; // each of these is Incapacitated
 const FALL_CONDS = ['Incapacitated', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious', 'Prone'];
 let ON_STONE = null; // (creature): set by the app; true on or touching stone, false not, null when it is not on a map
 let FLANK_ALLY = () => ''; // (attacker, target): set by the app; the name of an ally on the far side of the target, both within 5 feet
@@ -2272,6 +2275,8 @@ function passTime(list, seconds, longRestAll, skipLR) { // skipLR: creatures tha
     });
     let out = changed ? withOnEnd({...c, effects: kept}, endedFx) : c;
     if (longRest && c.castCounts) out = {...out, castCounts: {}};
+    if (((c.passives || {}).regenerates || []).length && out.currentHP > 0 && !out.dead) { const acc = {...(c.regenAcc || {})}; c.passives.regenerates.forEach((g, i) => { const t = (+acc[i] || 0) + seconds, n = Math.floor(t / g.secs); acc[i] = t % g.secs; if (!n || out.currentHP >= totalHP(out)) return; // Ring of Regeneration: Hit Points as time goes by
+        let heal = 0; const m = Math.min(n, 200); for (let k = 0; k < m; k++) heal += parseDamage(g.dice).total; if (n > m) heal = Math.round(heal * n / m); const was = out.currentHP; out = {...out, currentHP: Math.min(totalHP(out), was + heal)}; ended.push([c.name, '', `${out.currentHP - was} Hit Points back${g.from ? ` (${g.from})` : ''}`]); }); out = {...out, regenAcc: acc}; }
     if ((c.spellLights || []).length) { const kept = []; c.spellLights.forEach(l0 => { const l = l0.grow && !l0.closed ? {...l0, age: (+l0.age || 0) + seconds} : l0; if (longRest && !l.forever) { ended.push([c.name, l.spell, 'It ends on a Long Rest']); return; } if (!(+l.left > 0)) { kept.push(l); return; } const left = +l.left - seconds; if (left <= 0) ended.push([c.name, l.spell, 'Its time ran out']); else kept.push({...l, left}); });
       if (kept.length !== c.spellLights.length || kept.some((l, i) => l !== c.spellLights[i])) out = kept.length ? {...out, spellLights: kept} : (({spellLights, ...rest}) => rest)(out); }
     if (c.conc && (longRest || (+c.conc.left > 0 && +c.conc.left - seconds <= 0))) { const {conc, ...rest} = out; out = rest; ended.push([c.name, c.conc.name, longRest ? 'Concentration ends on a Long Rest' : 'Concentration: its time ran out']); }
@@ -2356,14 +2361,23 @@ function cleanPassives(p) {
   if (p.escapeAdv) out.escapeAdv = strs(p.escapeAdv).filter(k => CONDITIONS.includes(k)); // Powerful Build
   if (p.advVsMarked) out.advVsMarked = String(p.advVsMarked).slice(0, 40); // Precise Hunter
   if (p.revealMarked) out.revealMarked = String(p.revealMarked).slice(0, 40); // Hunter's Lore
-  ['ignoreLoading', 'throughLarger', 'hideBehindLarger', 'carrySize', 'restExhaustion', 'castInForm'].forEach(k => { if (p[k]) out[k] = true; });
+  ['ignoreLoading', 'throughLarger', 'hideBehindLarger', 'carrySize', 'restExhaustion', 'castInForm', 'freeMetamagic', 'twoMetamagics'].forEach(k => { if (p[k]) out[k] = true; });
+  if (p.aura && typeof p.aura === 'object' && +p.aura.feet > 0) out.aura = {feet: Math.min(120, Math.round(+p.aura.feet)), ...(+p.aura.save > 0 ? {save: Math.min(15, Math.round(+p.aura.save))} : {}), immune: strs(p.aura.immune).filter(k => CONDITIONS.includes(k)), name: String(p.aura.name || 'Aura').slice(0, 40)};
+  if (Array.isArray(p.resistInDim)) out.resistInDim = strs(p.resistInDim);
+  // what magic items do all the time
+  ['noFallDamage', 'freeAction', 'hitDiceDouble', 'resistRangedWeapons'].forEach(k => { if (p[k]) out[k] = true; });
+  if (+p.deathSaveMin > 1) out.deathSaveMin = Math.min(19, Math.round(+p.deathSaveMin));
+  if (Array.isArray(p.regenerates)) out.regenerates = p.regenerates.filter(x => x && DMG_RE.test(String(x.dice || '').replace(/\s/g, '')) && +x.secs > 0).slice(0, 4).map(x => ({dice: String(x.dice).replace(/\s/g, ''), secs: Math.max(6, Math.round(+x.secs)), from: String(x.from || '').slice(0, 60)}));
+  if (Array.isArray(p.reduceTaken)) out.reduceTaken = p.reduceTaken.filter(x => x && DMG_RE.test(String(x.dice || '').replace(/\s/g, ''))).slice(0, 4).map(x => ({dice: String(x.dice).replace(/\s/g, ''), types: strs(x.types), from: String(x.from || '').slice(0, 60)}));
+  ['attackAdvVs', 'attackDisFrom'].forEach(k => { if (Array.isArray(p[k])) out[k] = strs(p[k]); });
+  if (p.saveAdvFrom && typeof p.saveAdvFrom === 'object') out.saveAdvFrom = {types: strs(p.saveAdvFrom.types), named: String(p.saveAdvFrom.named || '').slice(0, 30), from: String(p.saveAdvFrom.from || '').slice(0, 60)};
   if (+p.longRestSecs > 0) out.longRestSecs = Math.min(86400, Math.round(+p.longRestSecs));
   if (+p.reliableTalent > 0) out.reliableTalent = Math.min(20, Math.round(+p.reliableTalent));
   if (+p.deathCritOn > 1 && +p.deathCritOn <= 20) out.deathCritOn = Math.round(+p.deathCritOn); // Survivor: 18 to 20 counts as a 20
   if (+p.heroicRally > 0) out.heroicRally = Math.min(99, Math.round(+p.heroicRally)); // Survivor: Hit Points at the start of each turn while Bloodied
   if (+p.chargeSaver > 0) out.chargeSaver = Math.min(6, Math.round(+p.chargeSaver)); // Use Magic Device: a d6 of this or higher, no charge spent
   if (Array.isArray(p.regainOnInitiative)) out.regainOnInitiative = p.regainOnInitiative.filter(x => x && x.pool).slice(0, 4).map(x => ({pool: String(x.pool).slice(0, 40), to: Math.max(1, Math.min(99, Math.round(+x.to || 1))), ifEmpty: !!x.ifEmpty}));
-  if (Array.isArray(p.remindAfter)) out.remindAfter = p.remindAfter.filter(x => x && x.after && x.text).slice(0, 6).map(x => ({after: String(x.after).slice(0, 60), text: String(x.text).slice(0, 200)}));
+  if (Array.isArray(p.remindAfter)) out.remindAfter = p.remindAfter.filter(x => x && x.after && x.text).slice(0, 6).map(x => ({after: String(x.after).slice(0, 60), text: String(x.text).slice(0, 200), ...(x.freeMove ? {freeMove: x.freeMove === 'half' ? 'half' : Math.max(0, +x.freeMove || 0)} : {}), ...(x.noOA || x.noOpportunityAttacks ? {noOA: true} : {})}));
   { const f = p.improveFate && typeof p.improveFate === 'object' ? p.improveFate.dice : p.improveFate; if (f && DMG_RE.test(String(f).replace(/\s/g, ''))) out.improveFate = String(f).replace(/\s/g, ''); }
   if (+p.freeCasting > 0) out.freeCasting = Math.min(9, Math.round(+p.freeCasting));
   if (Array.isArray(p.overcomeDefenses)) out.ignoreRes = p.overcomeDefenses.map(x => String(x).slice(0, 20)).filter(Boolean).slice(0, 13);
@@ -2411,6 +2425,9 @@ function cleanEffect(e) {
   else if (Number.isFinite(+e.dmgBonus) && +e.dmgBonus) { out.dmgBonus = Math.max(-20, Math.min(40, Math.round(+e.dmgBonus))); if (ABILITIES.includes(e.dmgBonusFor)) out.dmgBonusFor = e.dmgBonusFor; }
   if (e.atkAdv === true || ABILITIES.includes(e.atkAdv)) out.atkAdv = e.atkAdv;
   if (e.disAgainst) out.disAgainst = true;
+  if (e.nextSpell && typeof e.nextSpell === 'object') { const n = e.nextSpell, o = {}; // changes the next spell its owner casts this turn (Metamagic, Overchannel)
+    ['quick', 'far', 'long', 'saveDis', 'subtle', 'twin', 'max', 'meta'].forEach(k => { if (n[k]) o[k] = true; }); ['empower', 'careful', 'maxLvl'].forEach(k => { if (+n[k] > 0) o[k] = Math.min(20, Math.round(+n[k])); }); if (n.type) o.type = String(n.type).slice(0, 20);
+    if (Object.keys(o).length) out.nextSpell = o; }
   if (e.spellAtkAdv) out.spellAtkAdv = true;
   if (Number.isFinite(+e.dcBonus) && +e.dcBonus) out.dcBonus = Math.max(-5, Math.min(5, Math.round(+e.dcBonus)));
   if (/^d(4|6|8|10|12)$/.test(String(e.inspire || ''))) out.inspire = e.inspire;
@@ -2430,6 +2447,8 @@ function cleanEffect(e) {
   if (e.extraReaction) out.extraReaction = String(e.extraReaction === true ? 'an extra Reaction' : e.extraReaction).slice(0, 160);
   ['extraActionOnly', 'extraBonusOnly', 'extraReactionOnly'].forEach(k => { if (Array.isArray(e[k])) { const l = e[k].filter(x => typeof x === 'string' && x.trim()).slice(0, 20).map(x => x.trim().slice(0, 60)); if (l.length) out[k] = l; } }); // what the extra one may be used for, by name
   if (e.wpn && typeof e.wpn === 'object' && /^[A-Za-z |]{0,60}$/.test(String(e.wpn.re || '')) && (DMG_RE.test(String(e.wpn.die || '')) || +e.wpn.bonus)) out.wpn = {re: String(e.wpn.re || ''), die: DMG_RE.test(String(e.wpn.die || '')) ? String(e.wpn.die) : '', mod: Math.max(-5, Math.min(15, Math.round(+e.wpn.mod || 0))), type: String(e.wpn.type || '').slice(0, 20), ...(+e.wpn.bonus ? {bonus: Math.max(-5, Math.min(5, Math.round(+e.wpn.bonus)))} : {}), ...(e.wpn.useMod === false ? {keepMod: true} : {})};
+  if (+e.freeFeet > 0) out.freeFeet = Math.min(300, Math.round(+e.freeFeet));
+  if (e.endsIncap) out.endsIncap = e.endsIncap === 'unconscious' ? 'unconscious' : 'yes'; if (e.upkeep) out.upkeep = true;
   ['noOA','noProvoke','waterBreathing','noBreathe','burning','noStand','noAttack','endsAt0','seeInvisible','silentSteps','noSlow','actOrBonus','noInvisibleVs','unlessSight','shakeOff','endsOnSpell','untilLongRest','oneAtATime','lifeBond','deathAdv','endsOnAttack','endsWhenAttacked','noCast','noAct','saveOnDamage','away','noBonus','atkDisVs','maxHeal','noHpMaxDown','healAt0','breakConc','turnOfCaster'].forEach(k => { if (e[k]) out[k] = true; });
   if (e.endsOnDamageBy === 'caster') out.endsOnDamageBy = 'caster';
   if (e.noAgain) out.noAgain = String(e.noAgain).slice(0, 60);
@@ -2599,6 +2618,9 @@ function cleanAction(a, i) {
   if (a.surge) out.surge = true;
   if (a.freeAtk && +a.freeAtk.n > 0) out.freeAtk = {n: Math.min(9, Math.round(+a.freeAtk.n)), kind: ['unarmed', 'melee', 'any'].includes(a.freeAtk.kind) ? a.freeAtk.kind : 'any'};
   if (a.recover && +a.recover.levels > 0) out.recover = {levels: Math.min(40, Math.round(+a.recover.levels)), max: Math.max(1, Math.min(9, Math.round(+a.recover.max || 9))), ...(+a.recover.count > 0 ? {count: Math.round(+a.recover.count)} : {}), ...(a.recover.rest ? {rest: true} : {})};
+  ['noHeavy', 'needsDim', 'byMap'].forEach(k => { if (a[k]) out[k] = true; });
+  if (a.freeMove) out.freeMove = {feet: a.freeMove.feet === 'half' ? 'half' : Math.max(0, Math.min(300, +a.freeMove.feet || 0)), ...(a.freeMove.noOA ? {noOA: true} : {})};
+  if (a.detect && Array.isArray(a.detect.types)) out.detect = {types: a.detect.types.slice(0, 8).map(x => String(x).slice(0, 20)), feet: Math.max(0, Math.min(5280, +a.detect.feet || 60))};
   if (a.atZero && +a.atZero.hp > 0) out.atZero = {hp: Math.min(400, Math.round(+a.atZero.hp)), ...(+a.atZero.dc > 0 ? {dc: Math.round(+a.atZero.dc), step: Math.max(0, Math.round(+a.atZero.step || 0)), ability: ABILITIES.includes(a.atZero.ability) ? a.atZero.ability : 'Constitution'} : {}), ...(a.atZero.needs ? {needs: String(a.atZero.needs).slice(0, 40)} : {})};
   if (a.fix && typeof a.fix === 'object' && ['reroll', 'add', 'subtract', 'twenty', 'succeed'].includes(a.fix.how)) out.fix = {how: a.fix.how, who: ['self', 'others', 'any'].includes(a.fix.who) ? a.fix.who : 'self', on: (Array.isArray(a.fix.on) ? a.fix.on : ['save', 'check', 'atk']).filter(k => ['save', 'check', 'atk'].includes(k)), ...(DMG_RE.test(String(a.fix.dice || '').replace(/\s/g, '')) ? {dice: String(a.fix.dice).replace(/\s/g, '')} : {}), ...(+a.fix.bonus ? {bonus: Math.round(+a.fix.bonus)} : {}), ...(a.fix.adv ? {adv: true} : {}), ...(ABILITIES.includes(a.fix.ability) ? {ability: a.fix.ability} : {}), ...(Array.isArray(a.fix.against) ? {against: a.fix.against.map(x => String(x).slice(0, 20)).slice(0, 6)} : {}), ...(a.fix.keep ? {keep: true} : {})};
   if (a.sctl && typeof a.sctl === 'object') out.sctl = {cmd: ['bonus','action'].includes(a.sctl.cmd) ? a.sctl.cmd : '', secs: Math.max(0, Math.min(MAX_SECONDS, +a.sctl.secs || 0)), after: a.sctl.after !== false, ...(a.sctl.lifeBond ? {lifeBond: true} : {}), ...(a.sctl.endsOnDamage ? {endsOnDamage: true} : {}), ...(a.sctl.noAttack ? {noAttack: true} : {}), ...(+a.sctl.speed > 0 ? {speed: Math.min(300, +a.sctl.speed)} : {}), ...(+a.sctl.count > 1 ? {count: Math.min(12, +a.sctl.count)} : {}), ...(a.sctl.countBy && typeof a.sctl.countBy === 'object' ? {countBy: a.sctl.countBy} : {}), ...(a.sctl.statByChoice && typeof a.sctl.statByChoice === 'object' ? {statByChoice: a.sctl.statByChoice} : {}), ...(Array.isArray(a.sctl.statBySlot) ? {statBySlot: a.sctl.statBySlot.slice(0, 6)} : {}), ...(Array.isArray(a.sctl.ac) ? {ac: [+a.sctl.ac[0] || 10, +a.sctl.ac[1] || 0]} : {}), ...(Array.isArray(a.sctl.hp) ? {hp: [+a.sctl.hp[0] || 1, +a.sctl.hp[1] || 0, +a.sctl.hp[2] || 0]} : {}), ...(a.sctl.block && typeof a.sctl.block === 'object' && a.sctl.block.name && Array.isArray(a.sctl.block.s) ? {block: JSON.parse(JSON.stringify(a.sctl.block).slice(0, 8000))} : {}), stat: String(a.sctl.stat || '').slice(0, 60)};
@@ -2663,7 +2685,7 @@ function cleanAction(a, i) {
   if (a.pool) { out.pool = String(a.pool).slice(0, 40); out.cost = Math.max(1, Math.min(999, Math.round(+a.cost) || 1)); }
   if (['miss','hit','saveSuccess','saveFail'].includes(a.refundOn)) out.refundOn = a.refundOn;
   if (a.spell) out.spell = true;
-  if (a.spell && a.light && typeof a.light === 'object') { const l = a.light, n = v => Math.max(0, Math.min(600, Math.round(+v) || 0)); out.light = {how: ['self', 'target', 'hit', 'point', 'near'].includes(l.how) ? l.how : 'point', bright: n(l.bright), dim: n(l.dim), dark: n(l.dark), magic: l.magic ? 1 : 0, count: Math.max(1, Math.min(8, Math.round(+l.count) || 1)), secs: Math.max(0, Math.min(864000, Math.round(+l.secs) || 0)), lvl: Math.max(0, Math.min(9, Math.round(+l.lvl) || 0)), dispels: Math.max(0, Math.min(9, Math.round(+l.dispels) || 0)), forever: !!l.forever, movable: !!l.movable}; } // a pack spell that lights or darkens
+  if (a.spell && a.light && typeof a.light === 'object') { const l = a.light, n = v => Math.max(0, Math.min(600, Math.round(+v) || 0)); out.light = {how: ['self', 'target', 'hit', 'point', 'near'].includes(l.how) ? l.how : 'point', bright: n(l.bright), dim: n(l.dim), dark: n(l.dark), magic: l.magic ? 1 : 0, count: Math.max(1, Math.min(8, Math.round(+l.count) || 1)), secs: Math.max(0, Math.min(864000, Math.round(+l.secs) || 0)), lvl: Math.max(0, Math.min(9, Math.round(+l.lvl) || 0)), dispels: Math.max(0, Math.min(9, Math.round(+l.dispels) || 0)), forever: !!l.forever, movable: !!l.movable, ...(l.sun ? {sun: 1} : {})}; } // a pack spell that lights or darkens
   if (+a.slot >= 1 && +a.slot <= 9) { out.slot = Math.round(+a.slot); bits.unshift(`Level ${out.slot} spell`); }
   else if (a.spell) bits.unshift('Cantrip');
   if (/^\d+d\d+$/.test(String(a.up || ''))) out.up = a.up;
@@ -2895,9 +2917,11 @@ function effectDice(c, key, only) {
   return {total, text: parts.join(', ')};
 }
 const listHas = (str, item) => String(str || '').toLowerCase().split(/,\s*/).includes(String(item || '').toLowerCase());
+const heavyArmor = c => { const w = String(((c || {}).sheet || {}).armor || '').toLowerCase(); return !!w && (((window.HBA_EQUIPMENT || {}).items) || []).some(i => /heavy armor/i.test(i.c) && w.includes(i.n.toLowerCase().replace(/ armor$/, ''))); };
 function hasCond(c, name) {
   if (!c) return false;
   const cs = c.conditions || [];
+  if ((name === 'Frightened' || name === 'Charmed') && cs.includes(name) && AURA_OF(c).some(e => listHas(e.condImmune, name))) return false; // it has no effect while it stands in the aura
   if (name === 'Invisible' && ((c.effects) || []).some(e => e.noInvisible)) return false;
   if (cs.includes(name)) return true;
   if (name === 'Prone' && cs.includes('Unconscious')) return true;
@@ -2905,7 +2929,7 @@ function hasCond(c, name) {
 }
 function immuneTo(c, cond) { // why this creature can't get a condition, or ''
   if (listHas(c.ci, cond)) return 'its stat block';
-  const e = ((c.effects) || []).find(x => x.immune === cond || listHas(x.condImmune, cond));
+  const e = effs(c).find(x => x.immune === cond || listHas(x.condImmune, cond));
   if (e) return e.name;
   if (cond === 'Poisoned' && (c.conditions || []).includes('Petrified')) return 'Petrified';
   return '';
@@ -2981,10 +3005,12 @@ function d20Test(c, kind, ctx) {
   if (kind === 'attack' && ctx.weapon && ctx.ranged && wxOn('wind')) dis.push('Strong Wind');
   const pz = (c && c.passives) || {};
   if (kind === 'attack' && ctx.target) { const tp = ctx.target.passives || {};
+    { const ty = creatureType(ctx.target), my = creatureType(c); if (ty && (pz.attackAdvVs || []).includes(ty)) adv.push(`against ${ty}s`); if (my && (tp.attackDisFrom || []).includes(my)) dis.push(`${ctx.target.name} wards off ${my}s`); } // Elemental Bane
     if (pz.advVsMarked && effs(ctx.target).some(e => String(e.name).startsWith(pz.advVsMarked) && (e.casterId === c.id || e.src === c.id))) adv.push(pz.advVsMarked); // Precise Hunter
     if (tp.elusive && !hasCond(ctx.target, 'Incapacitated') && !['Paralyzed', 'Petrified', 'Stunned', 'Unconscious'].some(n => hasCond(ctx.target, n))) adv.length = 0; } // Elusive: no attack roll has Advantage against it
   if (kind === 'check' && ctx.escape && (pz.escapeAdv || []).includes(ctx.escape)) adv.push('Powerful Build'); // checks to end the Grappled condition
   if (kind === 'save' && ctx.conc && pz.concAdvantage) adv.push('Eldritch Mind');
+  if (kind === 'save' && ctx.conc && c && c.conc && c.conc.adv) adv.push(c.conc.adv); // Extended Spell
   LUCK_NEXT = !!pz.luck; // Halfling Luck: a 1 on the d20 is rolled again
   return {adv, dis, flat, dice, autoFail, bonus: flat + dice.total, bonusText: [dice.text, flatParts.join(', ')].filter(Boolean).join(', ')};
 }
@@ -3000,12 +3026,13 @@ function modeText(t) {
 function adjustDamage(target, parts, turnKey, ignoreRes) { // ignoreRes: damage types that ignore Resistance (Boon of Irresistible Offense)
   let total = 0; const notes = [], usedEffects = [], spent = [];
   const effHas = (k, type) => ((target.effects) || []).some(e => listHas(e[k], type)), immune = type => !!type && (listHas(target.imm, type) || effHas('immuneDmg', type));
-  const resistsIt = type => (type && (listHas(target.res, type) || ((target.effects) || []).some(e => listHas(e.resist, type)))) || hasCond(target, 'Petrified') || (/^fire$/i.test(type) && ruleOn('underwater-combat') && ENV_OF(target).under); // underwater: Resistance to Fire
+  const resistsIt = type => (type && (listHas(target.res, type) || effs(target).some(e => listHas(e.resist, type)))) || hasCond(target, 'Petrified') || (/^fire$/i.test(type) && ruleOn('underwater-combat') && ENV_OF(target).under); // underwater: Resistance to Fire
   const amts = parts.map(pt => { const type = pt.type || ''; let amt = pt.amount; // 0 for a type it is immune to
     if (immune(type)) { if (amt) notes.push(`Immune to ${esc(type)}`); return 0; }
     const rz = ((target.effects) || []).find(e => e.resistType && e.resistType.toLowerCase() === type.toLowerCase() && e.usedAt !== turnKey && !usedEffects.includes(e.id));
     if (rz && amt > 0) { const r = rollD(4); amt = Math.max(0, amt - r); usedEffects.push(rz.id); notes.push(`${esc(rz.name)} reduces ${esc(type)} by ${r}`); }
     return amt; });
+  ((target.passives || {}).reduceTaken || []).forEach(g => parts.forEach((pt, i) => { if (!(amts[i] > 0) || (g.types.length && !g.types.includes(pt.type))) return; const r = Math.min(amts[i], parseDamage(g.dice).total); amts[i] -= r; notes.push(`${esc(g.from || 'An item')} reduces ${esc(pt.type || 'it')} by ${r}`); })); // Ring of Warmth
   const sum = () => amts.reduce((t, n) => t + n, 0);
   const cutBy = n => amts.map((v, i) => i).sort((i, j) => (resistsIt(parts[i].type || '') ? 1 : 0) - (resistsIt(parts[j].type || '') ? 1 : 0)).forEach(i => { const c = Math.min(amts[i], n); amts[i] -= c; n -= c; }); // taken from what it doesn't resist first
   { const hv = ((target.effects) || []).find(e => e.halveNext && !usedEffects.includes(e.id)); if (hv && sum() > 0) { const all = sum(); amts.forEach((v, i) => { amts[i] = Math.floor(v / 2); }); let left = Math.floor(all / 2) - sum(); amts.forEach((v, i) => { if (left > 0 && parts[i].amount % 2) { amts[i]++; left--; } }); notes.push(`${esc(hv.name)} halves it`); usedEffects.push(hv.id); spent.push(hv.id); } // Uncanny Dodge
@@ -3018,7 +3045,7 @@ function adjustDamage(target, parts, turnKey, ignoreRes) { // ignoreRes: damage 
   return {total, notes, usedEffects, spent};
 }
 // Stats as they stand right now: the sheet's own value plus whatever effects are on the creature.
-const effs = c => ((c && c.effects) || []).filter(e => !e.off && !(e.toggle && /stone/i.test(e.toggle) && ON_STONE && ON_STONE(c) === false) && !(e.name === 'Exhaustion' && !ruleOn('exhaustion-condition'))); // an effect switched off does nothing until it is switched back on (its time still runs)
+const effs = c => (AURA_OF(c).length ? [...((c && c.effects) || []), ...AURA_OF(c)] : (c && c.effects) || []).filter(e => !e.off && !(e.toggle && /stone/i.test(e.toggle) && ON_STONE && ON_STONE(c) === false) && !(e.name === 'Exhaustion' && !ruleOn('exhaustion-condition'))); // an effect switched off does nothing until it is switched back on (its time still runs)
 const sumEff = (c, k) => effs(c).reduce((t, e) => t + (Number.isFinite(+e[k]) ? +e[k] : 0), 0);
 const srcEff = (c, test) => effs(c).filter(test).map(e => e.name).join(', ');
 const shieldACOf = c => { const n = ((c && c.sheet) || {}).shieldAC; return n == null ? 2 : +n || 0; }; // what the Shield on the sheet gives: 2, and more for a magic one
@@ -3054,7 +3081,7 @@ function ammoStart(c, kind) { // what the character sheet carries, or 20 when it
 }
 function ammoOf(c, kind) { const a = (c.ammo || {})[kind]; return a ? {left: +a.left || 0, spent: +a.spent || 0} : {left: ammoStart(c, kind), spent: 0}; }
 function effectiveSpeed(c) {
-  const free = effs(c).some(e => e.noSlow);
+  const free = effs(c).some(e => e.noSlow) || !!(c && (c.passives || {}).freeAction);
   if (SPEED_ZERO.some(n => hasCond(c, n)) || effs(c).some(e => e.speedZero && !free)) return 0;
   const mult = effs(c).filter(e => !(free && +e.speedMult < 1)).reduce((t, e) => t * (Number.isFinite(+e.speedMult) && +e.speedMult > 0 ? Math.min(4, +e.speedMult) : 1), 1);
   const sp = Math.max(0, Math.floor(((+c.speed || 0) + (free ? effs(c).reduce((t, e) => t + Math.max(0, +e.speed || 0), 0) : sumEff(c, 'speed'))) * mult));
@@ -3725,12 +3752,13 @@ const lightOfPreset = n => { const L = LIGHT_SOURCES.find(x => x[0] === n); retu
 const lightLabel = l => [l.bright ? `${l.bright} ft bright` : '', l.dim ? `${l.dim} ft dim` : '', l.dark ? `${l.dark} ft ${l.magic ? 'magical ' : ''}darkness` : ''].filter(Boolean).join(', ');
 // Spells that light or darken places by themselves when they are cast (2024 rules). how: self (the caster carries it), target (the creature or object touched),
 // hit (each creature the spell affects), point (where it is aimed on the map), near (count lights by the caster, which it can move). lvl: the spell's level, for dispelling.
-// FIX SPELL-1: nine spells that shed light are missing; CHAR-3: goes by name (HOW-IT-WORKS.md, section 10)
+// FIX CHAR-3: goes by name (HOW-IT-WORKS.md, section 10)
 const LIGHT_SPELLS = {
   'Light': {how: 'target', bright: 20, dim: 20, secs: 3600, lvl: 0}, 'Continual Flame': {how: 'target', bright: 20, dim: 20, secs: 0, forever: true, lvl: 2},
   'Produce Flame': {how: 'self', bright: 20, dim: 20, secs: 600, lvl: 0}, 'Faerie Fire': {how: 'hit', dim: 10, secs: 60, conc: true, lvl: 1},
   'Dancing Lights': {how: 'near', dim: 10, count: 4, secs: 60, conc: true, lvl: 0, movable: true}, 'Daylight': {how: 'point', bright: 60, dim: 60, secs: 3600, lvl: 3, dispels: 3, sun: 1},
   'Darkness': {how: 'point', dark: 15, magic: 1, secs: 600, conc: true, lvl: 2, dispels: 2}, 'Moonbeam': {how: 'point', dim: 5, secs: 60, conc: true, lvl: 2}};
+(window.HBA_SPELLS || []).forEach(sp => { if (sp.lt && !LIGHT_SPELLS[sp.n]) LIGHT_SPELLS[sp.n] = sp.lt; }); // a spell whose own data says it sheds light
 const ITEM_LIGHTS = (() => { const out = {Torch: [20, 20], Candle: [5, 5], Lamp: [15, 30], 'Lantern, Hooded': [30, 30], 'Lantern, Bullseye': [60, 60], 'Hooded Lantern': [30, 30], 'Bullseye Lantern': [60, 60]};
   (window.HBA_ITEMS || []).forEach(it => { const d = String(it.description || ''), m = /Bright Light in a (\d+)[- ]foot radius and Dim Light for an additional (\d+) feet/i.exec(d), m2 = /Dim Light (?:in a (\d+)-foot radius|out to (\d+) feet)/i.exec(d);
     if (m) out[it.name] = [+m[1], +m[2]]; else if (m2) out[it.name] = [0, +(m2[1] || m2[2])]; }); return out; })(); // name -> [bright feet, dim feet beyond]
@@ -4093,9 +4121,11 @@ function moveField(map, G, mover, others, from, to, avoid) { // avoid: steer aro
   // Each foot costs 1 extra foot for each of: Difficult Terrain (or another creature's space), crawling (Prone), swimming without a Swim Speed, dragging a Grappled creature, squeezing
   const crawlX = hasCond(mover, 'Prone') && ruleOn('crawling') ? MAP_FT : 0, swims = canSwim(mover), dragX = ruleOn('grappled-condition') && others.some(o => o.pos && o.id !== mover.id && hasCond(o, 'Grappled') && (condInfoOf(o, 'Grappled') || {}).src === mover.name && sizeIndex(o) > 0 && sizeIndex(mover) - sizeIndex(o) < 2) ? MAP_FT : 0;
   const iCells = objMoveCells(G, map), climbs = canClimb(mover), flies = mover.flying || (mover.alt || 0) > 0;
+  const anyGround = effs(mover).some(e => e.noSlow) || !!((mover || {}).passives || {}).freeAction; // Freedom of Movement, Ring of Free Action: Difficult Terrain costs nothing extra
   const stepCost = (x, y) => { let diff = false, wet = false, hard = false, wall = false, climbX = false; const env = map.env || {};
     for (let i = 0; i < sz; i++) for (let j = 0; j < sz; j++) { const k = cellKey(x + i, y + j); if (x + i >= W || y + j >= H || occ[k] === 'block') hard = true; else if ((map.blocked || {})[k]) wall = true; const ic = !flies && iCells[k]; if (ic) { if (ic.h >= 3) { if (!ic.climb) hard = true; else if (!climbs) climbX = true; } else if (ruleOn('difficult-terrain')) diff = true; } // items in the way
       if (((map.terrain[k] || ROUGH_GROUND[env[k] || map.ground]) && ruleOn('difficult-terrain')) || (occ[k] === 'slow' && ruleOn('moving-around-other-creatures'))) diff = true; if ((env[k] === 'water' || env[k] === 'under' || map.setting === 'Underwater') && !swims && ruleOn('swimming')) wet = true; const dw = +((map.wet || {})[k]) || 0; if (dw >= 1 && dw <= 2.5 && ruleOn('difficult-terrain')) diff = true; if (dw > 2.5 && !swims && ruleOn('swimming')) wet = true; } // water by depth: 1 to 2.5 ft is Difficult Terrain; deeper, swimming or wading
+    if (anyGround) diff = false;
     let sq = 0; if (wall && !hard && sz >= 2 && ruleOn('squeezing')) { let fits = true; for (let i = 0; i < sz - 1; i++) for (let j = 0; j < sz - 1; j++) if ((map.blocked || {})[cellKey(x + i, y + j)]) fits = false; if (fits) { wall = false; sq = MAP_FT; } } // room for a creature one size smaller
     return hard || wall ? INF : MAP_FT + (diff || climbX ? MAP_FT : 0) + (wet ? MAP_FT : 0) + crawlX + dragX + sq; }; // climbing costs 1 extra foot per foot, like Difficult Terrain (they do not add up, 2024 PHB)
   const HAZ = 10000, haz = (x, y) => { if (!avoid) return 0; for (let i = 0; i < sz; i++) for (let j = 0; j < sz; j++) if ((map.hazard || {})[cellKey(x + i, y + j)]) return HAZ; return 0; };
@@ -10010,10 +10040,10 @@ function App() {
     return () => clearTimeout(t); }, [isDM, !!map]);
   // ---- Spells that light or darken (Light, Dancing Lights, Daylight, Darkness...): cast, they go on the map; they end with the spell ----
   const lightSpecOf = action => { const nm = String(action.name || '').replace(/ \(Level \d slot\)$/, ''), a = action.light && typeof action.light === 'object' ? action.light : null;
-    const sp = a ? {how: ['self', 'target', 'hit', 'point', 'near'].includes(a.how) ? a.how : 'point', bright: +a.bright || 0, dim: +a.dim || 0, dark: +a.dark || 0, magic: a.magic ? 1 : 0, count: Math.max(1, Math.min(8, +a.count || 1)), secs: +a.secs || 0, conc: !!action.conc, lvl: +a.lvl || +action.slot || 0, dispels: +a.dispels || 0, forever: !!a.forever, movable: !!a.movable} : LIGHT_SPELLS[nm];
+    const sp = a ? {how: ['self', 'target', 'hit', 'point', 'near'].includes(a.how) ? a.how : 'point', bright: +a.bright || 0, dim: +a.dim || 0, dark: +a.dark || 0, magic: a.magic ? 1 : 0, count: Math.max(1, Math.min(8, +a.count || 1)), secs: +a.secs || 0, conc: !!action.conc, lvl: +a.lvl || +action.slot || 0, dispels: +a.dispels || 0, forever: !!a.forever, movable: !!a.movable, ...(a.sun ? {sun: 1} : {})} : LIGHT_SPELLS[nm];
     return sp ? {...sp, name: nm} : null; };
   const castLight = (action, caster) => { const L = lightSpecOf(action); if (!L || L.how === 'hit') return; // a glow on each creature it affects comes from the spell's own effect
-    const id = 'sl' + newId().slice(0, 12), conc = !!(L.conc || action.conc), left = conc ? 0 : L.forever ? 0 : L.secs || 0, base = {id, spell: L.name, conc, ...(left ? {left} : {}), ...(L.forever ? {forever: true} : {}), lvl: L.lvl || 0, bright: L.bright || 0, dim: L.dim || 0, dark: L.dark || 0, magic: L.magic || 0};
+    const id = 'sl' + newId().slice(0, 12), conc = !!(L.conc || action.conc), left = conc ? 0 : L.forever ? 0 : L.secs || 0, base = {id, spell: L.name, conc, ...(left ? {left} : {}), ...(L.forever ? {forever: true} : {}), lvl: L.lvl || 0, bright: L.bright || 0, dim: L.dim || 0, dark: L.dark || 0, magic: L.magic || 0, ...(L.sun ? {sun: 1} : {})};
     if (L.how === 'self' || L.how === 'target') { const on = L.how === 'self' ? caster.id : (targetIds[0] || caster.id); addSpellLight(caster.id, {...base, on}); const gone = dispelAround(L, caster, null, on);
       if (gone.size) ['a', 'b'].forEach(k => { const m0 = k === 'b' ? mapB : mapA; if (m0 && (m0.lights || []).some(l => gone.has(l[6]))) putSlotMap(k, {...m0, lights: m0.lights.filter(l => !gone.has(l[6]))}); }); return; }
     const slot = caster.mapSlot === 'b' && mapB ? 'b' : 'a', mp = slot === 'b' ? mapB : mapA;
@@ -10163,10 +10193,23 @@ function App() {
       const before = zonePrev.current[c.id]; if (before && !shoveHold.current[c.id]) inZ.filter(z => z.enter && !before.includes(z.sid) && (z.follow ? (combatants.find(x => x.id === c.id) || {}).movedAt : true)).forEach(z => zoneHit(z, c, 'enter')); });
     zonePrev.current = now; }, [combatants.map(c => `${c.id}:${c.pos ? c.pos.x + ',' + c.pos.y : ''}:${c.mapSlot || ''}`).join('|'), JSON.stringify((mapA || {}).zones || []), JSON.stringify((mapB || {}).zones || [])]);
   const turnPrev = useRef('');
+  // An effect that ends when whoever made it is Incapacitated or dies (Rage, Divine Sense, Wild Shape)
+  useEffect(() => { if (!isDM) return; const out = (c, how) => !c || c.dead || (how === 'unconscious' ? hasCond(c, 'Unconscious') : INCAP.some(k => hasCond(c, k))), over = (c, e) => e.endsIncap && out((e.casterId && combatants.find(x => x.id === e.casterId)) || c, e.endsIncap), shape = c => (c.blocks || []).some(b => b.kind === 'form' && /wild shape/i.test(String(b.source || b.name || ''))) && out(c);
+    if (!combatants.some(c => (c.effects || []).some(e => over(c, e)) || shape(c))) return;
+    combatants.forEach(c => { (c.effects || []).filter(e => over(c, e)).forEach(e => noteLog(c, e.name, 'It ends: Incapacitated.')); if (shape(c)) noteLog(c, 'Wild Shape', 'It ends: Incapacitated.'); });
+    setCombatants(prev => prev.map(c => { let x = c; if ((x.effects || []).some(e => over(c, e))) x = {...x, effects: x.effects.filter(e => !over(c, e))}; if (shape(c)) x = {...x, blocks: x.blocks.filter(b => !(b.kind === 'form' && /wild shape/i.test(String(b.source || b.name || ''))))}; return x; })); }, [combatants]);
+  // Rage: at the end of its turns it stops, unless that turn it attacked an enemy, made one save, or spends a Bonus Action
+  const upkeepAt = c => { (c.effects || []).filter(e => e.upkeep).forEach(e => { if (!e.kept) { setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, effects: (x.effects || []).map(y => y.id === e.id ? {...y, kept: true} : y)})); return; } // the turn it began on
+      const t = c.turn || {}; if (t.fought) return;
+      if (t.b) { removeEffect(c.id, e.id); noteLog(c, e.name, 'It ends: no attack or save against an enemy this turn, and the Bonus Action is used.'); return; }
+      setPrompts(prev => [...prev.filter(q => !(q.kind === 'keep' && q.effId === e.id)), plain({id: newId(), kind: 'keep', targetId: c.id, by: myId, effId: e.id, name: e.name})]); }); };
   useEffect(() => { if (!isDM || !combatStarted) { turnPrev.current = activeId; return; } const was = combatants.find(c => c.id === turnPrev.current), is = combatants.find(c => c.id === activeId);
+    if (was && was.id !== activeId) upkeepAt(was);
     if (was && was.id !== activeId) zoneIn(was).filter(z => z.end).forEach(z => zoneHit(z, was, 'end'));
     if (is && is.id !== turnPrev.current) zoneIn(is).filter(z => z.start).forEach(z => zoneHit(z, is, 'start'));
     turnPrev.current = activeId; }, [activeId]);
+  const sanctRef = useRef({}); // who got past, or failed, a Sanctuary just now
+  const auraNow = useRef({for: null, m: new Map()});
   const onZoneHit = (h, roll) => { setZoneHits(prev => prev.filter(x => x.id !== h.id)); if (!roll || !h.runId) return; setViewId(h.caster); setSelectedAction('run-' + h.runId); setTimeout(() => { setTargetIds([h.target]); setTargeting(false); }, 60); }; // the target goes in once the action is open
   const staleLights = useRef({}); const [lightTick, setLightTick] = useState(0);
   useEffect(() => { if (!isDM) return; const live = new Set(combatants.flatMap(c => spellLightsLive(c).map(l => l.id)));
@@ -10214,6 +10257,7 @@ function App() {
     if (c.type === 'vehicle' && combatStarted && +ft > 0 && packRuleOn('steerAction')) { const h = helmOf(c, combatants); if (h && !((h.turn || {}).steered)) { setCombatants(prev => prev.map(x => x.id !== h.id ? x : {...x, turn: {...(x.turn || {}), a: true, steered: true}})); setLog(prev => [...prev, stamp({type: 'roll', forId: h.id, html: `<strong>${esc(h.name)}</strong> steers ${esc(c.name)}<div class="log-detail">Steering a Vehicle Takes Your Action: that is ${esc(h.name)}'s Action this turn.</div>`})]); } }
     const dx = c.pos ? to.x - c.pos.x : 0, dy = c.pos ? to.y - c.pos.y : 0, ev = ENV_OF({...c, pos: to}), burns = (c.effects || []).some(e => e.burning);
     const catches = ev.fire && !burns && ruleOn('burning-hazard'), doused = burns && (ev.water || ev.under) && ruleOn('burning-hazard');
+    if (+ft > 0 && (c.effects || []).some(e => e.freeFeet)) setTimeout(() => setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, effects: (x.effects || []).map(e => e.freeFeet ? {...e, freeFeet: e.freeFeet - ft} : e).filter(e => e.freeFeet == null || e.freeFeet > 0)})), 0); // a feature's free movement is used up first
     setCombatants(prev => prev.map(x => dragged.includes(x.id) ? {...x, pos: {x: Math.max(0, x.pos.x + dx), y: Math.max(0, x.pos.y + dy)}} : x.id !== c.id ? x : {...x, pos: {x: to.x, y: to.y}, movedAt: Date.now(), movedRound: round, ...(x.perch && run !== 'jump' ? {elev: 0, perch: false} : {}), ...(+ft > 0 ? {turn: {...(x.turn || {}), moved: (+((x.turn || {}).moved) || 0) + (+ft), ...(run && run !== 'jump' ? (() => { const t = x.turn || {}, k = turnKeyOf(t), go = t.runKey === k; return {run: (go ? +t.run || 0 : 0) + (+run.ft || 0), runFoot: run.foot ? (go ? +t.runFoot || 0 : 0) + run.foot : 0, runKey: k, ...(run.ice ? {iced: true} : {})}; })() : {})}} : {}),
       ...(catches ? {effects: [...(x.effects || []), BURNING()]} : doused ? {effects: (x.effects || []).filter(e => !e.burning)} : {})}));
     if (hasCond(c, 'Invisible') && (condInfoOf(c, 'Invisible') || {}).src === 'Hide' && ruleOn('hide-action') && ruleOpt('hide-action:open') !== 'stays') { const sb = seenByAt({...c, pos: {x: to.x, y: to.y}}); // stepping into plain view ends hiding
@@ -10259,12 +10303,15 @@ function App() {
       <span className="roll-switch-row">{b('r1', 'Reroll 1s', 'Each die that shows a 1 is rolled again, once', 'roll-r1')}{b('low3', '1s & 2s = 3s', 'On the next roll, a 1 or a 2 on a die counts as a 3', 'roll-low3')}
         <button className="die-btn" data-testid="roll-clear" style={{padding: '2px 7px'}} title="Turn every button here off" onClick={clearRollMods}>{where === 'dice' ? 'None of these' : 'Clear all'}</button></span></span>; };
   const rollDamageOnce = (action, crit, lowAs3) => {
-    const list = action.dmgList && action.dmgList.length ? action.dmgList : [[action.dmg, action.dmgType]];
+    const list = action.dmgList && action.dmgList.length ? action.dmgList : [[action.dmg, action.dmgType]]; let left = +action.empower || 0;
     return list.map(([expr, type]) => {
       let e = String(expr || '0');
       if (crit) { const how = ruleOn('critical-hit') ? ruleOpt('critical-hit') : 'standard'; // Perkins: the extra dice deal their maximum; max (a pack's choice): every die at its maximum, twice
         e = e.replace(/(\d+)d(\d+)/g, (_, c, s) => how === 'perkins' ? `${c}d${s}+${c * s}` : how === 'max' ? `${c * s * 2}` : `${c*2}d${s}`); }
+      if (action.maxDmg) e = e.replace(/(\d+)d(\d+)/g, (_, c, s) => String(c * s)); // Overchannel
       const r = parseDamage(e, false, lowAs3);
+      if (action.empower > 0 && left > 0) r.parts = r.parts.map(p => String(p).replace(/^(\d+d(\d+)=)\[([^\]]*)\]/, (all, h, die, list) => { const d = list.split(',').map(Number), low = d.map((v, i) => [v, i]).filter(([v]) => v < (+die + 1) / 2).sort((x, y) => x[0] - y[0]).slice(0, left); if (!low.length) return all; // Empowered Spell: the lowest dice, the ones below their average
+        left -= low.length; const t = [...d]; low.forEach(([v, i]) => { t[i] = rollD(+die); r.total += t[i] - v; }); return `${h}[${d.map((v, i) => t[i] === v && !low.some(x => x[1] === i) ? v : `${v}→${t[i]}`).join(',')}]`; }));
       return {amount: r.total, type: type || '', dice: r.parts.join(' + ')};
     });
   };
@@ -10334,6 +10381,7 @@ function App() {
       const fromType = actor && effs(tgt).find(e => e.condImmuneFrom && e.condImmuneFrom.conds.includes(k.name) && e.condImmuneFrom.types.join('|').split('|').includes(creatureType(actor)));
       const why = immuneTo(tgt, k.name) || (fromType ? fromType.name : '');
       if (why) { notes.push(`Immune to ${k.name} (${why})`); return; }
+      if (['Paralyzed', 'Restrained'].includes(k.name) && (action.spell || action.magic) && ((tgt.passives || {}).freeAction || effs(tgt).some(e => e.noSlow))) { notes.push(`${k.name}: magic can't cause it`); return; } // Ring of Free Action, Freedom of Movement
       const info = {src: String(k.src || action.name || '').slice(0, 40)};
       if (action.conc && actor) info.concBy = actor.id;
       if (actor) info.by = actor.id;
@@ -10390,6 +10438,8 @@ function App() {
     const saveMod = tgt.saves?.[saveAbility] ?? mod(tgt.scores?.[saveAbility]??10);
     const t = d20Test(tgt, 'save', {ability: saveAbility, conditions: ((action.onFail || {}).conds || []).map(k => k.name), spell: !!action.spell, conc: !!action.concSave});
     if (action.advNow) t.adv.push(action.advIf || 'the circumstances');
+    { const f = (tgt.passives || {}).saveAdvFrom; if (f && actor && (!f.types.length || f.types.includes(creatureType(actor))) && (!f.named || String(action.name || '').toLowerCase().includes(f.named.toLowerCase()))) t.adv.push(f.from || 'an item'); } // Dragon Scale Mail
+    if (action.disBy) t.dis.push(action.disBy); // Heightened Spell
     effs(tgt).forEach(e => { if (e.saveAdvVs && ((action.onFail || {}).conds || []).some(k => k.name === e.saveAdvVs || String(action.name).includes(e.saveAdvVs))) t.adv.push(e.name); });
     if (action.auto && (action.auto.disTypes || []).includes(creatureType(tgt))) t.dis.push(`it is a ${creatureType(tgt)}`);
     if (!ruled && !keep && curAdv() && canControl(tgt)) { (curAdv() === 1 ? t.adv : t.dis).push('chosen'); useRollSwitch(); }
@@ -10468,6 +10518,7 @@ function App() {
   const seesFall = (o, c) => { if (hasCond(o, 'Blinded') || (hasCond(c, 'Invisible') && !SEES_INVIS(o, c))) return false; if (!o.pos || !c.pos || (o.mapSlot === 'b') !== (c.mapSlot === 'b')) return true; const mp = c.mapSlot === 'b' && mapB ? mapB : mapA; if (!mp) return true; try { return fogSees(mapGeo(mp), mp, inPlay, o, c); } catch (e) { return true; } }; // Feather Fall: a creature you can see
   // FIX RULE-3: waits for a DM who may not be there (HOW-IT-WORKS.md, section 10)
   const fallNow = (c, feet, why, stage) => { const ft = Math.max(0, Math.min(9999, Math.round(+feet || 0))), n = Math.min(20, Math.floor(ft / 10)), rolls = []; for (let i = 0; i < n; i++) rolls.push(rollD(6)); const noAsk = stage === true;
+    if ((c.passives || {}).noFallDamage) { setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, elev: 0, falling: false, carried: false})); setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> drifts down ${ft} feet${why ? ` (${esc(why)})` : ''} and lands unharmed<div class="log-detail">60 feet each round.</div>`})]); return; } // Ring of Feather Falling
     // An automatic fall asks the DM first: does it fall, and how far?
     if (!stage) { setCombatants(prev => prev.map(x => x.id === c.id ? {...x, falling: true} : x)); setPrompts(prev => [...prev.filter(q => !(q.kind === 'fallask' && q.targetId === c.id)), plain({id: newId(), kind: 'fallask', targetId: c.id, feet: ft, why: why || '', by: myId})]); return; }
     // A Reaction that fits: anyone who could cast Feather Fall (Reaction unused, within 60 feet) is asked first
@@ -10620,7 +10671,7 @@ function App() {
       if (q.action.endEff && entry.type === 'save-pass') removeEffect(tgt.id, q.action.endEff); // a repeat save that ends the effect
       { const fe = q.action.endEff && entry.type === 'save-fail' ? (tgt.effects || []).find(e => e.id === q.action.endEff && e.failDmg) : null; if (fe) { const dr = parseDamage(fe.failDmg.dice); setLog(prev => [...prev, stamp({type:'attack', forId: tgt.id, html:`<strong>${esc(tgt.name)}</strong> fails against ${esc(fe.name)}<br/>${dealDamage(tgt, [{amount: dr.total, type: fe.failDmg.type, dice: `${fe.failDmg.dice} = ${dr.total}`}]).html}`})]); } }
       if (q.action.form && entry.type === 'save-fail' && actor) setPrompts(prev => [...prev, plain({id: newId(), kind: 'form', targetId: actor.id, subjectId: tgt.id, by: q.by || '', spell: String(q.action.name).replace(/ \(Level \d slot\)$/, ''), conc: !!q.action.conc, left: q.action.concSecs || 0, tempHP: !!q.action.form.tempHP, limit: q.action.form.limit || '', rule: formRule(q.action.form, tgt)})]);
-    } else if (q.kind === 'check') { const tot = rollTest(tgt, q.save ? 'save' : 'check', q.ability, q.skill || '', q.dc, q.name, q.infl === 'friendly' ? {adv: 'it is Friendly'} : q.infl === 'hostile' ? {dis: 'it is Hostile'} : undefined); if (q.infl && tot != null && tot < q.dc) noteLog(tgt, 'Influence', 'It can try the same approach again in 24 hours (or when the DM says).'); if (q.jump) jumpRolled(tgt, q, tot); if (q.fallOn) fellOn(tgt, q, tot); if (q.rideOn) rideRolled(tgt, q, tot); if (q.pass && tot != null) passLand({fromId: q.pass.fromId, targetId: tgt.id, it: q.pass.it}, tot >= q.dc);
+    } else if (q.kind === 'check') { const tot = rollTest(tgt, q.save ? 'save' : 'check', q.ability, q.skill || '', q.dc, q.name, q.infl === 'friendly' ? {adv: 'it is Friendly'} : q.infl === 'hostile' ? {dis: 'it is Hostile'} : undefined); if (q.infl && tot != null && tot < q.dc) noteLog(tgt, 'Influence', 'It can try the same approach again in 24 hours (or when the DM says).'); if (q.jump) jumpRolled(tgt, q, tot); if (q.fallOn) fellOn(tgt, q, tot); if (q.rideOn) rideRolled(tgt, q, tot); if (q.sanct && tot != null) { const ok = tot >= q.dc; sanctRef.current[tgt.id + q.sanct] = ok ? 'ok' : `${round}:${activeId}`; noteLog(tgt, 'Sanctuary', ok ? 'The attack or spell goes ahead.' : 'Choose another target, or this attack or spell is lost.'); if (ok) setTimeout(() => resolveRef.current && resolveRef.current(), 60); else setTargetIds(prev => prev.filter(i => i !== q.sanct)); } if (q.pass && tot != null) passLand({fromId: q.pass.fromId, targetId: tgt.id, it: q.pass.it}, tot >= q.dc);
     } else if (q.kind === 'repeat' && (tgt.conditions || []).includes(q.cond) && condInfoOf(tgt, q.cond)) {
       const r = rollCondSave(tgt, q.cond, canControl(tgt) ? curAdv() : 0); if (canControl(tgt)) useRollSwitch();
       const info = condInfoOf(tgt, q.cond) || {};
@@ -10885,8 +10936,20 @@ function App() {
       if (f.who === 'self' ? d.who !== c.id : f.who === 'others' ? d.who === c.id : false) continue; if (!f.on.includes(d.k) || (!d.die && ['reroll', 'twenty'].includes(f.how))) continue;
       const won = rollWon(d); if (won === (f.how === 'subtract' ? false : true)) continue; if (f.ability && sv.saveAbility !== f.ability) continue;
       if (f.against && !(((sv.onFail || {}).conds) || []).some(k => f.against.includes(k.name))) continue; return e; } return null; };
+  // Metamagic: which option an action is, and whether Arcane Apotheosis pays for it
+  const spellMeta = a => (((a && a.onUse) || {}).effs || []).map(e => e.nextSpell).find(Boolean) || null;
+  const innateOn = c => effs(c).some(e => /^Innate Sorcery/.test(e.name));
+  const metaFree = (c, a) => { const m = spellMeta(a); return !!(m && m.meta && combatStarted && (c.passives || {}).freeMetamagic && innateOn(c) && !((c.turn || {}).freeMeta)); };
   const blockReason = (c, a) => {
     if (!c || !a || !c.sheet || !c.ownActions) return '';
+    { const m = spellMeta(a); if (m) { const on = effs(c).filter(e => e.nextSpell), nm = (a.onUse.effs[0] || {}).name;
+      if (on.some(e => e.name === nm)) return `${nm} is already waiting for your next spell.`;
+      if (m.meta && on.filter(e => e.nextSpell.meta).length >= ((c.passives || {}).twoMetamagics && innateOn(c) ? 2 : 1)) return 'Only one Metamagic option can be used on a spell.';
+      if (m.quick && combatStarted && c.slotTurn === `${round}:${activeId}`) return "A level 1+ spell was already cast this turn, so Quickened Spell can't be used."; } }
+    if (a.spell && a.slot > 0 && combatStarted && (c.turn || {}).quick && !a.quickened) return "Quickened Spell was used this turn: no other level 1+ spell can be cast.";
+    if (a.needsDim && DIM_AT(c) === false) return `${a.name} needs Dim Light or Darkness, and ${c.name} is in Bright Light.`;
+    if (a.byMap && c.pos && (c.passives || {}).aura) return `On the map this works by itself: allies within ${c.passives.aura.feet} feet have it.`;
+    if (a.noHeavy && heavyArmor(c)) return `${a.name} can't be used in Heavy armor.`;
     if (a.surge && ((c.turn || {}).surged)) return 'Only once each turn.';
     if (a.recover && a.recover.rest && combatStarted) return 'It is used when you finish a Short Rest.';
     if (a.recover && !recoverable(c, a.recover).length) return 'No spell slot it can give back is spent.';
@@ -11019,6 +11082,11 @@ function App() {
     let castLvl = re ? re.castLvl : 0;
     let stepInfo = null, stepHold = [];
     if (!re) {
+    // Sanctuary: whoever aims an attack roll or a damaging spell at the warded creature first makes a Wisdom save, rolled by its own player. An area is not aimed at a creature
+    if (['attack', 'save', 'auto'].includes(action.type) && !action.area && (action.type === 'attack' || ((action.dmgList || []).length > 0 && action.spell))) { const S = sanctRef.current, now = `${round}:${activeId}`, w = targetIds.map(id => inPlay.find(c => c.id === id)).find(t => t && t.id !== active.id && effs(t).some(e => e.sanctuary) && S[active.id + t.id] !== 'ok');
+      if (w) { if (S[active.id + w.id] === now) { setNotices(prev => [...prev, {id: newId(), title: 'Sanctuary', name: active.name, html: `<strong>${esc(active.name)}</strong> failed the save against ${esc(w.name)}'s Sanctuary. Choose another target, or this attack or spell is lost.`}]); return; }
+        const sc = effs(w).find(e => e.sanctuary); setPrompts(prev => [...prev.filter(q => !(q.sanct && q.targetId === active.id)), plain({id: newId(), kind: 'check', save: true, by: myId, targetId: active.id, actorId: w.id, actorName: w.name, ability: 'Wisdom', skill: '', dc: +sc.dc || 13, name: `${sc.name} on ${w.name}`.slice(0, 80), sanct: w.id})]); return; }
+      Object.keys(S).filter(k => k.startsWith(active.id)).forEach(k => delete S[k]); }
     if (action.conc && active.conc && concOkRef.current !== active.id) { setConcAsk({cId: active.id, now: active.conc.name || 'a spell', next: action.name, arg}); return; } // casting a Concentration spell ends the one it has: ask first
     concOkRef.current = '';
     { const tg = action.type === 'attack' ? inPlay.find(c => c.id === targetIds[0]) : null; // Total Cover: every line to it is blocked, so it can't be targeted (checked before anything is spent)
@@ -11095,11 +11163,16 @@ function App() {
     if (action.conc) { // a new Concentration spell ends the one before it
       const cname = action.concAs || String(action.name || '').replace(/ \(Level \d slot\)$/, '');
       if (active.conc) endConcentration(active.id, `Started concentrating on ${cname}.`);
-      setCombatants(prev => prev.map(c => c.id !== active.id ? c : {...c, conc: {name: cname, ...(action.concSecs ? {left: action.concSecs} : {})}}));
+      setCombatants(prev => prev.map(c => c.id !== active.id ? c : {...c, conc: {name: cname, ...(action.concSecs ? {left: action.concSecs} : {}), ...(action.concAdv ? {adv: action.concAdv} : {})}}));
     }
+    if (!re && action.metaIds) { const ids = action.metaIds; setTimeout(() => ids.forEach(i => removeEffect(active.id, i)), 0); noteLog(active, action.metaNames.join(' and '), `Used on ${String(action.name).replace(/ \(Level \d slot\)$/, '')}.${action.disFirst && inPlay.find(x => x.id === targetIds[0]) ? ` ${inPlay.find(x => x.id === targetIds[0]).name} has Disadvantage on the save.` : ''}`);
+      if (action.quickened && combatStarted && action.slot > 0) setCombatants(prev => prev.map(x => x.id !== active.id ? x : {...x, turn: {...(x.turn || {}), quick: true}}));
+      if (action.maxDmg) { const n = +active.overUse || 0, lv = castLvl || action.slot || 1; setCombatants(prev => prev.map(x => x.id !== active.id ? x : {...x, overUse: n + 1})); // Overchannel: from the second time on it hurts, and nothing lowers it
+        if (n) { const r = parseDamage(`${(n + 1) * lv}d12`), h = dealDamage(active, [{amount: r.total, type: 'Necrotic', dice: r.parts.join(' + ')}], false, true); setLog(prev => [...prev, stamp({type: 'hit', forId: active.id, html: `<strong>${esc(active.name)}</strong> · Overchannel<br/><span class="log-result">${r.total} Necrotic damage</span><div class="log-dice">${(n + 1) * lv}d12, for using it again before a Long Rest. Resistance and Immunity don't help.</div>`})]); } } }
     if (!re) castFire(action, active);
     if (action.spell && !re) { castLight(action, active); castZone(action, active); castMove(action, active); }
     else if (action.zone && !re) castZone(action, active); // an item or feature that leaves an area (the Eversmoking Bottle's smoke)
+    if (!re && combatStarted && active.id === activeId && ((action.type === 'attack') || (action.type === 'save')) && targetIds.some(i => { const x = inPlay.find(y => y.id === i); return x && foes(active, x); })) setCombatants(prev => prev.map(x => x.id !== active.id ? x : {...x, turn: {...(x.turn || {}), fought: true}})); // it attacked an enemy or made one save this turn
     if (!re) featureDoes(action, active);
     { const nm1 = String(action.name || '').replace(/ \(Level \d slot\)$/, ''); // a spell that ends when cast again (Mage Hand, Light, Minor Illusion...): the earlier one goes
       if (action.spell && !re && recastEnds(nm1) && (combatants.some(c => (c.effects || []).some(e => e.name === nm1 && e.casterId === active.id)) || (active.made || []).some(b => b.src === nm1 && b.kind !== 'item'))) {
@@ -11120,9 +11193,10 @@ function App() {
       setCombatants(prev => prev.map(c => c.id !== active.id ? c : {...c, running: [...(c.running || []).filter(r => r.name !== nm), plain({id: newId(), name: nm, act: action.again, conc: action.conc ? (action.concAs || nm) : '', usedAt: turnKey, a: keep, ...(action.zone ? {zone: zoneText(action)} : {})}), ...(sd && sd.later === 'use' ? [plain({id: newId(), name: `${nm}: ${sd.label}`.slice(0, 60), act: 'free', conc: action.conc ? (action.concAs || nm) : '', usedAt: '', a: {...second, name: `${nm}: ${sd.label}`.slice(0, 60)}})] : [])].slice(-6)}));
     }
     const wt = world && world.on ? world.t : null; // when it was spent, for what comes back after a number of days
+    if (metaFree(active, action)) { setCombatants(prev => prev.map(c => c.id !== active.id ? c : {...c, turn: {...(c.turn || {}), freeMeta: true}})); noteLog(active, 'Arcane Apotheosis', `${action.name} costs no Sorcery Points this time.`); }
     const saver = action.pool && ((((active.sheet || {}).pools || {})[action.pool]) || {}).item && +(active.passives || {}).chargeSaver ? rollD(6) : 0;
     if (saver) setLog(prev => [...prev, stamp({type: 'roll', forId: active.id, html: `<strong>${esc(active.name)}</strong> · Use Magic Device<br/><span class="log-result">🎲 d6: ${saver}</span> ${saver >= active.passives.chargeSaver ? `no charges of ${esc(action.pool)} are spent` : 'the charges are spent'}`})]);
-    if (action.pool && !(saver && saver >= active.passives.chargeSaver)) setCombatants(prev => prev.map(c => c.id !== active.id ? c : {...c, poolUsed: {...(c.poolUsed || {}), [action.pool]: (+((c.poolUsed || {})[action.pool]) || 0) + (action.cost || 1)}, ...(wt != null && !((c.poolAt || {})[action.pool] != null) ? {poolAt: {...(c.poolAt || {}), [action.pool]: wt}} : {})}));
+    if (metaFree(active, action)) {} else if (action.pool && !(saver && saver >= active.passives.chargeSaver)) setCombatants(prev => prev.map(c => c.id !== active.id ? c : {...c, poolUsed: {...(c.poolUsed || {}), [action.pool]: (+((c.poolUsed || {})[action.pool]) || 0) + (action.cost || 1)}, ...(wt != null && !((c.poolAt || {})[action.pool] != null) ? {poolAt: {...(c.poolAt || {}), [action.pool]: wt}} : {})}));
     else if (action.usesMax) setCombatants(prev => prev.map(c => c.id !== active.id ? c : {...c, used: {...(c.used || {}), [action.id]: (+((c.used || {})[action.id]) || 0) + 1}, ...(wt != null && !((c.usedAt || {})[action.id] != null) ? {usedAt: {...(c.usedAt || {}), [action.id]: wt}} : {})}));
     }
 
@@ -11161,12 +11235,6 @@ function App() {
     runs.forEach(([target, ti, actionV]) => { let action = actionV;
     const firstEntry = entries.length;
     const targetName = esc(target?.name || '???');
-    if (target && target.id !== active.id && ['attack','save','auto'].includes(action.type)) { // Sanctuary: the attacker must get past a Wisdom save first
-      const sc = effs(target).find(e => e.sanctuary);
-      if (sc) { const t2 = d20Test(active, 'save', {ability: 'Wisdom'}), r2 = roll20(testMode(t2)), sm = (active.saves || {}).Wisdom ?? mod((active.scores || {}).Wisdom ?? 10), tot = r2.total + sm + t2.bonus, dc = +sc.dc || 13;
-        entries.push({type: tot >= dc ? 'save-pass' : 'save-fail', forId: target.id, by: myId, html: `<strong>${actorName}</strong> → <strong>${targetName}</strong><br/><span class="log-result">${esc(sc.name)}</span><br/>DC ${dc} Wisdom save · Roll: ${rollsTxt(r2)} ${signed(sm)} = <strong>${tot}</strong> · <strong>${tot >= dc ? 'Saved: the attack goes ahead' : 'Failed: this attack or spell is lost on this target. Choose another target or lose it.'}</strong>`});
-        if (tot < dc) return; }
-    }
     if (action.secondary && !action.secondary.later && target && !re) { const sd = action.secondary; // a second effect with its own save (Ice Knife's explosion): everyone picked, hit or miss
       setPrompts(prev => [...prev, plain({id: newId(), kind: 'save', by: myId, targetId: target.id, actorId: active.id, actorName: active.name, action: {name: `${String(action.name).replace(/ \(Level \d slot\)$/, '')}: ${sd.label}`, dc: sd.dc || action.dc || 13, saveAbility: sd.save, dmgList: sd.dmg, halfOnSave: !!sd.half, ...(sd.onFail ? {onFail: sd.onFail} : {})}})]);
       if (ti > 0) return; }
@@ -11301,7 +11369,8 @@ function App() {
           if (extra.length) parts.push({amount: extra.reduce((a, b) => a + b, 0), type: parts[0].type, dice: `extra d${action.explode.die}: ${extra.join(', ')}`}); }
         if (action.leap && parts.length) { const faces = (String(parts[0].dice).match(/\[([^\]]*)\]/) || [, ''])[1].split(',').map(x => x.trim()).filter(Boolean); if (new Set(faces).size < faces.length) { featNotes.push('Two damage dice match: it leaps to a new target. Use it again from Active.'); const nm = `${String(action.name).replace(/ \(Level \d slot\)$/, '')} (leap)`, {id, slot, pool, cost, usesMax, ...keep} = action; setCombatants(prev => prev.map(c => c.id !== active.id ? c : {...c, running: [...(c.running || []).filter(r => r.name !== nm), plain({id: newId(), name: nm, act: 'free', conc: '', usedAt: '', once: true, a: {...keep, name: nm}})].slice(-6)})); } }
         effs(active).filter(e => e.atkDmg).forEach(e => parts.push(...rollDamageParts({dmgList: [[e.atkDmg.dice, (e.atkDmg.types && elemType && e.atkDmg.types.includes(elemType) ? elemType : e.atkDmg.type) || (parts[0] || {}).type || '']]}, isCrit).map(pt => ({...pt, dice: `${esc(e.name)} ${pt.dice}`}))));
-        { const dr = parts.length ? dealDamage(target, parts, false, feat.ignoreRes || null, isCrit) : null; if (dr) dmgTotal = dr.total; dmgHtml = (dr ? `<div class="log-detail">Damage: ${dr.html}</div>` : '') + applyOutcome(target, action.onHit, action, active);
+        { const guard = action.ranged && action.weapon && (target.passives || {}).resistRangedWeapons ? {...target, res: [target.res, ...new Set(parts.map(x => x.type).filter(Boolean))].filter(Boolean).join(', ')} : target; // Shield of Missile Attraction: Resistance to it
+          const dr = parts.length ? dealDamage(guard, parts, false, feat.ignoreRes || null, isCrit) : null; if (dr) dmgTotal = dr.total; dmgHtml = (dr ? `<div class="log-detail">Damage: ${dr.html}</div>` : '') + applyOutcome(target, action.onHit, action, active);
           if (action.hitSave && target) { const hs = action.hitSave; setPrompts(prev => [...prev, plain({id: newId(), kind: 'save', by: myId, targetId: target.id, actorId: active.id, actorName: active.name, action: {name: action.name, dc: hs.dc, saveAbility: hs.saveAbility, dmgList: hs.dmgList || null, halfOnSave: !!hs.halfOnSave, onFail: hs.onFail || null, onSuccess: null, desc: action.desc || ''}})]); dmgHtml += `<div class="log-detail">${esc(target.name)} makes a DC ${hs.dc} ${hs.saveAbility} saving throw</div>`; } }
         if (!action.ranged) effs(target).filter(e => e.retaliate && (!e.retaliate.types || e.retaliate.types.includes(creatureType(active)))).forEach(e => { const rt = e.retaliate; // Fire Shield, Holy Aura: hitting it in melee costs the attacker
           if (rt.dice && !rt.save) { const rp = parseDamage(rt.dice); dmgHtml += `<div class="log-detail">${esc(e.name)}: ${esc(active.name)} takes</div>` + dealDamage(active, [{amount: rp.total, type: rt.type, dice: `${rt.dice} = ${rp.total}`}]).html; }
@@ -11336,12 +11405,12 @@ function App() {
 
     else if (action.type === 'save' && target) {
       // The target's own player (or the DM) rolls this one: it goes up as a prompt.
-      if (action.conc && action.concSecs && action.onFail && action.onFail.conds) action = {...action, onFail: {...action.onFail, conds: action.onFail.conds.map(k => ({...k, left: action.concSecs}))}}; // one clock: the condition lasts as long as the Concentration
+      if (action.conc && action.concSecs && action.onFail && action.onFail.conds) action = {...action, onFail: {...action.onFail, conds: action.onFail.conds.map(k => +k.left > 0 && +k.left < 60 && !k.when ? k : {...k, left: action.concSecs})}}; // one clock: the condition lasts as long as the Concentration, unless it says a shorter time of its own (Sunbeam, Telekinesis)
       const {name, dmgList, dmg, dmgType, halfOnSave, onFail, onSuccess, desc} = action;
       const saveAbility = bestSave(target, action.saveBest) || action.saveAbility; // "Strength or Dexterity (it chooses)": the better one
       const dc = action.dc + (action.spell ? sumEff(active, 'dcBonus') : 0); // Innate Sorcery raises a spell's DC
       setPrompts(prev => [...prev, plain({id: newId(), kind: 'save', by: myId, targetId: target.id, actorId: active.id, actorName: active.name,
-        action: {name, dc, saveAbility, dmgList, dmg, dmgType, halfOnSave, onFail, onSuccess, desc, ...(action.mv ? {mv: action.mv} : {}), ...(action.hpMaxDrain ? {hpMaxDrain: true} : {}), conc: !!action.conc, ...(sculpt.includes(target.id) ? {sculpted: true} : {}), form: action.form || null, escape: action.escape || null, auto: action.auto || null, rerun: !!action.rerun, zone: action.zone || null, advIf: action.advIf || '', concSecs: action.concSecs || 0, rolled: sharedDamage,
+        action: {name, dc, saveAbility, dmgList, dmg, dmgType, halfOnSave, onFail, onSuccess, desc, ...(action.mv ? {mv: action.mv} : {}), ...(action.hpMaxDrain ? {hpMaxDrain: true} : {}), conc: !!action.conc, ...(sculpt.includes(target.id) ? {sculpted: true} : {}), ...(action.disFirst && target === picked[0] ? {disBy: action.disFirst} : {}), ...(action.maxDmg ? {maxDmg: true} : {}), ...(action.empower ? {empower: action.empower} : {}), form: action.form || null, escape: action.escape || null, auto: action.auto || null, rerun: !!action.rerun, zone: action.zone || null, advIf: action.advIf || '', concSecs: action.concSecs || 0, rolled: sharedDamage,
           refund: action.refundOn && target === picked[0] ? {on: action.refundOn, pool: action.pool, cost: action.cost, usesMax: action.usesMax, id: action.id, slotLvl: castLvl} : null}})]);
       entries.push({
         type:'roll',
@@ -11425,7 +11494,7 @@ function App() {
     else if (!re && step && stepInfo && picked.length === 1 && action.type === 'attack') setDmgPop({kind: stepInfo.hit ? 'hitnd' : 'miss', who: active.name, target: picked[0].name, total: stepInfo.total, vs: stepInfo.vs, at: Date.now()});
     }
     if (!re && !armed && isCasting(active, action) && combatStarted) offerReactions('cast', inPlay.filter(c => c.id !== active.id).map(c => c.id), `${active.name} is casting ${String(action.name).replace(/ \(Level \d slot\)$/, '')} near`, active);
-    if (!re) { const rm = ((active.passives || {}).remindAfter || []).filter(r => r.after === '*bonus' ? action.activation === 'bonus' : String(action.name).startsWith(r.after)); if (rm.length) setReminders(prev => [...prev.filter(x => x.id !== active.id), {id: active.id, texts: rm.map(r => r.text)}]); }
+    if (!re) { const rm = ((active.passives || {}).remindAfter || []).filter(r => r.after === '*bonus' ? action.activation === 'bonus' : String(action.name).startsWith(r.after)); rm.filter(r => r.freeMove).forEach(r => freeMoveFor(active, r.text.split(':')[0], {feet: r.freeMove, noOA: r.noOA})); if (rm.length) setReminders(prev => [...prev.filter(x => x.id !== active.id), {id: active.id, texts: rm.map(r => r.text)}]); }
     if (!re && +(active.passives || {}).blinkSteps > 0 && action.activation === 'action' && (action.weapon || action.unarmed || action.spell)) setBlink({id: active.id, feet: +active.passives.blinkSteps, key: turnKey}); // Boon of Dimensional Travel
     if (!re && action.remove && (action.self ? active : picked[0])) startRemove(action.self ? active : picked[0], action, (picks[action.id] || [])[0]);
     if (!re && action.form && action.type !== 'save') { const ft = action.form.on === 'self' ? active : picked[0]; if (ft) setBlockPick({cId: ft.id, kind: 'form', any: true, conc: action.conc ? String(action.name).replace(/ \(Level \d slot\)$/, '') : '', source: String(action.name).replace(/ \(Level \d slot\)$/, ''), left: action.concSecs || 0, tempHP: action.form.tempHP, limit: action.form.limit, rule: formRule(action.form, ft), by: active.id, q: ''}); }
@@ -11454,6 +11523,14 @@ function App() {
   GAP_FT = (a, b) => { if (!a || !b || !a.pos || !b.pos || a.id === b.id || (a.mapSlot === 'b') !== (b.mapSlot === 'b')) return null; const mp = a.mapSlot === 'b' && mapB ? mapB : mapA; return mp ? gapCells(mapGeo(mp), a, b) * MAP_FT : null; };
   const onIce = c => { const mp = c && c.pos ? (c.mapSlot === 'b' && mapB ? mapB : mapA) : null; if (!mp) return false; return cellsOf(mapGeo(mp), c).some(([x, y]) => ((mp.env || {})[cellKey(x, y)] || mp.ground) === 'ice'); };
   ENV_OF = c => { const out = {}; if (!c || !c.pos) return out; const mp = c.mapSlot === 'b' && mapB ? mapB : mapA; if (mp && mp.setting === 'Underwater') { out.under = true; out.noair = true; } if (!mp || !mp.env) return out; const G = mapGeo(mp), br = bridgedCells(G, mp); cellsOf(G, c).forEach(([x, y]) => { if (br.has(cellKey(x, y))) return; const v = mp.env[cellKey(x, y)]; if (v) out[v] = true; if (v === 'frigid') out.water = true; }); return out; };
+  // The auras on the map: a Paladin's allies get its bonus and immunities while they stand in it (its own are on its sheet). The best save bonus counts, not all of them
+  AURA_OF = c => { if (!c || !c.id) return []; if (auraNow.current.for !== combatants || auraNow.current.map !== map) auraNow.current = {for: combatants, map, m: new Map()}; const M = auraNow.current.m; if (M.has(c.id)) return M.get(c.id); M.set(c.id, []); // (asked again while it is being worked out: nothing yet)
+    const me = combatants.find(x => x.id === c.id) || c, out = [], CANT = ['Incapacitated', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious'], src = me.pos ? combatants.filter(x => x.id !== me.id && (x.passives || {}).aura && x.pos && !x.dead && x.currentHP > 0 && !CANT.some(k => (x.conditions || []).includes(k)) && sideOf(x) === sideOf(me) && GAP_FT(x, me) != null && GAP_FT(x, me) <= x.passives.aura.feet) : [];
+    if (src.length) { const own = (me.passives || {}).aura, byHand = (me.effects || []).some(e => e.name === 'Aura of Protection'), best = own || byHand ? null : [...src].filter(x => x.passives.aura.save).sort((a, b) => b.passives.aura.save - a.passives.aura.save)[0], imm = [...new Set(src.flatMap(x => x.passives.aura.immune || []))];
+      if (best) out.push({id: 'aura-' + best.id, name: `${best.passives.aura.name} (${best.name})`, save: '+' + best.passives.aura.save, aura: true}); if (imm.length) out.push({id: 'aurai-' + src[0].id, name: `${src[0].passives.aura.name} (${src[0].name})`, condImmune: imm.join(', '), aura: true}); }
+    if ((me.passives || {}).resistInDim && DIM_AT(me) === true) out.push({id: 'dim-' + me.id, name: 'Shadowy Form', resist: me.passives.resistInDim.join(', '), aura: true});
+    M.set(c.id, out); return out; };
+  DIM_AT = c => { if (!c || !c.pos) return null; const mp = c.mapSlot === 'b' && mapB ? mapB : mapA; if (!mp) return null; const G = mapGeo(mp), L = lightCells(G, mp, inPlay, c); return cellsOf(G, c).every(([x, y]) => (L.get(cellKey(x, y)) ?? 2) < 2); };
   ON_STONE = c => { if (!c || !c.pos) return null; const mp = c.mapSlot === 'b' && mapB ? mapB : mapA; return mp ? onStoneAt(mapGeo(mp), mp, c) : null; };
   FLANK_ALLY = (a, t) => { if (!a || !t || !a.pos || !t.pos || GAP_FT(a, t) == null || GAP_FT(a, t) > 5) return ''; const mp = a.mapSlot === 'b' && mapB ? mapB : mapA; if (!mp) return ''; const G = mapGeo(mp), ctr = c => { const cs = cellsOf(G, c); return cs.length ? [cs.reduce((n, p) => n + p[0], 0) / cs.length, cs.reduce((n, p) => n + p[1], 0) / cs.length] : [c.pos.x, c.pos.y]; };
     const T = ctr(t), A = ctr(a), va = [A[0] - T[0], A[1] - T[1]], side = sideOfC(a), CANT = ['Incapacitated', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious'];
@@ -11558,7 +11635,7 @@ function App() {
   const isStable = c => !!(c.stable || effs(c).some(e => e.stable));
   const rollDeathSave = (c) => { if (!c || c.currentHP > 0 || c.dead || isStable(c)) return;
     const t = {adv: effs(c).filter(e => e.deathAdv).map(e => e.name), dis: []}; if ((c.passives || {}).deathAdv) t.adv.push('Survivor'); if (curAdv() === 1) t.adv.push('chosen'); if (curAdv() === -1) t.dis.push('chosen'); useRollSwitch();
-    LUCK_NEXT = !!(c.passives || {}).luck; const r = roll20(testMode(t)), crit = +(c.passives || {}).deathCritOn || 20, n = r.total >= crit ? 20 : r.total, ds = c.death || {s: 0, f: 0}; // Survivor: 18 to 20 counts as a 20
+    LUCK_NEXT = !!(c.passives || {}).luck; const r = roll20(testMode(t)), crit = +(c.passives || {}).deathCritOn || 20, n = r.total >= crit ? 20 : Math.max(r.total, +(c.passives || {}).deathSaveMin || 0), ds = c.death || {s: 0, f: 0}; // Survivor: 18 to 20 counts as a 20
     let next = {...ds}, out = '', change = {};
     if (n === 20) { change = {currentHP: 1, death: {s: 0, f: 0}}; out = 'a 20: back up with 1 Hit Point'; }
     else if (n === 1) { next.f = Math.min(3, ds.f + 2); out = 'a 1: two failures'; }
@@ -11749,6 +11826,7 @@ function App() {
     if (longRest && !(world && world.on)) { const d = dawnRegain(c); c = d.c; regainLines.current = d.lines; } else regainLines.current = []; // without a tracked time of day, dawn comes with the Long Rest
     if (longRest && (c.passives || {}).heroicOnLongRest && !c.heroic) c = {...c, heroic: true}; // Resourceful
     if (longRest && (c.hitDiceUsed || c.hdUsedBy)) c = {...c, hitDiceUsed: 0, ...(c.hdUsedBy ? {hdUsedBy: {}} : {})}; // a Long Rest gives back all spent Hit Point Dice
+    if (longRest && c.overUse) c = {...c, overUse: 0}; // Overchannel is safe again
     if (c.zeroSaves) c = {...c, zeroSaves: 0}; // Relentless Rage: the DC goes back to 10
     if ((c.passives || {}).restExhaustion && !longRest && (c.effects || []).some(e => e.name === 'Exhaustion')) c = exhStep(c, -1); // Tireless
     if (c.fateUsed) c = {...c, fateUsed: false}; // Improve Fate comes back on a Short or Long Rest
@@ -11791,7 +11869,7 @@ function App() {
     lines.push(...rolled);
     (((c.sheet || {}).slotMax) || []).forEach((n, i) => { const b = slotsLeft(c, i + 1), a = slotsLeft(after, i + 1); if (n > 0 && a !== b) lines.push(`Level ${i + 1} spell slots: ${b} to ${a} of ${n}`); });
     buildActions(c).forEach(a => { if (a.usesMax && !a.pool) { const b = usesLeft(c, a), x = usesLeft(after, a); if (x !== b) lines.push(`${a.name}: ${b} to ${x} of ${a.usesMax}`); } });
-    setCombatants(prev => { const next = prev.map(x => x.id === id ? {...x, slotsUsed: after.slotsUsed, poolUsed: after.poolUsed, used: after.used, heroic: !!after.heroic, fateUsed: !!after.fateUsed, hitDiceUsed: +after.hitDiceUsed || 0, zeroSaves: 0, ...((x.passives || {}).restExhaustion && !longRest ? {effects: after.effects} : {}), ...(longRest ? {formsNew: [], formSwap: 1, currentHP: after.currentHP, tempHP: 0} : {})} : x); return longRest ? wakeWards(next, [id]) : next; });
+    setCombatants(prev => { const next = prev.map(x => x.id === id ? {...x, slotsUsed: after.slotsUsed, poolUsed: after.poolUsed, used: after.used, heroic: !!after.heroic, fateUsed: !!after.fateUsed, hitDiceUsed: +after.hitDiceUsed || 0, zeroSaves: 0, overUse: +after.overUse || 0, ...((x.passives || {}).restExhaustion && !longRest ? {effects: after.effects} : {}), ...(longRest ? {formsNew: [], formSwap: 1, currentHP: after.currentHP, tempHP: 0} : {})} : x); return longRest ? wakeWards(next, [id]) : next; });
     setLog(prev => [...prev, stamp({type:'heal', forId: c.id, html:`<strong>${esc(c.name)}</strong> finishes a <span class="log-result">${longRest ? 'Long Rest' : 'Short Rest'}</span>${lines.length ? `<div class="log-detail">${lines.map(esc).join(' · ')}</div>` : ''}`})]);
     { const md = manualDawn.current; manualDawn.current = {}; Object.entries(md).forEach(([cid, pools]) => setPrompts(prev => [...prev.filter(q => !(q.kind === 'dawn' && q.targetId === cid)), plain({id: newId(), kind: 'dawn', targetId: cid, by: myId, pools})])); }
     setRestSummary({name: c.name, kind, lines});
@@ -12622,10 +12700,17 @@ function App() {
     setCombatants(prev => prev.map(c => { if (!ids.includes(c.id)) return c; const {conc, ...rest} = c; return {...rest, ...(conc && !conc.readied ? {conc} : {}), effects: (c.effects || []).filter(e => !(e.ready && e.ready.held))}; }));
     setLog(prev => [...prev, ...bad.map(c => stamp({type: 'roll', html: `<strong>${esc(c.name)}</strong> loses the spell it was holding ready<div class="log-detail">The slot stays spent.</div>`}))]); }, [combatants]);
   // What a feature does by itself the moment it is used, so nothing is left for the player to work out
+  // Movement a feature gives on top of the rest (Withdraw, Tactical Shift): it is there to use this turn, and without Opportunity Attacks where the feature says so
+  const freeMoveFor = (c, name, f) => { const sp = effectiveSpeed(c), n = f.feet === 'half' ? Math.floor(sp / 2 / 5) * 5 : +f.feet; if (!(n > 0)) return;
+    setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, ...(combatStarted && c.id === activeId ? {turn: {...(x.turn || {}), moved: (+((x.turn || {}).moved) || 0) - n}} : {}), ...(f.noOA ? {effects: [...(x.effects || []).filter(e => e.name !== name), plain({id: newId(), name, left: 6, noProvoke: true, freeFeet: n, by: myId, byName: c.name, casterId: c.id, note: `The next ${n} feet it moves this turn provoke no Opportunity Attacks.`})]} : {})}));
+    noteLog(c, name, `${n} feet of movement now${f.noOA ? ', without provoking Opportunity Attacks' : ''}.`); };
   const featureDoes = (a, c) => {
     if (a.surge) setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, turn: {...(x.turn || {}), a: false, atk: 0, loaded: [], surged: true}}));
     if (a.freeAtk) { setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, turn: {...(x.turn || {}), free: {...a.freeAtk, name: a.name}}})); noteLog(c, a.name, `${a.freeAtk.n === 1 ? 'One' : a.freeAtk.n} ${a.freeAtk.kind === 'unarmed' ? 'Unarmed Strike' : a.freeAtk.kind === 'melee' ? 'melee attack' : 'attack'}${a.freeAtk.n === 1 ? '' : 's'} to make now, at no other cost.`); }
     (a.take || []).forEach(n => doStd(c, n, {free: true}));
+    if (a.freeMove) freeMoveFor(c, a.name, a.freeMove);
+    if (a.detect) { const near = combatants.filter(x => x.id !== c.id && !x.dead && a.detect.types.includes(creatureType(x)) && (!x.pos || !c.pos || ((x.mapSlot === 'b') === (c.mapSlot === 'b') && (GAP_FT(c, x) || 0) <= a.detect.feet))); // Divine Sense
+      setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, by: myId, priv: [c.id], html: `<strong>${esc(c.name)}</strong> · ${esc(a.name)}<div class="log-detail">${near.length ? `Within ${a.detect.feet} feet: ${near.map(x => `${esc(x.name)} (${esc(creatureType(x))}${x.pos && c.pos ? `, ${GAP_FT(c, x)} feet away` : ''})`).join(', ')}.` : `No ${a.detect.types.map(t => t.toLowerCase()).join(', ')} within ${a.detect.feet} feet.`}</div>`})]); }
     if (a.mv && !a.spell) castMove(a, c);
     if (a.recover) setPrompts(prev => [...prev.filter(q => !(q.kind === 'slots' && q.targetId === c.id)), plain({id: newId(), kind: 'slots', targetId: c.id, by: myId, name: a.name, left: a.recover.levels, max: a.recover.max, count: a.recover.count || 0})]);
     if (a.atZero) { let ok = true; const z = a.atZero;
@@ -13032,9 +13117,9 @@ function App() {
     const die = hd ? hd.die : c.hitDie || 8, cm = mod((c.scores || {}).Constitution || 10), rolls = [];
     const mods = [ROLL_R1 && 'Reroll 1s', ROLL_LOW3 && '1s & 2s = 3s'].filter(Boolean).join(', ');
     for (let i = 0; i < n; i++) { let r = rollD(die); if (ROLL_R1 && r === 1) r = rollD(die); if (ROLL_LOW3 && r < 3 && die >= 3) r = 3; rolls.push(r); } useRollSwitch();
-    const heal = rolls.reduce((t, r) => t + Math.max(1, r + cm), 0), hp = Math.min(totalHP(c), c.currentHP + heal);
+    const heal = rolls.reduce((t, r) => t + Math.max(1, r + cm), 0) * ((c.passives || {}).hitDiceDouble ? 2 : 1), hp = Math.min(totalHP(c), c.currentHP + heal);
     setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, hitDiceUsed: (+x.hitDiceUsed || 0) + n, ...(hd ? {hdUsedBy: {...(x.hdUsedBy || {}), [hd.name]: (+((x.hdUsedBy || {})[hd.name]) || 0) + n}} : {}), currentHP: Math.min(totalHP(x), x.currentHP + heal)}));
-    setLog(prev => [...prev, stamp({type: 'heal', forId: c.id, html: `<strong>${esc(c.name)}</strong> spends ${n} Hit Point ${n === 1 ? 'Die' : 'Dice'}<br/><span class="log-result">🎲 ${n}d${die}: ${rolls.join(', ')}${mods ? ` (${mods})` : ''}, ${signed(cm)} each = ${heal}</span> Hit Points ${c.currentHP} to ${hp}<div class="log-detail">${left - n} of ${c.level} Hit Point Dice left.</div>`})]);
+    setLog(prev => [...prev, stamp({type: 'heal', forId: c.id, html: `<strong>${esc(c.name)}</strong> spends ${n} Hit Point ${n === 1 ? 'Die' : 'Dice'}<br/><span class="log-result">🎲 ${n}d${die}: ${rolls.join(', ')}${mods ? ` (${mods})` : ''}, ${signed(cm)} each${(c.passives || {}).hitDiceDouble ? ', doubled' : ''} = ${heal}</span> Hit Points ${c.currentHP} to ${hp}<div class="log-detail">${left - n} of ${c.level} Hit Point Dice left.</div>`})]);
     setHdPick(h => h ? {...h, n: 1, last: `Rolled ${rolls.join(', ')} (${signed(cm)} each): ${heal} Hit Points back.`} : h); };
   const doBusy = (c) => { const secs = Math.round((parseFloat(busy.n) || 0) * (busy.unit === 'hours' ? HOUR : 60)), what = busy.what.trim(); if (!c || !what || !(secs > 0)) return;
     takesTime(c, 'other', what, secs); setBusy({what: '', n: '', unit: busy.unit}); };
@@ -13840,7 +13925,24 @@ function App() {
       const se = (Array.isArray(r.selfEffs) ? r.selfEffs : []).map(cleanEffect).filter(Boolean); if (se.length) o2.selfEffs = se; return o2; } catch (e) { return action; } };
   const reMod = (dice, delta, die) => { const m = /^(.*?)([+-]\d+)?$/.exec(String(dice || '').replace(/\s/g, '')) || [], n = (+m[2] || 0) + delta, head = die ? String(m[1] || '').replace(/^\d+d\d+/, die) : (m[1] || ''); return head + (n > 0 ? '+' + n : n < 0 ? String(n) : ''); };
   const spellModOf = c => c && (c.sheet || {}).spell ? (+c.sheet.spell.attack || 0) - (+c.pb || 2) : 0;
-  const withMode = a0 => { let a = pickMode(a0); const c = viewed; if (!a || !c) return a;
+  // What Metamagic and the like do to the spell about to be cast. metaIds: the ones this spell can use, taken off when it is cast
+  const TRANSMUTE = ['Acid', 'Cold', 'Fire', 'Lightning', 'Poison', 'Thunder'];
+  const metaSpell = (c, a) => { if (!a || !a.spell || a.rerun || !c) return a; const ms = effs(c).filter(e => e.nextSpell); if (!ms.length) return a; let o = {...a}; const ids = [], names = [], use = e => { ids.push(e.id); names.push(e.name); };
+    const secs = +a.concSecs || +a.holdSecs || +a.baseSecs || Math.max(0, ...['onHit', 'onFail', 'onSuccess', 'onUse'].flatMap(k => (((a[k] || {}).effs) || []).map(x => +x.left || 0))), dmg = !!(a.dmgList && a.dmgList.length);
+    ms.forEach(e => { const m = e.nextSpell; if (m.maxLvl && !(a.slot >= 1 && a.slot <= m.maxLvl)) return;
+      if (m.quick && (a.activation || 'action') === 'action' && !(+a.castMin > 0)) { o.activation = 'bonus'; o.quickened = true; use(e); }
+      if (m.far && a.range && (a.range.kind === 'touch' || (a.range.kind === 'feet' && +a.range.feet >= 5))) { o.range = a.range.kind === 'touch' ? {kind: 'feet', feet: 30} : {...a.range, feet: a.range.feet * 2}; use(e); }
+      if (m.long && secs >= 60) { o = reDur(o, Math.min(86400, secs * 2)); if (o.conc) o.concAdv = e.name; use(e); }
+      if (m.saveDis && a.type === 'save') { o.disFirst = e.name; use(e); }
+      if (m.subtle && a.comp) { o.comp = a.matCost || a.matConsumed ? 'M' : ''; use(e); }
+      if (m.twin && a.targetsPerSlot && a.targets !== 'any') { o.targets = (+a.targets || 1) + (a.targetsPerSlot === true ? 1 : +a.targetsPerSlot || 1); use(e); }
+      if (m.type && dmg && a.dmgList.some(d => TRANSMUTE.includes(d[1]) && d[1] !== m.type)) { o.dmgList = o.dmgList.map(d => TRANSMUTE.includes(d[1]) ? [d[0], m.type] : d); use(e); }
+      if (m.empower && dmg) { o.empower = m.empower; use(e); }
+      if (m.careful && a.type === 'save') { o.careful = m.careful; use(e); }
+      if (m.max && dmg) { o.maxDmg = true; use(e); } });
+    return ids.length ? {...o, metaIds: ids, metaNames: names} : a; };
+  const withMode = a0 => metaSpell(viewed, withMode0(a0));
+  const withMode0 = a0 => { let a = pickMode(a0); const c = viewed; if (!a || !c) return a;
     if (a.needItem) { // Shillelagh and the like: the spell goes on one weapon, the one in hand first
       const fit = itemFits(c, a), held = handsOf(c), inHand = x => held.some(h => h && x.name.replace(/ \(.*$/, '') === String(h).replace(/ \(.*$/, ''));
       const w = fit.find(x => x.id === weaponPick[a.id]) || fit.find(inHand) || null;
@@ -13999,8 +14101,8 @@ function App() {
   // What is waiting on this person: Reactions they can take, and rolls they are asked to make. These pop up in the middle of the screen.
   const myAskIds = [...flowPrompts.filter(({q, c}) => canControl(c) && ((q.kind === 'incoming' && q.react && !q.answer) || (q.kind === 'confirm' && !q.answer) || (q.kind === 'offer' && reactionsFor(c, q.ev).length > 0))).map(x => x.q.id),
     ...openPrompts.filter(({c}) => canControl(c)).map(x => x.q.id)];
-  const sidePrompts = prompts.filter(q => (q.kind === 'fallask' && isDM) || q.kind === 'fallrx' || (q.kind === 'shovehaz' && isDM) || q.kind === 'jumpask' || q.kind === 'passask' || q.kind === 'influence' || q.kind === 'hours' || (q.kind === 'thinice' && isDM) || q.kind === 'oa' || q.kind === 'swap' || q.kind === 'tell' || (q.kind === 'note' && isDM) || q.kind === 'askdm' || q.kind === 'form' || q.kind === 'time' || q.kind === 'escape' || q.kind === 'death' || q.kind === 'dawn' || q.kind === 'slots' || q.kind === 'pushask' || q.kind === 'cleave').map(q => ({q, c: combatants.find(x => x.id === q.targetId)})).filter(x => x.c);
-  sidePrompts.forEach(({q, c}) => { if (((q.kind === 'askdm' || q.kind === 'time' || q.kind === 'jumpask' || q.kind === 'passask' || q.kind === 'influence' || q.kind === 'thinice') && isDM) || (q.kind === 'hours' && canControl(c)) || ((q.kind === 'form' || q.kind === 'escape' || q.kind === 'death' || q.kind === 'dawn' || q.kind === 'slots' || q.kind === 'pushask' || q.kind === 'cleave' || q.kind === 'oa') && canControl(c))) myAskIds.push(q.id); });
+  const sidePrompts = prompts.filter(q => (q.kind === 'fallask' && isDM) || q.kind === 'fallrx' || (q.kind === 'shovehaz' && isDM) || q.kind === 'jumpask' || q.kind === 'passask' || q.kind === 'influence' || q.kind === 'hours' || (q.kind === 'thinice' && isDM) || q.kind === 'oa' || q.kind === 'swap' || q.kind === 'tell' || (q.kind === 'note' && isDM) || q.kind === 'askdm' || q.kind === 'form' || q.kind === 'time' || q.kind === 'escape' || q.kind === 'death' || q.kind === 'dawn' || q.kind === 'slots' || q.kind === 'keep' || q.kind === 'pushask' || q.kind === 'cleave').map(q => ({q, c: combatants.find(x => x.id === q.targetId)})).filter(x => x.c);
+  sidePrompts.forEach(({q, c}) => { if (((q.kind === 'askdm' || q.kind === 'time' || q.kind === 'jumpask' || q.kind === 'passask' || q.kind === 'influence' || q.kind === 'thinice') && isDM) || (q.kind === 'hours' && canControl(c)) || ((q.kind === 'form' || q.kind === 'escape' || q.kind === 'death' || q.kind === 'dawn' || q.kind === 'slots' || q.kind === 'keep' || q.kind === 'pushask' || q.kind === 'cleave' || q.kind === 'oa') && canControl(c))) myAskIds.push(q.id); });
   const askKey = myAskIds.join(','), askPop = myAskIds.length > 0 && askLater !== askKey && !targeting;
   const targets = inPlay.filter(c => viewed && c.id !== viewed.id && c.currentHP > 0);
   // Who can be picked for the chosen action: yourself too when it allows that, and creatures at 0 Hit Points for things that help.
@@ -14018,7 +14120,7 @@ function App() {
   // Why a creature cannot use this right now ('' when it can), shown by greying it out while Track actions is on
   const spentWhy = (c, a) => { if (!actTrack || !c || !a) return ''; if (legNow && legNow.by === c.id && !(a.usesMax && !a.pool && usesLeft(c, a) <= 0)) return ''; // a Legendary Action is under way
     if (a.usesMax && !a.pool && usesLeft(c, a) <= 0) return 'No uses left';
-    if (a.pool && poolLeft(c, a.pool) < (a.pointCosts ? Math.min(...a.pointCosts.filter(n => n > 0)) : (a.cost || 1))) return `No ${a.pool} left`;
+    if (a.pool && !metaFree(c, a) && poolLeft(c, a.pool) < (a.pointCosts ? Math.min(...a.pointCosts.filter(n => n > 0)) : (a.cost || 1))) return `No ${a.pool} left`;
     if (a.slot && !a.innate && !a.pointCosts && !castOptions(c, a).length) return 'No spell slots left';
     if (!combatStarted) return '';
     const t = c.turn || {}, act = a.activation || (a.type === 'attack' || a.spell ? 'action' : ''), mine = c.id === activeId;
@@ -14908,6 +15010,9 @@ function App() {
           ) : q.kind === 'slots' ? (canControl(c) ?
             <div key={q.id} className="prompt-item yours" data-testid="prompt-slots"><span><strong>{c.name}</strong> · {q.name}: which spell slot comes back?{q.count === 1 ? '' : ` ${q.left} level${q.left === 1 ? '' : 's'} of slots left to choose.`}</span>
               <span className="p-btns">{recoverable(c, {levels: q.left, max: q.max}).map(l => <button key={l} className="btn btn-primary btn-sm" data-testid={'slot-back-' + l} onClick={() => takeSlotBack(q, l)}>Level {l}</button>)}<button className="btn btn-ghost btn-sm" data-testid="slot-back-done" onClick={() => removePrompt(q.id)}>Done</button></span></div> : null
+          ) : q.kind === 'keep' ? (canControl(c) ?
+            <div key={q.id} className="prompt-item yours" data-testid="prompt-keep"><span><strong>{c.name}</strong> did not attack an enemy or make one save this turn. Take a Bonus Action to keep {q.name} going?</span>
+              <span className="p-btns"><button className="btn btn-primary btn-sm" data-testid="keep-yes" onClick={() => { removePrompt(q.id); noteLog(c, q.name, 'Kept going with a Bonus Action.'); }}>Yes</button><button className="btn btn-ghost btn-sm" data-testid="keep-no" onClick={() => { removePrompt(q.id); removeEffect(c.id, q.effId); noteLog(c, q.name, 'It ends.'); }}>No, it ends</button></span></div> : null
           ) : q.kind === 'pushask' ? (canControl(c) ?
             <div key={q.id} className="prompt-item yours" data-testid="prompt-push"><span><strong>{c.name}</strong> hit <strong>{q.foe}</strong> (Push). Push it straight away?</span>
               <span className="p-btns">{[10, 5].map(ft => <button key={ft} className="btn btn-primary btn-sm" data-testid={'push-' + ft} onClick={() => { removePrompt(q.id); shoveOnMap({id: q.foeId}, c, ft); }}>{ft} feet</button>)}<button className="btn btn-ghost btn-sm" data-testid="push-no" onClick={() => removePrompt(q.id)}>No</button></span></div> : null
@@ -15600,8 +15705,8 @@ function App() {
                   <div className="advantage-row cover-row" data-testid="flank-row" style={{flexWrap: 'wrap', alignItems: 'center'}}>
                     <label className="rule-label" style={{margin: 0}} title="An optional rule some tables use: Advantage when an ally is on the opposite side of the target"><input type="checkbox" data-testid="flank-pick" checked={flanked} onChange={e => setFlanked(e.target.checked)}/> Flanking</label>
                   </div>)}
-                {selAction && canControl(viewed) && selAction.spell && selAction.school === 'Evocation' && selAction.type === 'save' && (viewed.passives || {}).sculptSpells && targetIds.length > 0 && (() => { const most = 1 + (castLevel > 0 ? castLevel : selAction.slot || 0); return (
-                  <div className="advantage-row" data-testid="sculpt-row" style={{flexWrap: 'wrap'}}><span className="pp-muted" title="They automatically succeed on their saves and take no damage">Sculpt Spells (up to {most}):</span>
+                {selAction && canControl(viewed) && selAction.spell && selAction.type === 'save' && ((selAction.school === 'Evocation' && (viewed.passives || {}).sculptSpells) || selAction.careful) && targetIds.length > 0 && (() => { const scu = selAction.school === 'Evocation' && (viewed.passives || {}).sculptSpells, most = Math.max(scu ? 1 + (castLevel > 0 ? castLevel : selAction.slot || 0) : 0, selAction.careful || 0); return (
+                  <div className="advantage-row" data-testid="sculpt-row" style={{flexWrap: 'wrap'}}><span className="pp-muted" title="They automatically succeed on their saves and take no damage">{scu ? 'Sculpt Spells' : 'Careful Spell'} (up to {most}):</span>
                     {targetIds.map(id => { const t0 = inPlay.find(c => c.id === id); return t0 ? <label key={id} className="rule-label" style={{margin: 0}}><input type="checkbox" data-testid="sculpt-pick" checked={sculpt.includes(id)} disabled={!sculpt.includes(id) && sculpt.length >= most} onChange={e => setSculpt(e.target.checked ? [...sculpt, id] : sculpt.filter(x => x !== id))}/> {t0.name}</label> : null; })}</div>); })()}
                 {/* What the chosen action needs */}
                 {selAction && canControl(viewed) && (

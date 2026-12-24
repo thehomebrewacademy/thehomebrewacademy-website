@@ -2,6 +2,16 @@
 window.HBA_VERSION = '5.9';
 window.HBA_CHANGELOG = [
   {v: '5.9', date: 'December 24, 2026', title: 'Items, trading and haggling', items: [
+      'Metamagic changes the spell. Pick an option, then cast: Quickened makes it a Bonus Action, Distant doubles the range, Extended the time, Twinned adds a target, Heightened gives Disadvantage, Careful lets you tick who is protected, Empowered rolls low damage dice again, and Transmuted changes the damage type.',
+      'Rage asks at the end of your turn if nothing kept it going, ends when you are Incapacitated, and can\'t be used in Heavy armor.',
+      'A Paladin\'s auras work by themselves on the map. Allies in reach get the bonus and the immunities, and lose them when they step out.',
+      'Trident damage is 1d8 (1d10 in two hands), Slings deal Bludgeoning damage, Hide Armor is Medium armor, and the prices and weights of eleven more items match the 2024 rules.',
+      'The item list has the 2024 gear only, with camels, elephants, mastiffs, carts, wagons, carriages, chariots, sleds and airships added.',
+      'Fire Shield, Flame Blade, Flaming Sphere, Sunbeam, Prismatic Wall, Conjure Celestial, Shining Smite and Starry Wisp shed their light on the map.',
+      'These magic items work by themselves: Ring of Regeneration, Ring of Free Action, Ring of Feather Falling, Ring of Warmth, Periapt of Wound Closure, Ioun Stones of Mastery and Regeneration, Dragon Scale Mail and the Rings of Elemental Command.',
+      'Withdraw, Tactical Shift and Instinctive Pounce give you their extra movement. Divine Sense tells you what is near. Overchannel, Sorcerous Restoration and Dark One\'s Own Luck do what they say.',
+      'The save against Sanctuary is rolled by the attacker\'s player, before anything is spent.',
+      'Taking Magic Initiate twice asks for a different spell list. The printed sheet prints every attack and action.',
       'Features do what they say when you use them. Action Surge gives your action back, Flurry of Blows gives free strikes, Cunning Action and Step of the Wind take the Dash, Disengage or Hide for you, and Arcane Recovery asks which spell slots come back.',
       'Indomitable, Tactical Mind, Stroke of Luck, Cutting Words, Peerless Skill and Countercharm change the roll they are about, and can only be used when there is one to change.',
       'Relentless Rage and Relentless Endurance keep you up at 0 Hit Points. Rage gives Advantage on Strength checks and stops spells.',

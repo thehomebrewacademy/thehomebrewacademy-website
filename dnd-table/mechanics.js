@@ -18,8 +18,8 @@
   const byLevel = (pairs) => { const out = []; let v = 0; for (let l = 1; l <= 20; l++) { if (pairs[l] != null) v = pairs[l]; out.push(v); } return out; };
   const spellsAt = (map) => ({ spells: map }); // {3:[...], 5:[...]} always prepared from that level
   const M = [];
-  // One Metamagic option: what it costs and what it does. FIX CHAR-1: the player still applies it to the spell.
-  const meta = (name, cost, text) => ({ name, activation: "free", target: "self", roll: "none", uses: { pool: "Sorcery Points", cost }, text });
+  // One Metamagic option: what it costs, and what it does to the next spell (or to the roll just made)
+  const meta = (name, cost, does, text) => ({ name, activation: "free", target: "self", roll: "none", uses: { pool: "Sorcery Points", cost }, text, ...(does.changeRoll ? does : { ...(does.choices ? { choices: does.choices } : {}), onUse: { effects: [{ name, duration: rounds(1), nextSpell: does.nextSpell, note: does.note || "It goes on the next spell cast this turn that it can change." }] } }) });
   // Tools and languages to choose from. first: only for the class a character started with. extra: only for a class taken later.
   const INSTRUMENTS = ["Bagpipes", "Drum", "Dulcimer", "Flute", "Horn", "Lute", "Lyre", "Pan Flute", "Shawm", "Viol"];
   const ARTISAN = ["Alchemist's Supplies", "Brewer's Supplies", "Calligrapher's Supplies", "Carpenter's Tools", "Cartographer's Tools", "Cobbler's Tools", "Cook's Utensils", "Glassblower's Tools", "Jeweler's Tools", "Leatherworker's Tools", "Mason's Tools", "Painter's Supplies", "Potter's Tools", "Smith's Tools", "Tinker's Tools", "Weaver's Tools", "Woodcarver's Tools"];
@@ -48,11 +48,12 @@
 
   /* ───────────── BARBARIAN ───────────── */
   const rageDmg = table("Barbarian", "rage_damage_bonus");
+  const rage = (o) => ({ name: "Rage", duration: min(10), resistDamage: ["Bludgeoning", "Piercing", "Slashing"], damageBonus: rageDmg, damageBonusFor: "Strength", advantageOnSaves: "Strength", advantageOnChecks: "Strength", cannotCastSpells: true, breaksConcentration: true, ...o });
   M.push(
-    cls("Barbarian", 1, "Rage", { resource: { name: "Rage", max: table("Barbarian", "rage_count"), recharge: "long", shortRegain: 1 },
+    cls("Barbarian", 1, "Rage", { notInHeavyArmor: true, resource: { name: "Rage", max: table("Barbarian", "rage_count"), recharge: "long", shortRegain: 1 },
       activation: "bonus", target: "self", roll: "none", uses: { pool: "Rage", cost: 1 },
-      onUse: { effects: [{ name: "Rage", duration: min(10), resistDamage: ["Bludgeoning", "Piercing", "Slashing"], damageBonus: rageDmg, damageBonusFor: "Strength",
-        advantageOnSaves: "Strength", advantageOnChecks: "Strength", cannotCastSpells: true, breaksConcentration: true, note: "It ends early unless each round you attack, force a saving throw or spend a Bonus Action to extend it." }] } }),
+      onUse: { effects: [rage({ endsWhenIncapacitated: true, endsUnlessUsed: true, note: "Each turn you attack an enemy, make one save, or take a Bonus Action to keep it going." })] },
+      atLevel: { 15: { onUse: { effects: [rage({ endsWhenIncapacitated: "unconscious", note: "It lasts the whole 10 minutes, unless you are Unconscious or put on Heavy armor." })] } } } }),
     cls("Barbarian", 1, "Weapon Mastery", { statics: { weaponMasteries: table("Barbarian", "weapon_mastery"), masteryOf: "melee" } }),
     cls("Barbarian", 1, "Unarmored Defense", { statics: { acBase: { formula: "10+DEX+CON", shield: true } } }),
     cls("Barbarian", 2, "Danger Sense", { statics: { saveAdvantage: ["Dexterity"], unlessIncapacitated: true } }),
@@ -145,7 +146,8 @@
     sub("Druid", "Circle of the Land", 3, "Land's Aid", { activation: "action", target: "creature", targets: "any", roll: "save", save: { ability: "Constitution", dc: "SPELLDC" },
       damage: [{ dice: byLevel({ 3: "2d6", 10: "3d6", 14: "4d6" }), type: "Necrotic" }], halfOnSave: true, uses: { pool: "Wild Shape", cost: 1 } }),
     sub("Druid", "Circle of the Land", 6, "Natural Recovery", { activation: "free", target: "self", roll: "none", recoverSlots: { levels: "(LEVEL+1)/2", maxLevel: 5, afterShortRest: true }, uses: { max: 1, recharge: "long" } }),
-    sub("Druid", "Circle of the Land", 14, "Nature's Sanctuary", { activation: "action", target: "self", roll: "none", uses: { pool: "Wild Shape", cost: 1 } })
+    sub("Druid", "Circle of the Land", 14, "Nature's Sanctuary", { activation: "action", target: "creature", targets: "any", range: 120, roll: "none", uses: { pool: "Wild Shape", cost: 1 }, area: { shape: "cube", size: 15 },
+      onUse: { effects: [{ name: "Nature's Sanctuary", duration: min(1), ac: 2, endsWhenIncapacitated: true, saveModifier: { ability: "Dexterity", amount: "2" }, note: "Half Cover while in the 15-foot Cube. Allies also have the Resistance of your Nature's Ward there. As a Bonus Action you can move the Cube up to 60 feet." }] } })
   );
 
   /* ───────────── FIGHTER ───────────── */
@@ -188,7 +190,7 @@
     cls("Monk", 10, "Self-Restoration", { activation: "free", target: "self", roll: "none", removes: { conditions: ["Charmed", "Frightened", "Poisoned"], count: 1 } }),
     cls("Monk", 14, "Disciplined Survivor", { statics: { saveProficiency: "all" } }),
     cls("Monk", 18, "Superior Defense", { activation: "free", target: "self", roll: "none", uses: { pool: "Focus Points", cost: 3 },
-      onUse: { effects: [{ name: "Superior Defense", duration: min(1), resistDamage: ["Acid", "Bludgeoning", "Cold", "Fire", "Lightning", "Necrotic", "Piercing", "Poison", "Psychic", "Radiant", "Slashing", "Thunder"] }] } }),
+      onUse: { effects: [{ name: "Superior Defense", duration: min(1), endsWhenIncapacitated: true, resistDamage: ["Acid", "Bludgeoning", "Cold", "Fire", "Lightning", "Necrotic", "Piercing", "Poison", "Psychic", "Radiant", "Slashing", "Thunder"] }] } }),
     cls("Monk", 20, "Body and Mind", { statics: { scores: { Dexterity: 4, Wisdom: 4 }, scoresMax: 25 } }),
     sub("Monk", "Warrior of the Open Hand", 3, "Open Hand Technique: Topple", { feature: "Open Hand Technique", activation: "free", target: "creature", roll: "save", save: { ability: "Dexterity", dc: "8+PROF+WIS" },
       onFail: { conditions: [{ name: "Prone" }] } }),
@@ -208,19 +210,20 @@
     cls("Paladin", 2, "Paladin's Smite", { statics: spellsAt({ 2: ["Divine Smite"] }) }),
     cls("Paladin", 3, "Channel Divinity", { resource: { name: "Channel Divinity", max: table("Paladin", "channel_divinity_charges"), recharge: "long", shortRegain: 1 } }),
     cls("Paladin", 3, "Divine Sense", { feature: "Channel Divinity", activation: "bonus", target: "self", roll: "none", uses: { pool: "Channel Divinity", cost: 1 },
-      text: "As a Bonus Action, you can open your awareness to detect Celestials, Fiends, and Undead. For the next 10 minutes or until you have the Incapacitated condition, you know the location of any creature of those types within 60 feet of yourself, and you know its creature type." }),
+      text: "As a Bonus Action, you can open your awareness to detect Celestials, Fiends, and Undead. For the next 10 minutes or until you have the Incapacitated condition, you know the location of any creature of those types within 60 feet of yourself, and you know its creature type.",
+      detect: { creatureTypes: ["Celestial", "Fiend", "Undead"], feet: 60 }, onUse: { effects: [{ name: "Divine Sense", duration: min(10), endsWhenIncapacitated: true, sense: "Celestials, Fiends and Undead within 60 feet" }] } }),
     cls("Paladin", 5, "Extra Attack", { statics: { passives: { attacks: 2 } } }),
     cls("Paladin", 5, "Faithful Steed", { statics: spellsAt({ 5: ["Find Steed"] }) }),
-    cls("Paladin", 6, "Aura of Protection", { statics: { saveBonus: "MAX(1,CHA)", unlessIncapacitated: true }, activation: "free", target: "creature", targets: "any", roll: "none",
+    cls("Paladin", 6, "Aura of Protection", { statics: { saveBonus: "MAX(1,CHA)", unlessIncapacitated: true, aura: { feet: 10, savingThrows: "MAX(1,CHA)", name: "Aura of Protection" } }, worksOnMap: true, activation: "free", target: "creature", targets: "any", roll: "none",
       onUse: { effects: [{ name: "Aura of Protection", savingThrows: "MAX(1,CHA)", note: "Only while within the Paladin's aura. Remove it when the creature leaves." }] } }),
     cls("Paladin", 9, "Abjure Foes", { activation: "action", target: "creature", targets: "MAX(1,CHA)", roll: "save", save: { ability: "Wisdom", dc: "SPELLDC" },
       onFail: { conditions: [{ name: "Frightened", duration: min(1) }] }, uses: { pool: "Channel Divinity", cost: 1 } }),
-    cls("Paladin", 10, "Aura of Courage", { statics: { conditionImmune: ["Frightened"] } }),
+    cls("Paladin", 10, "Aura of Courage", { statics: { conditionImmune: ["Frightened"], aura: { immune: ["Frightened"] } } }),
     cls("Paladin", 11, "Radiant Strikes", { statics: { weaponDamage: { dice: "1d8", type: "Radiant", when: "melee" } } }),
     sub("Paladin", "Oath of Devotion", 3, "Oath of Devotion Spells", { statics: spellsAt({ 3: ["Protection from Evil and Good", "Shield of Faith"], 5: ["Aid", "Zone of Truth"], 9: ["Beacon of Hope", "Dispel Magic"], 13: ["Freedom of Movement", "Guardian of Faith"], 17: ["Commune", "Flame Strike"] }) }),
     sub("Paladin", "Oath of Devotion", 3, "Sacred Weapon", { activation: "free", target: "self", roll: "none", uses: { pool: "Channel Divinity", cost: 1 },
       onUse: { effects: [{ name: "Sacred Weapon", duration: min(10), attackRolls: "MAX(1,CHA)", note: "The bonus is for attacks with the one imbued Melee weapon. It can deal Radiant damage instead of its normal type." }] } }),
-    sub("Paladin", "Oath of Devotion", 7, "Aura of Devotion", { statics: { conditionImmune: ["Charmed"] } }),
+    sub("Paladin", "Oath of Devotion", 7, "Aura of Devotion", { statics: { conditionImmune: ["Charmed"], aura: { immune: ["Charmed"] } } }),
     sub("Paladin", "Oath of Devotion", 20, "Holy Nimbus", { activation: "bonus", target: "self", roll: "none", uses: { max: 1, recharge: "long" },
       onUse: { effects: [{ name: "Holy Nimbus", duration: min(10), note: "Advantage on saving throws forced by a Fiend or an Undead. An enemy that starts its turn in the aura takes Radiant damage equal to your Charisma modifier plus your Proficiency Bonus. The aura is filled with Bright Light that is sunlight." }] } })
   );
@@ -256,7 +259,7 @@
       text: "Cost: 1d6 of your Sneak Attack. You add a toxin to your strike, forcing the target to make a Constitution saving throw. On a failed save, the target has the Poisoned condition for 1 minute. At the end of each of its turns, the Poisoned target repeats the save, ending the effect on itself on a success. To use this effect, you must have a Poisoner's Kit on your person." }),
     cls("Rogue", 5, "Cunning Strike: Trip", { sneakCost: 1, feature: "Cunning Strike", activation: "free", target: "creature", roll: "save", save: { ability: "Dexterity", dc: cunningDc }, onFail: { conditions: [{ name: "Prone" }] },
       text: "Cost: 1d6 of your Sneak Attack. If the target is Large or smaller, it must succeed on a Dexterity saving throw or have the Prone condition." }),
-    cls("Rogue", 5, "Cunning Strike: Withdraw", { sneakCost: 1, feature: "Cunning Strike", activation: "free", target: "self", roll: "none", text: "Withdraw (Cost: 1d6). Immediately after the attack, you move up to half your Speed without provoking Opportunity Attacks." }),
+    cls("Rogue", 5, "Cunning Strike: Withdraw", { sneakCost: 1, feature: "Cunning Strike", activation: "free", target: "self", roll: "none", text: "Withdraw (Cost: 1d6). Immediately after the attack, you move up to half your Speed without provoking Opportunity Attacks.", freeMove: { feet: "half", noOpportunityAttacks: true } }),
     cls("Rogue", 11, "Improved Cunning Strike", { statics: { passives: { cunningStrikes: 2 } } }),
     cls("Rogue", 5, "Uncanny Dodge", { activation: "reaction", target: "self", roll: "none" }),
     cls("Rogue", 7, "Evasion", { statics: { passives: { evasion: true } } }),
@@ -267,7 +270,7 @@
     cls("Rogue", 14, "Devious Strikes: Daze", { sneakCost: 2, feature: "Devious Strikes", activation: "free", target: "creature", roll: "save", save: { ability: "Constitution", dc: cunningDc } }),
     cls("Rogue", 15, "Slippery Mind", { statics: { saveProficiency: ["Wisdom", "Charisma"] } }),
     cls("Rogue", 20, "Stroke of Luck", { activation: "free", target: "self", roll: "none", changeRoll: { how: "twenty" }, uses: { max: 1, recharge: "short" } }),
-    sub("Rogue", "Thief", 3, "Fast Hands", { activation: "bonus", target: "self", roll: "none" })
+    sub("Rogue", "Thief", 3, "Fast Hands", { versions: [{ name: "Sleight of Hand", text: "Make a Dexterity (Sleight of Hand) check to pick a lock or disarm a trap with Thieves' Tools, or to pick a pocket." }, { name: "Utilize", text: "Take the Utilize action." }, { name: "Magic item", text: "Take the Magic action to use a magic item that requires that action." }], activation: "bonus", target: "self", roll: "none" })
   );
 
   /* ───────────── SORCERER ───────────── */
@@ -276,18 +279,18 @@
       onUse: { effects: [{ name: "Innate Sorcery", duration: min(1), spellSaveDC: 1, spellAttackAdvantage: true }] } }),
     cls("Sorcerer", 2, "Font of Magic", { resource: { name: "Sorcery Points", max: table("Sorcerer", "sorcery_points"), recharge: "long" } }),
     cls("Sorcerer", 2, "Metamagic", { options: { label: "Metamagic", count: byLevel({ 1: 2, 10: 4, 17: 6 }), choices: [
-      meta("Careful Spell", 1, "When you cast a spell that forces other creatures to make a saving throw, you can protect some of those creatures from the spell's full force. To do so, spend 1 Sorcery Point and choose a number of those creatures up to your Charisma modifier (minimum of one creature). A chosen creature automatically succeeds on its saving throw against the spell, and it takes no damage if it would normally take half damage on a successful save."),
-      meta("Distant Spell", 1, "When you cast a spell that has a range of at least 5 feet, you can spend 1 Sorcery Point to double the spell's range. Or when you cast a spell that has a range of Touch, you can spend 1 Sorcery Point to make the spell's range 30 feet."),
-      meta("Empowered Spell", 1, "When you roll damage for a spell, you can spend 1 Sorcery Point to reroll a number of the damage dice up to your Charisma modifier (minimum of one), and you must use the new rolls. You can use Empowered Spell even if you've already used a different Metamagic option during the casting of the spell."),
-      meta("Extended Spell", 1, "When you cast a spell that has a duration of 1 minute or longer, you can spend 1 Sorcery Point to double its duration to a maximum duration of 24 hours. If the affected spell requires Concentration, you have Advantage on any saving throw you make to maintain that Concentration."),
-      meta("Heightened Spell", 2, "When you cast a spell that forces a creature to make a saving throw, you can spend 2 Sorcery Points to give one target of the spell Disadvantage on saves against the spell."),
-      meta("Quickened Spell", 2, "When you cast a spell that has a casting time of an action, you can spend 2 Sorcery Points to change the casting time to a Bonus Action for this casting. You can't modify a spell in this way if you've already cast a level 1+ spell on the current turn, nor can you cast a level 1+ spell on this turn after modifying a spell in this way."),
-      meta("Seeking Spell", 1, "If you make an attack roll for a spell and miss, you can spend 1 Sorcery Point to reroll the d20, and you must use the new roll. You can use Seeking Spell even if you've already used a different Metamagic option during the casting of the spell."),
-      meta("Subtle Spell", 1, "When you cast a spell, you can spend 1 Sorcery Point to cast it without any Verbal, Somatic, or Material components, except Material components that are consumed by the spell or that have a cost specified in the spell."),
-      meta("Transmuted Spell", 1, "When you cast a spell that deals a type of damage from the following list, you can spend 1 Sorcery Point to change that damage type to one of the other listed types: Acid, Cold, Fire, Lightning, Poison, Thunder."),
-      meta("Twinned Spell", 1, "When you cast a spell, such as Charm Person, that can be cast with a higher-level spell slot to target an additional creature, you can spend 1 Sorcery Point to increase the spell's effective level by 1.")
+      meta("Careful Spell", 1, { nextSpell: { protect: "MAX(1,CHA)", metamagic: true }, note: "When you pick the targets of your next spell with a save, tick who is protected." }, "When you cast a spell that forces other creatures to make a saving throw, you can protect some of those creatures from the spell's full force. To do so, spend 1 Sorcery Point and choose a number of those creatures up to your Charisma modifier (minimum of one creature). A chosen creature automatically succeeds on its saving throw against the spell, and it takes no damage if it would normally take half damage on a successful save."),
+      meta("Distant Spell", 1, { nextSpell: { doubleRange: true, metamagic: true } }, "When you cast a spell that has a range of at least 5 feet, you can spend 1 Sorcery Point to double the spell's range. Or when you cast a spell that has a range of Touch, you can spend 1 Sorcery Point to make the spell's range 30 feet."),
+      meta("Empowered Spell", 1, { nextSpell: { rerollDice: "MAX(1,CHA)" }, note: "The lowest damage dice of your next spell are rolled again, only the ones below their average." }, "When you roll damage for a spell, you can spend 1 Sorcery Point to reroll a number of the damage dice up to your Charisma modifier (minimum of one), and you must use the new rolls. You can use Empowered Spell even if you've already used a different Metamagic option during the casting of the spell."),
+      meta("Extended Spell", 1, { nextSpell: { doubleDuration: true, metamagic: true } }, "When you cast a spell that has a duration of 1 minute or longer, you can spend 1 Sorcery Point to double its duration to a maximum duration of 24 hours. If the affected spell requires Concentration, you have Advantage on any saving throw you make to maintain that Concentration."),
+      meta("Heightened Spell", 2, { nextSpell: { saveDisadvantage: true, metamagic: true }, note: "The first creature you pick for your next spell with a save has the Disadvantage." }, "When you cast a spell that forces a creature to make a saving throw, you can spend 2 Sorcery Points to give one target of the spell Disadvantage on saves against the spell."),
+      meta("Quickened Spell", 2, { nextSpell: { castingTime: "bonus", metamagic: true } }, "When you cast a spell that has a casting time of an action, you can spend 2 Sorcery Points to change the casting time to a Bonus Action for this casting. You can't modify a spell in this way if you've already cast a level 1+ spell on the current turn, nor can you cast a level 1+ spell on this turn after modifying a spell in this way."),
+      meta("Seeking Spell", 1, { changeRoll: { how: "reroll", rolls: ["attack"] } }, "If you make an attack roll for a spell and miss, you can spend 1 Sorcery Point to reroll the d20, and you must use the new roll. You can use Seeking Spell even if you've already used a different Metamagic option during the casting of the spell."),
+      meta("Subtle Spell", 1, { nextSpell: { noComponents: true, metamagic: true } }, "When you cast a spell, you can spend 1 Sorcery Point to cast it without any Verbal, Somatic, or Material components, except Material components that are consumed by the spell or that have a cost specified in the spell."),
+      meta("Transmuted Spell", 1, { choices: [{ label: "Damage type", options: ["Acid", "Cold", "Fire", "Lightning", "Poison", "Thunder"] }], nextSpell: { damageType: "$1", metamagic: true } }, "When you cast a spell that deals a type of damage from the following list, you can spend 1 Sorcery Point to change that damage type to one of the other listed types: Acid, Cold, Fire, Lightning, Poison, Thunder."),
+      meta("Twinned Spell", 1, { nextSpell: { extraTarget: true, metamagic: true } }, "When you cast a spell, such as Charm Person, that can be cast with a higher-level spell slot to target an additional creature, you can spend 1 Sorcery Point to increase the spell's effective level by 1.")
     ] } }),
-    cls("Sorcerer", 5, "Sorcerous Restoration", { activation: "free", target: "self", roll: "none", uses: { max: 1, recharge: "long" } }),
+    cls("Sorcerer", 5, "Sorcerous Restoration", { activation: "free", target: "self", roll: "none", regain: { pool: "Sorcery Points", amount: "LEVEL/2" }, uses: { max: 1, recharge: "long" } }),
     sub("Sorcerer", "Draconic Sorcery", 3, "Draconic Resilience", { statics: { hp: "LEVEL", acBase: { formula: "10+DEX+CHA", shield: true } } }),
     sub("Sorcerer", "Draconic Sorcery", 3, "Draconic Spells", { statics: spellsAt({ 3: ["Alter Self", "Chromatic Orb", "Command", "Dragon's Breath"], 5: ["Fear", "Fly"], 7: ["Arcane Eye", "Charm Monster"], 9: ["Legend Lore", "Summon Dragon"] }) }),
     sub("Sorcerer", "Draconic Sorcery", 6, "Elemental Affinity", { options: { label: "Damage type", choices: ["Acid", "Cold", "Fire", "Lightning", "Poison"].map((t) => ({ name: t, statics: { resist: [t] } })) } }),
@@ -301,7 +304,7 @@
     cls("Warlock", 9, "Contact Patron", { statics: spellsAt({ 9: ["Contact Other Plane"] }) }),
     sub("Warlock", "Fiend Patron", 3, "Dark One's Blessing", { activation: "free", target: "self", roll: "none", onUse: { tempHP: "MAX(1,CHA+LEVEL)" } }),
     sub("Warlock", "Fiend Patron", 3, "Fiend Spells", { statics: spellsAt({ 3: ["Burning Hands", "Command", "Scorching Ray", "Suggestion"], 5: ["Fireball", "Stinking Cloud"], 7: ["Fire Shield", "Wall of Fire"], 9: ["Geas", "Insect Plague"] }) }),
-    sub("Warlock", "Fiend Patron", 6, "Dark One's Own Luck", { activation: "free", target: "self", roll: "none", uses: { max: "MAX(1,CHA)", recharge: "long" } }),
+    sub("Warlock", "Fiend Patron", 6, "Dark One's Own Luck", { activation: "free", target: "self", roll: "none", changeRoll: { how: "add", dice: "1d10", rolls: ["check", "save"] }, uses: { max: "MAX(1,CHA)", recharge: "long" } }),
     sub("Warlock", "Fiend Patron", 10, "Fiendish Resilience", { options: { label: "Damage type", changeOn: "short",
       choices: ["Acid", "Bludgeoning", "Cold", "Fire", "Lightning", "Necrotic", "Piercing", "Poison", "Psychic", "Radiant", "Slashing", "Thunder"].map((t) => ({ name: t, statics: { resist: [t] } })) } }),
     sub("Warlock", "Fiend Patron", 14, "Hurl Through Hell", { activation: "free", target: "creature", roll: "save", save: { ability: "Charisma", dc: "SPELLDC" }, damage: [{ dice: "8d10", type: "Psychic" }],
@@ -313,7 +316,7 @@
     cls("Wizard", 1, "Arcane Recovery", { activation: "free", target: "self", roll: "none", recoverSlots: { levels: "(LEVEL+1)/2", maxLevel: 5, afterShortRest: true }, uses: { max: 1, recharge: "long" } }),
     sub("Wizard", "Evoker", 3, "Potent Cantrip", { statics: { passives: { potentCantrip: true } } }),
     sub("Wizard", "Evoker", 10, "Empowered Evocation", { statics: { schoolDamage: { school: "Evocation", formula: "INT" } } }),
-    sub("Wizard", "Evoker", 14, "Overchannel", { activation: "free", target: "self", roll: "none" })
+    sub("Wizard", "Evoker", 14, "Overchannel", { activation: "free", target: "self", roll: "none", onUse: { effects: [{ name: "Overchannel", duration: rounds(1), nextSpell: { maximumDamage: true, maxLevel: 5 }, note: "Your next damaging spell of level 1 to 5 this turn deals its most. Used again before a Long Rest, it deals Necrotic damage to you." }] } })
   );
 
   /* ───────────── SPECIES ───────────── */
@@ -370,7 +373,7 @@
   set("Monk", "Slow Fall", { onUse: { effects: [{ name: "Slow Fall", duration: rounds(1), reduceNextDamage: { dice: "5*LEVEL" }, note: "The falling damage you take is reduced." }] }, text: "When you fall, you can take a Reaction to reduce any damage you take from the fall by an amount equal to five times your Monk level." });
   set("Hunter", "Superior Hunter's Defense", { trigger: "damage", onUse: { effects: [{ name: "Superior Hunter's Defense", duration: rounds(1), halveNextDamage: true, note: "Resistance to that damage, and to other damage of the same type, until the end of the current turn." }] } });
   // Barbarian
-  M.push(cls("Barbarian", 7, "Instinctive Pounce", { statics: { passives: { remindAfter: [{ after: "Rage", text: "Instinctive Pounce: as part of that Bonus Action, you can move up to half your Speed." }] } } }),
+  M.push(cls("Barbarian", 7, "Instinctive Pounce", { statics: { passives: { remindAfter: [{ after: "Rage", text: "Instinctive Pounce: as part of that Bonus Action, you can move up to half your Speed.", freeMove: "half" }] } } }),
     cls("Barbarian", 18, "Indomitable Might", { statics: { passives: { scoreFloor: ["Strength"] } } }));
   // Bard
   M.push(cls("Bard", 5, "Font of Inspiration", { activation: "free", target: "self", roll: "none", spendSlot: "any", regain: { pool: "Bardic Inspiration", amount: 1 }, text: "You can expend a spell slot (no action required) to regain one expended use of Bardic Inspiration. The lowest slot you have left is spent." }),
@@ -391,7 +394,7 @@
   { const e = find("Druid", "Elemental Fury"); const ps = e && e.options.choices.find((c) => c.name === "Potent Spellcasting"); if (ps) ps.atLevel = { 15: { statics: { cantripDamage: "WIS", cantripRange: 300 } } }; }
   M.push(cls("Druid", 18, "Beast Spells", { statics: { passives: { castInForm: true } } }));
   // Fighter
-  M.push(cls("Fighter", 5, "Tactical Shift", { statics: { passives: { remindAfter: [{ after: "Second Wind", text: "Tactical Shift: you can move up to half your Speed without provoking Opportunity Attacks." }] } } }),
+  M.push(cls("Fighter", 5, "Tactical Shift", { statics: { passives: { remindAfter: [{ after: "Second Wind", text: "Tactical Shift: you can move up to half your Speed without provoking Opportunity Attacks.", freeMove: "half", noOpportunityAttacks: true }] } } }),
     cls("Fighter", 9, "Tactical Master", { statics: { passives: { tacticalMaster: true } } }),
     cls("Fighter", 13, "Studied Attacks", { statics: { passives: { studiedAttacks: true } } }),
     sub("Fighter", "Champion", 10, "Heroic Warrior", { statics: { passives: { heroicEachTurn: true } } }),
@@ -407,6 +410,7 @@
     sub("Paladin", "Oath of Devotion", 15, "Smite of Protection", { statics: { passives: { remindAfter: [{ after: "Divine Smite", text: "Smite of Protection: you and your allies in your Aura of Protection have Half Cover until the start of your next turn (use Smite of Protection on them)." }] } },
       activation: "free", target: "creature", targets: "any", roll: "none", onUse: { effects: [{ name: "Half Cover (Smite of Protection)", duration: rounds(1), ac: 2, note: "+2 to Armor Class and Dexterity saving throws while in the Paladin's aura, until the start of the Paladin's next turn." }] } }));
   { const ap = find("Paladin", "Aura of Protection"); if (ap) ap.atLevel = { 18: { onUse: { effects: [{ name: "Aura of Protection", savingThrows: "MAX(1,CHA)", note: "Aura Expansion: a 30-foot Emanation. Only while within it; remove it when the creature leaves." }] } } }; }
+  M.push(cls("Paladin", 18, "Aura Expansion", { statics: { aura: { feet: 30 } } }));
   // Ranger
   M.push(cls("Ranger", 20, "Foe Slayer", { statics: { spellMods: [{ spell: "Hunter's Mark", markDie: "1d10" }] } }),
     cls("Ranger", 13, "Relentless Hunter", { statics: { passives: { concProtect: ["Hunter's Mark"] } } }),
@@ -423,7 +427,7 @@
   // Sorcerer
   { const is = find("Sorcerer", "Innate Sorcery"); if (is) M.push(cls("Sorcerer", 7, "Innate Sorcery (2 Sorcery Points)", { feature: "Sorcery Incarnate", activation: "bonus", target: "self", roll: "none", uses: { pool: "Sorcery Points", cost: 2 }, onUse: is.onUse,
     text: "Sorcery Incarnate: if you have no uses of Innate Sorcery left, you can use it by spending 2 Sorcery Points. While it is active, you can use up to two Metamagic options on each spell you cast." })); }
-  M.push(cls("Sorcerer", 20, "Metamagic (Arcane Apotheosis)", { feature: "Arcane Apotheosis", activation: "free", target: "self", roll: "none", text: "While your Innate Sorcery is active, you can use one Metamagic option on each of your turns without spending Sorcery Points on it." }));
+  M.push(cls("Sorcerer", 20, "Arcane Apotheosis", { statics: { passives: { freeMetamagic: true } } }), cls("Sorcerer", 7, "Sorcery Incarnate", { statics: { passives: { twoMetamagics: true } } }));
   // Warlock
   set("Warlock", "Magical Cunning", { onUse: {}, regain: { pactSlots: "half" }, text: "You can perform an esoteric rite for 1 minute. At the end of it, you regain expended Pact Magic spell slots but no more than half your maximum (round up). Once per Long Rest.", atLevel: { 20: { regain: { pactSlots: "all" }, text: "Eldritch Master: when you use Magical Cunning, you regain all your expended Pact Magic spell slots." } } });
   M.push(cls("Warlock", 11, "Mystic Arcanum", { statics: { spellPicks: [{ label: "Mystic Arcanum (level 6)", count: 1, level: 6, lists: ["Warlock"], cast: "once" }] },
@@ -495,10 +499,9 @@
     feat("Boon of Fate", "Improve Fate", { statics: { passives: { improveFate: { dice: "2d4" } } } }),
     feat("Boon of Irresistible Offense", "Overcome Defenses", { statics: { passives: { overcomeDefenses: ["Bludgeoning", "Piercing", "Slashing"], overwhelmingStrike: true } } }),
     feat("Boon of Spell Recall", "Free Casting", { statics: { passives: { freeCasting: 4 } } }),
-    feat("Boon of the Night Spirit", "Merge with Shadows", { activation: "bonus", target: "self", roll: "none",
+    feat("Boon of the Night Spirit", "Merge with Shadows", { needsDimLight: true, activation: "bonus", target: "self", roll: "none",
       onUse: { conditions: [{ name: "Invisible" }], effects: [{ name: "Merge with Shadows", endsAfterAnyAction: true, note: "Only while within Dim Light or Darkness. The Invisible condition ends immediately after you take an action, a Bonus Action, or a Reaction." }] } }),
-    feat("Boon of the Night Spirit", "Shadowy Form", { activation: "free", target: "self", roll: "none",
-      onUse: { effects: [{ name: "Shadowy Form", resistDamage: ALL_BUT(["Psychic", "Radiant"]), note: "While within Dim Light or Darkness: Resistance to all damage except Psychic and Radiant. Remove it when you leave Dim Light and Darkness." }] } }),
+    feat("Boon of the Night Spirit", "Shadowy Form", { statics: { passives: { resistInDim: ALL_BUT(["Psychic", "Radiant"]) } } }),
     feat("Boon of Truesight", "Truesight", { statics: { senses: ["Truesight 60 ft."] } })
   );
 

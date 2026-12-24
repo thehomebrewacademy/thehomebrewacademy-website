@@ -43,6 +43,8 @@ Object.keys(HBA_RULES.text).forEach(k => { if (structural.test(k) || !asks.test(
   if (!got.some(gives)) known[n] ? open.push(`${n}: its choice (${known[n]})`) : fail(`The rules give a choice and the program doesn't: ${k}`); });
 all.forEach(m => { if (/\b(note (it|them) in|write (it|them) (down|in))\b/i.test(JSON.stringify(m))) fail(`${where(m)} tells the player to write a choice down`); });
 
+// the armor and weapon lists agree with each other
+{ const E = (global.window || global).HBA_EQUIPMENT, n = x => x.toLowerCase().replace(/[^a-z]/g, '').replace('armor', ''); if (E) (HBA_RULES.armor || []).forEach(a => { const e = E.items.find(i => n(i.n) === n(a.name)); if (e && !e.c.startsWith(a.cat) && a.cat !== 'Shield') fail(`${a.name} is ${a.cat} in one list and ${e.c} in the other`); }); }
 // 4. questions: every kind of question the program asks is one that shows on screen
 { const T = code.resolver, at = i => T.slice(i, T.indexOf('\n', i)), shown = ['const openPrompts = prompts.map', 'const flowPrompts = prompts.filter', 'const sidePrompts = prompts.filter', "const mine = prompts.filter(q => ['downtime'"].map(x => { const i = T.indexOf(x); if (i < 0) fail(`The list of questions on screen has moved: ${x}`); return x.startsWith('const openPrompts') ? T.slice(i, T.indexOf('}).filter(Boolean)', i)) : at(i); }).join(' ');
   new Set((T.match(/setPrompts\(prev => \[[^;]*?kind: '[a-z]+'/g) || []).map(x => x.match(/kind: '([a-z]+)'$/)[1])).forEach(k => { if (k !== 'save' && !shown.includes(`'${k}'`)) fail(`A question that never shows on screen: ${k}`); }); }

@@ -247,7 +247,11 @@ Then answer, from the text: who or what, how many, how far, what shape, what is 
 
 **A feature isn't finished until using it does what it says.** Spending the use and showing the text is half done.
 
-**The ways a feature can act.** It takes an action for you (Cunning Action's Dash), gives your action back (Action Surge), gives attacks that cost nothing (Flurry of Blows, Retaliation), moves you to a spot you can see (Cloud's Jaunt), gives spell slots back up to a total (Arcane Recovery), changes the last roll that failed or succeeded (Indomitable, Cutting Words), or keeps you up at 0 Hit Points (Relentless Endurance). A feature that waits for something, such as a failed save, can't be used before it happens, and says so.
+**The ways a feature can act.** It takes an action for you (Cunning Action's Dash), gives your action back (Action Surge), gives attacks that cost nothing (Flurry of Blows, Retaliation), moves you to a spot you can see (Cloud's Jaunt), gives spell slots back up to a total (Arcane Recovery), changes the last roll that failed or succeeded (Indomitable, Cutting Words), or keeps you up at 0 Hit Points (Relentless Endurance). A feature that waits for something, such as a failed save, can't be used before it happens, and says so. It changes the next spell (Metamagic, Overchannel), gives movement on top of the rest (Withdraw, Tactical Shift), or tells what is near (Divine Sense).
+
+**What it does lasts exactly as long as the text says.** An effect that ends when its maker is Incapacitated does so by itself. Rage asks at the end of each turn, when nothing kept it going. A condition with a shorter time of its own keeps it, even when the spell lasts longer. A second save that comes later in a spell is asked for then, not at the casting.
+
+**Auras and light follow the map.** Allies have a Paladin's aura while they stand in it, and lose it when they leave or the Paladin is Incapacitated. A feature that needs Dim Light or Darkness looks at the light where the creature stands.
 
 **A question the program asks has to be seen.** Every kind of question is on the list of what shows on screen. The repeatable check fails if one isn't.
 
@@ -491,25 +495,22 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | Code | What is wrong | What it should be |
 | --- | --- | --- |
 | CHAR-8 | Two species traits are still text: the Rock Gnome's clockwork device, and the High Elf changing its cantrip after a Long Rest | Each is coded |
-| CHAR-1 | A few features spend their use and leave the rest to the player: the Metamagic options, Arcane Apotheosis, Overchannel, Dark One's Own Luck, Sorcerous Restoration, Divine Sense, Nature's Sanctuary, Fast Hands, and the Withdraw and Stealth Attack Cunning Strikes | Using it does what it says |
+| CHAR-1 | A few features still leave a part to the player: the Stealth Attack Cunning Strike keeping the Invisible condition, Fleet Step's second Bonus Action, and Turn Undead ending when the Cleric is Incapacitated | Using it does what it says |
 | CHAR-11 | Divine Intervention makes the next Cleric spell free, but only one that is already prepared | It opens the list of Cleric spells of level 5 or lower to cast one from, with Wish at level 20, and the wait of 2d4 Long Rests after Wish is counted |
-| CHAR-9 | Shadowy Form and Merge with Shadows don't look at the light where the character stands | The map's light turns them on and off |
 | PROP-14 | A prop's Armor Class, Hit Points and break DC are shown, but only the DM can break one, with a button | It can be attacked, or forced with a Strength check |
 | ITEM-10 | Adventuring gear is only text: Acid, Alchemist's Fire, Holy Water, Oil, Net, Caltrops, Ball Bearings, Hunting Trap, Manacles, Chain, Healer's Kit, Antitoxin, Basic Poison, Grappling Hook, Climber's Kit and more | Each has its action, save, damage and uses, and goes on the map if it covers a space |
 | ITEM-11 | A torch, lamp or lantern on the sheet gives no light. A light is added on the map by hand | It is lit, glows from whoever holds it, and burns for its time |
-| ITEM-1 | 16 magic items have no rules coded, besides the Spell Scrolls. Among them: Ring of Regeneration, Ring of Free Action, Ring of Feather Falling, Ring of Spell Storing, Periapt of Wound Closure, Mithral Armor, Shield of Missile Attraction, Ioun Stones of Mastery, Reserve and Sustenance, and the bags that hold things | Coded by the order in section 6 |
+| ITEM-1 | These magic items have no rules coded: Spell Scrolls, Ring of Spell Storing, Ioun Stones of Reserve and Sustenance, Bead of Nourishment, and the bags that hold things | Coded by the order in section 6 |
 | CHAR-6 | Parts of finished features are missing: Heightened Focus carrying a willing creature with Step of the Wind, Superior Hunter's Prey, and Fast Wrestler from Grappler | Each part is coded |
-| CHAR-7 | Aura of Protection is put on allies and taken off by hand | It follows the Paladin on the map: in the area, you have it |
 | ITEM-8 | Items with a rolled number of charges (Luck Blade, Nine Lives Stealer, Necklace of Fireballs, Bag of Beans, the Helm of Brilliance's gems) start with the most they could have | The number is rolled when the item is added |
-| ITEM-9 | Parts of finished items are missing: Dragon Scale Mail's Advantage on saves, the Rings of Elemental Command against Elementals, the wrong holder's damage from the two Talismans, the drawbacks of the Robe of Eyes and Ring of X-ray Vision, the Energy Bow's Force damage | Each part is coded |
+| ITEM-9 | Parts of finished items are missing: the wrong holder's damage from the two Talismans, the drawbacks of the Robe of Eyes and Ring of X-ray Vision, the Energy Bow's Force damage | Each part is coded |
 | NPC-2 | The stat block editor lets you type any creature type, and doesn't work out the Proficiency Bonus from the CR | Type is picked from the 2024 list. The Proficiency Bonus follows the CR until it is changed by hand |
-| ITEM-2 | Some item abilities are only a reminder, such as Arrow-Catching Shield, Gloves of Missile Snaring and Ring of Warmth | They change the roll or the damage themselves |
-| SPELL-1 | 9 spells say they shed light and put none on the map: Conjure Celestial, Fire Shield, Flame Blade, Flaming Sphere, Prismatic Wall, Shining Smite, Starry Wisp, Sunbeam, Symbol | Their light is coded like the Light spell's |
+| ITEM-2 | Arrow-Catching Shield, and the curse of the Shield of Missile Attraction, don't change who an attack hits | They move the attack to the holder |
+| SPELL-1 | Symbol fills its area with Dim Light only once it is triggered, and that light is put on the map by hand | It lights up when it is triggered |
 | SPELL-2 | 130 spells carry a note for a part that needed a map. Many were written before there was one | Go through each: play what the map can do now, keep the note only for what it can't |
 | RULE-1 | 143 of the 177 core rules have a switch that changes nothing. Most are definitions (Ally, Creature, Skill) | Definitions lose their switch. Real rules get wired |
 | RULE-3 | 3 of the 17 DM questions answer themselves when the DM is away from a session | All of them, by section 9 |
 | RULE-4 | The program doesn't know what playing without a DM is. On your own, your screen counts as the DM's, so it asks you everything and never uses a suggested answer. In a session, falling, resting, travel, weather, mounts, dropping what you hold and passing time run only on the DM's screen, so with the DM gone they stop | A "No DM" choice when a table starts. Falling, travel and mounts work by themselves. The players pass time and rest when they choose. The weather is what was set in Build before play, and Build is the only place to change it. Build is off in an adventure somebody else made, and on in a game the players built themselves. The suggested answers are used (agreed) |
-| RULE-5 | The save against Sanctuary rolls by itself | The attacker's player gets the roll, as with every other save |
 | MON-3 | Some parts of stat block effects are still only words: a charge that needs 20 feet of movement first, "Failure by 5 or More", an attack that attaches, being swallowed (getting out), moving the target when it is pushed or pulled, curses that take Hit Points every 24 hours | Each part is coded |
 
 ### Missing
@@ -563,7 +564,6 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | PROP-6 | 278 of 469 map items have no openness written, so they count as solid blocks. That suits a boulder, not a desk with legs or a tent | Every item has a number |
 | PROP-7 | 266 map items have no search words for who would use them | Every item is tagged, or marked as needing none |
 | PROP-8 | 86 map items have no list of their parts and colors | Every item has one, or takes it from its family |
-| UI-4 | The printed sheet stops at 12 attacks and 20 other actions without saying so | It prints them all |
 | UI-1 | 165 places use the browser's own gray pop-up boxes: 26 to type in, 96 yes or no, 43 warnings | The program's own question boxes, with real choices |
 | UI-2 | Class tables are written twice, in the builder and in the rules file | Once |
 | UI-3 | About 240 buttons have no test name | Each has one, so it can be tested |
@@ -583,12 +583,14 @@ These don't fit the rules as they are written. Each needs a rule changed or adde
 | REVIEW-4 | Weight | Agreed. In section 7 |
 | REVIEW-5 | Things made of more than one piece | Joined is agreed (Dec 24): you break the weaker part, so a wood chest with iron bands goes by the wood. Packed, stacked and piled are still proposed. In section 7 |
 | REVIEW-6 | The new questions for props | Agreed. In section 7 |
+| REVIEW-7 | Squeezing through a gap one size too small. It is on the map now, but the 2024 books don't have that rule | Keep it as a table rule that is off until the DM turns it on, or take it out |
 
 ### What has been checked, and how
 
 | Part | Checked |
 | --- | --- |
 | Every rule has a route | All 177 rules, every feature with a choice in it, and everything they name, by `src/check-rules.js`. Every menu of every class at level 20 opened and compared with the rules (Dec 24) |
+| Prices and weights | Every weapon, armor, tool and piece of gear against the official tables, name by name (Dec 24). Fourteen were wrong and are fixed |
 | Numbers | All 339 spells (level, school, classes, range, time, parts, length), all 330 creatures (Armor Class, Hit Points, Challenge Rating), every weapon, every class table and who can attune to each item, against a separate copy of the official rules (Dec 24) |
 | Class and subclass features | Every one's rules text against its code: actions, dice, saves, DCs, conditions, damage, rests. What didn't match was looked at by hand |
 | Species traits and feats | Every one's rules text against its code, by hand |
