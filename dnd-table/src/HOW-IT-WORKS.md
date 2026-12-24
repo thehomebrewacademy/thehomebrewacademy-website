@@ -273,6 +273,7 @@ A prop is anything placed on a map that isn't a creature, a wall or ground.
 | Armor Class, break DC | From the material | A typed number replaces it |
 | Hit Points | From size, and fragile or resilient | A typed number replaces it |
 | How open is it? | The share of its outline you can't see through | None, it is worked out |
+| Does it give cover? | Only if it is solid enough to stop an attack. Soft plants, cloth and paper hide you but give none. Leaves on woody branches give Half Cover at most | None, it is worked out |
 | Is it rooted? | Yes if it grows there or is built in | None |
 | Can you stand on it? | It can hold the creature and has a flat top 2.5 feet or wider | None, never a setting |
 | Is it in the way? | 3 feet or taller and filling most of its square: yes. Lower: Difficult Terrain. Flat: no | None |
@@ -412,7 +413,7 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 | MAP-4 | Arrow slits give Total Cover | Three-Quarters Cover |
 | PROP-1 | 15 things that open can't hold anything: Dresser, Clay pot, Display case, Cash box, Reliquary, Strongbox, Coffin, Sarcophagus, Cage, the crude, fancy and royal wardrobes, the crude, fancy and royal chests. The list of containers is a list of names, and two names on it don't exist | Holding things follows from the question in section 7. A display case holds only what is set in it |
 | PROP-2 | Campfires, torches, braziers, lamp posts, fireplaces and glowing mushrooms give no light. A light has to be placed on top of them | They give light by themselves, with Lit and Out |
-| PROP-3 | Living plants count as wood: a flower bed has Armor Class 15 | A plant material, Armor Class 11 for soft plants. Trees and shrubs with trunks stay wood |
+| PROP-3 | Living plants count as solid wood: a flower bed has Armor Class 15, and plants give cover like a wall of the same height | A plant material for soft plants (agreed): Armor Class 11, and no cover. They only hide what is behind them, by how thick and tall they are. Trees and shrubs with woody stems stay wood, and only those give cover |
 | CHAR-2 | Nature's Ward (Circle of the Land, level 10) and Foe Slayer (Ranger, level 20) change nothing | Nature's Ward: immune to Poisoned, and Resistance by the land chosen. Foe Slayer: Hunter's Mark deals a d10 |
 | MON-1 | 40 stat block actions ask for a save and then do nothing on a failure: the metallic dragons' second breaths, a Ghost's Possession, a Gorgon's breath, webs and more | The condition or effect in their text is applied, with its time and repeat save |
 
