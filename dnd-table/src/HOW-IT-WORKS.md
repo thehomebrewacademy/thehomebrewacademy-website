@@ -330,7 +330,7 @@ Give a thing parts when at least one answer differs between them: a table (a top
 ### How the pictures are made
 
 - Everything is drawn by code from its real size in feet, never from a picture file. 20 units to a foot.
-- One recipe draws all three views (straight down, three-quarter, front). Three-quarter shows the whole top and a quarter of the height.
+- One recipe draws all three views (straight down, three-quarter, oblique). Three-quarter shows the whole top and a quarter of the height. Oblique squashes the top to half and shows just over half the height.
 - It has to work in every size, turned four ways, mirrored, in every material and broken.
 - Light comes from the upper left.
 - Pick one thing that says what it is, and make that part big.
@@ -439,6 +439,8 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 | PROP-2 | Campfires, torches, braziers, lamp posts, fireplaces and glowing mushrooms give no light. A light has to be placed on top of them | They give light by themselves, with Lit and Out |
 | PROP-3 | Living plants count as solid wood: a flower bed has Armor Class 15, and plants give cover like a wall of the same height | A plant material for soft plants (agreed): Armor Class 11, and no cover. They only hide what is behind them, by how thick and tall they are. Trees and shrubs with woody stems stay wood, and only those give cover |
 | CHAR-2 | Nature's Ward (Circle of the Land, level 10) and Foe Slayer (Ranger, level 20) change nothing | Nature's Ward: immune to Poisoned, and Resistance by the land chosen. Foe Slayer: Hunter's Mark deals a d10 |
+| ITEM-7 | 49 item uses that come back at dawn come back on a Long Rest instead | They come back at dawn. The other 46 already do |
+| CHAR-5 | Danger Sense and Aura of Protection keep working while Incapacitated | They stop until it ends, as Evasion already does |
 | MON-1 | 40 stat block actions ask for a save and then do nothing on a failure: the metallic dragons' second breaths, a Ghost's Possession, a Gorgon's breath, webs and more | The condition or effect in their text is applied, with its time and repeat save |
 
 ### Does nothing, or only half
@@ -447,6 +449,11 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 | --- | --- | --- |
 | CHAR-1 | 27 features spend their use and leave the rest to the player. Among them: Action Surge, Flurry of Blows, Cunning Action, Step of the Wind, Indomitable, Tactical Mind, Cutting Words, Stroke of Luck, Relentless Rage, Persistent Rage, Retaliation, Countercharm, Arcane Recovery, Natural Recovery, Metamagic, Stone's Endurance, Relentless Endurance, Cloud's Jaunt | Using it does what it says: gives the action, rolls again, gives slots back, lowers the damage |
 | ITEM-1 | 16 magic items have no rules coded, besides the Spell Scrolls. Among them: Ring of Regeneration, Ring of Free Action, Ring of Feather Falling, Ring of Spell Storing, Periapt of Wound Closure, Mithral Armor, Shield of Missile Attraction, Ioun Stones of Mastery, Reserve and Sustenance, and the bags that hold things | Coded by the order in section 6 |
+| CHAR-6 | Parts of finished features are missing: Tireless lowering Exhaustion on a Short Rest, Heightened Focus for Flurry of Blows and Step of the Wind, Superior Hunter's Prey, and Fast Wrestler from Grappler | Each part is coded |
+| CHAR-7 | Aura of Protection is put on allies and taken off by hand | It follows the Paladin on the map: in the area, you have it |
+| ITEM-8 | Items with a rolled number of charges (Luck Blade, Nine Lives Stealer, Necklace of Fireballs, Bag of Beans, the Helm of Brilliance's gems) start with the most they could have | The number is rolled when the item is added |
+| ITEM-9 | Parts of finished items are missing: Dragon Scale Mail's Advantage on saves, the Rings of Elemental Command against Elementals, the wrong holder's damage from the two Talismans, the drawbacks of the Robe of Eyes and Ring of X-ray Vision, the Energy Bow's Force damage | Each part is coded |
+| NPC-2 | The stat block editor lets you type any creature type, and doesn't work out the Proficiency Bonus from the CR | Type is picked from the 2024 list. The Proficiency Bonus follows the CR until it is changed by hand |
 | ITEM-2 | 21 item abilities are only a reminder, such as Ring of Evasion, Luck Blade, Pearl of Power, Scarab of Protection | They change the roll, the slot or the save themselves |
 | SPELL-1 | 9 spells say they shed light and put none on the map: Conjure Celestial, Fire Shield, Flame Blade, Flaming Sphere, Prismatic Wall, Shining Smite, Starry Wisp, Sunbeam, Symbol | Their light is coded like the Light spell's |
 | SPELL-2 | 130 spells carry a note for a part that needed a map. Many were written before there was one | Go through each: play what the map can do now, keep the note only for what it can't |
@@ -497,15 +504,17 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 
 | Part | Checked |
 | --- | --- |
-| Class, subclass and species features, feats | Every one, by comparing what it says it does with what is coded |
-| Spells | Every record's kind, light and notes. Not each spell's play |
-| Magic items | Every one has or lacks rules. Not each one's play |
+| Class and subclass features | Every one's rules text against its code: actions, dice, saves, DCs, conditions, damage, rests. What didn't match was looked at by hand |
+| Species traits and feats | Every one has something coded. The Origin Feats and Grappler were read |
+| Magic items | All 348, the same way as features |
+| Spells | All 339: dice, saves, conditions and damage types. Nothing wrong beyond SPELL-1 and SPELL-2 |
 | Stat blocks | Every action, run through the program |
 | Map items | All 469: size, material, colors, openness, states, holding, light |
+| Drawings | Every map item drawn in all three views. None fails, and all fit their real size |
 | Rules | Every switch, against the code |
 | DM questions | Every one found in the code |
 | Conditions, attack rolls, damage, Hit Points, dying, resting, passing time | Read line by line, and checked against the 2024 rules |
-| Vehicles, mounts, NPCs, hiring, shops, haggling, travel, crafting, downtime, sessions | Read line by line |
-| The code itself | Every line searched for rules tied to names, browser pop-ups, old terms and buttons. Not every line read one by one |
+| Vehicles, mounts, NPCs, hiring, shops, haggling, travel, crafting, downtime, sessions, trackers, notes, stat block editor | Read line by line |
+| Everything else in the code | Searched by machine for rules tied to names, browser pop-ups, old terms and unnamed buttons. Not read line by line |
 
-Still to read closely: the drawing of each item, the map's screen code, the sheet's screen code, the builder's screens, trackers, the journal, the printed sheet, and the stat block editor. What is found there gets a code here too.
+Still to read closely: the map's screen code, the sheet's screen code and the builder's screens, with the journal and the printed sheet. They mostly show and collect things. Whatever in them breaks a rule is easiest to catch as each system is rebuilt.
