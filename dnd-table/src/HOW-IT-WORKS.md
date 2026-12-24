@@ -435,7 +435,12 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 | MAP-8 | Underwater, crossbows, nets and some thrown weapons shoot normally. That is the 2014 rule | Every ranged weapon attack has Disadvantage in normal range and misses past it |
 | MOUNT-1 | A rider saves to stay on only when the mount falls Prone, and the program rolls it | Also when the rider is knocked Prone or the mount is moved against its will. The rider's player rolls |
 | MAP-4 | Arrow slits give Total Cover | Three-Quarters Cover |
-| PROP-1 | 15 things that open can't hold anything: Dresser, Clay pot, Display case, Cash box, Reliquary, Strongbox, Coffin, Sarcophagus, Cage, the crude, fancy and royal wardrobes, the crude, fancy and royal chests. The list of containers is a list of names, and two names on it don't exist | Holding things follows from the question in section 7. A display case holds only what is set in it |
+| PROP-9 | Picking up a full container deletes what is in it, and its weight leaves that out | The things inside go with it and count toward its weight |
+| PROP-10 | What was in a broken container can't be reached until the DM repairs it | It falls to the ground |
+| PROP-11 | A player who right-clicks a locked container sees how many things are in it | It says only that it is locked |
+| MAP-9 | Jumping over a wall says "A wall is in the way" however low the wall is | The wall's height is compared with the jump, as an item's height already is |
+| DMG-2 | Hail, storms and sandstorms take Hit Points on their own path, so they skip Death Ward, and protection against losing Concentration | They use the same damage as everything else |
+| PROP-1 | Only 11 map items can hold things. By the question in section 7, about 80 should: the crude, fancy and royal chests and wardrobes, Dresser, desks, shelves, racks, Coffin, Sarcophagus, Cage, Urn, Water trough and more. The list of containers is a list of names, and two names on it don't exist | Holding things follows from the question in section 7. A display case holds only what is set in it |
 | PROP-2 | Campfires, torches, braziers, lamp posts, fireplaces and glowing mushrooms give no light. A light has to be placed on top of them | They give light by themselves, with Lit and Out |
 | PROP-3 | Living plants count as solid wood: a flower bed has Armor Class 15, and plants give cover like a wall of the same height | A plant material for soft plants (agreed): Armor Class 11, and no cover. They only hide what is behind them, by how thick and tall they are. Trees and shrubs with woody stems stay wood, and only those give cover |
 | CHAR-2 | Nature's Ward (Circle of the Land, level 10) and Foe Slayer (Ranger, level 20) change nothing | Nature's Ward: immune to Poisoned, and Resistance by the land chosen. Foe Slayer: Hunter's Mark deals a d10 |
@@ -448,6 +453,14 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 | Code | What is wrong | What it should be |
 | --- | --- | --- |
 | CHAR-1 | 27 features spend their use and leave the rest to the player. Among them: Action Surge, Flurry of Blows, Cunning Action, Step of the Wind, Indomitable, Tactical Mind, Cutting Words, Stroke of Luck, Relentless Rage, Persistent Rage, Retaliation, Countercharm, Arcane Recovery, Natural Recovery, Metamagic, Stone's Endurance, Relentless Endurance, Cloud's Jaunt | Using it does what it says: gives the action, rolls again, gives slots back, lowers the damage |
+| CHAR-8 | Parts of species traits are missing: Adrenaline Rush doesn't Dash, Halfling Nimbleness and Naturally Stealthy do nothing, Large Form's Advantage on Strength checks is only a note, Powerful Build doesn't raise what you can carry, Hill's Tumble doesn't check the target's size, and the Rock Gnome's device and the High Elf's cantrip swap aren't there | Each part is coded |
+| CHAR-9 | Shadowy Form and Merge with Shadows don't look at the light where the character stands | The map's light turns them on and off |
+| PROP-12 | Things can be taken out of a container that is closed | Taking something opens it first |
+| PROP-13 | A prop that is picked up and set down becomes a line of text on the ground | It is the same prop again, with its color and material |
+| PROP-14 | A prop's Armor Class, Hit Points and break DC are shown, but only the DM can break one, with a button | It can be attacked, or forced with a Strength check |
+| PROP-26 | Materials and weights are wrong on many props: a puddle is made of ice, shackles and playing cards of wood, bolts of cloth of wood, a horn of wood. A cage weighs 3,675 lb. and a summoning circle 4,800 | The material follows section 7. Weight counts only the solid part |
+| ITEM-10 | Adventuring gear is only text: Acid, Alchemist's Fire, Holy Water, Oil, Net, Caltrops, Ball Bearings, Hunting Trap, Manacles, Chain, Healer's Kit, Antitoxin, Basic Poison, Grappling Hook, Climber's Kit and more | Each has its action, save, damage and uses, and goes on the map if it covers a space |
+| ITEM-11 | A torch, lamp or lantern on the sheet gives no light. A light is added on the map by hand | It is lit, glows from whoever holds it, and burns for its time |
 | ITEM-1 | 16 magic items have no rules coded, besides the Spell Scrolls. Among them: Ring of Regeneration, Ring of Free Action, Ring of Feather Falling, Ring of Spell Storing, Periapt of Wound Closure, Mithral Armor, Shield of Missile Attraction, Ioun Stones of Mastery, Reserve and Sustenance, and the bags that hold things | Coded by the order in section 6 |
 | CHAR-6 | Parts of finished features are missing: Tireless lowering Exhaustion on a Short Rest, Heightened Focus for Flurry of Blows and Step of the Wind, Superior Hunter's Prey, and Fast Wrestler from Grappler | Each part is coded |
 | CHAR-7 | Aura of Protection is put on allies and taken off by hand | It follows the Paladin on the map: in the area, you have it |
@@ -473,6 +486,16 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 | MAP-5 | Height in the ruler, the area shapes tool and fog from a spell high in the air |
 | MAP-6 | Ground height and floors: sight, light, cover, falling, stairs as slopes, the floor switcher, the drawing |
 | MAP-7 | Hiding for painted ground and hazards |
+| PROP-15 | The rowboat, cart and covered wagon props working as the vehicles of the same name |
+| PROP-16 | Loading, aiming and firing the ballista, catapult and cannon |
+| PROP-17 | Shackles, stocks, a cage or an iron maiden holding a creature, with a way to escape |
+| PROP-18 | Props that do something to a creature that goes into them: giant web, spiked barricade, campfire, forge, steam vent |
+| PROP-19 | Words on notice boards, signs, books, gravestones and papers |
+| PROP-20 | Water in wells, fountains, troughs and barrels, which can put out a fire |
+| PROP-22 | Open and closed for about 28 more props: desks, cabinets, coffins, cages, stoves, curtains, tents. Locks for about 13 of them |
+| PROP-23 | Trees with fruit, berry bushes and crops ready to gather from, without the DM setting each one up |
+| PROP-24 | Workbenches, forges and tools on the map counting as the tools for crafting |
+| PROP-25 | Bells and gongs that ring, and how far away they are heard |
 | PROP-4 | Advanced props: levers, traps, portals, cranes, trapdoors that drop |
 | PROP-5 | Props made of parts, beyond the tree. No prop yet uses "solid on one side" |
 | ITEM-3 | Loot; thrown items that land; what picking something up costs in a fight |
@@ -487,8 +510,13 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 
 | Code | What is wrong | What it should be |
 | --- | --- | --- |
+| CODE-1 | A saving throw has three paths: against an effect, a repeated save, and one that is asked for. They don't all include the same things. Legendary Resistance works only on the first | One path for every save, and the three ask it |
+| CODE-2 | Damage has four paths: dealing damage, changing Hit Points, and two at the start of a round | One path |
+| CODE-3 | How much movement is left is worked out in about 17 places | Once, and everything asks it |
+| CODE-4 | About 20 rolls are made on their own and not by the shared dice, so Exhaustion, Halfling Luck and effects miss some of them | All use the shared dice |
+| CODE-5 | Four settings of an effect are read and then never used, and 18 pieces of code are never used at all | Used, or removed |
 | MAP-1 | Sight, light, cover, fire and storms each look for walls in their own way | One place answers the five questions in section 3, and all of them ask it |
-| CHAR-3 | Some rules look for a name: Silence, Feather Fall, Spider Climb, ten Reactions, the spells that shed light | They look for what the thing does, so a homebrew one works the same |
+| CHAR-3 | About 15 rules look for a name: Silence, Feather Fall, Spider Climb, Wild Shape, Hunter's Mark, Hex, Sleep, Animate Objects, ten Reactions, the spells that shed light | They look for what the thing does, so a homebrew one works the same |
 | CHAR-4 | One setting used by Monk weapons isn't in the Content Pack instructions | Written down, so a homebrew class can use it |
 | PROP-6 | 278 of 469 map items have no openness written, so they count as solid blocks. That suits a boulder, not a desk with legs or a tent | Every item has a number |
 | PROP-7 | 266 map items have no search words for who would use them | Every item is tagged, or marked as needing none |
@@ -505,7 +533,7 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 | Part | Checked |
 | --- | --- |
 | Class and subclass features | Every one's rules text against its code: actions, dice, saves, DCs, conditions, damage, rests. What didn't match was looked at by hand |
-| Species traits and feats | Every one has something coded. The Origin Feats and Grappler were read |
+| Species traits and feats | Every one's rules text against its code, by hand |
 | Magic items | All 348, the same way as features |
 | Spells | All 339: dice, saves, conditions and damage types. Nothing wrong beyond SPELL-1 and SPELL-2 |
 | Stat blocks | Every action, run through the program |
@@ -515,6 +543,9 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 | DM questions | Every one found in the code |
 | Conditions, attack rolls, damage, Hit Points, dying, resting, passing time | Read line by line, and checked against the 2024 rules |
 | Vehicles, mounts, NPCs, hiring, shops, haggling, travel, crafting, downtime, sessions, trackers, notes, stat block editor | Read line by line |
+| Each prop's options | All 469 against the questions in section 7: opens, locks, holds things, gives light, same options across a family, material, weight |
+| How it is coded | The whole program searched by machine for rules tied to names, the same rule worked out in several places, and code that leads nowhere |
+| Map movement, climbing, jumping, sight and what players remember | Read |
 | Everything else in the code | Searched by machine for rules tied to names, browser pop-ups, old terms and unnamed buttons. Not read line by line |
 
-Still to read closely: the map's screen code, the sheet's screen code and the builder's screens, with the journal and the printed sheet. They mostly show and collect things. Whatever in them breaks a rule is easiest to catch as each system is rebuilt.
+Still to read closely: the map's drawing and trays, the sheet's screen code, the builder's screens, the journal and the printed sheet. They mostly show and collect things. Read each one in full before its system is rebuilt.
