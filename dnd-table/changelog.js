@@ -2,6 +2,13 @@
 window.HBA_VERSION = '5.9';
 window.HBA_CHANGELOG = [
   {v: '5.9', date: 'December 24, 2026', title: 'Items, trading and haggling', items: [
+      'Walls, closed doors, windows and gaps stop movement. The way a creature takes goes around them, and the map says so when there is no way through. Large creatures squeeze through narrow gaps, ghosts pass through walls, and oozes slip through any crack.',
+      'The Character Builder has a Starting Equipment tab. Take the things or the gold from your class and your background, and what a higher starting level adds. An Equipment Pack turns into the things inside it.',
+      'Every item has a count. You can own two daggers and hold one in each hand, or carry five potions.',
+      'Potions, oils, flasks, feather tokens and other one-use items are used up when you use them. What you find, give away or use at the table changes your character sheet too.',
+      'Everyday gear works: throw Acid, Alchemist\'s Fire, Holy Water, Oil or a Net in place of an attack, spread Caltrops, Ball Bearings or a Hunting Trap on the map, tie someone up with Rope, Chain or Manacles, poison a blade, and use a Healer\'s Kit, Antitoxin, a Grappling Hook or a Climber\'s Kit.',
+      'Light a Torch, Candle, Lamp or Hooded Lantern and it glows on the map from whoever carries it. A lamp burns a flask of Oil for 6 hours.',
+      'A Large creature squeezed into a narrow gap has Disadvantage on attacks and Dexterity saves, and attacks against it have Advantage.',
       'Metamagic changes the spell. Pick an option, then cast: Quickened makes it a Bonus Action, Distant doubles the range, Extended the time, Twinned adds a target, Heightened gives Disadvantage, Careful lets you tick who is protected, Empowered rolls low damage dice again, and Transmuted changes the damage type.',
       'Rage asks at the end of your turn if nothing kept it going, ends when you are Incapacitated, and can\'t be used in Heavy armor.',
       'A Paladin\'s auras work by themselves on the map. Allies in reach get the bonus and the immunities, and lose them when they step out.',

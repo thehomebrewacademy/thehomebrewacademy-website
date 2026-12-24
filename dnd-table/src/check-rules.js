@@ -31,7 +31,7 @@ const walk = (o, m) => { if (!o || typeof o !== 'object') return;
   ['conditions', 'removes', 'conditionImmune', 'conditionAdvantage'].forEach(k => Array.isArray(o[k]) && o[k].forEach(c => { const n = typeof c === 'string' ? c : c && c.name; if (n && !conds.has(n)) fail(`${where(m)} names a condition that isn't here: ${n}`); }));
   Object.values(o).forEach(v => walk(v, m)); };
 all.forEach(m => walk(m, m));
-all.forEach(m => { const g = m.grantedBy; if (g.type === 'item' && !items.has(g.name)) fail(`${where(m)}: no such item`); if (g.type === 'class' && !classes.has(g.name)) fail(`${where(m)}: no such class`); });
+all.forEach(m => { const g = m.grantedBy; if (g.type === 'item' && !items.has(g.name) && !(window.HBA_EQUIP_FIND && window.HBA_EQUIP_FIND(g.name))) fail(`${where(m)}: no such item`); if (g.type === 'class' && !classes.has(g.name)) fail(`${where(m)}: no such class`); });
 HBA_ITEMS.forEach(i => (i.attuneBy || []).forEach(a => { if (a !== 'Spellcaster' && !classes.has(a) && !species.has(a) && !items.has(a)) fail(`${i.name}: nobody is a ${a}`); }));
 HBA_SPELLS.forEach(s => s.c.forEach(c => { if (!classes.has(c)) fail(`${s.n}: no such class ${c}`); }));
 

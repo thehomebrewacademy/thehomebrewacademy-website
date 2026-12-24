@@ -144,6 +144,8 @@ A map is a stack of layers. Each layer has one job, and a new thing belongs to e
 | Arrow slit | Stops | Passes | Passes | Three-Quarters Cover |
 | Heavy fog, thick leaves | Passes | Stops | Passes | Passes |
 
+**Moving past walls.** The route a creature takes, how far it can reach and what a move costs all go around walls, closed doors, windows and solid things. A slanted step can't cross the corner of a wall. A creature a size too large for a gap squeezes through it. A creature that stops while squeezed stays on its own side of the walls. Above the top of a wall is open air. Incorporeal Movement passes through walls as Difficult Terrain, and an Amorphous creature goes through any gap at no extra cost. In a fight everyone is told when there is no way. Outside a fight, players are, and the DM can put a creature anywhere.
+
 **Distance** is the larger of across and up. **Areas** are solid shapes with a height. **Falling** is 1d6 for each 10 feet. The full numbered list of map rules is in the Content Pack instructions, and it is the one to follow.
 
 **Elevation (agreed, being built).** Ground has a height in feet for each square. The surface on top of a building's walls is its next floor. Floors belong to the building and count from its own ground. Open ground is floor one unless heights are set there by hand.
@@ -281,6 +283,14 @@ Then answer, from the text: who or what, how many, how far, what shape, what is 
 | Can be broken | Armor Class and Hit Points | Only on the map (ITEM-5) |
 
 **What is optional about an item.** Its kind when it says "any", its name, its cost, its look, and whether it is known. Its power isn't optional: changing that makes it a different item.
+
+**How many.** Each item has a count. Two of the same can be held, one in each hand. Using a thing that is used up takes one away, on the table and on the sheet.
+
+**What is used up:** potions, oils, flasks, thrown gear, torches and candles, and any item whose text says it is destroyed, disappears or works once. A thing left on the map (Caltrops, Ball Bearings, a Hunting Trap) comes back when it is picked up. A lamp or lantern uses up a flask of Oil for 6 hours.
+
+**Everyday gear is an item like any other.** Its action, save, damage and time are written the same way as a magic item's. A thrown flask or Net takes the place of one attack.
+
+**Starting equipment.** A new character takes A, B or C from its class and from its background: the things, or the gold. Only the first class gives it. A pack becomes the things in it. A character that starts at a higher level may also get gold and magic items, which the DM decides.
 
 **Order to write a magic item:** the item, what it always does, its charges, each spell, then everything else.
 
@@ -498,8 +508,6 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | CHAR-1 | A few features still leave a part to the player: the Stealth Attack Cunning Strike keeping the Invisible condition, Fleet Step's second Bonus Action, and Turn Undead ending when the Cleric is Incapacitated | Using it does what it says |
 | CHAR-11 | Divine Intervention makes the next Cleric spell free, but only one that is already prepared | It opens the list of Cleric spells of level 5 or lower to cast one from, with Wish at level 20, and the wait of 2d4 Long Rests after Wish is counted |
 | PROP-14 | A prop's Armor Class, Hit Points and break DC are shown, but only the DM can break one, with a button | It can be attacked, or forced with a Strength check |
-| ITEM-10 | Adventuring gear is only text: Acid, Alchemist's Fire, Holy Water, Oil, Net, Caltrops, Ball Bearings, Hunting Trap, Manacles, Chain, Healer's Kit, Antitoxin, Basic Poison, Grappling Hook, Climber's Kit and more | Each has its action, save, damage and uses, and goes on the map if it covers a space |
-| ITEM-11 | A torch, lamp or lantern on the sheet gives no light. A light is added on the map by hand | It is lit, glows from whoever holds it, and burns for its time |
 | ITEM-1 | These magic items have no rules coded: Spell Scrolls, Ring of Spell Storing, Ioun Stones of Reserve and Sustenance, Bead of Nourishment, and the bags that hold things | Coded by the order in section 6 |
 | CHAR-6 | Parts of finished features are missing: Heightened Focus carrying a willing creature with Step of the Wind, Superior Hunter's Prey, and Fast Wrestler from Grappler | Each part is coded |
 | ITEM-8 | Items with a rolled number of charges (Luck Blade, Nine Lives Stealer, Necklace of Fireballs, Bag of Beans, the Helm of Brilliance's gems) start with the most they could have | The number is rolled when the item is added |
@@ -517,7 +525,6 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 
 | Code | What is missing |
 | --- | --- |
-| CHAR-10 | Starting equipment: the choice each class and background gives between its gear and gold |
 | ITEM-13 | Only one worn item of a kind works: one cloak, one pair of boots, one pair of gloves, one pair of bracers, one hat, one suit of armor |
 | RULE-7 | Simultaneous effects: whoever's turn it is picks the order |
 | RULE-8 | Deep water, more than 100 feet down: a DC 10 Constitution save for each hour of swimming without a Swim Speed, or 1 Exhaustion level |
@@ -539,9 +546,10 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | PROP-23 | Trees with fruit, berry bushes and crops ready to gather from, without the DM setting each one up |
 | PROP-24 | Workbenches, forges and tools on the map counting as the tools for crafting |
 | PROP-25 | Bells and gongs that ring, and how far away they are heard |
-| ITEM-12 | How many of an item you have. You can't own two daggers, or three Potions of Healing |
 | PROP-4 | Advanced props: levers, traps, portals, cranes, trapdoors that drop |
 | PROP-5 | Props made of parts, beyond the tree. No prop yet uses "solid on one side" |
+| ITEM-14 | The Bullseye Lantern: its light is a 60-foot Cone, and the map can only light circles |
+| ITEM-15 | Gear that helps with a check says so in words only: Crowbar, Ink and paper, tools and their Utilize actions, Ladder, Pole, Map, Magnifying Glass, Spyglass |
 | ITEM-3 | Loot; thrown items that land; what picking something up costs in a fight |
 | ITEM-4 | Containers on the sheet that hold other items and count their weight |
 | ITEM-5 | Breaking an item somebody carries |
@@ -583,7 +591,7 @@ These don't fit the rules as they are written. Each needs a rule changed or adde
 | REVIEW-4 | Weight | Agreed. In section 7 |
 | REVIEW-5 | Things made of more than one piece | Joined is agreed (Dec 24): you break the weaker part, so a wood chest with iron bands goes by the wood. Packed, stacked and piled are still proposed. In section 7 |
 | REVIEW-6 | The new questions for props | Agreed. In section 7 |
-| REVIEW-7 | Squeezing through a gap one size too small. It is on the map now, but the 2024 books don't have that rule | Keep it as a table rule that is off until the DM turns it on, or take it out |
+| REVIEW-7 | Squeezing through a gap one size too small | Settled (Dec 24): it stays. The 2024 books leave it out, but it is in the older free rules (SRD 5.1), which are credited. Moving costs 1 extra foot per foot, and while part of its space is wall it has Disadvantage on attacks and Dexterity saves, and attacks against it have Advantage |
 
 ### What has been checked, and how
 

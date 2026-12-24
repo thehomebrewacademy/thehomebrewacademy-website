@@ -30,7 +30,7 @@ module.exports = {
   choicesOpen: {'Heightened Focus': 'CHAR-6', 'Greater Divine Intervention': 'CHAR-11'}, // choices the rules give that still wait for a fix
   more: {
     'Ammunition': ['auto', 'function ammoKind'], 'Loading': ['auto', 'const isLoading'], 'Weapon Mastery from several classes': ['auto', 'masterySlots', 'builder'], 'Languages at character creation': ['control', '"Languages"', 'mechanics'], 'Class tools': ['control', 'Musical Instruments', 'mechanics'],
-    'Metamagic options': ['control', 'Quickened Spell', 'mechanics'], 'Who can attune': ['auto', 'function attuneProblem', 'builder'], 'Known Forms': ['auto', 'const formOk'], 'Starting equipment': ['missing', 'CHAR-10'], 'Magic items of the same kind': ['missing', 'ITEM-13'], 'Push, Cleave and Nick': ['control', 'pushask'], 'The Light property': ['auto', 'const lightOk'],
+    'Metamagic options': ['control', 'Quickened Spell', 'mechanics'], 'Who can attune': ['auto', 'function attuneProblem', 'builder'], 'Known Forms': ['auto', 'const formOk'], 'Starting equipment': ['control', 'function StartGearTab', 'builder'], 'Gear that is used up': ['auto', 'const useOne'], 'How many of an item': ['control', 'function countOf', 'builder'], 'Magic items of the same kind': ['missing', 'ITEM-13'], 'Push, Cleave and Nick': ['control', 'pushask'], 'The Light property': ['auto', 'const lightOk'],
     'Class features played in full': ['missing', 'CHAR-1'], 'Fear and mental stress': ['missing', 'RULE-11']
   }
 };

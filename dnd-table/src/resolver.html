@@ -2361,7 +2361,7 @@ function cleanPassives(p) {
   if (p.escapeAdv) out.escapeAdv = strs(p.escapeAdv).filter(k => CONDITIONS.includes(k)); // Powerful Build
   if (p.advVsMarked) out.advVsMarked = String(p.advVsMarked).slice(0, 40); // Precise Hunter
   if (p.revealMarked) out.revealMarked = String(p.revealMarked).slice(0, 40); // Hunter's Lore
-  ['ignoreLoading', 'throughLarger', 'hideBehindLarger', 'carrySize', 'restExhaustion', 'castInForm', 'freeMetamagic', 'twoMetamagics'].forEach(k => { if (p[k]) out[k] = true; });
+  ['ignoreLoading', 'throughLarger', 'throughWalls', 'noSqueeze', 'hideBehindLarger', 'carrySize', 'restExhaustion', 'castInForm', 'freeMetamagic', 'twoMetamagics'].forEach(k => { if (p[k]) out[k] = true; });
   if (p.aura && typeof p.aura === 'object' && +p.aura.feet > 0) out.aura = {feet: Math.min(120, Math.round(+p.aura.feet)), ...(+p.aura.save > 0 ? {save: Math.min(15, Math.round(+p.aura.save))} : {}), immune: strs(p.aura.immune).filter(k => CONDITIONS.includes(k)), name: String(p.aura.name || 'Aura').slice(0, 40)};
   if (Array.isArray(p.resistInDim)) out.resistInDim = strs(p.resistInDim);
   // what magic items do all the time
@@ -2425,6 +2425,9 @@ function cleanEffect(e) {
   else if (Number.isFinite(+e.dmgBonus) && +e.dmgBonus) { out.dmgBonus = Math.max(-20, Math.min(40, Math.round(+e.dmgBonus))); if (ABILITIES.includes(e.dmgBonusFor)) out.dmgBonusFor = e.dmgBonusFor; }
   if (e.atkAdv === true || ABILITIES.includes(e.atkAdv)) out.atkAdv = e.atkAdv;
   if (e.disAgainst) out.disAgainst = true;
+  if (e.moreTaken && +e.moreTaken.amount > 0) out.moreTaken = {type: String(e.moreTaken.type || '').slice(0, 20), amount: Math.min(100, Math.round(+e.moreTaken.amount)), ...(e.moreTaken.once ? {once: true} : {})}; // oil on it: more damage from fire
+  if (e.nextWeaponDmg && DMG_RE.test(String(e.nextWeaponDmg.dice || '').replace(/\s/g, ''))) out.nextWeaponDmg = {dice: String(e.nextWeaponDmg.dice).replace(/\s/g, ''), type: String(e.nextWeaponDmg.type || '').slice(0, 20), types: (Array.isArray(e.nextWeaponDmg.types) ? e.nextWeaponDmg.types : []).map(x => String(x).slice(0, 20)).slice(0, 6)}; // poison on a blade: the next hit only
+  if (+e.maxFall > 0) out.maxFall = Math.min(1000, Math.round(+e.maxFall)); // roped to an anchor
   if (e.nextSpell && typeof e.nextSpell === 'object') { const n = e.nextSpell, o = {}; // changes the next spell its owner casts this turn (Metamagic, Overchannel)
     ['quick', 'far', 'long', 'saveDis', 'subtle', 'twin', 'max', 'meta'].forEach(k => { if (n[k]) o[k] = true; }); ['empower', 'careful', 'maxLvl'].forEach(k => { if (+n[k] > 0) o[k] = Math.min(20, Math.round(+n[k])); }); if (n.type) o.type = String(n.type).slice(0, 20);
     if (Object.keys(o).length) out.nextSpell = o; }
@@ -2455,6 +2458,7 @@ function cleanEffect(e) {
   if (ABILITIES.includes(e.atkDisAbil)) out.atkDisAbil = e.atkDisAbil;
   if (e.checkAdvSkill) out.checkAdvSkill = String(e.checkAdvSkill).slice(0, 30);
   ['skillAdv', 'skillDis'].forEach(k => { if (Array.isArray(e[k])) { const l = e[k].filter(x => SKILL_ABILITY[x]).slice(0, 18); if (l.length) out[k] = l; } });
+  if (e.endStart) out.endStart = true;
   if (e.saveAdvVs) out.saveAdvVs = String(e.saveAdvVs).slice(0, 60);
   if (e.minRoll && typeof e.minRoll === 'object' && +e.minRoll.value > 0) out.minRoll = {abil: String(e.minRoll.abil || ''), kind: e.minRoll.kind === 'save' ? 'save' : 'check', value: Math.min(20, +e.minRoll.value)};
   if (e.immuneSpell) out.immuneSpell = String(e.immuneSpell).slice(0, 60);
@@ -2499,6 +2503,7 @@ function targetProblem(a, user, t) {
   const g = a && a.tgt; if (!g || !t) return '';
   if (g.size && SIZES.includes(g.size) && sizeIndex(t) > SIZES.indexOf(g.size)) return `${t.name} is ${sizeOf(t)}: ${a.name} only works on a creature that is ${g.size} or smaller.`;
   if (+g.sizeOver >= 0 && g.sizeOver != null && sizeIndex(t) > sizeIndex(user) + (+g.sizeOver)) return `${t.name} is ${sizeOf(t)}: too large. The target can be no more than ${+g.sizeOver === 0 ? 'your own size' : `${g.sizeOver} size${+g.sizeOver === 1 ? '' : 's'} larger than you`}.`;
+  if (g.conds && !g.conds.some(k => hasCond(t, k) || (k === 'Incapacitated' && INCAP.some(i => hasCond(t, i))))) return `${a.name} only works on a creature that is ${g.conds.join(', ').replace(/, ([^,]*)$/, ' or $1')}.`;
   const ty = creatureType(t);
   if (ty && (g.types || []).length && !g.types.includes(ty)) return `${t.name} is ${/^[AEIOU]/.test(ty) ? 'an' : 'a'} ${ty}: ${a.name} only works on ${g.types.join(' or ')} creatures.`;
   if (ty && (g.notTypes || []).includes(ty)) return `${t.name} is ${/^[AEIOU]/.test(ty) ? 'an' : 'a'} ${ty}: ${a.name} has no effect on it.`;
@@ -2593,6 +2598,7 @@ function cleanAction(a, i) {
   if (a.tgt && typeof a.tgt === 'object') {
     const g = {kind: String(a.tgt.kind || 'creature').slice(0, 20), self: String(a.tgt.self || 'no').slice(0, 6)};
     if (SIZES.includes(a.tgt.size)) g.size = a.tgt.size;
+    if (Array.isArray(a.tgt.conds)) { const k = a.tgt.conds.map(String).filter(x => CONDITIONS.includes(x)).slice(0, 8); if (k.length) g.conds = k; }
     if (a.tgt.sizeOver != null && Number.isFinite(+a.tgt.sizeOver)) g.sizeOver = Math.max(0, Math.min(5, Math.round(+a.tgt.sizeOver)));
     ['types','notTypes'].forEach(k => { const v = (Array.isArray(a.tgt[k]) ? a.tgt[k] : []).map(x => String(x).slice(0, 16)).filter(x => /^[A-Za-z]+$/.test(x)).slice(0, 8); if (v.length) g[k] = v; });
     if (a.tgt.willing) g.willing = true;
@@ -2656,6 +2662,10 @@ function cleanAction(a, i) {
   if (a.secondary && typeof a.secondary === 'object' && ABILITIES.includes(a.secondary.save) && Array.isArray(a.secondary.dmg)) out.secondary = {save: a.secondary.save, label: String(a.secondary.label || 'second effect').slice(0, 30), dmg: a.secondary.dmg.filter(d => Array.isArray(d) && DMG_RE.test(String(d[0]))).slice(0, 3).map(d => [String(d[0]), String(d[1] || '').slice(0, 20)]), half: !!a.secondary.half, dc: Math.max(0, Math.min(40, +a.secondary.dc || 0)), ...(cleanOutcome(a.secondary.onFail) ? {onFail: cleanOutcome(a.secondary.onFail)} : {}), ...(a.secondary.later ? {later: a.secondary.later === 'area' ? 'area' : 'use'} : {})}; // later: not at the casting. 'area': what the area does to a creature in it. 'use': the caster uses it when it happens
   if (DMG_RE.test(String(a.upSecondary || ''))) out.upSecondary = String(a.upSecondary);
   if (a.item) out.item = String(a.item).slice(0, 80);
+  if (a.usesUp) out.usesUp = true; // one of the item is gone when it is used (a potion, a flask)
+  if (a.usesItem) out.usesItem = String(a.usesItem).slice(0, 80); // it uses up something else (Oil in a lamp)
+  if (a.asAttack) out.asAttack = true; // it takes the place of one attack of the Attack action
+  if (a.checkFirst && typeof a.checkFirst === 'object' && ABILITIES.includes(a.checkFirst.ability)) out.checkFirst = {ability: a.checkFirst.ability, skill: String(a.checkFirst.skill || '').slice(0, 20), dc: Math.max(1, Math.min(40, Math.round(+a.checkFirst.dc) || 10))}; // its user has to succeed on this check
   if (a.storeSpell && typeof a.storeSpell === 'object') out.storeSpell = {max: Math.max(1, Math.min(9, +a.storeSpell.max || 3)), bySlot: !!a.storeSpell.bySlot};
   if (DMG_RE.test(String(a.upTurn || ''))) out.upTurn = String(a.upTurn);
   if (+a.areaPerSlot > 0) out.areaPerSlot = Math.min(1000, +a.areaPerSlot);
@@ -2669,7 +2679,7 @@ function cleanAction(a, i) {
   if (a.dmNote) out.dmNote = String(a.dmNote).slice(0, 500);
   if (a.map && typeof a.map === 'object') out.map = {target: String(a.map.target || '').slice(0, 20), auto: !!a.map.auto};
   if (a.message) out.message = true;
-  if (a.escape && typeof a.escape === 'object' && ABILITIES.includes(a.escape.ability)) out.escape = {ability: a.escape.ability, skill: String(a.escape.skill || '').slice(0, 20), ...(a.escape.alt && ABILITIES.includes(a.escape.alt.ability) ? {alt: {ability: a.escape.alt.ability, skill: String(a.escape.alt.skill || '').slice(0, 20)}} : {}), dc: Math.max(0, Math.min(40, +a.escape.dc || 0))};
+  if (a.escape && typeof a.escape === 'object' && ABILITIES.includes(a.escape.ability)) out.escape = {ability: a.escape.ability, skill: String(a.escape.skill || '').slice(0, 20), ...(a.escape.alt && ABILITIES.includes(a.escape.alt.ability) ? {alt: {ability: a.escape.alt.ability, skill: String(a.escape.alt.skill || '').slice(0, 20), ...(+a.escape.alt.dc > 0 ? {dc: Math.min(40, Math.round(+a.escape.alt.dc))} : {})}} : {}), dc: Math.max(0, Math.min(40, +a.escape.dc || 0))};
   if (a.needItem && typeof a.needItem === 'object' && /^[A-Za-z |]{0,60}$/.test(String(a.needItem.re || ''))) out.needItem = {re: String(a.needItem.re)};
   if (a.zone && typeof a.zone === 'object') out.zone = {enter: !!a.zone.enter, start: !!a.zone.start, end: !!a.zone.end, difficult: !!a.zone.difficult, obscured: String(a.zone.obscured || '').slice(0, 8), once: !!a.zone.once, ...(a.zone.block ? {block: true} : {}),
       ...(a.zone.grow && +a.zone.grow.by > 0 && +a.zone.grow.every > 0 ? {grow: {by: Math.min(500, +a.zone.grow.by), every: Math.min(MAX_SECONDS, +a.zone.grow.every), max: Math.min(2000, +a.zone.grow.max || 0)}} : {}),
@@ -2685,7 +2695,7 @@ function cleanAction(a, i) {
   if (a.pool) { out.pool = String(a.pool).slice(0, 40); out.cost = Math.max(1, Math.min(999, Math.round(+a.cost) || 1)); }
   if (['miss','hit','saveSuccess','saveFail'].includes(a.refundOn)) out.refundOn = a.refundOn;
   if (a.spell) out.spell = true;
-  if (a.spell && a.light && typeof a.light === 'object') { const l = a.light, n = v => Math.max(0, Math.min(600, Math.round(+v) || 0)); out.light = {how: ['self', 'target', 'hit', 'point', 'near'].includes(l.how) ? l.how : 'point', bright: n(l.bright), dim: n(l.dim), dark: n(l.dark), magic: l.magic ? 1 : 0, count: Math.max(1, Math.min(8, Math.round(+l.count) || 1)), secs: Math.max(0, Math.min(864000, Math.round(+l.secs) || 0)), lvl: Math.max(0, Math.min(9, Math.round(+l.lvl) || 0)), dispels: Math.max(0, Math.min(9, Math.round(+l.dispels) || 0)), forever: !!l.forever, movable: !!l.movable, ...(l.sun ? {sun: 1} : {})}; } // a pack spell that lights or darkens
+  if ((a.spell || a.item) && a.light && typeof a.light === 'object') { const l = a.light, n = v => Math.max(0, Math.min(600, Math.round(+v) || 0)); out.light = {how: ['self', 'target', 'hit', 'point', 'near'].includes(l.how) ? l.how : 'point', bright: n(l.bright), dim: n(l.dim), dark: n(l.dark), magic: l.magic ? 1 : 0, count: Math.max(1, Math.min(8, Math.round(+l.count) || 1)), secs: Math.max(0, Math.min(864000, Math.round(+l.secs) || 0)), lvl: Math.max(0, Math.min(9, Math.round(+l.lvl) || 0)), dispels: Math.max(0, Math.min(9, Math.round(+l.dispels) || 0)), forever: !!l.forever, ...(l.as ? {as: String(l.as).slice(0, 60)} : {}), movable: !!l.movable, ...(l.sun ? {sun: 1} : {})}; } // a pack spell that lights or darkens
   if (+a.slot >= 1 && +a.slot <= 9) { out.slot = Math.round(+a.slot); bits.unshift(`Level ${out.slot} spell`); }
   else if (a.spell) bits.unshift('Cantrip');
   if (/^\d+d\d+$/.test(String(a.up || ''))) out.up = a.up;
@@ -3033,6 +3043,7 @@ function adjustDamage(target, parts, turnKey, ignoreRes) { // ignoreRes: damage 
     if (rz && amt > 0) { const r = rollD(4); amt = Math.max(0, amt - r); usedEffects.push(rz.id); notes.push(`${esc(rz.name)} reduces ${esc(type)} by ${r}`); }
     return amt; });
   ((target.passives || {}).reduceTaken || []).forEach(g => parts.forEach((pt, i) => { if (!(amts[i] > 0) || (g.types.length && !g.types.includes(pt.type))) return; const r = Math.min(amts[i], parseDamage(g.dice).total); amts[i] -= r; notes.push(`${esc(g.from || 'An item')} reduces ${esc(pt.type || 'it')} by ${r}`); })); // Ring of Warmth
+  effs(target).forEach(e => { const m = e.moreTaken; if (!m || spent.includes(e.id)) return; const i = parts.findIndex((pt, k) => (pt.type || '') === m.type && amts[k] > 0); if (i < 0) return; amts[i] += m.amount; notes.push(`${esc(e.name)}: ${m.amount} more ${esc(m.type)}`); if (m.once) spent.push(e.id); });
   const sum = () => amts.reduce((t, n) => t + n, 0);
   const cutBy = n => amts.map((v, i) => i).sort((i, j) => (resistsIt(parts[i].type || '') ? 1 : 0) - (resistsIt(parts[j].type || '') ? 1 : 0)).forEach(i => { const c = Math.min(amts[i], n); amts[i] -= c; n -= c; }); // taken from what it doesn't resist first
   { const hv = ((target.effects) || []).find(e => e.halveNext && !usedEffects.includes(e.id)); if (hv && sum() > 0) { const all = sum(); amts.forEach((v, i) => { amts[i] = Math.floor(v / 2); }); let left = Math.floor(all / 2) - sum(); amts.forEach((v, i) => { if (left > 0 && parts[i].amount % 2) { amts[i]++; left--; } }); notes.push(`${esc(hv.name)} halves it`); usedEffects.push(hv.id); spent.push(hv.id); } // Uncanny Dodge
@@ -3152,14 +3163,14 @@ function sheetToFields(data) {
     homebrew: (Array.isArray(data.homebrew) ? data.homebrew : []).slice(0, 80).filter(h => h && h.name && h.pack).map(h => ({kind: str(h.kind, 20), name: str(h.name, 60), pack: str(h.pack, 48), ...(h.text ? {text: str(h.text, 600)} : {})})), species: str(data.species, 30), background: str(data.background, 30), subclass: str(data.subclassName, 40),
     player: str(data.player, 40), pp: num(data.passivePerception, 10 + mod(scores.Wisdom)),
     skills, skillProfs: list(data.skillProfs, 30, 30), skillExpertise: list(data.skillExpertise, 30, 30),
-    hitDie: num(data.hitDie, 0), equipment: str(data.equipment, 2000), items: list(data.items, 60, 80),
+    hitDie: num(data.hitDie, 0), equipment: str(data.equipment, 2000), items: list(data.items, 240, 80),
     attuneMax: Math.max(0, Math.min(12, num(data.attuneMax, 3))),
     slots: (Array.isArray(data.slots) ? data.slots : []).slice(0, 10).filter(t => t && t.name).map(t => ({name: str(t.name, 30), on: str(t.on, 20) || 'In use', max: Math.max(0, Math.min(12, num(t.max, 0)))})),
     armor: str(data.armor, 80),
     armorOptions: (Array.isArray(data.armorOptions) ? data.armorOptions : []).slice(0, 20).filter(o => o && typeof o === 'object' && Number.isFinite(+o.ac)).map(o => ({name: str(o.name, 80), ac: num(o.ac, 10), cat: str(o.cat, 10), don: Math.max(0, num(o.don, 0)), doff: Math.max(0, num(o.doff, 0)), ...(o.untrained ? {untrained: true} : {}), ...(num(o.str, 0) > 0 ? {str: Math.min(30, num(o.str, 0))} : {}), ...(o.stealth ? {stealth: true} : {})})),
     ...(data.shieldUntrained ? {shieldUntrained: true} : {}),
     why: (() => { const w = data.why && typeof data.why === 'object' ? data.why : {}, out = {}; ['ac', 'speed', 'initiative', 'saves', 'hp'].forEach(k => { out[k] = (Array.isArray(w[k]) ? w[k] : []).filter(x => Array.isArray(x) && x.length === 2 && Number.isFinite(+x[1])).slice(0, 12).map(x => [str(x[0], 60), +x[1]]); }); return out; })(),
-    itemsFull: (Array.isArray((data.builder || {}).characterItems) ? data.builder.characterItems : []).slice(0, 80).filter(i => i && typeof i === 'object' && i.name).map(i => ({name: str(i.name, 80), type: str(i.type || i.category, 60), rarity: str(i.rarity, 20), attune: !!(i.attunement || i.slot), slot: str(i.slot || (i.attunement ? 'Attunement' : ''), 30), attuned: !!i.attuned, d: str(i.description, 3000), cost: str(i.cost, 20), weight: str(i.weight, 20)})),
+    itemsFull: (Array.isArray((data.builder || {}).characterItems) ? data.builder.characterItems : []).slice(0, 120).filter(i => i && typeof i === 'object' && i.name).flatMap(i => Array.from({length: Math.max(1, Math.min(99, Math.round(+i.qty) || 1))}, (_, k) => k ? {...i, description: ''} : i)).slice(0, 240).map(i => ({name: str(i.name, 80), type: str(i.type || i.category, 60), rarity: str(i.rarity, 20), attune: !!(i.attunement || i.slot), slot: str(i.slot || (i.attunement ? 'Attunement' : ''), 30), attuned: !!i.attuned, d: str(i.description, 3000), cost: str(i.cost, 20), weight: str(i.weight, 20)})),
     shield: !!data.shield, ...(data.shieldAC != null ? {shieldAC: Math.max(0, Math.min(12, num(data.shieldAC, 2)))} : {}), boons: (Array.isArray(data.boons) ? data.boons : []).slice(0, 4).filter(b => b && b.name).map(b => ({name: str(b.name, 60), text: str(b.text, 600)})), feats: list(data.feats, 40, 60), components: list(data.components, 80, 60),
     featureList: (Array.isArray(data.featureList) ? data.featureList : []).slice(0, 120).filter(f => f && typeof f === 'object' && f.n).map(f => ({n: str(f.n, 80), lv: Math.max(0, Math.min(20, num(f.lv, 0))), src: str(f.src, 24), d: str(f.d, 2500)})),
     saveProfs: list(data.saveProfs, 6, 20), languages: list(data.languages, 40, 40), tools: list(data.tools, 40, 60), importantItems: list(data.importantItems, 40, 80),
@@ -3202,7 +3213,7 @@ function sheetToFields(data) {
     passives: cleanPassives(data.passives),
     ownActions: data.rules === 1, // the sheet brings its own attacks, features and spells
     res: list(data.resist, 14, 20).join(', '), imm: list(data.immune, 14, 20).join(', '), ci: list(data.conditionImmune, 14, 20).filter(x => CONDITIONS.includes(x)).join(', '),
-    sheetActions: (Array.isArray(data.actions) ? data.actions : []).slice(0, 60).map(cleanAction).filter(Boolean),
+    sheetActions: (Array.isArray(data.actions) ? data.actions : []).slice(0, 200).map(cleanAction).filter(Boolean),
   };
 }
 
@@ -4110,8 +4121,31 @@ function objMoveCells(G, map) { const objs = map.objects || []; const m = objMov
   objMoveMemo.set(objs, {G, out}); return out; }
 // FIX CHAR-3: Spider Climb is looked for by name (HOW-IT-WORKS.md, section 10)
 const canClimb = c => /\bclimb/.test(moveKindsOf(c)) || /spider climb/i.test(JSON.stringify(c.traits || c.a || '')); // a Climb Speed (or Spider Climb) climbs without the extra cost
+// Which steps between two squares side by side have a wall across them: worked out once for each map's walls. "x,y>x,y" -> the walls there
+const stepMemo = new WeakMap();
+function wallSteps(G, map) { const walls = map.walls || [], was = stepMemo.get(walls); if (was && was.G.s === G.s && was.G.W === G.W && was.G.H === G.H && was.G.hex === G.hex) return was.out;
+  const out = new Map(), nudge = c => [c[0] + G.s * 0.0071, c[1] + G.s * 0.0043], add = (k, w) => { const l = out.get(k); if (l) l.push(w); else out.set(k, [w]); }; // a wall drawn right through the middle of squares still parts them
+  walls.forEach(w => { const pad = G.s * 1.6, a = [Math.min(w[0], w[2]) - pad, Math.max(w[0], w[2]) + pad, Math.min(w[1], w[3]) - pad, Math.max(w[1], w[3]) + pad];
+    for (let y = 0; y < G.H; y++) for (let x = 0; x < G.W; x++) { const c = nudge(G.center(x, y)); if (c[0] < a[0] || c[0] > a[1] || c[1] < a[2] || c[1] > a[3]) continue;
+      (G.hex ? G.neighbors(x, y) : [[x + 1, y], [x, y + 1]]).forEach(([u, v]) => { if (u >= G.W || v >= G.H) return; const d = nudge(G.center(u, v)); if (!segCross(c[0], c[1], d[0], d[1], w[0], w[1], w[2], w[3])) return; const k = x + ',' + y, q = u + ',' + v; add(k + '>' + q, w); if (!G.hex) add(q + '>' + k, w); }); } });
+  stepMemo.set(walls, {G, out}); return out; }
+const traitMemo = new WeakMap(), hasTrait = (c, re) => { const k = c && c.info; if (!k || typeof k !== 'object') return false; let t = traitMemo.get(k); if (t == null) { t = JSON.stringify(k); traitMemo.set(k, t); } return re.test(t); };
+const throughWalls = c => !!((c || {}).passives || {}).throughWalls || hasTrait(c, /Incorporeal Movement/), oozes = c => !!((c || {}).passives || {}).noSqueeze || hasTrait(c, /Amorphous/); // a Ghost goes through anything, an ooze through a crack
+// What a creature's body can do on this map. Whole: every square of it is clear and no wall cuts through it. Squeezed: part of it is (a creature one size smaller would fit)
+function bodyRules(map, G, c) { const sz = G.hex ? 1 : tokenCells(c), sub = sz < 2 ? 1 : oozes(c) ? 1 : sz - 1, squeeze = sz > 1 && (oozes(c) || ruleOn('squeezing')), ghost = throughWalls(c), lo = +c.elev || 0, hi = lo + Math.max(1, standsTall(c) || 6), steps = wallSteps(G, map), items = objMoveCells(G, map), flies = c.flying || (c.alt || 0) > 0;
+  const inWay = w => w[4] !== 2 && lo < (+w[7] || 0) + wallH(w) && hi > (+w[7] || 0); // an open door is a way through; over the top of a wall is open air
+  const cut = (x, y, u, v) => { if (ghost) return false; const l = steps.get(x + ',' + y + '>' + u + ',' + v); return !!l && l.some(inWay); };
+  const solid = (x, y) => { if (ghost) return false; const k = cellKey(x, y); if ((map.blocked || {})[k]) return true; const ic = !flies && items[k]; return !!(ic && ic.h >= 3 && !ic.climb && lo < ic.h); };
+  const offs = [[0, 0, sz]]; if (squeeze) for (let i = 0; i <= sz - sub; i++) for (let j = 0; j <= sz - sub; j++) offs.push([i, j, sub]);
+  const fits = (x, y, [ox, oy, n]) => { for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const a = x + ox + i, b = y + oy + j; if (solid(a, b) || (i + 1 < n && cut(a, b, a + 1, b)) || (j + 1 < n && cut(a, b, a, b + 1))) return false; } return true; };
+  // From one place to the next. A slanted step can't cross the corner of a wall, or of anything that fills its square
+  const goes = (x, y, u, v, [ox, oy, n]) => { const dx = u - x, dy = v - y; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { if (i && j && i + 1 < n && j + 1 < n) continue; const a = x + ox + i, b = y + oy + j;
+      if (G.hex || !dx || !dy) { if (cut(a, b, a + dx, b + dy)) return false; } else if (cut(a, b, a + dx, b) || cut(a + dx, b, a + dx, b + dy) || cut(a, b, a, b + dy) || cut(a, b + dy, a + dx, b + dy) || solid(a + dx, b) || solid(a, b + dy)) return false; } return true; };
+  return {sz, offs, fits, goes, cut, solid, ghost, items, flies, free: oozes(c)}; }
+const squeezedNow = (map, G, c) => { if (!c.pos || (!G.hex && tokenCells(c) < 2) || G.hex || +c.elev > 0 || c.perch || !ruleOn('squeezing')) return false; const B = bodyRules(map, G, c); return !B.free && !B.fits(Math.round(c.pos.x), Math.round(c.pos.y), B.offs[0]); };
 // The cheapest way for a creature to get from one cell to another, in feet (null: no way through)
-function moveCost(map, G, mover, others, from, to) { if (!from) return 0; const f = moveField(map, G, mover, others, from, to); let d = f.get(to.y * G.W + to.x); if (d == null) return null; d = d % 10000; return G.euc ? Math.round(d / MAP_FT) * MAP_FT : d; }
+function moveCost(map, G, mover, others, from, to, run) { if (!from) return 0; const f = moveField(map, G, mover, others, from, to); if (run) run.sq = f.body.get(to.y * G.W + to.x) || null; // run.sq: which part of its space it is squeezed into there
+  let d = f.get(to.y * G.W + to.x); if (d == null) return null; d = d % 10000; return G.euc ? Math.round(d / MAP_FT) * MAP_FT : d; }
 // What every square costs to reach from here, by the cheapest way (stops at the goal if there is one)
 function moveField(map, G, mover, others, from, to, avoid) { // avoid: steer around harmful areas (the automatic route); a drag goes where it is told
   const W = G.W, H = G.H, sz = G.hex ? 1 : tokenCells(mover), INF = 1e9;
@@ -4120,23 +4154,28 @@ function moveField(map, G, mover, others, from, to, avoid) { // avoid: steer aro
   const occ = {}; others.forEach(o => { if (!o.pos || o.id === mover.id || o.currentHP <= 0) return; cellsOf(G, o).forEach(([x, y]) => { const gap = sizeIndex(o) - sizeIndex(mover), k = cellKey(x, y), easy = sizeOf(o) === 'Tiny' || friend(o), v = easy ? 'free' : cantAct(o) || Math.abs(gap) >= 2 || (gap >= 1 && (mover.passives || {}).throughLarger) || !foe(o) ? 'slow' : 'block'; if (occ[k] !== 'block' && !(occ[k] === 'slow' && v === 'free')) occ[k] = v; }); }); // 2024: an ally or a Tiny creature costs nothing extra. Incapacitated, or two sizes larger or smaller: Difficult Terrain. Halfling Nimbleness: anything a size larger
   // Each foot costs 1 extra foot for each of: Difficult Terrain (or another creature's space), crawling (Prone), swimming without a Swim Speed, dragging a Grappled creature, squeezing
   const crawlX = hasCond(mover, 'Prone') && ruleOn('crawling') ? MAP_FT : 0, swims = canSwim(mover), dragX = ruleOn('grappled-condition') && others.some(o => o.pos && o.id !== mover.id && hasCond(o, 'Grappled') && (condInfoOf(o, 'Grappled') || {}).src === mover.name && sizeIndex(o) > 0 && sizeIndex(mover) - sizeIndex(o) < 2) ? MAP_FT : 0;
-  const iCells = objMoveCells(G, map), climbs = canClimb(mover), flies = mover.flying || (mover.alt || 0) > 0;
+  const B = bodyRules(map, G, mover), iCells = B.items, climbs = canClimb(mover), flies = B.flies;
   const anyGround = effs(mover).some(e => e.noSlow) || !!((mover || {}).passives || {}).freeAction; // Freedom of Movement, Ring of Free Action: Difficult Terrain costs nothing extra
-  const stepCost = (x, y) => { let diff = false, wet = false, hard = false, wall = false, climbX = false; const env = map.env || {};
-    for (let i = 0; i < sz; i++) for (let j = 0; j < sz; j++) { const k = cellKey(x + i, y + j); if (x + i >= W || y + j >= H || occ[k] === 'block') hard = true; else if ((map.blocked || {})[k]) wall = true; const ic = !flies && iCells[k]; if (ic) { if (ic.h >= 3) { if (!ic.climb) hard = true; else if (!climbs) climbX = true; } else if (ruleOn('difficult-terrain')) diff = true; } // items in the way
+  const stepCost = (x, y, part) => { let diff = false, wet = false, climbX = false; const env = map.env || {}, all = part === B.offs[0];
+    for (let i = 0; i < sz; i++) for (let j = 0; j < sz; j++) { const k = cellKey(x + i, y + j); if (x + i >= W || y + j >= H || occ[k] === 'block') return INF; if (!all && (i < part[0] || j < part[1] || i >= part[0] + part[2] || j >= part[1] + part[2])) continue; // squeezed: only where its body is
+      const ic = !flies && iCells[k]; if (ic) { if (ic.h >= 3) { if (B.ghost) diff = true; else if (!climbs) climbX = true; } else if (ruleOn('difficult-terrain')) diff = true; } // items in the way
       if (((map.terrain[k] || ROUGH_GROUND[env[k] || map.ground]) && ruleOn('difficult-terrain')) || (occ[k] === 'slow' && ruleOn('moving-around-other-creatures'))) diff = true; if ((env[k] === 'water' || env[k] === 'under' || map.setting === 'Underwater') && !swims && ruleOn('swimming')) wet = true; const dw = +((map.wet || {})[k]) || 0; if (dw >= 1 && dw <= 2.5 && ruleOn('difficult-terrain')) diff = true; if (dw > 2.5 && !swims && ruleOn('swimming')) wet = true; } // water by depth: 1 to 2.5 ft is Difficult Terrain; deeper, swimming or wading
     if (anyGround) diff = false;
-    let sq = 0; if (wall && !hard && sz >= 2 && ruleOn('squeezing')) { let fits = true; for (let i = 0; i < sz - 1; i++) for (let j = 0; j < sz - 1; j++) if ((map.blocked || {})[cellKey(x + i, y + j)]) fits = false; if (fits) { wall = false; sq = MAP_FT; } } // room for a creature one size smaller
-    return hard || wall ? INF : MAP_FT + (diff || climbX ? MAP_FT : 0) + (wet ? MAP_FT : 0) + crawlX + dragX + sq; }; // climbing costs 1 extra foot per foot, like Difficult Terrain (they do not add up, 2024 PHB)
+    return MAP_FT + (diff || climbX ? MAP_FT : 0) + (wet ? MAP_FT : 0) + crawlX + dragX + (all || B.free ? 0 : MAP_FT); }; // squeezing costs 1 extra foot per foot. Climbing does too, like Difficult Terrain (they do not add up, 2024 PHB)
   const HAZ = 10000, haz = (x, y) => { if (!avoid) return 0; for (let i = 0; i < sz; i++) for (let j = 0; j < sz; j++) if ((map.hazard || {})[cellKey(x + i, y + j)]) return HAZ; return 0; };
-  const fx = Math.round(from.x), fy = Math.round(from.y), best = new Map(), seen = new Map(), key = (x, y) => y * W + x, goal = to ? key(to.x, to.y) : -1;
-  // state: square and, for the 5/10 rule, whether the next diagonal costs double
-  seen.set(key(fx, fy) * 2, 0); best.set(key(fx, fy), 0); const prev = new Map(); best.prev = prev; const open = [[0, fx, fy, 0]];
-  while (open.length) { let bi = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[bi][0]) bi = i; const [d, x, y, par] = open.splice(bi, 1)[0];
-    if (key(x, y) === goal) return best; if (d > (seen.get(key(x, y) * 2 + par) ?? INF)) continue; if (d % HAZ > 600) continue;
-    G.neighbors(x, y).forEach(([nx, ny]) => { const sc = stepCost(nx, ny); if (sc >= INF) return; const diag = !G.hex && nx !== x && ny !== y;
-      const step = diag && G.euc ? sc * Math.SQRT2 : diag && G.alt && par ? sc * 2 : sc, np = diag && G.alt ? 1 - par : par, nd = d + step + haz(nx, ny), k = key(nx, ny);
-      if (nd < (seen.get(k * 2 + np) ?? INF)) { seen.set(k * 2 + np, nd); open.push([nd, nx, ny, np]); if (nd < (best.get(k) ?? INF)) { best.set(k, nd); prev.set(k, key(x, y)); } } }); }
+  const fx = Math.round(from.x), fy = Math.round(from.y), best = new Map(), seen = new Map(), M = B.offs.length, key = (x, y) => y * W + x, sk = (k, par, m) => (k * 2 + par) * M + m, goal = to ? key(to.x, to.y) : -1;
+  // state: square, for the 5/10 rule whether the next diagonal costs double, and which part of its space its body is in (0: all of it)
+  const prev = new Map(), open = []; best.prev = prev; best.body = new Map(); best.set(key(fx, fy), 0); // body: how it is squeezed at the end of the cheapest way to each square
+  const begin = m => { seen.set(sk(key(fx, fy), 0, m), 0); open.push([0, fx, fy, 0, m]); }, was = mover.sq && mover.pos && Math.round(mover.pos.x) === fx && Math.round(mover.pos.y) === fy ? B.offs.findIndex((o, i) => i && String(o) === String(mover.sq)) : -1;
+  if (was > 0 && !B.fits(fx, fy, B.offs[0])) begin(was); else { begin(0); if (M > 1 && !B.fits(fx, fy, B.offs[0])) B.offs.forEach((o, i) => { if (i && B.fits(fx, fy, o)) begin(i); }); }
+  while (open.length) { let bi = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[bi][0]) bi = i; const [d, x, y, par, m] = open.splice(bi, 1)[0];
+    if (key(x, y) === goal) return best; if (d > (seen.get(sk(key(x, y), par, m)) ?? INF)) continue; if (d % HAZ > 600) continue;
+    G.neighbors(x, y).forEach(([nx, ny]) => { const diag = !G.hex && nx !== x && ny !== y, np = diag && G.alt ? 1 - par : par;
+      const step = n => { const o = B.offs[n], by = n || m; if (!B.fits(nx, ny, o) || !B.goes(x, y, nx, ny, B.offs[by])) return false; const sc = stepCost(nx, ny, o); if (sc >= INF) return true; // its whole body, or the part it is squeezed into
+        let ghostX = 0; if (B.ghost) { const l = wallSteps(G, map).get(x + ',' + y + '>' + nx + ',' + ny); if (l && sc < 2 * MAP_FT) ghostX = MAP_FT; } // a wall is Difficult Terrain to something that passes through it
+        const c1 = sc + ghostX, st = diag && G.euc ? c1 * Math.SQRT2 : diag && G.alt && par ? c1 * 2 : c1, nd = d + st + haz(nx, ny), k = key(nx, ny), q = sk(k, np, n);
+        if (nd < (seen.get(q) ?? INF)) { seen.set(q, nd); open.push([nd, nx, ny, np, n]); if (nd < (best.get(k) ?? INF)) { best.set(k, nd); prev.set(k, key(x, y)); if (n) best.body.set(k, o); else best.body.delete(k); } } return true; };
+      if (step(0) || M < 2) return; if (m) step(m); else for (let n = 1; n < M; n++) step(n); }); }
   return best;
 }
 // One movable window on the map (Initiative, Dice Tray, Combat Log...): collapsed, full, or open only while hovered
@@ -7202,10 +7241,11 @@ function MapView({climbHand = true, dmIn = false, remote = '', onInvMove = () =>
     const over = list.some(o => o.id !== c.id && o.pos && !o.aboard && o.currentHP > 0 && cellsOf(G, o).some(([x, y]) => cellsOf(G, {...c, pos: cell}).some(([a, b]) => a === x && b === y)));
     if (over) issues.push(`${c.name} would end its move in another creature's space.`);
     { const f = c.pos && fearIn(c, cell); if (f) issues.push(`${c.name} is Frightened of ${f.name} and can't willingly move closer to it.`); }
+    const way = {}; if (!combatStarted && c.pos && !isDM && mode === 'play' && !fieldSetup && G.dist({x: Math.round(c.pos.x), y: Math.round(c.pos.y)}, cell) * MAP_FT <= 300 && moveCost(mapPlus, G, c, [], c.pos, cell, way) == null) issues.push(noWay(c, cell)); // outside a fight a wall is still a wall
     if (combatStarted && c.pos) {
       if (c.id !== activeId && !isDM && !(c.type === 'vehicle' && steerNow(c))) issues.push(c.type === 'vehicle' ? `${c.name} moves on the turn of whoever is at its helm.` : `It is not ${c.name}'s turn.`);
-      const cost = moveCost(mapPlus, G, c, list, c.pos, cell);
-      if (cost == null) { issues.push(`There is no way through for ${c.name}: enemies or the edge of the map are in the way.`); ft = G.dist({x: Math.round(c.pos.x), y: Math.round(c.pos.y)}, cell) * MAP_FT; } else ft = cost;
+      const cost = moveCost(mapPlus, G, c, list, c.pos, cell, way);
+      if (cost == null) { issues.push(noWay(c, cell)); ft = G.dist({x: Math.round(c.pos.x), y: Math.round(c.pos.y)}, cell) * MAP_FT; } else ft = cost;
       const left = budget(c) - used(c), mineNow = c.id === activeId || (c.shareTurn && c.after === activeId) || (c.type === 'vehicle' && steerNow(c));
       if (free && cost != null) { const d = Math.hypot(free.x - c.pos.x, free.y - c.pos.y) * MAP_FT * (cost / Math.max(1, G.dist({x: Math.round(c.pos.x), y: Math.round(c.pos.y)}, cell) * MAP_FT) || 1); ft = Math.round(d * 10) / 10; // off the grid: the straight distance (with any extra cost)
         if (mineNow && ft > left && left > 0) { const r = left / ft; free = {x: c.pos.x + (free.x - c.pos.x) * r, y: c.pos.y + (free.y - c.pos.y) * r}; ft = left; } } // not enough movement: it goes as far as it can (7.5 feet, say)
@@ -7216,13 +7256,15 @@ function MapView({climbHand = true, dmIn = false, remote = '', onInvMove = () =>
     if (issues.length && !window.confirm(`${[...issues, oaLine].filter(Boolean).join('\n')}\n\nMove anyway? It will be flagged in the log.`)) return;
     if (!issues.length && oaLine && !window.confirm(`${oaLine}\n\nAre you sure you want to move?`)) return;
     if (mode === 'build') histPush(); // a move in Build can be undone
-    const env0 = mapPlus.env || {}, icy = k => (env0[k] || map.ground) === 'ice', run = {ft: 0, foot: 0, ice: false};
+    const env0 = mapPlus.env || {}, icy = k => (env0[k] || map.ground) === 'ice', run = {ft: 0, foot: 0, ice: false, sq: way.sq || null};
     if (combatStarted && c.pos) { const at = {x: Math.round(c.pos.x), y: Math.round(c.pos.y)}; try { run.ft = moveCost({...mapPlus, terrain: {}, env: {}, ground: ''}, G, {...c, conditions: [], name: ''}, [], c.pos, cell) || 0; } catch (e) {} run.foot = (c.speedUse || 'walk') === 'walk' && !hasCond(c, 'Prone') ? run.ft : 0;
       if (!(+c.elev > 0) && c.speedUse !== 'fly' && !cellsOf(G, {...c, pos: at}).some(([x, y]) => icy(cellKey(x, y)))) { run.ice = cellsOf(G, {...c, pos: cell}).some(([x, y]) => icy(cellKey(x, y))); // it starts on ice only when it wasn't on ice already
         if (!run.ice && (map.ground === 'ice' || Object.values(env0).includes('ice'))) try { const f = moveField(mapPlus, G, c, list, c.pos, cell); let k = cell.y * G.W + cell.x, n = 0; while (k != null && n++ < 4000) { if (icy(cellKey(k % G.W, Math.floor(k / G.W)))) { run.ice = true; break; } k = f.prev.get(k); } } catch (e) {} } }
     onMove(c, free || cell, c.id === activeId || (c.shareTurn && c.after === activeId) ? ft : 0, issues.join(' '), oa.map(o => o.id), mt && !c0.mountCtl ? c0.id : '', false, run);
     if (c.type !== 'vehicle') stepOnWay({...c, turn: {...(c.turn || {}), moved: (+((c.turn || {}).moved) || 0) + (+ft || 0)}}, cell, c.pos);
   };
+  // Why there is no way: a door that could be opened, a wall, or creatures
+  const noWay = (c, cell) => { if (!isDM) return `There is no way through for ${c.name}: a wall, a closed door, a gap that is too narrow or an enemy is in the way.`; const walls0 = map.walls || [], can = w => moveCost({...mapPlus, walls: w}, G, c, list, c.pos, cell) != null; return can(walls0.map(w => w[4] === 1 || w[4] === 3 ? [...w.slice(0, 4), 2, ...w.slice(5)] : w)) ? `There is no way through for ${c.name}: a closed door is in the way.` : can([]) ? `There is no way through for ${c.name}: a wall or a gap that is too narrow is in the way.` : `There is no way through for ${c.name}: enemies, something solid or the edge of the map are in the way.`; };
   const freeSpot = (c, ev) => { const [u, v] = G.toPlane(...pxOf(ev)), n = G.hex ? 1 : tokenCells(c); return {x: Math.round((u - n / 2) * 100) / 100, y: Math.round((v - n / 2) * 100) / 100}; };
   const tokenDown = (ev, c) => { if (ev.button === 2 || ev.button === 1 || ev.altKey) return; /* right button: the map moves */ if (tool !== 'move') return; /* with the hand tool, the map moves instead */ ev.stopPropagation(); ev.preventDefault(); if (jumpFrom) { jumpTo(cellAt(ev)); return; } const [px, py] = pxOf(ev);
     setDrag({id: c.id, sx: ev.clientX, sy: ev.clientY, px, py, moved: false, can: !pick && mayMove(c)}); try { boxRef.current.setPointerCapture(ev.pointerId); } catch (e) {} };
@@ -7567,7 +7609,7 @@ function MapView({climbHand = true, dmIn = false, remote = '', onInvMove = () =>
   const gap = c => caster && caster.pos && c.pos ? gapCells(G, caster, c) : null;
   const farMove = (() => { if (!pick || pick.area || !caster || !caster.pos || !mayMove(caster) || !(rng && (rng.touch || (rng.ft > 0 && rng.ft <= 15)))) return []; // only for touch and melee: a ranged attack or spell does not need the caster to move
     const left = combatStarted && caster.id === activeId ? budget(caster) - used(caster) : budget(caster); if (!(left >= 0)) return [];
-    const key = [caster.id, caster.pos.x, caster.pos.y, left, G.W, G.H, G.euc, G.alt, (map.walls || []).length, Object.keys(mapPlus.terrain || {}).length, Object.keys(mapPlus.blocked || {}).length, list.map(o => o.pos ? o.id + o.pos.x + ',' + o.pos.y : '').join('|')].join(';');
+    const key = [caster.id, caster.pos.x, caster.pos.y, left, G.W, G.H, G.euc, G.alt, (map.walls || []).map(w => w[4]).join(''), caster.elev || 0, JSON.stringify(caster.sq || ''), Object.keys(mapPlus.terrain || {}).length, Object.keys(mapPlus.blocked || {}).length, list.map(o => o.pos ? o.id + o.pos.x + ',' + o.pos.y : '').join('|')].join(';');
     if (FARMOVE.key === key) return FARMOVE.val;
     const f = moveField(mapPlus, G, caster, list, caster.pos, null, false), out = [];
     for (let x = 0; x < G.W; x++) for (let y = 0; y < G.H; y++) { const d = f.get(y * G.W + x); if (d == null || (G.euc ? Math.round((d % 10000) / MAP_FT) * MAP_FT : d % 10000) > left) out.push([x, y]); }
@@ -7598,7 +7640,7 @@ function MapView({climbHand = true, dmIn = false, remote = '', onInvMove = () =>
   const reachFor = c => { if (!caster || !caster.pos || !c.pos || rCells == null || !mayMove(caster)) return null; const need = rng.touch ? 1 : rCells;
     const pickBest = (field, weighHarm) => { let best = null; field.forEach((cost, k) => { const x = k % G.W, y = Math.floor(k / G.W), at = {...caster, pos: {x, y}}, mine = cellsOf(G, at);
       if (!mine.every(([a, b]) => G.inside(a, b))) return; if (list.some(o => o.id !== caster.id && o.pos && o.currentHP > 0 && cellsOf(G, o).some(([p, q]) => mine.some(([a, b]) => a === p && b === q)))) return;
-      if (gapCells(G, at, c) > need) return; const raw = cost % 10000, ft = G.euc ? Math.round(raw / MAP_FT) * MAP_FT : raw, harm = weighHarm ? Math.floor(cost / 10000) : 0; if (!best || harm < best.harm || (harm === best.harm && ft < best.ft)) best = {cell: {x, y}, ft, harm, k}; }); return best; };
+      if (gapCells(G, at, c) > need) return; const raw = cost % 10000, ft = G.euc ? Math.round(raw / MAP_FT) * MAP_FT : raw, harm = weighHarm ? Math.floor(cost / 10000) : 0; if (!best || harm < best.harm || (harm === best.harm && ft < best.ft)) best = {cell: {x, y}, ft, harm, k, sq: (field.body && field.body.get(k)) || null}; }); return best; };
     const fSafe = moveField(mapPlus, G, caster, list, caster.pos, null, true), fDirect = moveField(mapPlus, G, caster, list, caster.pos, null, false);
     const safe = pickBest(fSafe, true), direct = pickBest(fDirect, false); if (!safe && !direct) return null;
     const left = combatStarted && caster.id === activeId ? budget(caster) - used(caster) : Infinity;
@@ -7610,7 +7652,7 @@ function MapView({climbHand = true, dmIn = false, remote = '', onInvMove = () =>
     return {...routes[0], routes, left}; };
   const goRoute = (a, r, sure) => { if (r.harmful.length && !sure) { const safe = (a.routes || []).find(x => !x.harmful.length) || null;
       setAsk({ids: a.ids, title: 'Walk through it?', lines: ['This way walks through:'], bullets: r.harmful.map(z => hazardText(z)), hazard: {ask: a, route: r, safe}}); return; }
-    setAsk(null); setChosen([]); onMove(caster, r.cell, combatStarted && caster.id === activeId ? r.ft : 0, r.harmful.length ? `walked through ${[...new Set(r.harmful.map(z => z.spell))].join(', ')}` : ''); setTimeout(() => pick.onDone(a.ids, '', a.free, a.pt), 120); };
+    setAsk(null); setChosen([]); onMove(caster, r.cell, combatStarted && caster.id === activeId ? r.ft : 0, r.harmful.length ? `walked through ${[...new Set(r.harmful.map(z => z.spell))].join(', ')}` : '', [], '', false, {ft: 0, foot: 0, sq: r.sq}); setTimeout(() => pick.onDone(a.ids, '', a.free, a.pt), 120); };
   const pickToken = c => {
     if (isOff(c) && !pick.area) { offSay(pick.offWhy); return; }
     if (!pick.selfOk && c.id === pick.casterId) return;
@@ -9030,7 +9072,7 @@ function App() {
   const [infoKeep, setInfoKeepRaw] = useState(() => { try { return localStorage.getItem('hba-info-keep') === '1'; } catch (e) { return false; } });
   const setInfoKeep = v => { setInfoKeepRaw(v); try { localStorage.setItem('hba-info-keep', v ? '1' : '0'); } catch (e) {} };
   const [newerAsk, setNewerAsk] = useState(null), newerNo = useRef(new Set()), newerFirst = useRef(false);
-  const infoRef = useRef({}), sheetSyncRef = useRef(null), logLenRef = useRef(0), econForce = useRef('');
+  const infoRef = useRef({}), sheetSyncRef = useRef(null), gearSyncRef = useRef(null), logLenRef = useRef(0), econForce = useRef('');
   const showInfo = (id, extra) => { if (infoRef.current.pin || !id) return; const at = Date.now(); infoRef.current.shownAt = at; setInfoId(id); setInfoAt(at); setInfoItem(extra ? {id, ...extra, at} : null); setRightTab('info'); setDockMin('right', false); };
   useEffect(() => { const NO = /^(score|save|check|skill|passive|init|hp)(:|$)/; // these roll when clicked: the log is what you want to see then
     const ck = e => { const t = e.target; if (!t || !t.closest || t.closest('.info-log') || t.closest('.modal-overlay')) return;
@@ -9483,10 +9525,15 @@ function App() {
   // Re-reads this player's saved sheet and refreshes their character in the fight (level ups, new gear, and so on).
   // The Character Builder (another tab or frame) saved this player's sheet: what the character carries follows it at once. Everything else waits for "Update from my sheet".
   // When the Combat Resolver is opened and the Character Builder has a different version of my character, ask once whether to use it.
-  const sheetSig = f => JSON.stringify([f.name, f.level, f.maxHP, f.ac, f.speed, ((f.sheet || {}).items || []), (f.actions || []).map(a => a.name).sort(), Object.keys((f.sheet || {}).pools || {}).sort()]);
-  sheetSyncRef.current = () => { const d = readStoredCharacter(playerCode); if (!d) return; const f = sheetToFields(d), fs = f.sheet || {}, sig = sheetSig(f);
+  const sheetSig = f => JSON.stringify([f.name, f.level, f.maxHP, f.ac, f.speed, [...((f.sheet || {}).items || [])].sort(), (f.actions || []).filter(a => !a.item && !a.weapon).map(a => a.name).sort(), Object.keys((f.sheet || {}).pools || {}).sort()]);
+  // What its items can do follows the sheet by itself, with no question: a sword found here and added to the sheet gets its attack
+  const gearSync = d => { if (!d) return; const c = combatants.find(x => x.main && x.owner === myId && x.type === 'player' && x.name === d.name && (!d.charId || !x.sheet || !x.sheet.charId || x.sheet.charId === d.charId)); if (!c || !c.ownActions) return; const f = sheetToFields(d), sig = l => JSON.stringify((l || []).filter(a => a.item || a.weapon).map(a => a.name).sort()), bag = l => JSON.stringify([...(l || [])].sort());
+    if (bag((f.sheet || {}).items) !== bag((c.sheet || {}).items) || sig(f.sheetActions) === sig(c.sheetActions)) return;
+    setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, sheetActions: [...(x.sheetActions || []).filter(a => !a.item && !a.weapon), ...f.sheetActions.filter(a => a.item || a.weapon)], sheet: {...x.sheet, pools: {...Object.fromEntries(Object.entries((f.sheet || {}).pools || {}).filter(([k, q]) => q.item)), ...((x.sheet || {}).pools || {})}}})); };
+  sheetSyncRef.current = () => { const d = readStoredCharacter(playerCode); if (!d) return; gearSync(d); const f = sheetToFields(d), fs = f.sheet || {}, sig = sheetSig(f);
     const c = combatants.find(x => x.main && x.owner === myId && x.type === 'player' && (!fs.charId || !x.sheet || !x.sheet.charId || x.sheet.charId === fs.charId) && x.name === f.name);
     if (!c || sheetSig(c) === sig || newerNo.current.has(sig) || (newerAsk && newerAsk.sig === sig)) return; setNewerAsk({id: c.id, name: c.name, sig}); };
+  gearSyncRef.current = gearSync;
   const updateFromSheet = (id) => {
     const d = readStoredCharacter(playerCode);
     if (!d) { alert(`No character sheet is saved on this computer for player code ${playerCode}.`); return; }
@@ -10041,9 +10088,9 @@ function App() {
   // ---- Spells that light or darken (Light, Dancing Lights, Daylight, Darkness...): cast, they go on the map; they end with the spell ----
   const lightSpecOf = action => { const nm = String(action.name || '').replace(/ \(Level \d slot\)$/, ''), a = action.light && typeof action.light === 'object' ? action.light : null;
     const sp = a ? {how: ['self', 'target', 'hit', 'point', 'near'].includes(a.how) ? a.how : 'point', bright: +a.bright || 0, dim: +a.dim || 0, dark: +a.dark || 0, magic: a.magic ? 1 : 0, count: Math.max(1, Math.min(8, +a.count || 1)), secs: +a.secs || 0, conc: !!action.conc, lvl: +a.lvl || +action.slot || 0, dispels: +a.dispels || 0, forever: !!a.forever, movable: !!a.movable, ...(a.sun ? {sun: 1} : {})} : LIGHT_SPELLS[nm];
-    return sp ? {...sp, name: nm} : null; };
+    return sp ? {...sp, name: (a && a.as) || nm, ...(a && a.as ? {swap: true} : {})} : null; };
   const castLight = (action, caster) => { const L = lightSpecOf(action); if (!L || L.how === 'hit') return; // a glow on each creature it affects comes from the spell's own effect
-    const id = 'sl' + newId().slice(0, 12), conc = !!(L.conc || action.conc), left = conc ? 0 : L.forever ? 0 : L.secs || 0, base = {id, spell: L.name, conc, ...(left ? {left} : {}), ...(L.forever ? {forever: true} : {}), lvl: L.lvl || 0, bright: L.bright || 0, dim: L.dim || 0, dark: L.dark || 0, magic: L.magic || 0, ...(L.sun ? {sun: 1} : {})};
+    const id = 'sl' + newId().slice(0, 12), conc = !!(L.conc || action.conc), left = conc ? 0 : L.forever ? 0 : L.secs || 0, base = {id, spell: L.name, conc, ...(left ? {left} : {}), ...(L.forever ? {forever: true} : {}), lvl: L.lvl || 0, bright: L.bright || 0, dim: L.dim || 0, dark: L.dark || 0, magic: L.magic || 0, ...(L.sun ? {sun: 1} : {}), ...(L.swap ? {swap: action.usesItem || action.usesUp ? true : 'keep'} : {})};
     if (L.how === 'self' || L.how === 'target') { const on = L.how === 'self' ? caster.id : (targetIds[0] || caster.id); addSpellLight(caster.id, {...base, on}); const gone = dispelAround(L, caster, null, on);
       if (gone.size) ['a', 'b'].forEach(k => { const m0 = k === 'b' ? mapB : mapA; if (m0 && (m0.lights || []).some(l => gone.has(l[6]))) putSlotMap(k, {...m0, lights: m0.lights.filter(l => !gone.has(l[6]))}); }); return; }
     const slot = caster.mapSlot === 'b' && mapB ? 'b' : 'a', mp = slot === 'b' ? mapB : mapA;
@@ -10058,7 +10105,7 @@ function App() {
     putSlotMap(slot, {...mp, lights: [...(mp.lights || []).filter(l => !gone.has(l[6])), ...entries]});
     addSpellLight(caster.id, {...base, placed: slot});
     setLog(prev => [...prev, stamp({type: 'roll', forId: caster.id, html: `<strong>${esc(caster.name)}</strong> · ${esc(L.name)}<div class="log-detail">${L.dark ? 'Darkness' : 'Light'} is on the map${L.movable ? '; drag the lights with Move tokens to move them' : ''}.</div>`})]); };
-  const addSpellLight = (casterId, entry) => setCombatants(prev => prev.map(c => c.id !== casterId ? c : {...c, spellLights: [...(c.spellLights || []).filter(l => !(l.spell === entry.spell && recastEnds(entry.spell))), entry]}));
+  const addSpellLight = (casterId, entry) => setCombatants(prev => prev.map(c => c.id !== casterId ? c : {...c, spellLights: [...(c.spellLights || []).filter(l => !(l.spell === entry.spell && (entry.swap || recastEnds(entry.spell)))), entry.swap === 'keep' ? {...entry, left: ((c.spellLights || []).find(l => l.spell === entry.spell) || entry).left} : entry]})); // a lantern lit again, or its hood lowered, is one light
   // 2024 rules: Daylight dispels Darkness of Level 3 or lower that it overlaps; Darkness dispels light from a spell of Level 2 or lower.
   const dispelAround = (L, caster, at, onId) => { const none = new Set(); if (!L.dispels) return none; const wantDark = !L.dark, reachFt = (L.bright || 0) + (L.dim || 0) + (L.dark || 0);
     const slot = at ? at.slot : (caster.mapSlot === 'b' ? 'b' : 'a'), mp = slot === 'b' ? mapB : mapA; if (!mp) return none; const Gm = mapGeo(mp);
@@ -10092,7 +10139,7 @@ function App() {
     if (!z) return;
     putSlotMap(slot, {...mp, zones: [...(mp.zones || []).filter(x => !(x.caster === caster.id && x.spell === nm)), z]});
     const conc = !!action.conc, left = conc ? 0 : Math.max(0, +z0.secs || +action.dur || +action.concSecs || 0);
-    setCombatants(prev => prev.map(c => c.id !== caster.id ? c : {...c, spellLights: [...(c.spellLights || []).filter(l => !(l.zone && l.spell === nm)), {id: sid, spell: nm, conc, zone: true, placed: slot, ...(left ? {left} : {}), lvl: +action.slot || 0, ...(z0.grow ? {grow: {...z0.grow, base: z.size}, age: 0} : {}), ...(z0.close ? {close: z0.close} : {})}]}));
+    setCombatants(prev => prev.map(c => c.id !== caster.id ? c : {...c, spellLights: [...(c.spellLights || []).filter(l => !(l.zone && l.spell === nm)), {id: sid, spell: nm, conc, zone: true, placed: slot, ...(action.usesUp && action.item && z0.enter && !left ? {gives: action.item} : {}), ...(left ? {left} : {}), lvl: +action.slot || 0, ...(z0.grow ? {grow: {...z0.grow, base: z.size}, age: 0} : {}), ...(z0.close ? {close: z0.close} : {})}]}));
     setLog(prev => [...prev, stamp({type: 'roll', forId: caster.id, html: `<strong>${esc(caster.name)}</strong> · ${esc(nm)}<div class="log-detail">Its area is on the map${z.difficult ? ' (Difficult Terrain)' : ''}${z.obscured ? ` (${z.obscured} obscured)` : ''}${z.enter || z.start || z.end ? '; the map says when a creature is caught in it' : ''}.</div>`})]); };
   // Teleporting: choose the landing square on the map (Misty Step, Thunder Step, Dimension Door...)
   const [land, setLand] = useState(null);
@@ -10208,6 +10255,7 @@ function App() {
     if (was && was.id !== activeId) zoneIn(was).filter(z => z.end).forEach(z => zoneHit(z, was, 'end'));
     if (is && is.id !== turnPrev.current) zoneIn(is).filter(z => z.start).forEach(z => zoneHit(z, is, 'start'));
     turnPrev.current = activeId; }, [activeId]);
+  const checkFirstRef = useRef(''); // the action whose own check was just made
   const sanctRef = useRef({}); // who got past, or failed, a Sanctuary just now
   const auraNow = useRef({for: null, m: new Map()});
   const onZoneHit = (h, roll) => { setZoneHits(prev => prev.filter(x => x.id !== h.id)); if (!roll || !h.runId) return; setViewId(h.caster); setSelectedAction('run-' + h.runId); setTimeout(() => { setTargetIds([h.target]); setTargeting(false); }, 60); }; // the target goes in once the action is open
@@ -10258,7 +10306,7 @@ function App() {
     const dx = c.pos ? to.x - c.pos.x : 0, dy = c.pos ? to.y - c.pos.y : 0, ev = ENV_OF({...c, pos: to}), burns = (c.effects || []).some(e => e.burning);
     const catches = ev.fire && !burns && ruleOn('burning-hazard'), doused = burns && (ev.water || ev.under) && ruleOn('burning-hazard');
     if (+ft > 0 && (c.effects || []).some(e => e.freeFeet)) setTimeout(() => setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, effects: (x.effects || []).map(e => e.freeFeet ? {...e, freeFeet: e.freeFeet - ft} : e).filter(e => e.freeFeet == null || e.freeFeet > 0)})), 0); // a feature's free movement is used up first
-    setCombatants(prev => prev.map(x => dragged.includes(x.id) ? {...x, pos: {x: Math.max(0, x.pos.x + dx), y: Math.max(0, x.pos.y + dy)}} : x.id !== c.id ? x : {...x, pos: {x: to.x, y: to.y}, movedAt: Date.now(), movedRound: round, ...(x.perch && run !== 'jump' ? {elev: 0, perch: false} : {}), ...(+ft > 0 ? {turn: {...(x.turn || {}), moved: (+((x.turn || {}).moved) || 0) + (+ft), ...(run && run !== 'jump' ? (() => { const t = x.turn || {}, k = turnKeyOf(t), go = t.runKey === k; return {run: (go ? +t.run || 0 : 0) + (+run.ft || 0), runFoot: run.foot ? (go ? +t.runFoot || 0 : 0) + run.foot : 0, runKey: k, ...(run.ice ? {iced: true} : {})}; })() : {})}} : {}),
+    setCombatants(prev => prev.map(x => dragged.includes(x.id) ? {...x, pos: {x: Math.max(0, x.pos.x + dx), y: Math.max(0, x.pos.y + dy)}} : x.id !== c.id ? x : {...x, pos: {x: to.x, y: to.y}, sq: run && run.sq ? [...run.sq] : null, movedAt: Date.now(), movedRound: round, ...(x.perch && run !== 'jump' ? {elev: 0, perch: false} : {}), ...(+ft > 0 ? {turn: {...(x.turn || {}), moved: (+((x.turn || {}).moved) || 0) + (+ft), ...(run && run !== 'jump' ? (() => { const t = x.turn || {}, k = turnKeyOf(t), go = t.runKey === k; return {run: (go ? +t.run || 0 : 0) + (+run.ft || 0), runFoot: run.foot ? (go ? +t.runFoot || 0 : 0) + run.foot : 0, runKey: k, ...(run.ice ? {iced: true} : {})}; })() : {})}} : {}),
       ...(catches ? {effects: [...(x.effects || []), BURNING()]} : doused ? {effects: (x.effects || []).filter(e => !e.burning)} : {})}));
     if (hasCond(c, 'Invisible') && (condInfoOf(c, 'Invisible') || {}).src === 'Hide' && ruleOn('hide-action') && ruleOpt('hide-action:open') !== 'stays') { const sb = seenByAt({...c, pos: {x: to.x, y: to.y}}); // stepping into plain view ends hiding
       if (sb.length) { removeCondition(c.id, 'Invisible'); setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> steps into the open and is no longer hidden<div class="log-detail">${esc(sb.map(v => v.name).join(', '))} can plainly see it there.</div>`})]); } }
@@ -10517,7 +10565,7 @@ function App() {
     setTimeout(() => resolveRef.current && resolveRef.current(g.arg), 30); };
   const seesFall = (o, c) => { if (hasCond(o, 'Blinded') || (hasCond(c, 'Invisible') && !SEES_INVIS(o, c))) return false; if (!o.pos || !c.pos || (o.mapSlot === 'b') !== (c.mapSlot === 'b')) return true; const mp = c.mapSlot === 'b' && mapB ? mapB : mapA; if (!mp) return true; try { return fogSees(mapGeo(mp), mp, inPlay, o, c); } catch (e) { return true; } }; // Feather Fall: a creature you can see
   // FIX RULE-3: waits for a DM who may not be there (HOW-IT-WORKS.md, section 10)
-  const fallNow = (c, feet, why, stage) => { const ft = Math.max(0, Math.min(9999, Math.round(+feet || 0))), n = Math.min(20, Math.floor(ft / 10)), rolls = []; for (let i = 0; i < n; i++) rolls.push(rollD(6)); const noAsk = stage === true;
+  const fallNow = (c, feet, why, stage) => { const ft0 = Math.max(0, Math.min(9999, Math.round(+feet || 0))), rope = effs(c).filter(e => +e.maxFall > 0).sort((a, b) => a.maxFall - b.maxFall)[0], ft = rope ? Math.min(ft0, rope.maxFall) : ft0, hangs = ft0 - ft, n = Math.min(20, Math.floor(ft / 10)), rolls = []; for (let i = 0; i < n; i++) rolls.push(rollD(6)); const noAsk = stage === true;
     if ((c.passives || {}).noFallDamage) { setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, elev: 0, falling: false, carried: false})); setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> drifts down ${ft} feet${why ? ` (${esc(why)})` : ''} and lands unharmed<div class="log-detail">60 feet each round.</div>`})]); return; } // Ring of Feather Falling
     // An automatic fall asks the DM first: does it fall, and how far?
     if (!stage) { setCombatants(prev => prev.map(x => x.id === c.id ? {...x, falling: true} : x)); setPrompts(prev => [...prev.filter(q => !(q.kind === 'fallask' && q.targetId === c.id)), plain({id: newId(), kind: 'fallask', targetId: c.id, feet: ft, why: why || '', by: myId})]); return; }
@@ -10526,13 +10574,13 @@ function App() {
       if (cands.length) { setCombatants(prev => prev.map(x => x.id === c.id ? {...x, falling: true} : x)); setPrompts(prev => [...prev.filter(q => !(q.kind === 'fallrx' && q.targetId === c.id)), plain({id: newId(), kind: 'fallrx', targetId: c.id, feet: ft, why: why || '', cands: cands.map(o => o.id), by: myId})]);
         setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> starts to fall ${ft} feet${why ? ` (${esc(why)})` : ''}<div class="log-detail">Waiting: ${esc(cands.map(o => o.name).join(', '))} could cast Feather Fall as a Reaction.</div>`})]); return; } }
     const raw = rolls.reduce((a, b) => a + b, 0), adj = raw ? adjustDamage(c, [{amount: raw, type: 'Bludgeoning'}], turnKey) : {total: 0, notes: []}, rule = ruleOn('falling-hazard');
-    const onto = rule && raw && ruleOn('fall-onto') && sizeOf(c) !== 'Tiny' && c.pos ? (() => { const mp = c.mapSlot === 'b' && mapB ? mapB : mapA; if (!mp) return null; const Gm = mapGeo(mp), mine = new Set(cellsOf(Gm, c).map(([x, y]) => cellKey(x, y))); return combatants.find(o => o.id !== c.id && o.pos && !o.dead && !o.pending && !o.aboard && o.mountedOn !== c.id && c.mountedOn !== o.id && (o.mapSlot === 'b') === (c.mapSlot === 'b') && !(+o.elev >= MAP_FT) && sizeOf(o) !== 'Tiny' && cellsOf(Gm, o).some(([x, y]) => mine.has(cellKey(x, y)))) || null; })() : null; // somebody is standing where it lands
+    const onto = !hangs && rule && raw && ruleOn('fall-onto') && sizeOf(c) !== 'Tiny' && c.pos ? (() => { const mp = c.mapSlot === 'b' && mapB ? mapB : mapA; if (!mp) return null; const Gm = mapGeo(mp), mine = new Set(cellsOf(Gm, c).map(([x, y]) => cellKey(x, y))); return combatants.find(o => o.id !== c.id && o.pos && !o.dead && !o.pending && !o.aboard && o.mountedOn !== c.id && c.mountedOn !== o.id && (o.mapSlot === 'b') === (c.mapSlot === 'b') && !(+o.elev >= MAP_FT) && sizeOf(o) !== 'Tiny' && cellsOf(Gm, o).some(([x, y]) => mine.has(cellKey(x, y)))) || null; })() : null; // somebody is standing where it lands
     if (onto) { setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, elev: 0, falling: false, carried: false}));
       setPrompts(prev => [...prev, plain({id: newId(), kind: 'check', save: true, by: myId, targetId: onto.id, actorId: '', actorName: c.name, ability: 'Dexterity', skill: '', dc: 15, name: `${c.name} falls onto it`.slice(0, 80), fallOn: {id: c.id, raw, ft, why: why || '', rolls}})]);
       setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> falls ${ft} feet${why ? ` (${esc(why)})` : ''} onto <strong>${esc(onto.name)}</strong><div class="log-dice">${n}d6: ${rolls.join(', ')}</div><div class="log-detail">${esc(onto.name)} makes a DC 15 Dexterity saving throw. If it fails, they split the damage.</div>`})]); return; }
-    setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, elev: 0, falling: false, carried: false, ...(rule && adj.total > 0 ? {conditions: [...new Set([...(x.conditions || []), 'Prone'])]} : {})}));
+    setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, elev: hangs, falling: false, carried: hangs > 0, ...(rule && adj.total > 0 && !hangs ? {conditions: [...new Set([...(x.conditions || []), 'Prone'])]} : {})}));
     if (rule && adj.total > 0) { updateHP(c.id, -adj.total); concHurt(c, adj.total); againAsk(c); endByFlag(c, 'endsOnDamage', 'It took damage.'); }
-    setLog(prev => [...prev, stamp({type: 'attack', forId: c.id, html: `<strong>${esc(c.name)}</strong> falls ${ft} feet${why ? ` (${esc(why)})` : ''}<br/><span class="log-dmg">${rule ? adj.total : 0} damage</span> <span class="log-detail">Bludgeoning</span>${n ? `<div class="log-dice">${n}d6: ${rolls.join(', ')}</div>` : ''}<div class="log-detail">${!rule ? 'Falling is switched off in Core Rules: no damage.' : adj.total > 0 ? `Lands Prone.${(adj.notes || []).length ? ' ' + adj.notes.join('; ') + '.' : ''}` : 'No damage, so it lands on its feet.'} Falling into water: a DC 15 Strength (Athletics) or Dexterity (Acrobatics) check with its Reaction halves the damage (the DM can heal half back).</div>`})]); };
+    setLog(prev => [...prev, stamp({type: 'attack', forId: c.id, html: `<strong>${esc(c.name)}</strong> falls ${ft} feet${why ? ` (${esc(why)})` : ''}<br/><span class="log-dmg">${rule ? adj.total : 0} damage</span> <span class="log-detail">Bludgeoning</span>${n ? `<div class="log-dice">${n}d6: ${rolls.join(', ')}</div>` : ''}<div class="log-detail">${!rule ? 'Falling is switched off in Core Rules: no damage.' : hangs ? `${esc(rope.name)} holds: it hangs there, ${hangs} feet up.` : adj.total > 0 ? `Lands Prone.${(adj.notes || []).length ? ' ' + adj.notes.join('; ') + '.' : ''}` : 'No damage, so it lands on its feet.'} Falling into water: a DC 15 Strength (Athletics) or Dexterity (Acrobatics) check with its Reaction halves the damage (the DM can heal half back).</div>`})]); };
   const fellOn = (t, q, total) => { const f = q.fallOn, c = combatants.find(x => x.id === f.id), hit = !(total != null && total >= 15), share = hit ? Math.floor(f.raw / 2) : f.raw, lines = []; // the one below saved, or they split it
     const hurt = (x, prone) => { const adj = share ? adjustDamage(x, [{amount: share, type: 'Bludgeoning'}], turnKey) : {total: 0, notes: []}; if (prone) setCombatants(prev => prev.map(y => y.id !== x.id ? y : {...y, conditions: [...new Set([...(y.conditions || []), 'Prone'])]})); if (adj.total > 0) { updateHP(x.id, -adj.total); concHurt(x, adj.total); againAsk(x); endByFlag(x, 'endsOnDamage', 'It took damage.'); } lines.push(`${esc(x.name)}: <span class="log-dmg">${adj.total} damage</span>${prone ? ', Prone' : ''}${(adj.notes || []).length ? ' (' + adj.notes.join('; ') + ')' : ''}`); return adj.total; };
     if (c) { const adj0 = adjustDamage(c, [{amount: share, type: 'Bludgeoning'}], turnKey); hurt(c, adj0.total > 0); } if (hit) hurt(t, !(c && sizeIndex(t) - sizeIndex(c) >= 2));
@@ -10671,7 +10719,7 @@ function App() {
       if (q.action.endEff && entry.type === 'save-pass') removeEffect(tgt.id, q.action.endEff); // a repeat save that ends the effect
       { const fe = q.action.endEff && entry.type === 'save-fail' ? (tgt.effects || []).find(e => e.id === q.action.endEff && e.failDmg) : null; if (fe) { const dr = parseDamage(fe.failDmg.dice); setLog(prev => [...prev, stamp({type:'attack', forId: tgt.id, html:`<strong>${esc(tgt.name)}</strong> fails against ${esc(fe.name)}<br/>${dealDamage(tgt, [{amount: dr.total, type: fe.failDmg.type, dice: `${fe.failDmg.dice} = ${dr.total}`}]).html}`})]); } }
       if (q.action.form && entry.type === 'save-fail' && actor) setPrompts(prev => [...prev, plain({id: newId(), kind: 'form', targetId: actor.id, subjectId: tgt.id, by: q.by || '', spell: String(q.action.name).replace(/ \(Level \d slot\)$/, ''), conc: !!q.action.conc, left: q.action.concSecs || 0, tempHP: !!q.action.form.tempHP, limit: q.action.form.limit || '', rule: formRule(q.action.form, tgt)})]);
-    } else if (q.kind === 'check') { const tot = rollTest(tgt, q.save ? 'save' : 'check', q.ability, q.skill || '', q.dc, q.name, q.infl === 'friendly' ? {adv: 'it is Friendly'} : q.infl === 'hostile' ? {dis: 'it is Hostile'} : undefined); if (q.infl && tot != null && tot < q.dc) noteLog(tgt, 'Influence', 'It can try the same approach again in 24 hours (or when the DM says).'); if (q.jump) jumpRolled(tgt, q, tot); if (q.fallOn) fellOn(tgt, q, tot); if (q.rideOn) rideRolled(tgt, q, tot); if (q.sanct && tot != null) { const ok = tot >= q.dc; sanctRef.current[tgt.id + q.sanct] = ok ? 'ok' : `${round}:${activeId}`; noteLog(tgt, 'Sanctuary', ok ? 'The attack or spell goes ahead.' : 'Choose another target, or this attack or spell is lost.'); if (ok) setTimeout(() => resolveRef.current && resolveRef.current(), 60); else setTargetIds(prev => prev.filter(i => i !== q.sanct)); } if (q.pass && tot != null) passLand({fromId: q.pass.fromId, targetId: tgt.id, it: q.pass.it}, tot >= q.dc);
+    } else if (q.kind === 'check') { const tot = rollTest(tgt, q.save ? 'save' : 'check', q.ability, q.skill || '', q.dc, q.name, q.infl === 'friendly' ? {adv: 'it is Friendly'} : q.infl === 'hostile' ? {dis: 'it is Hostile'} : undefined); if (q.infl && tot != null && tot < q.dc) noteLog(tgt, 'Influence', 'It can try the same approach again in 24 hours (or when the DM says).'); if (q.jump) jumpRolled(tgt, q, tot); if (q.fallOn) fellOn(tgt, q, tot); if (q.rideOn) rideRolled(tgt, q, tot); if (q.firstOf && tot != null) { if (tot >= q.dc) { checkFirstRef.current = tgt.id + q.firstOf; setTimeout(() => resolveRef.current && resolveRef.current(), 60); } else { const a0 = buildActions(tgt).find(x => x.id === q.firstOf); if (a0) spendEconomy(tgt, a0, true); noteLog(tgt, q.name, 'It fails.'); } } if (q.sanct && tot != null) { const ok = tot >= q.dc; sanctRef.current[tgt.id + q.sanct] = ok ? 'ok' : `${round}:${activeId}`; noteLog(tgt, 'Sanctuary', ok ? 'The attack or spell goes ahead.' : 'Choose another target, or this attack or spell is lost.'); if (ok) setTimeout(() => resolveRef.current && resolveRef.current(), 60); else setTargetIds(prev => prev.filter(i => i !== q.sanct)); } if (q.pass && tot != null) passLand({fromId: q.pass.fromId, targetId: tgt.id, it: q.pass.it}, tot >= q.dc);
     } else if (q.kind === 'repeat' && (tgt.conditions || []).includes(q.cond) && condInfoOf(tgt, q.cond)) {
       const r = rollCondSave(tgt, q.cond, canControl(tgt) ? curAdv() : 0); if (canControl(tgt)) useRollSwitch();
       const info = condInfoOf(tgt, q.cond) || {};
@@ -10725,7 +10773,7 @@ function App() {
     if (!combatStarted || !c) return true;
     const e = ECON[action.activation];
     if (!e) { if (action.type === 'attack' && !action.spell && multiCount(c) > 1) setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, turn: {...(x.turn || {}), atk: (+((x.turn || {}).atk) || 0) + 1}})); return true; } // a stat block's Multiattack: count the attacks
-    const turn = c.turn || {}, isAttack = !!(action.weapon || action.unarmed), setTurn = o => setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, turn: {...(x.turn || {}), ...(typeof o === 'function' ? o(x.turn || {}) : o)}}));
+    const turn = c.turn || {}, isAttack = !!(action.weapon || action.unarmed || action.asAttack), setTurn = o => setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, turn: {...(x.turn || {}), ...(typeof o === 'function' ? o(x.turn || {}) : o)}}));
     if (freeAtkOk(c, action)) { setTurn(t => ({free: t.free && +t.free.n > 1 ? {...t.free, n: t.free.n - 1} : null})); return true; } // Flurry of Blows, Retaliation: an attack the feature gave
     if (nickOk(c, action)) { setTurn({nick: true, lightX: true}); return true; } // Nick: the Light property's extra attack, as part of the Attack action
     if (action.light && action.activation === 'bonus') setTurn({lightX: true});
@@ -10879,6 +10927,11 @@ function App() {
         cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); setItemPic(c, name, cv.toDataURL('image/png')); }; im.src = rd.result; }; rd.readAsDataURL(f); };
     inp.click(); };
   const weaponNames = c => Array.from(new Set(((c && c.sheetActions) || []).filter(a => a.weapon).map(a => a.name.replace(/ \(two hands\)$/, ''))));
+  // How many of an item a creature carries (each one is its own entry on the sheet), and using one up
+  const magicNames = useMemo(() => new Set((window.HBA_ITEMS || []).map(i => i.name)), []), gearBase = n => { if (magicNames.has(n)) return n; const e = window.HBA_EQUIP_FIND && window.HBA_EQUIP_FIND(n); return e ? e.n : n; }; // "Rope, Hempen (50 ft)" is a Rope; a magic item keeps its own name
+  const sameItem = (n, name) => n === name || gearBase(n) === gearBase(name);
+  const hasItem = (c, name) => (((c || {}).sheet || {}).items || []).filter(n => sameItem(n, name)).length;
+  const useOne = (c, name) => { const n = (((c || {}).sheet || {}).items || []).find(x => sameItem(x, name)); if (!n) return; const left = hasItem(c, name) - 1; invMove(c.id, [{n}], [], `<strong>${esc(c.name)}</strong> uses up ${left ? 'one of its' : 'its last'} ${esc(n)}${left ? ` (${left} left)` : ''}`); };
   const handChoices = c => [...weaponNames(c), ...(((c.sheet || {}).shield) ? ['Shield'] : []), ...focusItems(c)];
   // Moving things between a creature's inventory and the map (set down, put in a container, pick up, take out). out/inn: [{n, f}]
   const invMove = (cid, out, inn, html) => { setCombatants(prev => prev.map(c => { if (c.id !== cid || !c.sheet) return c; const items = [...(c.sheet.items || [])], full = [...fullOf(c.sheet)]; let hands = Array.isArray(c.hands) ? [...c.hands] : null;
@@ -10947,6 +11000,9 @@ function App() {
       if (m.meta && on.filter(e => e.nextSpell.meta).length >= ((c.passives || {}).twoMetamagics && innateOn(c) ? 2 : 1)) return 'Only one Metamagic option can be used on a spell.';
       if (m.quick && combatStarted && c.slotTurn === `${round}:${activeId}`) return "A level 1+ spell was already cast this turn, so Quickened Spell can't be used."; } }
     if (a.spell && a.slot > 0 && combatStarted && (c.turn || {}).quick && !a.quickened) return "Quickened Spell was used this turn: no other level 1+ spell can be cast.";
+    if (a.item && a.light && a.light.as && !a.usesUp && !a.usesItem && !(c.spellLights || []).some(l => l.spell === a.light.as)) return `The ${a.light.as} isn't lit.`;
+    if (a.usesUp && a.item && !hasItem(c, a.item)) return `${c.name} has no ${a.item} left.`;
+    if (a.usesItem && !hasItem(c, a.usesItem)) return `${a.name} needs ${a.usesItem}, and ${c.name} has none.`;
     if (a.needsDim && DIM_AT(c) === false) return `${a.name} needs Dim Light or Darkness, and ${c.name} is in Bright Light.`;
     if (a.byMap && c.pos && (c.passives || {}).aura) return `On the map this works by itself: allies within ${c.passives.aura.feet} feet have it.`;
     if (a.noHeavy && heavyArmor(c)) return `${a.name} can't be used in Heavy armor.`;
@@ -11082,6 +11138,10 @@ function App() {
     let castLvl = re ? re.castLvl : 0;
     let stepInfo = null, stepHold = [];
     if (!re) {
+    // An item that needs a check first (tying someone up, hooking a ledge): rolled by its own player; failing it still takes the action
+    if (action.checkFirst && !(arg && arg.replay)) { const ck = checkFirstRef.current; if (ck !== active.id + action.id) { const q = action.checkFirst;
+        setPrompts(prev => [...prev.filter(x => !(x.firstOf && x.targetId === active.id)), plain({id: newId(), kind: 'check', by: myId, targetId: active.id, actorId: '', actorName: action.name, ability: q.ability, skill: q.skill, dc: q.dc, name: action.name.slice(0, 80), firstOf: action.id})]); return; }
+      checkFirstRef.current = ''; }
     // Sanctuary: whoever aims an attack roll or a damaging spell at the warded creature first makes a Wisdom save, rolled by its own player. An area is not aimed at a creature
     if (['attack', 'save', 'auto'].includes(action.type) && !action.area && (action.type === 'attack' || ((action.dmgList || []).length > 0 && action.spell))) { const S = sanctRef.current, now = `${round}:${activeId}`, w = targetIds.map(id => inPlay.find(c => c.id === id)).find(t => t && t.id !== active.id && effs(t).some(e => e.sanctuary) && S[active.id + t.id] !== 'ok');
       if (w) { if (S[active.id + w.id] === now) { setNotices(prev => [...prev, {id: newId(), title: 'Sanctuary', name: active.name, html: `<strong>${esc(active.name)}</strong> failed the save against ${esc(w.name)}'s Sanctuary. Choose another target, or this attack or spell is lost.`}]); return; }
@@ -11173,6 +11233,9 @@ function App() {
     if (action.spell && !re) { castLight(action, active); castZone(action, active); castMove(action, active); }
     else if (action.zone && !re) castZone(action, active); // an item or feature that leaves an area (the Eversmoking Bottle's smoke)
     if (!re && combatStarted && active.id === activeId && ((action.type === 'attack') || (action.type === 'save')) && targetIds.some(i => { const x = inPlay.find(y => y.id === i); return x && foes(active, x); })) setCombatants(prev => prev.map(x => x.id !== active.id ? x : {...x, turn: {...(x.turn || {}), fought: true}})); // it attacked an enemy or made one save this turn
+    if (!re && action.usesUp && action.item) useOne(active, action.item);
+    if (!re && action.usesItem) useOne(active, action.usesItem);
+    if (!re && action.item && action.light && !action.spell) castLight(action, active); // a torch or a lamp, lit
     if (!re) featureDoes(action, active);
     { const nm1 = String(action.name || '').replace(/ \(Level \d slot\)$/, ''); // a spell that ends when cast again (Mage Hand, Light, Minor Illusion...): the earlier one goes
       if (action.spell && !re && recastEnds(nm1) && (combatants.some(c => (c.effects || []).some(e => e.name === nm1 && e.casterId === active.id)) || (active.made || []).some(b => b.src === nm1 && b.kind !== 'item'))) {
@@ -11188,7 +11251,7 @@ function App() {
         setLog(prev => [...prev, stamp({type:'roll', forId: active.id, html:`<strong>${esc(active.name)}</strong> · ${esc(action.name)}<div class="log-detail">Stored inside it: ${esc(st.name)}. It has no effect now. When the trigger happens, use "${esc(gn)}" from Active on the creature that set it off: it takes effect then with no spell slot, and lasts its full duration without Concentration.</div>`})]); } }
     else if (action.again && combatStarted) { // while it lasts it can be used again on later turns
       const nm = String(action.name || '').replace(/ \(Level \d slot\)$/, '');
-      const {id, slot, pool, cost, usesMax, pointCosts, maxLvl, comp, mat, matCost, matConsumed, conc, concSecs, again, block, fromSheet, up, upEff, detail, secondary, ...keep0} = action, sd = secondary && secondary.later ? secondary : null;
+      const {id, slot, pool, cost, usesMax, pointCosts, maxLvl, comp, mat, matCost, matConsumed, conc, concSecs, again, block, fromSheet, up, upEff, detail, secondary, usesUp, usesItem, asAttack, checkFirst, ...keep0} = action, sd = secondary && secondary.later ? secondary : null;
       const second = sd ? {type: 'save', tag: 'save', spell: true, desc: action.desc, range: action.range, dc: sd.dc || action.dc || 13, saveAbility: sd.save, dmgList: sd.dmg, halfOnSave: !!sd.half, ...(sd.onFail ? {onFail: sd.onFail} : {})} : null, keep = sd && sd.later === 'area' ? {...second, name: nm} : secondary && !sd ? {...keep0, secondary} : keep0;
       setCombatants(prev => prev.map(c => c.id !== active.id ? c : {...c, running: [...(c.running || []).filter(r => r.name !== nm), plain({id: newId(), name: nm, act: action.again, conc: action.conc ? (action.concAs || nm) : '', usedAt: turnKey, a: keep, ...(action.zone ? {zone: zoneText(action)} : {})}), ...(sd && sd.later === 'use' ? [plain({id: newId(), name: `${nm}: ${sd.label}`.slice(0, 60), act: 'free', conc: action.conc ? (action.concAs || nm) : '', usedAt: '', a: {...second, name: `${nm}: ${sd.label}`.slice(0, 60)}})] : [])].slice(-6)}));
     }
@@ -11346,6 +11409,7 @@ function App() {
             const neg = String(e.dmgBonus)[0] === '-', r = parseDamage(String(e.dmgBonus).replace('-', '')), had = parts.reduce((n, pt) => n + pt.amount, 0), amt = neg ? -Math.min(r.total, Math.max(0, had - 1)) : r.total;
             parts.push({amount: amt, type: parts[0].type, dice: `${esc(e.name)} ${neg ? '-' : '+'}${String(e.dmgBonus).replace('-', '')} (${r.total})`});
           } else if (e.dmgBonus && parts.length && (action.weapon || action.unarmed) && (!e.dmgBonusFor || e.dmgBonusFor === action.abil)) parts.push({amount: e.dmgBonus, type: parts[0].type, dice: `${esc(e.name)} ${signed(e.dmgBonus)}`});
+          if (e.nextWeaponDmg && action.weapon && parts.length && (!e.nextWeaponDmg.types.length || parts.some(pt => e.nextWeaponDmg.types.includes(pt.type)))) { parts.push(...rollDamageParts({dmgList: [[e.nextWeaponDmg.dice, e.nextWeaponDmg.type]]}, isCrit).map(x => ({...x, dice: `${esc(e.name)} ${x.dice}`}))); setTimeout(() => removeEffect(active.id, e.id), 0); }
           if (e.weaponDmg && parts.length && action.weapon) parts.push(...rollDamageParts({dmgList: [[e.weaponDmg, e.weaponDmgType || parts[0].type]]}, isCrit).map(x => ({...x, dice: `${esc(e.name)} ${x.dice}`}))); // Divine Favor and the like
         });
         (action.dmgVs || []).forEach(v => { if (parts.length && v.types.includes(creatureType(target))) parts.push(...rollDamageParts({dmgList: [[v.dice, v.type || parts[0].type]]}, isCrit).map(x => ({...x, dice: `against ${esc(creatureType(target))} ${x.dice}`}))); }); // Dragon Slayer, Sun Blade: more damage against some creature types
@@ -11528,6 +11592,7 @@ function App() {
     const me = combatants.find(x => x.id === c.id) || c, out = [], CANT = ['Incapacitated', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious'], src = me.pos ? combatants.filter(x => x.id !== me.id && (x.passives || {}).aura && x.pos && !x.dead && x.currentHP > 0 && !CANT.some(k => (x.conditions || []).includes(k)) && sideOf(x) === sideOf(me) && GAP_FT(x, me) != null && GAP_FT(x, me) <= x.passives.aura.feet) : [];
     if (src.length) { const own = (me.passives || {}).aura, byHand = (me.effects || []).some(e => e.name === 'Aura of Protection'), best = own || byHand ? null : [...src].filter(x => x.passives.aura.save).sort((a, b) => b.passives.aura.save - a.passives.aura.save)[0], imm = [...new Set(src.flatMap(x => x.passives.aura.immune || []))];
       if (best) out.push({id: 'aura-' + best.id, name: `${best.passives.aura.name} (${best.name})`, save: '+' + best.passives.aura.save, aura: true}); if (imm.length) out.push({id: 'aurai-' + src[0].id, name: `${src[0].passives.aura.name} (${src[0].name})`, condImmune: imm.join(', '), aura: true}); }
+    if (me.pos && sizeIndex(me) >= SIZES.indexOf('Large') && ruleOn('squeezing')) { const mp = me.mapSlot === 'b' && mapB ? mapB : mapA, Gm = mp && mapGeo(mp), blk = {}; if (mp) (mp.zones || []).filter(z => z.block).forEach(z => zoneCells(Gm, z, combatants, true).forEach(([x, y]) => { blk[cellKey(x, y)] = 1; })); if (mp && squeezedNow({...mp, blocked: blk}, Gm, me)) out.push({id: 'squeeze-' + me.id, name: 'Squeezing', atkDis: true, saveDis: 'Dexterity', advAgainst: true, aura: true}); } // no room for all of it: a creature one size smaller would fit
     if ((me.passives || {}).resistInDim && DIM_AT(me) === true) out.push({id: 'dim-' + me.id, name: 'Shadowy Form', resist: me.passives.resistInDim.join(', '), aura: true});
     M.set(c.id, out); return out; };
   DIM_AT = c => { if (!c || !c.pos) return null; const mp = c.mapSlot === 'b' && mapB ? mapB : mapA; if (!mp) return null; const G = mapGeo(mp), L = lightCells(G, mp, inPlay, c); return cellsOf(G, c).every(([x, y]) => (L.get(cellKey(x, y)) ?? 2) < 2); };
@@ -11802,7 +11867,7 @@ function App() {
       : x.id === t.id ? {...x, made: (() => { const have = (x.made || []).find(y => y.kind === 'item' && y.name === b.name && y.src === b.src && b.count); return have ? x.made.map(y => y === have ? {...y, count: (+y.count || 1) + 1} : y) : [...(x.made || []), plain(one)].slice(-12); })()} : x));
     setLog(prev => [...prev, stamp({type:'roll', forId: t.id, by: myId, html:`<strong>${esc(c.name)}</strong> gives <span class="log-result">${esc(b.name)}</span> to <strong>${esc(t.name)}</strong>`})]); };
   const tryEscape = (c, es0, cond, eff) => { const sk = x => { const v = ((c.sheet || {}).skills || {})[x.skill]; return Number.isFinite(+v) ? +v : mod((c.scores || {})[x.ability] ?? 10); };
-    const es = es0.alt && sk(es0.alt) > sk(es0) ? {...es0, ...es0.alt} : es0; const total = rollTest(c, 'check', es.ability, es.skill || '', es.dc, `Escape ${cond || (eff && eff.name) || ''} (takes an action)`);
+    const es = es0.alt && sk(es0.alt) - (+es0.alt.dc || es0.dc) > sk(es0) - es0.dc ? {...es0, ...es0.alt} : es0; const total = rollTest(c, 'check', es.ability, es.skill || '', es.dc, `Escape ${cond || (eff && eff.name) || ''} (takes an action)`);
     if (total != null && total >= es.dc) { if (cond) removeCondition(c.id, cond); (c.effects || []).filter(e => e.escape && (!eff || e.id === eff.id || cond)).forEach(e => removeEffect(c.id, e.id)); } };
   const removeEffect = (id, effId) => setCombatants(prev => reorder(prev.map(c => c.id === id ? withOnEnd({...c, effects: (c.effects || []).filter(e => e.id !== effId)}, (c.effects || []).filter(e => e.id === effId)) : c)));
 
@@ -12546,7 +12611,15 @@ function App() {
     if (seenRaw == null || gain > 0) lsSet(key, String(+me.xp || 0));
     const goldNew = +me.goldAt > (+d.goldAt || 0); // gold spent here goes onto the sheet too
     const moneyNew = +me.moneyAt > (+d.moneyAt || 0); // and the other coins and purses
-    if (d.currentHP === me.currentHP && !gain && !goldNew && !moneyNew) return;
+    // Items gained, given away or used up here go onto the sheet too: only what changed since this screen last looked
+    const tally = l => (l || []).reduce((o, n) => ({...o, [n]: (o[n] || 0) + 1}), {}), key2 = 'hba-items-seen-' + (room || 'local') + '-' + me.id, now = tally((me.sheet || {}).items), nowT = JSON.stringify(now), wasT = lsGet(key2), was = (() => { try { return JSON.parse(wasT || 'null'); } catch (e) { return null; } })(), theirs = tally(d.items), same = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].every(k => (a[k] || 0) === (b[k] || 0));
+    const moved = was && !same(now, was) && !same(now, theirs) ? [...new Set([...Object.keys(now), ...Object.keys(was)])].map(k => [k, (now[k] || 0) - (was[k] || 0)]).filter(x => x[1]) : [];
+    if (nowT !== wasT) lsSet(key2, nowT);
+    if (d.currentHP === me.currentHP && !gain && !goldNew && !moneyNew && !moved.length) return;
+    if (moved.length) { let list = (Array.isArray((d.builder || {}).characterItems) ? d.builder.characterItems : []).map(i => ({...i})); moved.forEach(([n, by]) => { const it = list.find(i => i && i.name === n); if (it) it.qty = (Math.max(1, +it.qty || 1)) + by;
+          else if (by > 0) { const f = fullOf(me.sheet).find(x => x && (x.name === n || unidLabel(x) === n)) || {}, known = f.name === n && !f.unid, eq = window.HBA_EQUIP_FIND && window.HBA_EQUIP_FIND(n), mg = known && (window.HBA_ITEMS || []).find(x => x.name === n); list.push(mg ? {...mg, qty: by} : {name: n, qty: by, category: (known && f.type) || (eq && eq.c) || 'Your own item', cost: (known && f.cost) || (eq && eq.cost) || '', weight: (known && f.weight) || (eq && eq.w) || '', description: known ? f.d || (eq ? [...(eq.stats || []), eq.d || ''].filter(Boolean).join('\n') : '') : 'Not identified yet.'}); } });
+      list = list.filter(i => i && (i.qty == null || i.qty > 0)).map(i => i.qty > 1 ? i : (({qty, ...r}) => r)(i)); const pins = Array.isArray((d.builder || {}).pinnedItems) ? d.builder.pinnedItems.filter(p => p && list.some(i => i.name === p.name)) : [];
+      d.builder = {...(d.builder || {}), characterItems: list, pinnedItems: pins}; d.items = list.flatMap(i => Array.from({length: Math.max(1, +i.qty || 1)}, () => i.name)); d.itemsAt = Date.now(); }
     if (moneyNew) { d.gold = +me.gold || 0; d.coins = me.coins || {}; d.funds = fundsOf(me); d.moneyX = me.moneyX || []; d.moneyAt = me.moneyAt; d.coinWeight = !!me.coinWeight; }
     d.currentHP = me.currentHP; if (gain) d.xp = (+d.xp || 0) + gain; if (goldNew) { d.gold = +me.gold || 0; d.goldAt = me.goldAt; }
     d.builder = {...(d.builder || {}), currentHp: me.currentHP};
@@ -12562,6 +12635,7 @@ function App() {
     const msg = e => { if (e.origin !== window.location.origin || !e.data) return; if (e.data.type === 'hba-character') loadCharacter(e.data.character, true);
       if (e.data.type === 'hba-view') { setMapOpen(e.data.view === 'map'); if (e.data.view !== 'builder') setTimeout(() => sheetSyncRef.current && sheetSyncRef.current(), 300); } }; // the page's Map and Combat Resolver tabs; opening them checks for a newer character sheet
     const storage = e => {
+      if (e.key === charKey(playerCode) && e.newValue && gearSyncRef.current) { try { gearSyncRef.current(JSON.parse(e.newValue)); } catch (err) {} }
       if (e.key === CODE_KEY && e.newValue) setPlayerCode(cleanCode(e.newValue) || currentPlayerCode());
       if (e.key === 'hba-rest' && e.newValue && restRef.current) { try { restRef.current(JSON.parse(e.newValue)); } catch (err) {} } // a rest taken on the Character Builder tab
     };
@@ -13223,7 +13297,7 @@ function App() {
     const chKey = n => String(n).replace(/[.#$\/\[\]]/g, '_'); // a safe key for the synced record
     const chargesLeft = it => { const mx = chargesMax(it), u = +((c.itemCharges || {})[chKey(it.name)]) || 0; return Math.max(0, mx - u); };
     const setCharge = (it, d) => { const mx = chargesMax(it), k = chKey(it.name); setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, itemCharges: {...(x.itemCharges || {}), [k]: Math.max(0, Math.min(mx, (+((x.itemCharges || {})[k]) || 0) - d))}})); };
-    const itemUses = it => { const base = it.name.replace(/ \(.*$/, ''); return actions.filter(a => a.item && (a.item === it.name || a.item === base)); };
+    const itemUses = it => { const base = it.name.replace(/ \(.*$/, ''); return actions.filter(a => a.item && (a.item === it.name || a.item === base || sameItem(it.name, a.item))); };
     const itemPool = it => Object.entries(sh.pools || {}).find(([n, q]) => q.item === it.name || n === it.name) || null;
     const chargePill = it => { const ip = itemPool(it); if (ip) { const [pn, q] = ip; return <span className="item-charges" data-testid="item-charges" title={`Charges left${q.recharge === 'dawn' ? (q.regain ? `, regains ${q.regain} at dawn (counted at a Long Rest)` : ', all back at dawn') : q.recharge === 'none' ? ', they do not come back' : ''}`} onClick={e => e.stopPropagation()}>
         {ctl && <button className="item-ch-btn" aria-label="Spend a charge" data-testid="charge-minus" onClick={() => adjustPool(c.id, pn, -1)}>−</button>}⚡ {poolLeft(c, pn)}/{q.max}{ctl && <button className="item-ch-btn" aria-label="Regain a charge" data-testid="charge-plus" onClick={() => adjustPool(c.id, pn, 1)}>+</button>}</span>; }
@@ -13237,10 +13311,10 @@ function App() {
     const autoImportant = it => isMagic(it) || itemUses(it).length > 0 || (sh.importantItems || []).includes(it.name);
     const isImportant = it => !weaponNamesSet.has(it.name.replace(/ \(.*$/, '')) && (impOn.includes(it.name) || (autoImportant(it) && !impOff.includes(it.name)));
     const setImportant = (it, on) => setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, impOn: on ? Array.from(new Set([...(x.impOn || []), it.name])) : (x.impOn || []).filter(n => n !== it.name), impOff: on ? (x.impOff || []).filter(n => n !== it.name) : Array.from(new Set([...(x.impOff || []), it.name]))}));
-    const itemRow = (it, where) => { const uses = itemUses(it), magic = isMagic(it); return (
+    const itemRow = (it, where, many = 1) => { const uses = itemUses(it), magic = isMagic(it); return (
       <div data-ex={`item:${it.name}`} className={`item-row rar ${magic ? 'magic' : ''} ${wsOffNow(c, it.name) ? 'ws-off' : ''}`} title={wsOffNow(c, it.name) ? `Not usable in Wild Shape: no effect and it can't be equipped, but it can still be handed over or thrown` : undefined} data-testid={where === 'main' ? 'important-item' : 'item-line'} key={where + it.name}>
         {(() => { const R = {common: ['C', '#b9b9b9'], uncommon: ['U', '#5fbf63'], rare: ['R', '#4aa3f0'], 'very rare': ['V', '#b45ad0'], legendary: ['L', '#ff9f2e'], artifact: ['A', '#f0524a']}[String(it.rarity || '').toLowerCase()]; return <span className="item-rar" data-testid="item-rar" title={R ? it.rarity : 'Not magic'} style={{color: R ? R[1] : 'transparent'}}>{R ? R[0] : '·'}</span>; })()}{/* rarity: one letter, colored */}
-        <div className="item-main"><button className="item-name" data-testid="item-open" title="Open the item card" onClick={() => setItemCard({cId: c.id, name: it.name})}>{it.name}</button>
+        <div className="item-main"><button className="item-name" data-testid="item-open" title="Open the item card" onClick={() => setItemCard({cId: c.id, name: it.name})}>{it.name}{many > 1 ? <span data-testid="item-many"> ×{many}</span> : null}</button>
           {it.attune && <span className={`item-attune ${it.attuned ? 'on' : ''}`} data-testid="item-attune" title={it.attuned ? `${it.slot && it.slot !== 'Attunement' ? `In a ${it.slot} slot` : 'Attuned'}: its magic is working` : `Needs ${it.slot && it.slot !== 'Attunement' ? `a ${it.slot} slot` : 'Attunement'}: its magic is not working`}>{it.attuned ? '● Active' : it.slot && it.slot !== 'Attunement' ? `○ Not in a ${it.slot} slot` : '○ Not attuned'}</span>}
           {!it.attune && magic && itemUses(it).length === 0 && <span className="item-attune on" title="Its magic works while you carry or wear it">● Active</span>}
           {ctl && where === 'inv' && holdFor && holdFor.cId === c.id && <button className="pp-chip on" data-testid="hold-this" onClick={() => { setHand(c.id, holdFor.i, it.name.replace(/ \(.*$/, '').slice(0, 40)); setHoldFor(null); setSheetTab('main'); }}>Hold</button>}
@@ -13325,7 +13399,7 @@ function App() {
                 {(c.made || []).filter(b => b.kind === 'dm').map(b => <div key={b.id} className="pp-arow" data-testid="made-dm"><span><strong>{b.name}</strong> <span className="pp-muted">with the DM{+b.left > 0 ? ` · ${timeText(b.left)} left` : ''}</span></span></div>)}
                 {spellLightsLive(c).filter(l => l.zone || l.placed).map(l => <div key={l.id} className="pp-arow" data-testid="area-out"><span><strong>{l.spell}</strong> <span className="pp-muted">{l.zone ? 'area' : 'light'} on the map{+l.left > 0 ? ` · ${timeText(l.left)} left` : ''}</span></span>
                   {(ctl || isDM) && l.close && !l.closed && <button className="pp-chip" data-testid="area-close" title={`It stays where it is${l.close.secs ? ` and is gone after ${timeText(l.close.secs)}` : ''}`} onClick={() => closeArea(c, l)}>{l.close.label}</button>}
-                  {(ctl || isDM) && <button className="pp-chip on" data-testid="area-end" title="Take it off the map" onClick={() => { setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, spellLights: (x.spellLights || []).filter(y => y.id !== l.id)})); setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> · ${esc(l.spell)} ends<div class="log-detail">Its ${l.zone ? 'area' : 'light'} is gone from the map</div>`})]); }}>End</button>}</div>)}
+                  {(ctl || isDM) && <button className="pp-chip on" data-testid="area-end" title="Take it off the map" onClick={() => { setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, spellLights: (x.spellLights || []).filter(y => y.id !== l.id)})); if (l.gives) invMove(c.id, [], [{n: l.gives}], `<strong>${esc(c.name)}</strong> picks up the ${esc(l.gives)}<div class="log-detail">It takes 10 minutes to gather them.</div>`); else setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> · ${esc(l.spell)} ends<div class="log-detail">Its ${l.zone ? 'area' : 'light'} is gone from the map</div>`})]); }}>End</button>}</div>)}
                 </div>}
                 {inPlay.filter(x => x.id !== c.id).reduce((n, x) => n + (x.effects || []).filter(e => e.casterId === c.id || e.concBy === c.id || e.src === c.id).length + (x.conditions || []).filter(k => (condInfoOf(x, k) || {}).concBy === c.id).length, 0) > 0 && <details className="act-grp act-others" data-testid="act-others"><summary className="act-lab">On others ({inPlay.filter(x => x.id !== c.id).reduce((n, x) => n + (x.effects || []).filter(e => e.casterId === c.id || e.concBy === c.id || e.src === c.id).length + (x.conditions || []).filter(k => (condInfoOf(x, k) || {}).concBy === c.id).length, 0)})</summary>
                 {inPlay.filter(x => x.id !== c.id).flatMap(x => (x.effects || []).filter(e => e.casterId === c.id || e.concBy === c.id || e.src === c.id).map(e => ({x, e}))).map(({x, e}) => (
@@ -13665,13 +13739,13 @@ function App() {
           <div className="pp-h2">Carried</div>
           {full.length === 0 && <div className="pp-center pp-muted">Nothing listed. Items come from the Character Builder's inventory.</div>}
           {full.length > 0 && <div className="item-rar-head"><span title="Rarity: C Common, U Uncommon, R Rare, V Very Rare, L Legendary, A Artifact" data-testid="inv-rar-head">★</span></div>}
-          <div className="item-list">{full.map((it, i) => { const base = it.name.replace(/ \(.*$/, ''), inHand = held.includes(base), lit = hi && hi.test(it.name); return (
+          <div className="item-list">{full.map((it, i) => { const twin = o => o && o.name === it.name && (o.unid || '') === (it.unid || '') && (o.rarity || '') === (it.rarity || ''); if (full.findIndex(twin) !== i) return null; const many = full.filter(twin).length, base = it.name.replace(/ \(.*$/, ''), inHand = held.includes(base), lit = hi && hi.test(it.name); return (
             <div key={it.name + i} className="inv-wrap" data-testid="inv-item" data-hot={'item:' + it.name} style={lit ? {outline: '3px solid var(--gold)', borderRadius: 6} : undefined}>
               {it.unid ? <div className={'item-row rar' + (it.unid === 'normal' ? '' : ' magic')} data-testid="item-unid"><span className="item-rar" title="Not known" style={{color: '#9aa7b5'}}>{it.unid === 'normal' ? '' : '?'}</span><div className="item-main" style={{gridColumn: '2 / -1'}}><span className="item-name">{unidLabel(it)}{isDM ? <span className="pp-muted"> ({it.name}, only you see this)</span> : null}</span>
                   <span className="item-tag"> not identified</span>
                 <div className="pp-muted" style={{fontSize: 12}}>You don't know what it does yet. Focus on it during a Short Rest (in the rest window), or cast Identify on it.</div>
                 {ctl && buildActions(c).some(a => /^identify\b/i.test(a.spellName || a.name || '')) && <button className="pp-chip on" data-testid="identify-spell" onClick={() => identifyItem(c, i, 'spell')}>Cast Identify on it (Ritual)</button>}</div></div>
-                : itemRow(it, 'inv')}
+                : itemRow(it, 'inv', many)}
               {ctl && !wsOffNow(c, it.name) && ((lit && selAction && selAction.needItem) || (/weapon|shield|armor \(shield\)/i.test(it.type || '') && !inHand && handsOn) || inHand) && <div className="item-sub">
                 {inHand && <span className="pp-muted">in hand</span>}
                 {lit && selAction && selAction.needItem && <button className="pp-chip on" data-testid="inv-target" onClick={() => { const w = actions.find(x => x.weapon && x.name.replace(/ \(.*$/, '') === base); setWeaponPick({...weaponPick, [selAction.id]: w ? w.id : 'inv:' + base}); setInvHi(''); setSheetTab('main'); }}>Cast {selAction.name} on this</button>}
@@ -14127,7 +14201,7 @@ function App() {
     if (freeAtkOk(c, a) || nickOk(c, a)) return '';
     if (mine && a.light && act === 'bonus') { if (t.lightX) return 'Once each turn'; if (!lightOk(c, a)) return 'Attack with a different Light weapon first'; }
     if (mine && t.surged && t.cast && a.spell && act === 'action') return "Action Surge can't be a second Magic action";
-    if (act === 'action') { if (!mine) return 'Not its turn'; if (t.a && !(a.type === 'attack' && !a.spell && attacksLeft(c) > 0)) return 'Action used'; if (t.a && (t.loaded || []).includes(a.name)) return 'Loading: one shot with it for each action'; }
+    if (act === 'action') { if (!mine) return 'Not its turn'; if (t.a && !(((a.type === 'attack' && !a.spell) || a.asAttack) && attacksLeft(c) > 0)) return 'Action used'; if (t.a && (t.loaded || []).includes(a.name)) return 'Loading: one shot with it for each action'; }
     if (act === 'bonus') { if (!mine) return 'Not its turn'; if (t.b && !t.xb) return 'Bonus Action used'; }
     if (act === 'reaction' && t.r) return 'Reaction used';
     return ''; };
@@ -16290,8 +16364,8 @@ function App() {
                 {handChoices(c).filter(n => n !== hd[handPick.i]).map(n => <button key={n} className="btn btn-ghost btn-full" style={{marginBottom: 6}} data-testid={`hand-opt-${n}`} onClick={() => put(handPick.i, n)}>Hold {n}</button>)}
                 <button className="btn btn-ghost btn-full" style={{marginBottom: 6}} data-testid="hand-from-items" onClick={() => setHandPick({...handPick, inv: !handPick.inv})}>{handPick.inv ? 'Hide my items ▴' : 'Choose from my items ▾'}</button>
                 {handPick.inv && (() => { const sh = c.sheet || {}, full = sh.itemsFull && sh.itemsFull.length ? sh.itemsFull : (sh.items || []).map(n => ({name: n})), held = hd.filter(Boolean).map(h => String(h).replace(/ \(.*$/, ''));
-                  return <div className="hand-inv" data-testid="hand-inv">{full.length === 0 ? <div className="pp-muted">No items on this sheet.</div> : full.map((it, k) => { const nm = String(it.name || it).trim(), pic = itemPicOf(c, nm), on = held.includes(nm);
-                    return <button key={k} className="hand-inv-row" data-testid="hand-inv-item" disabled={on} title={on ? 'Already in a hand' : `Hold ${nm}`} onClick={() => put(handPick.i, nm)}><span className="hand-inv-ic">{pic ? <img src={pic} alt=""/> : <ItemIcon kind={itemKindOf(nm).id} size={24}/>}</span><span>{nm}{+it.qty > 1 ? ` ×${it.qty}` : ''}</span><span className="pp-muted">{on ? 'in hand' : it.weight || ''}</span></button>; })}</div>; })()}
+                  return <div className="hand-inv" data-testid="hand-inv">{full.length === 0 ? <div className="pp-muted">No items on this sheet.</div> : full.map((it, k) => { const nm = String(it.name || it).trim(); if (full.findIndex(o => String(o.name || o).trim() === nm) !== k) return null; const many = full.filter(o => String(o.name || o).trim() === nm).length, pic = itemPicOf(c, nm), on = held.filter(h => h === nm).length >= many;
+                    return <button key={k} className="hand-inv-row" data-testid="hand-inv-item" disabled={on} title={on ? 'Already in a hand' : `Hold ${nm}`} onClick={() => put(handPick.i, nm)}><span className="hand-inv-ic">{pic ? <img src={pic} alt=""/> : <ItemIcon kind={itemKindOf(nm).id} size={24}/>}</span><span>{nm}{many > 1 ? ` ×${many}` : ''}</span><span className="pp-muted">{on ? 'in hand' : it.weight || ''}</span></button>; })}</div>; })()}
                 <div className="time-row" style={{gridTemplateColumns: '1fr auto', marginBottom: 6}}>
                   <input aria-label="Something else to hold" data-testid="hand-type" placeholder="Or type what you pick up" value={holdText} onChange={e => setHoldText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && holdText.trim()) { put(handPick.i, holdText.trim().slice(0, 40)); setHoldText(''); } }}/>
                   <button className="btn btn-primary btn-sm" data-testid="hand-type-hold" disabled={!holdText.trim()} onClick={() => { put(handPick.i, holdText.trim().slice(0, 40)); setHoldText(''); }}>Hold</button>
