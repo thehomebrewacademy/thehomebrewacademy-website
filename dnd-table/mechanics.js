@@ -5,7 +5,7 @@
 // An entry can change the sheet's numbers (statics), give something to activate (activation, roll, damage, onUse...),
 // define a pool of uses (resource), or offer a choice (options). A value that changes with level can be written as a
 // list of 20 values, one per level. See the Content Pack prompt for every field.
-// FIX CHAR-1: entries with only a cost and no result leave the rest to the player. FIX CHAR-2: Nature's Ward and Foe Slayer have no entry. FIX CHAR-4: monkWeapons (src/HOW-IT-WORKS.md, section 10)
+// FIX CHAR-1: entries with only a cost and no result leave the rest to the player. FIX CHAR-4: monkWeapons (src/HOW-IT-WORKS.md, section 10)
 (function () {
   const R = window.HBA_RULES || { classes: {}, species: {} };
   const table = (cls, key) => ((R.classes[cls] || {}).table || {})[key] || [];
@@ -28,7 +28,7 @@
         advantageOnSaves: "Strength", note: "Advantage on Strength checks. You can't maintain Concentration or cast spells. It ends early unless each round you attack, force a saving throw or spend a Bonus Action to extend it." }] } }),
     cls("Barbarian", 1, "Weapon Mastery", { statics: { weaponMasteries: table("Barbarian", "weapon_mastery") } }),
     cls("Barbarian", 1, "Unarmored Defense", { statics: { acBase: { formula: "10+DEX+CON", shield: true } } }),
-    cls("Barbarian", 2, "Danger Sense", { statics: { saveAdvantage: ["Dexterity"] } }),
+    cls("Barbarian", 2, "Danger Sense", { statics: { saveAdvantage: ["Dexterity"], unlessIncapacitated: true } }),
     cls("Barbarian", 2, "Reckless Attack", { activation: "free", target: "self", roll: "none",
       onUse: { effects: [{ name: "Reckless Attack", duration: rounds(1), attackAdvantage: "Strength", attacksAgainstHaveAdvantage: true }] } }),
     cls("Barbarian", 3, "Primal Knowledge", { statics: { skillPicks: { class: 1 } } }),
@@ -45,7 +45,7 @@
       onUse: { effects: [{ name: "Sundering Blow", duration: rounds(1), note: "The next attack roll made by another creature against it gains a +5 bonus." }] } }),
     cls("Barbarian", 11, "Relentless Rage", { activation: "free", target: "self", roll: "none" }),
     cls("Barbarian", 15, "Persistent Rage", { activation: "free", target: "self", roll: "none", uses: { max: 1, recharge: "long" } }),
-    cls("Barbarian", 20, "Primal Champion", { statics: { scores: { Strength: 4, Constitution: 4 } } }),
+    cls("Barbarian", 20, "Primal Champion", { statics: { scores: { Strength: 4, Constitution: 4 }, scoresMax: 25 } }),
     sub("Barbarian", "Path of the Berserker", 3, "Frenzy", { activation: "free", target: "creature", roll: "none", damage: [{ dice: rageDmg.map((n) => `${n}d6`), type: "" }] }),
     sub("Barbarian", "Path of the Berserker", 6, "Mindless Rage", { activation: "free", target: "self", roll: "none",
       onUse: { effects: [{ name: "Mindless Rage (Charmed)", duration: min(10), immuneTo: "Charmed" }, { name: "Mindless Rage (Frightened)", duration: min(10), immuneTo: "Frightened" }] } }),
@@ -159,7 +159,7 @@
     cls("Monk", 14, "Disciplined Survivor", { statics: { saveProficiency: "all" } }),
     cls("Monk", 18, "Superior Defense", { activation: "free", target: "self", roll: "none", uses: { pool: "Focus Points", cost: 3 },
       onUse: { effects: [{ name: "Superior Defense", duration: min(1), resistDamage: ["Acid", "Bludgeoning", "Cold", "Fire", "Lightning", "Necrotic", "Piercing", "Poison", "Psychic", "Radiant", "Slashing", "Thunder"] }] } }),
-    cls("Monk", 20, "Body and Mind", { statics: { scores: { Dexterity: 4, Wisdom: 4 } } }),
+    cls("Monk", 20, "Body and Mind", { statics: { scores: { Dexterity: 4, Wisdom: 4 }, scoresMax: 25 } }),
     sub("Monk", "Warrior of the Open Hand", 3, "Open Hand Technique: Topple", { feature: "Open Hand Technique", activation: "free", target: "creature", roll: "save", save: { ability: "Dexterity", dc: "8+PROF+WIS" },
       onFail: { conditions: [{ name: "Prone" }] } }),
     sub("Monk", "Warrior of the Open Hand", 3, "Open Hand Technique: Push", { feature: "Open Hand Technique", activation: "free", target: "creature", roll: "save", save: { ability: "Strength", dc: "8+PROF+WIS" },
@@ -181,7 +181,7 @@
       text: "As a Bonus Action, you can open your awareness to detect Celestials, Fiends, and Undead. For the next 10 minutes or until you have the Incapacitated condition, you know the location of any creature of those types within 60 feet of yourself, and you know its creature type." }),
     cls("Paladin", 5, "Extra Attack", { statics: { passives: { attacks: 2 } } }),
     cls("Paladin", 5, "Faithful Steed", { statics: spellsAt({ 5: ["Find Steed"] }) }),
-    cls("Paladin", 6, "Aura of Protection", { statics: { saveBonus: "MAX(1,CHA)" }, activation: "free", target: "creature", targets: "any", roll: "none",
+    cls("Paladin", 6, "Aura of Protection", { statics: { saveBonus: "MAX(1,CHA)", unlessIncapacitated: true }, activation: "free", target: "creature", targets: "any", roll: "none",
       onUse: { effects: [{ name: "Aura of Protection", savingThrows: "MAX(1,CHA)", note: "Only while within the Paladin's aura. Remove it when the creature leaves." }] } }),
     cls("Paladin", 9, "Abjure Foes", { activation: "action", target: "creature", targets: "MAX(1,CHA)", roll: "save", save: { ability: "Wisdom", dc: "SPELLDC" },
       onFail: { conditions: [{ name: "Frightened", duration: min(1) }] }, uses: { pool: "Channel Divinity", cost: 1 } }),
@@ -370,7 +370,8 @@
       activation: "free", target: "creature", targets: "any", roll: "none", onUse: { effects: [{ name: "Half Cover (Smite of Protection)", duration: rounds(1), ac: 2, note: "+2 to Armor Class and Dexterity saving throws while in the Paladin's aura, until the start of the Paladin's next turn." }] } }));
   { const ap = find("Paladin", "Aura of Protection"); if (ap) ap.atLevel = { 18: { onUse: { effects: [{ name: "Aura of Protection", savingThrows: "MAX(1,CHA)", note: "Aura Expansion: a 30-foot Emanation. Only while within it; remove it when the creature leaves." }] } } }; }
   // Ranger
-  M.push(cls("Ranger", 13, "Relentless Hunter", { statics: { passives: { concProtect: ["Hunter's Mark"] } } }),
+  M.push(cls("Ranger", 20, "Foe Slayer", { statics: { spellMods: [{ spell: "Hunter's Mark", markDie: "1d10" }] } }),
+    cls("Ranger", 13, "Relentless Hunter", { statics: { passives: { concProtect: ["Hunter's Mark"] } } }),
     cls("Ranger", 17, "Precise Hunter", { statics: { passives: { advVsMarked: "Hunter's Mark" } } }),
     sub("Ranger", "Hunter", 3, "Hunter's Lore", { statics: { passives: { revealMarked: "Hunter's Mark" } } }));
   // Rogue

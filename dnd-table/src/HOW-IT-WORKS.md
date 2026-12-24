@@ -128,7 +128,7 @@ A map is a stack of layers. Each layer has one job, and a new thing belongs to e
 | Open door | Passes | Passes | Passes | Passes |
 | Window, as it is now | Stops | Passes | Passes | Stops |
 | Open window (agreed) | Climb over the sill | Passes | Passes | Passes |
-| Arrow slit, by the rules (MAP-4) | Stops | Passes | Passes | Three-Quarters Cover |
+| Arrow slit | Stops | Passes | Passes | Three-Quarters Cover |
 | Heavy fog, thick leaves | Passes | Stops | Passes | Passes |
 
 **Distance** is the larger of across and up. **Areas** are solid shapes with a height. **Falling** is 1d6 for each 10 feet. The full numbered list of map rules is in the Content Pack instructions, and it is the one to follow.
@@ -279,7 +279,7 @@ A prop is anything placed on a map that isn't a creature, a wall or ground.
 | Is it in the way? | 3 feet or taller and filling most of its square: yes. Lower: Difficult Terrain. Flat: no | None |
 | Does it have two states? (agreed, not built) | Any part of it is made to change between two ways: a lid, door or gate, but also a curtain, a tent flap, shackles, a lever, a flame. Broken is not one of them, since everything can be broken | Its two states by name: Closed and Open, Lit and Out, Up and Down |
 | Does it lock? | It opens, and real ones have locks | Adds Locked, with a DC of 15 |
-| Does it hold things? (agreed, not built) | It is hollow and opens, or it is a basket, sack or cart, or storing or showing things is what it is for: a shelf, rack, desk or stall | What is in it. With no lid or door, everyone can see what is on it |
+| Does it hold things? | It is hollow and opens, or it is a basket, sack or cart, or storing or showing things is what it is for: a shelf, rack, desk or stall | What is in it. With no lid or door, everyone can see what is on it |
 | Is it a liquid? (agreed, not built) | The liquid itself can't be broken: no Armor Class, no Hit Points. What it is in can be. A barrel of water is a wooden barrel, and when it breaks the water spills onto the ground under it | How deep it is |
 | How much does it weigh? (agreed, not built) | The 2024 weight if it is listed. Otherwise size and material, counting only the solid part, plus what is in it | A typed number replaces it |
 | Does it burn? | Wood, cloth, paper, rope, leather and plants | None |
@@ -309,7 +309,8 @@ A prop is anything placed on a map that isn't a creature, a wall or ground.
 
 | Made of | Breaks the same way | Armor Class | Break DC |
 | --- | --- | --- | --- |
-| Cloth, rope | Leather, soft plants, food, wax | 11 | 10 |
+| Cloth, rope | Leather, food, wax | 11 | 10 |
+| Plant | Soft plants: flowers, crops, reeds, mushrooms. Trees and woody shrubs are wood | 11 | 10 |
 | Paper | Parchment, dry leaves | 11 | 8 |
 | Glass | Pottery, thin shell | 13 | 10 |
 | Crystal, ice | Gems, packed snow | 13 | 12 |
@@ -342,12 +343,24 @@ Ask which of these four it is. The first that fits is the answer.
 
 | It is | How you can tell | Rules |
 | --- | --- | --- |
-| **Joined** | Its pieces are fixed together: a chest with iron bands, a door with a steel frame | The Armor Class is the material you have to break through. Bands, a frame or plates of something stronger make it Resilient, and its Break DC goes halfway up to the stronger material's. An iron-banded wooden chest: Armor Class 15, Break DC 20 instead of 15 |
+| **Joined** (agreed) | Its pieces are fixed together: a chest with iron bands, a door with a steel frame | You only have to break the part that is easiest to break through, so the Armor Class and the Break DC are that material's. Bands, a frame or plates of something stronger make it Resilient, which gives it more Hit Points. An iron-banded wooden chest: Armor Class 15 and Break DC 15, from the wood |
 | **Packed** | Its pieces sit in a case, roll or box: a tool kit, a game set | The case is what you hit, so its material counts. When the case breaks, the pieces fall out unharmed |
 | **Stacked** | Whole things set neatly on each other: crates, hay bales, sacks, firewood, books | Each one has its own Armor Class and Hit Points, and an attack hits one. When a low one breaks, the ones on it fall. Together they block, hide and give cover like one solid thing that size. Anyone can take one, and the stack gets smaller |
 | **Piled** | Loose, lying as they fell: coins, bones, rubble, leaves, a heap of weapons | It can't be broken, only scattered, so it has no Armor Class or Hit Points. It is Difficult Terrain. 3 feet or taller, it gives cover like anything else its height, if it is heavy enough to stop an attack. It holds any creature, since the ground is under it. Fire burns it if most of it burns. Anyone can take pieces, and the pile gets smaller |
 
 The weight is all the pieces added up. A stack counts as nearly solid, and a pile as half solid, since the rest is air.
+
+### Things that give light
+
+| Item | Bright Light | Dim Light past it |
+| --- | --- | --- |
+| Candles, candelabra, skull with a candle | 5 feet | 5 feet |
+| Torch stand, brazier, campfire, cooking fire, fireplace, forge | 20 feet | 20 feet |
+| Lamp post | 15 feet | 30 feet |
+| Lantern | 30 feet | 30 feet |
+| Glowing mushrooms, glowcaps | None | 10 feet |
+
+Candle, lamp, lantern and torch are the 2024 numbers. A fire counting as a torch, and what only glows giving Dim Light, are ours. What burns is Lit or Out. Broken, it gives none.
 
 ### How the pictures are made
 
@@ -449,34 +462,7 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 
 ### Wrong by the rules
 
-| Code | What is wrong | What it should be |
-| --- | --- | --- |
-| COND-1 | A Grappled creature attacks anyone normally | Disadvantage on attack rolls against anyone but the one grappling it |
-| COND-2 | A Frightened creature has Disadvantage all the time, and can walk toward what it fears | Only while it can see the source, which the map knows; and it can't willingly move closer |
-| COND-3 | Charmed is shown but does nothing | Agreed. For anything that would harm, whoever charmed it is gray and can't be picked. Everyone else can. The charmer's social checks with it get Advantage by themselves. An area that would catch the charmer gives a warning and still goes, because it targets a point. With the house rule Charmed and areas switched on (off to start), that area can't be placed there: a message says "Invalid: target is charming you", with nothing to click |
-| COND-4 | An Incapacitated creature rolls Initiative normally | Disadvantage on the roll |
-| DMG-1 | Damage is halved by Resistance first, and Uncanny Dodge and Deflect Attacks lower it after | What lowers or halves damage comes first, then Resistance, then Vulnerability |
-| MAP-8 | Underwater, crossbows, nets and some thrown weapons shoot normally. That is the 2014 rule | Every ranged weapon attack has Disadvantage in normal range and misses past it |
-| MOUNT-1 | A rider saves to stay on only when the mount falls Prone, and the program rolls it | Also when the rider is knocked Prone or the mount is moved against its will. The rider's player rolls |
-| MAP-4 | Arrow slits give Total Cover | Three-Quarters Cover |
-| CHAR-10 | Ability scores go past 20. A level 8 Fighter can have Strength 24 | 20 is the most, 30 for an Epic Boon or an item that says so. Past that takes Further Customization, in red |
-| CHAR-11 | A background's +2 and +1 can both go to the same ability, for +3 | Each goes to a different one |
-| CHAR-12 | Levels in two classes can add up to more than 20. Fighter 15 and Barbarian 12 is allowed, and keeps both sets of features | 20 in all |
-| CHAR-13 | When multiclassing, feats look only at the first class: its level, its name and whether it casts. A Fighter 1 / Wizard 4 is told Grappler needs level 4 | They look at the whole character |
-| REST-1 | A Hit Point Die in the Combat Resolver can give 0 Hit Points with a low Constitution | At least 1 for each die, as the Character Builder already does |
-| ITEM-13 | Putting away a +1, +2 or +3 Shield takes off only 2 Armor Class | It takes off all the Shield gives |
-| PROP-9 | Picking up a full container deletes what is in it, and its weight leaves that out | The things inside go with it and count toward its weight |
-| PROP-10 | What was in a broken container can't be reached until the DM repairs it | It falls to the ground |
-| PROP-11 | A player who right-clicks a locked container sees how many things are in it | It says only that it is locked |
-| MAP-9 | Jumping over a wall says "A wall is in the way" however low the wall is | The wall's height is compared with the jump, as an item's height already is |
-| DMG-2 | Hail, storms and sandstorms take Hit Points on their own path, so they skip Death Ward, and protection against losing Concentration | They use the same damage as everything else |
-| PROP-1 | Only 11 map items can hold things. By the question in section 7, about 80 should: the crude, fancy and royal chests and wardrobes, Dresser, desks, shelves, racks, Coffin, Sarcophagus, Cage, Urn, Water trough and more. The list of containers is a list of names, and two names on it don't exist | Holding things follows from the question in section 7. A display case holds only what is set in it |
-| PROP-2 | Campfires, torches, braziers, lamp posts, fireplaces and glowing mushrooms give no light. A light has to be placed on top of them | They give light by themselves, with Lit and Out |
-| PROP-3 | Living plants count as solid wood: a flower bed has Armor Class 15, and plants give cover like a wall of the same height | A plant material for soft plants (agreed): Armor Class 11, and no cover. They only hide what is behind them, by how thick and tall they are. Trees and shrubs with woody stems stay wood, and only those give cover |
-| CHAR-2 | Nature's Ward (Circle of the Land, level 10) and Foe Slayer (Ranger, level 20) change nothing | Nature's Ward: immune to Poisoned, and Resistance by the land chosen. Foe Slayer: Hunter's Mark deals a d10 |
-| ITEM-7 | 49 item uses that come back at dawn come back on a Long Rest instead | They come back at dawn. The other 46 already do |
-| CHAR-5 | Danger Sense and Aura of Protection keep working while Incapacitated | They stop until it ends, as Evasion already does |
-| MON-1 | 40 stat block actions ask for a save and then do nothing on a failure: the metallic dragons' second breaths, a Ghost's Possession, a Gorgon's breath, webs and more | The condition or effect in their text is applied, with its time and repeat save |
+Every one found so far is fixed (Dec 24, not published). What was left over from them is in the lists below.
 
 ### Does nothing, or only half
 
@@ -489,7 +475,6 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 | PROP-29 | A creature can stand on things with no flat top: a tent, a banner, a crystal ball, a standing mirror, a skull with a candle, a scarecrow | Only on a flat top 2.5 feet or wider that can hold it |
 | CHAR-9 | Shadowy Form and Merge with Shadows don't look at the light where the character stands | The map's light turns them on and off |
 | PROP-12 | Things can be taken out of a container that is closed | Taking something opens it first |
-| PROP-13 | A prop that is picked up and set down becomes a line of text on the ground | It is the same prop again, with its color and material |
 | PROP-14 | A prop's Armor Class, Hit Points and break DC are shown, but only the DM can break one, with a button | It can be attacked, or forced with a Strength check |
 | PROP-26 | Materials and weights are wrong on many props: a puddle is made of ice, shackles and playing cards of wood, bolts of cloth of wood, a horn of wood, clay pots of stone when pottery breaks like glass. A cage weighs 3,675 lb. and a summoning circle 4,800 | The material follows section 7. Weight counts only the solid part |
 | ITEM-10 | Adventuring gear is only text: Acid, Alchemist's Fire, Holy Water, Oil, Net, Caltrops, Ball Bearings, Hunting Trap, Manacles, Chain, Healer's Kit, Antitoxin, Basic Poison, Grappling Hook, Climber's Kit and more | Each has its action, save, damage and uses, and goes on the map if it covers a space |
@@ -506,7 +491,10 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 | RULE-1 | 143 of the 177 core rules have a switch that changes nothing. Most are definitions (Ally, Creature, Skill) | Definitions lose their switch. Real rules get wired |
 | RULE-3 | 3 of the 17 DM questions answer themselves when the DM is away from a session | All of them, by section 9 |
 | RULE-4 | The program doesn't know what playing without a DM is. On your own, your screen counts as the DM's, so it asks you everything and never uses a suggested answer. In a session, falling, resting, travel, weather, mounts, dropping what you hold and passing time run only on the DM's screen, so with the DM gone they stop | A "No DM" choice when a table starts. Falling, travel and mounts work by themselves. The players pass time and rest when they choose. The weather is what was set in Build before play, and Build is the only place to change it. Build is off in an adventure somebody else made, and on in a game the players built themselves. The suggested answers are used (agreed) |
-| RULE-5 | A few saves roll by themselves: against Sanctuary, on a falling mount, and for too little food | The creature's player gets the roll, as with every other save |
+| RULE-5 | Two saves roll by themselves: against Sanctuary, and for too little food | The creature's player gets the roll, as with every other save |
+| MON-2 | Bonus Actions, Reactions and Legendary Actions in a stat block are only text: the program knows an Action's attack, save and conditions, but not theirs | They are read the same way as Actions |
+| MON-3 | Some parts of stat block effects are still only words: a charge that needs 20 feet of movement first, "Failure by 5 or More", an attack that attaches, being swallowed (getting out), moving the target when it is pushed or pulled, curses that take Hit Points every 24 hours | Each part is coded |
+| MOUNT-2 | A rider isn't asked to save when the mount is moved against its will, because nothing in the program moves a creature against its will yet (WEAPON-1) | It is asked, with the same save |
 | NPC-1 | An untrained hireling is given the skilled wage | 2 Gold Pieces a day if skilled, 2 Silver Pieces if not, from its trade |
 | WEAPON-1 | Push, Cleave and Nick only show a reminder | Push moves the target on the map. Cleave and Nick offer the extra attack |
 
@@ -545,7 +533,6 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 | Code | What is wrong | What it should be |
 | --- | --- | --- |
 | CODE-1 | A saving throw has three paths: against an effect, a repeated save, and one that is asked for. They don't all include the same things. Legendary Resistance works only on the first | One path for every save, and the three ask it |
-| CODE-2 | Damage has four paths: dealing damage, changing Hit Points, and two at the start of a round | One path |
 | CODE-3 | How much movement is left is worked out in about 17 places | Once, and everything asks it |
 | CODE-4 | About 20 rolls are made on their own and not by the shared dice, so Exhaustion, Halfling Luck and effects miss some of them | All use the shared dice |
 | CODE-5 | Four settings of an effect are read and then never used, and 18 pieces of code are never used at all | Used, or removed |
@@ -573,7 +560,7 @@ These don't fit the rules as they are written. Each needs a rule changed or adde
 | REVIEW-2 | Curtains, tent flaps, shackles and stocks open | Agreed. In section 7, as two states |
 | REVIEW-3 | Liquids | Agreed. In section 7. A thing with a liquid in it can still be broken |
 | REVIEW-4 | Weight | Agreed. In section 7 |
-| REVIEW-5 | Things made of more than one piece | Proposed. In section 7: joined, packed, stacked or piled |
+| REVIEW-5 | Things made of more than one piece | Joined is agreed (Dec 24): you break the weaker part, so a wood chest with iron bands goes by the wood. Packed, stacked and piled are still proposed. In section 7 |
 | REVIEW-6 | The new questions for props | Agreed. In section 7 |
 
 ### What has been checked, and how
@@ -584,7 +571,7 @@ These don't fit the rules as they are written. Each needs a rule changed or adde
 | Species traits and feats | Every one's rules text against its code, by hand |
 | Magic items | All 348, the same way as features |
 | Spells | All 339: dice, saves, conditions and damage types. Nothing wrong beyond SPELL-1 and SPELL-2 |
-| Stat blocks | Every action, run through the program |
+| Stat blocks | Every action, run through the program, and what each does on a hit or a failed save compared with its text |
 | Map items | All 469: size, material, colors, openness, states, holding, light |
 | Drawings | Every map item drawn in all three views. None fails, and all fit their real size |
 | Rules | Every switch, against the code |
@@ -595,7 +582,7 @@ These don't fit the rules as they are written. Each needs a rule changed or adde
 | How it is coded | The whole program searched by machine for rules tied to names, the same rule worked out in several places, and code that leads nowhere |
 | Map movement, climbing, jumping, sight and what players remember | Read |
 | The Character Builder's Identity, Abilities, Skills, Combat, Features, Spells, Inventory and Journal tabs, how its numbers are worked out, and the printed sheet | Read, and the score, level and feat limits tried in the running program |
-| The combat page's sheet, Main tab | Read |
+| The combat page's sheet, all its tabs, and the Content Packs tab | Read |
 | Everything else in the code | Searched by machine for rules tied to names, browser pop-ups, old terms and unnamed buttons. Not read line by line |
 
-Still to read closely: the map's drawing and trays, the combat page's other sheet tabs, menus and DM windows, and the Content Packs tab.
+Still to read closely: the map's drawing and trays, menus and DM windows.
