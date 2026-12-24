@@ -291,7 +291,7 @@ THE PROGRAM, PLACE BY PLACE. This part explains every part of the program: what 
   Clicking a thing: in Build a click selects it and opens its settings at the bottom right. In Play a click uses it (opens a door) and a right-click opens its menu. A creature's menu: view its stat block, hand or toss an item, Reposition (no movement used, or Shift + drag), Long Jump, High Jump, its picture, who can move it, and hiding it. A creature is moved by dragging it; the distance is paid on its turn in combat.
   Objects:
     - Armor Class by material: plant, cloth, paper, rope 11; crystal, glass, ice 13; wood, bone 15; stone 17; iron, steel 19; mithral 21; adamantine 23. The DC of a Strength check to break it: paper 8; plant, cloth, rope, glass 10; crystal, ice 12; bone 14; wood 15; stone 20; iron, steel 25; mithral 27; adamantine 30.
-    - Hit Points by size, fragile or resilient: Tiny 2 or 5, Small 3 or 10, Medium 4 or 18, Large 5 or 27. Every one of these numbers can be changed on the object. An object can be made unbreakable.
+    - Hit Points by size, fragile or resilient (made of two materials, mostly the weaker one, like a wooden chest with iron bands: Armor Class and Break DC from the wood, Hit Points from the iron, so resilient): Tiny 2 or 5, Small 3 or 10, Medium 4 or 18, Large 5 or 27. Every one of these numbers can be changed on the object. An object can be made unbreakable.
     - At 0 Hit Points it is debris of its material (scraps, splinters, chunks, shards, scrap, bones) over its own space, half a foot high: larger objects leave larger debris, always lower than the object was.
     - Its weight is worked out from its size and material. One hand picks up 5 lb. for each point of Strength, two hands what the creature can carry.
     - States are stepped through in its right-click menu: Closed, Open, Locked for what opens; Raised and Down or Lowered for a portcullis and a drawbridge; Cold and Bubbling for a cauldron; Lit and Out for what burns. An item holds things when it is hollow and opens, or it is a sack, basket or cart, or storing or showing things is what it is for (shelf, rack, desk, counter, stall): Put in it, Add items (DM), and what is in it. Locked, players aren't told what is inside. Picked up, it keeps what is in it and counts its weight; set down, it is the same item again. Broken, what was in it lies on its square.
@@ -455,7 +455,7 @@ abilityScores is exactly three abilities, skills is exactly two skills, feat is 
   }
 }
 Write every feat this way so the builder can place it and ask for its choices with dropdowns. A feat written as plain text ("Name": "Full text.") still loads, but it has no category, so it is offered in every feat slot and asks for nothing.
-- category is "Origin", "General", "Fighting Style" or "Epic Boon". It decides where the feat is offered: Origin feats in the background's Origin Feat picker (and any trait that grants an Origin feat), General feats in the level 4, 8, 12, 16 and 19 slots, Fighting Style feats where a class grants a Fighting Style, Epic Boons at level 19. Origin feats are NOT listed in the level slots.
+- category is "Origin", "General", "Fighting Style" or "Epic Boon". It decides where the feat is offered: Origin feats in the background's Origin Feat picker (and any trait that grants an Origin feat), General feats in the level 4, 8, 12, 16 and 19 slots, Fighting Style feats where a class grants a Fighting Style, Epic Boons at level 19. The level slots also take Origin feats, and Fighting Style feats when the character has a Fighting Style feature.
 - prerequisite is the line shown to the player. needs is the same thing in a form the builder can check: "level" (the minimum character level), "score" (at least one of the listed abilities must be "min" or higher), "spellcasting": true (the character must be able to cast spells). Leave out what the feat does not require.
 - repeatable is true only when the feat says it can be taken more than once.
 - grants holds the choices the player makes when taking the feat. Leave out the parts the feat does not have.
@@ -898,7 +898,7 @@ PASSIVE FEATURES: statics
   "speedBase": 35                                         replaces the species' Speed
   "hp": "LEVEL"                                           added to the Hit Point maximum
   "initiative": "PROF"                                    added to Initiative
-  "scores": { "Strength": 4, "Constitution": 4 }          added to ability scores, up to 20. Give "scoresMax": 25 beside it if the text names a higher limit
+  "scores": { "Strength": 4, "Constitution": 4 }          added to ability scores, never past the number the text names: "scoresMax": 24 for "to a maximum of 24". Left out, 20. A score already at or past it stays as it is
   "unlessIncapacitated": true                             beside "saveBonus" or "saveAdvantage" when the text says it stops while Incapacitated (Danger Sense, Aura of Protection)
   "saveProficiency": ["Wisdom", "Charisma"]               saving throw proficiencies, or "all"
   "saveBonus": "MAX(1,CHA)"                               added to every saving throw
@@ -11440,6 +11440,11 @@ function CharacterSheet() {
     return out;
   }, [asiChoices, asiSlots]);
 
+  // The number a feature, feat or item says it can't raise a score past. Its own words decide ("to a maximum of 24"); one that names none stops at 20
+  var scoreCap = function scoreCap(named, text) {
+    var n = parseInt(named, 10) || (/to a maximum of (\d+)/i.exec(String(text || "")) || [])[1];
+    return Math.max(1, Math.min(30, +n || 20));
+  };
   // An increase raises a score up to its limit (20, unless what gives it names another) and never lowers one that is already past it. Further Customization's additional modifier goes on top, with no limit.
   var raiseTo = function raiseTo(score, by, top) {
     return by > 0 ? Math.max(score, Math.min(top, score + by)) : score + by;
@@ -11546,7 +11551,9 @@ function CharacterSheet() {
         c = _ref90[1];
       var a = asiOf(lvl);
       if (!a || !c || c.type !== "feat") return;
-      add("asi" + lvl, a.label, c.name, c.choices, ["General", "Origin"].concat(a.lvl >= 19 ? ["Epic Boon"] : []), false);
+      add("asi" + lvl, a.label, c.name, c.choices, ["General", "Origin"].concat(slots.some(function (x) {
+        return x.cats.includes("Fighting Style");
+      }) ? ["Fighting Style"] : [], a.lvl >= 19 ? ["Epic Boon"] : []), false); // any feat the character qualifies for; a Fighting Style feat needs the Fighting Style feature
     });
     extraFeats.forEach(function (f, i) {
       return add("extra" + i, "Extra feat", f.name, f.choices, FEAT_CATEGORIES, true);
@@ -11635,14 +11642,23 @@ function CharacterSheet() {
     ABILITIES.forEach(function (a) {
       var adj = abilityAdj[a] || 0;
       var v = baseScores[a] - adj;
+      var ups = [];
       takenFeats.forEach(function (f) {
-        if (f.def && f.def.grants && f.def.grants.ability && f.choices.ability === a) v = raiseTo(v, 1, f.def.category === "Epic Boon" ? 30 : 20);
-      }); // an Epic Boon can go to 30
+        if (f.def && f.def.grants && f.def.grants.ability && f.choices.ability === a) ups.push([1, scoreCap(f.def.scoresMax || (f.def.category === "Epic Boon" ? 30 : 0), f.def.text)]);
+      });
       mech.entries.forEach(function (e) {
         var st = pObj(e.statics),
           by = parseInt(pObj(st.scores)[a], 10) || 0;
-        if (by) v = raiseTo(v, by, Math.max(20, Math.min(30, parseInt(st.scoresMax, 10) || 20)));
-      }); // Primal Champion: to 25
+        if (by) ups.push([by, scoreCap(st.scoresMax, "")]);
+      });
+      ups.sort(function (x, y) {
+        return x[1] - y[1];
+      }).forEach(function (_ref91) {
+        var _ref92 = _slicedToArray(_ref91, 2),
+          by = _ref92[0],
+          top = _ref92[1];
+        v = raiseTo(v, by, top);
+      }); // the lowest limits first, so none is wasted
       out[a] = v + adj;
     });
     mech.entries.forEach(function (e) {
@@ -11813,10 +11829,10 @@ function CharacterSheet() {
       });
     }); // another class's features, marked with where they came from
     // Ability Score Improvements
-    Object.entries(asiChoices).forEach(function (_ref91) {
-      var _ref92 = _slicedToArray(_ref91, 2),
-        lvl = _ref92[0],
-        choice = _ref92[1];
+    Object.entries(asiChoices).forEach(function (_ref93) {
+      var _ref94 = _slicedToArray(_ref93, 2),
+        lvl = _ref94[0],
+        choice = _ref94[1];
       var a = asiOf(lvl);
       if (!a || !choice) return;
       if (choice.type === "asi" && choice.abilities && choice.abilities.filter(Boolean).length) {
@@ -12059,10 +12075,10 @@ function CharacterSheet() {
       if (e.sp && e.problem) out.push("Spell ".concat(e.sp.n, ": ").concat(e.problem));
     });
     if (maxHp + hpDelta > possibleMaxHp) out.push("Hit Points: ".concat(maxHp + hpDelta, ", above the highest possible ").concat(possibleMaxHp));
-    [["ac", "Armor Class"], ["initiative", "Initiative"], ["speed", "Speed"]].forEach(function (_ref93) {
-      var _ref94 = _slicedToArray(_ref93, 2),
-        k = _ref94[0],
-        l = _ref94[1];
+    [["ac", "Armor Class"], ["initiative", "Initiative"], ["speed", "Speed"]].forEach(function (_ref95) {
+      var _ref96 = _slicedToArray(_ref95, 2),
+        k = _ref96[0],
+        l = _ref96[1];
       if (statAdj[k]) out.push("".concat(l, ": additional modifier ").concat(fmt(statAdj[k])));
     });
     masteries.slice(derived.masteryCount).forEach(function (n) {
@@ -12327,9 +12343,9 @@ function CharacterSheet() {
     spellInfo.list.forEach(function (e) {
       return push(e.sp, tune);
     });
-    mcSpellInfo.forEach(function (_ref95) {
-      var x = _ref95.x,
-        info = _ref95.info;
+    mcSpellInfo.forEach(function (_ref97) {
+      var x = _ref97.x,
+        info = _ref97.info;
       var ab = clsOf(x.name).spellAbility,
         m = ab ? finalMods[ab] : 0,
         dcB = spellCtx.SPELLDC - 8 - profBonus - spellCtx.SPELLMOD,
@@ -12670,10 +12686,10 @@ function CharacterSheet() {
       ed = palEdits[id] || {},
       ctx = ctxOf(e);
     var stats = {};
-    Object.entries(pObj(cp.stats)).slice(0, 8).forEach(function (_ref96) {
-      var _ref97 = _slicedToArray(_ref96, 2),
-        k = _ref97[0],
-        f = _ref97[1];
+    Object.entries(pObj(cp.stats)).slice(0, 8).forEach(function (_ref98) {
+      var _ref99 = _slicedToArray(_ref98, 2),
+        k = _ref99[0],
+        f = _ref99[1];
       var n = evalFormula(f, ctx);
       if (Number.isFinite(n)) stats[pStr(k, 12)] = Math.round(n);
     });
@@ -12782,10 +12798,10 @@ function CharacterSheet() {
       setHitDiceUsed(0);
       setHdUsedBy({});
     }
-    Object.entries(pools).forEach(function (_ref98) {
-      var _ref99 = _slicedToArray(_ref98, 2),
-        name = _ref99[0],
-        q = _ref99[1];
+    Object.entries(pools).forEach(function (_ref100) {
+      var _ref101 = _slicedToArray(_ref100, 2),
+        name = _ref101[0],
+        q = _ref101[1];
       if (_long || q.recharge === "short") summary.push("".concat(name, ": back to ").concat(q.max));else if (q.shortRegain) summary.push("".concat(name, ": ").concat(q.shortRegain, " use back"));
     });
     var all = [].concat(_toConsumableArray(sheetActions), _toConsumableArray(spellActions));
@@ -13720,9 +13736,9 @@ function CharacterSheet() {
       };
       if (norm(want) !== norm(have)) {
         try {
-          window.localStorage.setItem(P.USING_KEY, JSON.stringify(Object.fromEntries(Object.entries(want).filter(function (_ref100) {
-            var _ref101 = _slicedToArray(_ref100, 2),
-              v = _ref101[1];
+          window.localStorage.setItem(P.USING_KEY, JSON.stringify(Object.fromEntries(Object.entries(want).filter(function (_ref102) {
+            var _ref103 = _slicedToArray(_ref102, 2),
+              v = _ref103[1];
             return v;
           }))));
           window.localStorage.setItem(charKey(playerCode), JSON.stringify(data));
@@ -13804,15 +13820,15 @@ function CharacterSheet() {
       return ALL_SKILLS.includes(k);
     }));
     setHpDelta(Math.max(-2000, Math.min(2000, parseInt(s.hpDelta, 10) || 0)));
-    setHpClass(s.hpClass && _typeof(s.hpClass) === "object" ? Object.fromEntries(Object.entries(s.hpClass).filter(function (_ref102) {
-      var _ref103 = _slicedToArray(_ref102, 2),
-        k = _ref103[0],
-        v = _ref103[1];
-      return Number.isFinite(+v);
-    }).map(function (_ref104) {
+    setHpClass(s.hpClass && _typeof(s.hpClass) === "object" ? Object.fromEntries(Object.entries(s.hpClass).filter(function (_ref104) {
       var _ref105 = _slicedToArray(_ref104, 2),
         k = _ref105[0],
         v = _ref105[1];
+      return Number.isFinite(+v);
+    }).map(function (_ref106) {
+      var _ref107 = _slicedToArray(_ref106, 2),
+        k = _ref107[0],
+        v = _ref107[1];
       return [k, Math.max(-500, Math.min(500, Math.round(+v)))];
     })) : {});
     var sa = {};
@@ -13868,10 +13884,10 @@ function CharacterSheet() {
     }).slice(0, 6));
     {
       var ap = {};
-      Object.entries(s.scorePick && _typeof(s.scorePick) === "object" ? s.scorePick : {}).forEach(function (_ref106) {
-        var _ref107 = _slicedToArray(_ref106, 2),
-          k = _ref107[0],
-          v = _ref107[1];
+      Object.entries(s.scorePick && _typeof(s.scorePick) === "object" ? s.scorePick : {}).forEach(function (_ref108) {
+        var _ref109 = _slicedToArray(_ref108, 2),
+          k = _ref109[0],
+          v = _ref109[1];
         if (ABILITIES.includes(k) && Number.isInteger(+v) && +v >= 0 && +v < 6) ap[k] = +v;
       });
       setScorePick(ap);
@@ -14363,11 +14379,11 @@ function CharacterSheet() {
     autoComplete: "off"
   })))), /*#__PURE__*/React.createElement("div", {
     className: "hb-stats header-stats"
-  }, [["AC", armorClass], ["Init", fmt(initiative), "Initiative"], ["Speed", "".concat(speed), "Speed (feet)"], ["HP", effectiveMaxHp, "Hit Point maximum"], ["Prof", fmt(profBonus), "Proficiency Bonus"], ["Perc", passivePerception, "Passive Perception"]].map(function (_ref109) {
-    var _ref110 = _slicedToArray(_ref109, 3),
-      label = _ref110[0],
-      val = _ref110[1],
-      full = _ref110[2];
+  }, [["AC", armorClass], ["Init", fmt(initiative), "Initiative"], ["Speed", "".concat(speed), "Speed (feet)"], ["HP", effectiveMaxHp, "Hit Point maximum"], ["Prof", fmt(profBonus), "Proficiency Bonus"], ["Perc", passivePerception, "Passive Perception"]].map(function (_ref111) {
+    var _ref112 = _slicedToArray(_ref111, 3),
+      label = _ref112[0],
+      val = _ref112[1],
+      full = _ref112[2];
     return /*#__PURE__*/React.createElement("div", {
       key: label,
       className: "hb-stat" + (label === "HP" ? " hp" : ""),
@@ -14434,11 +14450,11 @@ function CharacterSheet() {
     return saveCharacterFile();
   }, "act-save"], ["Load Character File", function () {
     return fileInputRef.current && fileInputRef.current.click();
-  }, "act-load-item"]].map(function (_ref111) {
-    var _ref112 = _slicedToArray(_ref111, 3),
-      label = _ref112[0],
-      fn = _ref112[1],
-      tut = _ref112[2];
+  }, "act-load-item"]].map(function (_ref113) {
+    var _ref114 = _slicedToArray(_ref113, 3),
+      label = _ref114[0],
+      fn = _ref114[1],
+      tut = _ref114[2];
     return /*#__PURE__*/React.createElement("button", {
       key: label,
       "data-tut": tut,
@@ -14504,20 +14520,20 @@ function CharacterSheet() {
     }
   }))), /*#__PURE__*/React.createElement("div", {
     className: "tab-strip hb-tabs"
-  }, [["Build", [["identity", "Identity"], ["abilities", "Abilities"], ["skills", "Skills & Saves"], ["features", "Features"], ["spells", "Spellcasting"], ["journal", "Journal"], ["inventory", "Inventory"]]], ["Play", [["combat", "Combat"], ["companions", "Companions"], ["sheet", "Character Sheet"]]]].concat(_toConsumableArray(STANDALONE ? [["", [["packs", "Content Packs"]]]] : [])).map(function (_ref113, gi) {
-    var _ref114 = _slicedToArray(_ref113, 2),
-      grp = _ref114[0],
-      list = _ref114[1];
+  }, [["Build", [["identity", "Identity"], ["abilities", "Abilities"], ["skills", "Skills & Saves"], ["features", "Features"], ["spells", "Spellcasting"], ["journal", "Journal"], ["inventory", "Inventory"]]], ["Play", [["combat", "Combat"], ["companions", "Companions"], ["sheet", "Character Sheet"]]]].concat(_toConsumableArray(STANDALONE ? [["", [["packs", "Content Packs"]]]] : [])).map(function (_ref115, gi) {
+    var _ref116 = _slicedToArray(_ref115, 2),
+      grp = _ref116[0],
+      list = _ref116[1];
     return /*#__PURE__*/React.createElement(React.Fragment, {
       key: grp || "more"
     }, gi > 0 && /*#__PURE__*/React.createElement("span", {
       className: "hb-tsep"
     }), grp && /*#__PURE__*/React.createElement("span", {
       className: "hb-glab"
-    }, grp), list.map(function (_ref115) {
-      var _ref116 = _slicedToArray(_ref115, 2),
-        key = _ref116[0],
-        label = _ref116[1];
+    }, grp), list.map(function (_ref117) {
+      var _ref118 = _slicedToArray(_ref117, 2),
+        key = _ref118[0],
+        label = _ref118[1];
       return /*#__PURE__*/React.createElement("button", {
         key: key,
         className: "tab-btn" + (tab === key ? " on" : ""),
@@ -15076,10 +15092,10 @@ function CharacterSheet() {
           fontSize: 15,
           opacity: 0.85
         }
-      }, m.t, " \xB7 AC ", p.stats && p.stats.ac || m.ac, " \xB7 ", p.stats && p.stats.hp || m.hp, " HP \xB7 ", m.sp) : what === "own" && !auto ? [["ac", "AC"], ["hp", "HP"], ["speed", "Speed"]].map(function (_ref117) {
-        var _ref118 = _slicedToArray(_ref117, 2),
-          k = _ref118[0],
-          l = _ref118[1];
+      }, m.t, " \xB7 AC ", p.stats && p.stats.ac || m.ac, " \xB7 ", p.stats && p.stats.hp || m.hp, " HP \xB7 ", m.sp) : what === "own" && !auto ? [["ac", "AC"], ["hp", "HP"], ["speed", "Speed"]].map(function (_ref119) {
+        var _ref120 = _slicedToArray(_ref119, 2),
+          k = _ref120[0],
+          l = _ref120[1];
         return /*#__PURE__*/React.createElement("label", {
           key: k,
           style: {
@@ -15101,10 +15117,10 @@ function CharacterSheet() {
           fontSize: 15,
           opacity: 0.85
         }
-      }, Object.entries(p.stats).map(function (_ref119) {
-        var _ref120 = _slicedToArray(_ref119, 2),
-          k = _ref120[0],
-          v = _ref120[1];
+      }, Object.entries(p.stats).map(function (_ref121) {
+        var _ref122 = _slicedToArray(_ref121, 2),
+          k = _ref122[0],
+          v = _ref122[1];
         return "".concat(k.toUpperCase(), " ").concat(v);
       }).join(" · "), " (grows with your level)") : null, !isSheet && /*#__PURE__*/React.createElement("label", {
         style: {
@@ -15140,10 +15156,10 @@ function CharacterSheet() {
           });
         },
         style: field
-      }, INIT.map(function (_ref121) {
-        var _ref122 = _slicedToArray(_ref121, 2),
-          k = _ref122[0],
-          t = _ref122[1];
+      }, INIT.map(function (_ref123) {
+        var _ref124 = _slicedToArray(_ref123, 2),
+          k = _ref124[0],
+          t = _ref124[1];
         return /*#__PURE__*/React.createElement("option", {
           key: k,
           value: k
@@ -15838,14 +15854,14 @@ function CharacterSheet() {
 
 /* ============ TAB COMPONENTS ============ */
 
-function Fold(_ref123) {
-  var id = _ref123.id,
-    title = _ref123.title,
-    blurb = _ref123.blurb,
-    colors = _ref123.colors,
-    fontDisplay = _ref123.fontDisplay,
-    children = _ref123.children,
-    force = _ref123.open;
+function Fold(_ref125) {
+  var id = _ref125.id,
+    title = _ref125.title,
+    blurb = _ref125.blurb,
+    colors = _ref125.colors,
+    fontDisplay = _ref125.fontDisplay,
+    children = _ref125.children,
+    force = _ref125.open;
   var read = function read() {
     try {
       return JSON.parse(localStorage.getItem("hba-packs-open") || "{}");
@@ -15918,11 +15934,11 @@ function Fold(_ref123) {
     }
   }, children));
 }
-function Section(_ref124) {
-  var title = _ref124.title,
-    colors = _ref124.colors,
-    fontDisplay = _ref124.fontDisplay,
-    children = _ref124.children;
+function Section(_ref126) {
+  var title = _ref126.title,
+    colors = _ref126.colors,
+    fontDisplay = _ref126.fontDisplay,
+    children = _ref126.children;
   return /*#__PURE__*/React.createElement("div", {
     className: "hb-card",
     style: {
@@ -15945,12 +15961,12 @@ function Section(_ref124) {
   }, title), children);
 }
 var FOLDED = {};
-function FoldSection(_ref125) {
-  var id = _ref125.id,
-    title = _ref125.title,
-    colors = _ref125.colors,
-    fontDisplay = _ref125.fontDisplay,
-    children = _ref125.children;
+function FoldSection(_ref127) {
+  var id = _ref127.id,
+    title = _ref127.title,
+    colors = _ref127.colors,
+    fontDisplay = _ref127.fontDisplay,
+    children = _ref127.children;
   var _React$useState3 = React.useState(!!FOLDED[id]),
     _React$useState4 = _slicedToArray(_React$useState3, 2),
     shut = _React$useState4[0],
@@ -15991,60 +16007,60 @@ function fieldStyle(colors) {
   };
 }
 var XP_LEVELS = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000]; // Experience Points needed for each level
-function IdentityTab(_ref126) {
-  var _ref126$sizePick = _ref126.sizePick,
-    sizePick = _ref126$sizePick === void 0 ? "" : _ref126$sizePick,
-    _ref126$setSizePick = _ref126.setSizePick,
-    setSizePick = _ref126$setSizePick === void 0 ? function () {} : _ref126$setSizePick,
-    _ref126$mcCustom = _ref126.mcCustom,
-    mcCustom = _ref126$mcCustom === void 0 ? false : _ref126$mcCustom,
-    _ref126$extraClasses = _ref126.extraClasses,
-    extraClasses = _ref126$extraClasses === void 0 ? [] : _ref126$extraClasses,
-    _ref126$setExtraClass = _ref126.setExtraClasses,
-    setExtraClasses = _ref126$setExtraClass === void 0 ? function () {} : _ref126$setExtraClass,
-    _ref126$totalLevel = _ref126.totalLevel,
-    totalLevel = _ref126$totalLevel === void 0 ? 1 : _ref126$totalLevel,
-    _ref126$mcScores = _ref126.mcScores,
-    mcScores = _ref126$mcScores === void 0 ? {} : _ref126$mcScores,
-    _ref126$mcChoices = _ref126.mcChoices,
-    mcChoices = _ref126$mcChoices === void 0 ? {} : _ref126$mcChoices,
-    _ref126$setMcChoices = _ref126.setMcChoices,
-    setMcChoices = _ref126$setMcChoices === void 0 ? function () {} : _ref126$setMcChoices,
-    _ref126$attnEdge = _ref126.attnEdge,
-    attnEdge = _ref126$attnEdge === void 0 ? function () {
+function IdentityTab(_ref128) {
+  var _ref128$sizePick = _ref128.sizePick,
+    sizePick = _ref128$sizePick === void 0 ? "" : _ref128$sizePick,
+    _ref128$setSizePick = _ref128.setSizePick,
+    setSizePick = _ref128$setSizePick === void 0 ? function () {} : _ref128$setSizePick,
+    _ref128$mcCustom = _ref128.mcCustom,
+    mcCustom = _ref128$mcCustom === void 0 ? false : _ref128$mcCustom,
+    _ref128$extraClasses = _ref128.extraClasses,
+    extraClasses = _ref128$extraClasses === void 0 ? [] : _ref128$extraClasses,
+    _ref128$setExtraClass = _ref128.setExtraClasses,
+    setExtraClasses = _ref128$setExtraClass === void 0 ? function () {} : _ref128$setExtraClass,
+    _ref128$totalLevel = _ref128.totalLevel,
+    totalLevel = _ref128$totalLevel === void 0 ? 1 : _ref128$totalLevel,
+    _ref128$mcScores = _ref128.mcScores,
+    mcScores = _ref128$mcScores === void 0 ? {} : _ref128$mcScores,
+    _ref128$mcChoices = _ref128.mcChoices,
+    mcChoices = _ref128$mcChoices === void 0 ? {} : _ref128$mcChoices,
+    _ref128$setMcChoices = _ref128.setMcChoices,
+    setMcChoices = _ref128$setMcChoices === void 0 ? function () {} : _ref128$setMcChoices,
+    _ref128$attnEdge = _ref128.attnEdge,
+    attnEdge = _ref128$attnEdge === void 0 ? function () {
       return {};
-    } : _ref126$attnEdge,
-    gold = _ref126.gold,
-    setGold = _ref126.setGold,
-    xp = _ref126.xp,
-    setXp = _ref126.setXp,
-    className = _ref126.className,
-    setClassName = _ref126.setClassName,
-    subclassName = _ref126.subclassName,
-    setSubclassName = _ref126.setSubclassName,
-    level = _ref126.level,
-    setLevel = _ref126.setLevel,
-    species = _ref126.species,
-    setSpecies = _ref126.setSpecies,
-    background = _ref126.background,
-    setBackground = _ref126.setBackground,
-    alignment = _ref126.alignment,
-    setAlignment = _ref126.setAlignment,
-    cls = _ref126.cls,
-    colors = _ref126.colors,
-    fontDisplay = _ref126.fontDisplay,
-    bgBonusMode = _ref126.bgBonusMode,
-    setBgBonusMode = _ref126.setBgBonusMode,
-    bgBonusChoices = _ref126.bgBonusChoices,
-    setBgBonusChoices = _ref126.setBgBonusChoices,
-    pinnedItems = _ref126.pinnedItems,
-    setPinnedItems = _ref126.setPinnedItems,
-    inv = _ref126.inv,
-    bgEff = _ref126.bgEff,
-    originCustom = _ref126.originCustom,
-    setOriginCustom = _ref126.setOriginCustom,
-    lineage = _ref126.lineage,
-    setLineage = _ref126.setLineage;
+    } : _ref128$attnEdge,
+    gold = _ref128.gold,
+    setGold = _ref128.setGold,
+    xp = _ref128.xp,
+    setXp = _ref128.setXp,
+    className = _ref128.className,
+    setClassName = _ref128.setClassName,
+    subclassName = _ref128.subclassName,
+    setSubclassName = _ref128.setSubclassName,
+    level = _ref128.level,
+    setLevel = _ref128.setLevel,
+    species = _ref128.species,
+    setSpecies = _ref128.setSpecies,
+    background = _ref128.background,
+    setBackground = _ref128.setBackground,
+    alignment = _ref128.alignment,
+    setAlignment = _ref128.setAlignment,
+    cls = _ref128.cls,
+    colors = _ref128.colors,
+    fontDisplay = _ref128.fontDisplay,
+    bgBonusMode = _ref128.bgBonusMode,
+    setBgBonusMode = _ref128.setBgBonusMode,
+    bgBonusChoices = _ref128.bgBonusChoices,
+    setBgBonusChoices = _ref128.setBgBonusChoices,
+    pinnedItems = _ref128.pinnedItems,
+    setPinnedItems = _ref128.setPinnedItems,
+    inv = _ref128.inv,
+    bgEff = _ref128.bgEff,
+    originCustom = _ref128.originCustom,
+    setOriginCustom = _ref128.setOriginCustom,
+    lineage = _ref128.lineage,
+    setLineage = _ref128.setLineage;
   var bg = bgEff;
   var _useState245 = useState(false),
     _useState246 = _slicedToArray(_useState245, 2),
@@ -16432,10 +16448,10 @@ function IdentityTab(_ref126) {
     style: _objectSpread(_objectSpread({}, fieldStyle(colors)), {}, {
       marginTop: 8
     })
-  }, speciesSizes(species).map(function (_ref127) {
-    var _ref128 = _slicedToArray(_ref127, 2),
-      z = _ref128[0],
-      h = _ref128[1];
+  }, speciesSizes(species).map(function (_ref129) {
+    var _ref130 = _slicedToArray(_ref129, 2),
+      z = _ref130[0],
+      h = _ref130[1];
     return /*#__PURE__*/React.createElement("option", {
       key: z,
       value: z
@@ -16695,12 +16711,12 @@ function IdentityTab(_ref126) {
     }
   }, /*#__PURE__*/React.createElement("strong", null, "Origin Feat:"), " ", bg.feat, /*#__PURE__*/React.createElement("br", null), /*#__PURE__*/React.createElement("strong", null, "Skill Proficiencies:"), " ", bg.skills.join(", "), /*#__PURE__*/React.createElement("br", null), /*#__PURE__*/React.createElement("strong", null, "Tool Proficiency:"), " ", bg.tool))));
 }
-function PinnedItemRow(_ref129) {
-  var item = _ref129.item,
-    isMagic = _ref129.isMagic,
-    dotColor = _ref129.dotColor,
-    onRemove = _ref129.onRemove,
-    colors = _ref129.colors;
+function PinnedItemRow(_ref131) {
+  var item = _ref131.item,
+    isMagic = _ref131.isMagic,
+    dotColor = _ref131.dotColor,
+    onRemove = _ref131.onRemove,
+    colors = _ref131.colors;
   var _React$useState5 = React.useState(false),
     _React$useState6 = _slicedToArray(_React$useState5, 2),
     hovered = _React$useState6[0],
@@ -16804,10 +16820,10 @@ var attnBadge = function attnBadge(n, title) {
 };
 var CUSTOM_RED = "#E5484D"; // anything changed beyond the rules: red outline when added, red letters when removed
 
-function SourceTag(_ref130) {
-  var text = _ref130.text,
-    custom = _ref130.custom,
-    colors = _ref130.colors;
+function SourceTag(_ref132) {
+  var text = _ref132.text,
+    custom = _ref132.custom,
+    colors = _ref132.colors;
   return /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: 12,
@@ -16821,52 +16837,52 @@ function SourceTag(_ref130) {
     }
   }, text);
 }
-function AbilitiesTab(_ref131) {
-  var featBonuses = _ref131.featBonuses,
-    pointBuy = _ref131.pointBuy,
-    updatePointBuy = _ref131.updatePointBuy,
-    pointBuyRemaining = _ref131.pointBuyRemaining,
-    finalScores = _ref131.finalScores,
-    finalMods = _ref131.finalMods,
-    bgBonuses = _ref131.bgBonuses,
-    asiBonuses = _ref131.asiBonuses,
-    colors = _ref131.colors,
-    fontDisplay = _ref131.fontDisplay,
-    custom = _ref131.custom,
-    abilityMode = _ref131.abilityMode,
-    setAbilityMode = _ref131.setAbilityMode,
-    customScores = _ref131.customScores,
-    setCustomScores = _ref131.setCustomScores,
-    abilityAdj = _ref131.abilityAdj,
-    setAbilityAdj = _ref131.setAbilityAdj,
-    rollPool = _ref131.rollPool,
-    setRollPool = _ref131.setRollPool,
-    scorePick = _ref131.scorePick,
-    setScorePick = _ref131.setScorePick,
-    _ref131$bgName = _ref131.bgName,
-    bgName = _ref131$bgName === void 0 ? "" : _ref131$bgName,
-    _ref131$bgAbilities = _ref131.bgAbilities,
-    bgAbilities = _ref131$bgAbilities === void 0 ? [] : _ref131$bgAbilities,
-    _ref131$bgBonusMode = _ref131.bgBonusMode,
-    bgBonusMode = _ref131$bgBonusMode === void 0 ? "2-1" : _ref131$bgBonusMode,
-    _ref131$setBgBonusMod = _ref131.setBgBonusMode,
-    setBgBonusMode = _ref131$setBgBonusMod === void 0 ? function () {} : _ref131$setBgBonusMod,
-    _ref131$bgBonusChoice = _ref131.bgBonusChoices,
-    bgBonusChoices = _ref131$bgBonusChoice === void 0 ? [] : _ref131$bgBonusChoice,
-    _ref131$setBgBonusCho = _ref131.setBgBonusChoices,
-    setBgBonusChoices = _ref131$setBgBonusCho === void 0 ? function () {} : _ref131$setBgBonusCho,
-    _ref131$reachedAsiLev = _ref131.reachedAsiLevels,
-    reachedAsiLevels = _ref131$reachedAsiLev === void 0 ? [] : _ref131$reachedAsiLev,
-    _ref131$asiChoices = _ref131.asiChoices,
-    asiChoices = _ref131$asiChoices === void 0 ? {} : _ref131$asiChoices,
-    _ref131$setAsiType = _ref131.setAsiType,
-    setAsiType = _ref131$setAsiType === void 0 ? function () {} : _ref131$setAsiType,
-    _ref131$setAsiAbiliti = _ref131.setAsiAbilities,
-    setAsiAbilities = _ref131$setAsiAbiliti === void 0 ? function () {} : _ref131$setAsiAbiliti,
-    _ref131$asiLabel = _ref131.asiLabel,
-    asiLabel = _ref131$asiLabel === void 0 ? function (k) {
+function AbilitiesTab(_ref133) {
+  var featBonuses = _ref133.featBonuses,
+    pointBuy = _ref133.pointBuy,
+    updatePointBuy = _ref133.updatePointBuy,
+    pointBuyRemaining = _ref133.pointBuyRemaining,
+    finalScores = _ref133.finalScores,
+    finalMods = _ref133.finalMods,
+    bgBonuses = _ref133.bgBonuses,
+    asiBonuses = _ref133.asiBonuses,
+    colors = _ref133.colors,
+    fontDisplay = _ref133.fontDisplay,
+    custom = _ref133.custom,
+    abilityMode = _ref133.abilityMode,
+    setAbilityMode = _ref133.setAbilityMode,
+    customScores = _ref133.customScores,
+    setCustomScores = _ref133.setCustomScores,
+    abilityAdj = _ref133.abilityAdj,
+    setAbilityAdj = _ref133.setAbilityAdj,
+    rollPool = _ref133.rollPool,
+    setRollPool = _ref133.setRollPool,
+    scorePick = _ref133.scorePick,
+    setScorePick = _ref133.setScorePick,
+    _ref133$bgName = _ref133.bgName,
+    bgName = _ref133$bgName === void 0 ? "" : _ref133$bgName,
+    _ref133$bgAbilities = _ref133.bgAbilities,
+    bgAbilities = _ref133$bgAbilities === void 0 ? [] : _ref133$bgAbilities,
+    _ref133$bgBonusMode = _ref133.bgBonusMode,
+    bgBonusMode = _ref133$bgBonusMode === void 0 ? "2-1" : _ref133$bgBonusMode,
+    _ref133$setBgBonusMod = _ref133.setBgBonusMode,
+    setBgBonusMode = _ref133$setBgBonusMod === void 0 ? function () {} : _ref133$setBgBonusMod,
+    _ref133$bgBonusChoice = _ref133.bgBonusChoices,
+    bgBonusChoices = _ref133$bgBonusChoice === void 0 ? [] : _ref133$bgBonusChoice,
+    _ref133$setBgBonusCho = _ref133.setBgBonusChoices,
+    setBgBonusChoices = _ref133$setBgBonusCho === void 0 ? function () {} : _ref133$setBgBonusCho,
+    _ref133$reachedAsiLev = _ref133.reachedAsiLevels,
+    reachedAsiLevels = _ref133$reachedAsiLev === void 0 ? [] : _ref133$reachedAsiLev,
+    _ref133$asiChoices = _ref133.asiChoices,
+    asiChoices = _ref133$asiChoices === void 0 ? {} : _ref133$asiChoices,
+    _ref133$setAsiType = _ref133.setAsiType,
+    setAsiType = _ref133$setAsiType === void 0 ? function () {} : _ref133$setAsiType,
+    _ref133$setAsiAbiliti = _ref133.setAsiAbilities,
+    setAsiAbilities = _ref133$setAsiAbiliti === void 0 ? function () {} : _ref133$setAsiAbiliti,
+    _ref133$asiLabel = _ref133.asiLabel,
+    asiLabel = _ref133$asiLabel === void 0 ? function (k) {
       return "Level ".concat(k);
-    } : _ref131$asiLabel;
+    } : _ref133$asiLabel;
   var _useState247 = useState(false),
     _useState248 = _slicedToArray(_useState247, 2),
     editing = _useState248[0],
@@ -17096,10 +17112,10 @@ function AbilitiesTab(_ref131) {
       return /*#__PURE__*/React.createElement("option", {
         key: i,
         value: i
-      }, v, Object.entries(scorePick).some(function (_ref132) {
-        var _ref133 = _slicedToArray(_ref132, 2),
-          k = _ref133[0],
-          x = _ref133[1];
+      }, v, Object.entries(scorePick).some(function (_ref134) {
+        var _ref135 = _slicedToArray(_ref134, 2),
+          k = _ref135[0],
+          x = _ref135[1];
         return x === i && k !== a;
       }) ? " (used)" : "");
     })) : isCustom ? editing ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
@@ -17379,24 +17395,24 @@ function AbilitiesTab(_ref131) {
     }
   }, "Ability Score Improvements come at level 4 and later. Picking the same ability twice gives it +2.")))));
 }
-function SkillsTab(_ref134) {
-  var expertiseMax = _ref134.expertiseMax,
-    expertiseList = _ref134.expertiseList,
-    expertiseCustom = _ref134.expertiseCustom,
-    cls = _ref134.cls,
-    skillInfo = _ref134.skillInfo,
-    toggleSkill = _ref134.toggleSkill,
-    addSkill = _ref134.addSkill,
-    removeSkill = _ref134.removeSkill,
-    skillExpertise = _ref134.skillExpertise,
-    toggleExpertise = _ref134.toggleExpertise,
-    skillMods = _ref134.skillMods,
-    savingThrows = _ref134.savingThrows,
-    saveInfo = _ref134.saveInfo,
-    toggleSave = _ref134.toggleSave,
-    custom = _ref134.custom,
-    colors = _ref134.colors,
-    fontDisplay = _ref134.fontDisplay;
+function SkillsTab(_ref136) {
+  var expertiseMax = _ref136.expertiseMax,
+    expertiseList = _ref136.expertiseList,
+    expertiseCustom = _ref136.expertiseCustom,
+    cls = _ref136.cls,
+    skillInfo = _ref136.skillInfo,
+    toggleSkill = _ref136.toggleSkill,
+    addSkill = _ref136.addSkill,
+    removeSkill = _ref136.removeSkill,
+    skillExpertise = _ref136.skillExpertise,
+    toggleExpertise = _ref136.toggleExpertise,
+    skillMods = _ref136.skillMods,
+    savingThrows = _ref136.savingThrows,
+    saveInfo = _ref136.saveInfo,
+    toggleSave = _ref136.toggleSave,
+    custom = _ref136.custom,
+    colors = _ref136.colors,
+    fontDisplay = _ref136.fontDisplay;
   var pick = _objectSpread(_objectSpread({}, fieldStyle(colors)), {}, {
     width: "auto",
     cursor: "pointer"
@@ -17477,10 +17493,10 @@ function SkillsTab(_ref134) {
       lineHeight: 1.6
     },
     "data-testid": "skill-choices"
-  }, Object.entries(skillInfo.grantedBy).map(function (_ref135) {
-    var _ref136 = _slicedToArray(_ref135, 2),
-      src = _ref136[0],
-      list = _ref136[1];
+  }, Object.entries(skillInfo.grantedBy).map(function (_ref137) {
+    var _ref138 = _slicedToArray(_ref137, 2),
+      src = _ref138[0],
+      list = _ref138[1];
     return /*#__PURE__*/React.createElement("div", {
       key: src
     }, /*#__PURE__*/React.createElement("strong", null, src), " grants ", list.join(" and "), ".");
@@ -17603,48 +17619,48 @@ function SkillsTab(_ref134) {
     }, fmt(skillMods[skill])));
   }))));
 }
-function CombatTab(_ref137) {
-  var _ref137$hpRows = _ref137.hpRows,
-    hpRows = _ref137$hpRows === void 0 ? [] : _ref137$hpRows,
-    _ref137$conPerLevel = _ref137.conPerLevel,
-    conPerLevel = _ref137$conPerLevel === void 0 ? 0 : _ref137$conPerLevel,
-    totalLevel = _ref137.totalLevel,
-    hitDiceText = _ref137.hitDiceText,
-    possibleMaxHp = _ref137.possibleMaxHp,
-    averageHp = _ref137.averageHp,
-    setHpTotal = _ref137.setHpTotal,
-    statAdj = _ref137.statAdj,
-    setStatAdj = _ref137.setStatAdj,
-    inventory = _ref137.inventory,
-    masteries = _ref137.masteries,
-    setMasteries = _ref137.setMasteries,
-    custom = _ref137.custom,
-    masteryGlow = _ref137.masteryGlow,
-    armor = _ref137.armor,
-    setArmor = _ref137.setArmor,
-    shield = _ref137.shield,
-    setShield = _ref137.setShield,
-    weapons = _ref137.weapons,
-    setWeapons = _ref137.setWeapons,
-    ac = _ref137.ac,
-    sheetActions = _ref137.sheetActions,
-    pools = _ref137.pools,
-    derived = _ref137.derived,
-    cls = _ref137.cls,
-    level = _ref137.level,
-    effectiveMaxHp = _ref137.effectiveMaxHp,
-    currentHp = _ref137.currentHp,
-    setCurrentHp = _ref137.setCurrentHp,
-    tempHp = _ref137.tempHp,
-    setTempHp = _ref137.setTempHp,
-    hitDiceUsed = _ref137.hitDiceUsed,
-    setHitDiceUsed = _ref137.setHitDiceUsed,
-    finalMods = _ref137.finalMods,
-    armorClass = _ref137.armorClass,
-    initiative = _ref137.initiative,
-    speed = _ref137.speed,
-    colors = _ref137.colors,
-    fontDisplay = _ref137.fontDisplay;
+function CombatTab(_ref139) {
+  var _ref139$hpRows = _ref139.hpRows,
+    hpRows = _ref139$hpRows === void 0 ? [] : _ref139$hpRows,
+    _ref139$conPerLevel = _ref139.conPerLevel,
+    conPerLevel = _ref139$conPerLevel === void 0 ? 0 : _ref139$conPerLevel,
+    totalLevel = _ref139.totalLevel,
+    hitDiceText = _ref139.hitDiceText,
+    possibleMaxHp = _ref139.possibleMaxHp,
+    averageHp = _ref139.averageHp,
+    setHpTotal = _ref139.setHpTotal,
+    statAdj = _ref139.statAdj,
+    setStatAdj = _ref139.setStatAdj,
+    inventory = _ref139.inventory,
+    masteries = _ref139.masteries,
+    setMasteries = _ref139.setMasteries,
+    custom = _ref139.custom,
+    masteryGlow = _ref139.masteryGlow,
+    armor = _ref139.armor,
+    setArmor = _ref139.setArmor,
+    shield = _ref139.shield,
+    setShield = _ref139.setShield,
+    weapons = _ref139.weapons,
+    setWeapons = _ref139.setWeapons,
+    ac = _ref139.ac,
+    sheetActions = _ref139.sheetActions,
+    pools = _ref139.pools,
+    derived = _ref139.derived,
+    cls = _ref139.cls,
+    level = _ref139.level,
+    effectiveMaxHp = _ref139.effectiveMaxHp,
+    currentHp = _ref139.currentHp,
+    setCurrentHp = _ref139.setCurrentHp,
+    tempHp = _ref139.tempHp,
+    setTempHp = _ref139.setTempHp,
+    hitDiceUsed = _ref139.hitDiceUsed,
+    setHitDiceUsed = _ref139.setHitDiceUsed,
+    finalMods = _ref139.finalMods,
+    armorClass = _ref139.armorClass,
+    initiative = _ref139.initiative,
+    speed = _ref139.speed,
+    colors = _ref139.colors,
+    fontDisplay = _ref139.fontDisplay;
   var displayHp = currentHp === null ? effectiveMaxHp : currentHp;
   // Further Customization: an additional modifier on a stat, shown in red
   var adjust = function adjust(k, step) {
@@ -17892,13 +17908,13 @@ function CombatTab(_ref137) {
       gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
       gap: 12
     }
-  }, [["Armor Class", armorClass, ac.how, "ac", 1], ["Initiative", fmt(initiative), "", "initiative", 1], ["Speed", "".concat(speed, " ft"), "", "speed", 5]].map(function (_ref138) {
-    var _ref139 = _slicedToArray(_ref138, 5),
-      label = _ref139[0],
-      val = _ref139[1],
-      note = _ref139[2],
-      k = _ref139[3],
-      step = _ref139[4];
+  }, [["Armor Class", armorClass, ac.how, "ac", 1], ["Initiative", fmt(initiative), "", "initiative", 1], ["Speed", "".concat(speed, " ft"), "", "speed", 5]].map(function (_ref140) {
+    var _ref141 = _slicedToArray(_ref140, 5),
+      label = _ref141[0],
+      val = _ref141[1],
+      note = _ref141[2],
+      k = _ref141[3],
+      step = _ref141[4];
     return /*#__PURE__*/React.createElement("div", {
       key: label,
       style: {
@@ -17970,10 +17986,10 @@ function CombatTab(_ref137) {
       marginBottom: 10
     },
     "data-testid": "pools"
-  }, /*#__PURE__*/React.createElement("strong", null, "Resources:"), " ", Object.entries(pools).map(function (_ref140) {
-    var _ref141 = _slicedToArray(_ref140, 2),
-      n = _ref141[0],
-      p = _ref141[1];
+  }, /*#__PURE__*/React.createElement("strong", null, "Resources:"), " ", Object.entries(pools).map(function (_ref142) {
+    var _ref143 = _slicedToArray(_ref142, 2),
+      n = _ref143[0],
+      p = _ref143[1];
     return "".concat(n, " ").concat(p.max, " (").concat(p.recharge === "short" ? "Short Rest" : p.shortRegain ? "Long Rest, 1 back on a Short Rest" : "Long Rest", ")");
   }).join(" · ")), sheetActions.map(function (a, i) {
     return /*#__PURE__*/React.createElement("div", {
@@ -18219,10 +18235,10 @@ var EXPERTISE_SLOTS = {
 };
 function expertiseSlots(className, level) {
   var n = 0;
-  Object.entries(EXPERTISE_SLOTS[className] || {}).forEach(function (_ref142) {
-    var _ref143 = _slicedToArray(_ref142, 2),
-      l = _ref143[0],
-      total = _ref143[1];
+  Object.entries(EXPERTISE_SLOTS[className] || {}).forEach(function (_ref144) {
+    var _ref145 = _slicedToArray(_ref144, 2),
+      l = _ref145[0],
+      total = _ref145[1];
     if (level >= +l) n = Math.max(n, total);
   });
   return n;
@@ -18275,11 +18291,11 @@ function featProblem(name, cats, ch) {
 }
 
 // The choices a feat asks for, shown right where the feat is picked.
-function FeatChoices(_ref144) {
-  var name = _ref144.name,
-    choices = _ref144.choices,
-    onChange = _ref144.onChange,
-    colors = _ref144.colors;
+function FeatChoices(_ref146) {
+  var name = _ref146.name,
+    choices = _ref146.choices,
+    onChange = _ref146.onChange,
+    colors = _ref146.colors;
   var def = featDef(name);
   if (!def) return null;
   var g = def.grants || {};
@@ -18431,11 +18447,11 @@ function FeatChoices(_ref144) {
       gap: 8,
       flexWrap: "wrap"
     }
-  }, [["cantrip1", "Cantrip...", 0], ["cantrip2", "Cantrip...", 0], ["spell", "Level 1 spell...", 1]].map(function (_ref145) {
-    var _ref146 = _slicedToArray(_ref145, 3),
-      k = _ref146[0],
-      ph = _ref146[1],
-      lvl = _ref146[2];
+  }, [["cantrip1", "Cantrip...", 0], ["cantrip2", "Cantrip...", 0], ["spell", "Level 1 spell...", 1]].map(function (_ref147) {
+    var _ref148 = _slicedToArray(_ref147, 3),
+      k = _ref148[0],
+      ph = _ref148[1],
+      lvl = _ref148[2];
     var list = c.list || featPreset(name);
     var other = k === "cantrip1" ? c.cantrip2 : k === "cantrip2" ? c.cantrip1 : "";
     return /*#__PURE__*/React.createElement("select", {
@@ -18513,16 +18529,16 @@ function FeatChoices(_ref144) {
 }
 
 // A dropdown of feats. allowed: names the rules allow in this slot. With Further Customization on, the rest are listed too.
-function FeatPicker(_ref147) {
-  var value = _ref147.value,
-    onPick = _ref147.onPick,
-    cats = _ref147.cats,
-    taken = _ref147.taken,
-    custom = _ref147.custom,
-    colors = _ref147.colors,
-    label = _ref147.label,
-    hide = _ref147.hide,
-    className = _ref147.className;
+function FeatPicker(_ref149) {
+  var value = _ref149.value,
+    onPick = _ref149.onPick,
+    cats = _ref149.cats,
+    taken = _ref149.taken,
+    custom = _ref149.custom,
+    colors = _ref149.colors,
+    label = _ref149.label,
+    hide = _ref149.hide,
+    className = _ref149.className;
   // hide: categories the rules allow here but that are only listed with Further Customization on
   var names = Object.keys(FEATS).filter(function (n) {
     return n !== "Ability Score Improvement";
@@ -18583,41 +18599,41 @@ function FeatPicker(_ref147) {
     }, n, " (", FEATS[n].category, ")");
   })));
 }
-function FeaturesTab(_ref148) {
-  var _ref148$asiLabel = _ref148.asiLabel,
-    asiLabel = _ref148$asiLabel === void 0 ? function (k) {
+function FeaturesTab(_ref150) {
+  var _ref150$asiLabel = _ref150.asiLabel,
+    asiLabel = _ref150$asiLabel === void 0 ? function (k) {
       return "Level ".concat(k);
-    } : _ref148$asiLabel,
-    _ref148$attnEdge = _ref148.attnEdge,
-    attnEdge = _ref148$attnEdge === void 0 ? function () {
+    } : _ref150$asiLabel,
+    _ref150$attnEdge = _ref150.attnEdge,
+    attnEdge = _ref150$attnEdge === void 0 ? function () {
       return {};
-    } : _ref148$attnEdge,
-    masteries = _ref148.masteries,
-    setMasteries = _ref148.setMasteries,
-    masteryCount = _ref148.masteryCount,
-    className = _ref148.className,
-    _ref148$classNames = _ref148.classNames,
-    classNames = _ref148$classNames === void 0 ? [className] : _ref148$classNames,
-    glowOf = _ref148.glowOf,
-    optionSlots = _ref148.optionSlots,
-    featureChoices = _ref148.featureChoices,
-    setFeatureChoices = _ref148.setFeatureChoices,
-    featureLedger = _ref148.featureLedger,
-    reachedAsiLevels = _ref148.reachedAsiLevels,
-    asiChoices = _ref148.asiChoices,
-    setAsiAbilities = _ref148.setAsiAbilities,
-    setAsiType = _ref148.setAsiType,
-    setFeatName = _ref148.setFeatName,
-    setAsiFeatChoices = _ref148.setAsiFeatChoices,
-    colors = _ref148.colors,
-    fontDisplay = _ref148.fontDisplay,
-    slots = _ref148.slots,
-    featPicks = _ref148.featPicks,
-    setFeatPick = _ref148.setFeatPick,
-    extraFeats = _ref148.extraFeats,
-    setExtraFeats = _ref148.setExtraFeats,
-    takenFeats = _ref148.takenFeats,
-    custom = _ref148.custom;
+    } : _ref150$attnEdge,
+    masteries = _ref150.masteries,
+    setMasteries = _ref150.setMasteries,
+    masteryCount = _ref150.masteryCount,
+    className = _ref150.className,
+    _ref150$classNames = _ref150.classNames,
+    classNames = _ref150$classNames === void 0 ? [className] : _ref150$classNames,
+    glowOf = _ref150.glowOf,
+    optionSlots = _ref150.optionSlots,
+    featureChoices = _ref150.featureChoices,
+    setFeatureChoices = _ref150.setFeatureChoices,
+    featureLedger = _ref150.featureLedger,
+    reachedAsiLevels = _ref150.reachedAsiLevels,
+    asiChoices = _ref150.asiChoices,
+    setAsiAbilities = _ref150.setAsiAbilities,
+    setAsiType = _ref150.setAsiType,
+    setFeatName = _ref150.setFeatName,
+    setAsiFeatChoices = _ref150.setAsiFeatChoices,
+    colors = _ref150.colors,
+    fontDisplay = _ref150.fontDisplay,
+    slots = _ref150.slots,
+    featPicks = _ref150.featPicks,
+    setFeatPick = _ref150.setFeatPick,
+    extraFeats = _ref150.extraFeats,
+    setExtraFeats = _ref150.setExtraFeats,
+    takenFeats = _ref150.takenFeats,
+    custom = _ref150.custom;
   var taken = takenFeats.map(function (f) {
     return f.base;
   });
@@ -18700,10 +18716,10 @@ function FeaturesTab(_ref148) {
         }, masteries[i] ? {} : attnEdge("mastery"))
       }, /*#__PURE__*/React.createElement("option", {
         value: ""
-      }, "Choose a weapon..."), WEAPON_GROUPS.map(function (_ref149) {
-        var _ref150 = _slicedToArray(_ref149, 2),
-          cat = _ref150[0],
-          fits = _ref150[1];
+      }, "Choose a weapon..."), WEAPON_GROUPS.map(function (_ref151) {
+        var _ref152 = _slicedToArray(_ref151, 2),
+          cat = _ref152[0],
+          fits = _ref152[1];
         var list = WEAPONS.filter(function (w) {
           return fits(w) && (custom || masteryEligible(className, w) || w.name === masteries[i]) && (!masteries.includes(w.name) || masteries[i] === w.name);
         });
@@ -18956,8 +18972,9 @@ function FeaturesTab(_ref148) {
       className: classNames,
       label: "Feat for ".concat(asiLabel(lvl).replace(/^Level/, "level")),
       value: choice.name || "",
-      cats: ["General", "Origin"].concat((parseInt(String(lvl).split("-").pop()) || 0) >= 19 ? ["Epic Boon"] : []),
-      hide: ["Origin"],
+      cats: ["General", "Origin"].concat((slots || []).some(function (x) {
+        return (x.cats || []).includes("Fighting Style");
+      }) ? ["Fighting Style"] : [], (parseInt(String(lvl).split("-").pop()) || 0) >= 19 ? ["Epic Boon"] : []),
       taken: taken,
       custom: custom,
       colors: colors,
@@ -19880,23 +19897,23 @@ function fullSpellAction(sp, ctx, opts) {
         cost: x.cost
       }
     }), ctx, opts);
-    return a ? function (_ref151) {
-      var name = _ref151.name,
-        spell = _ref151.spell,
-        slot = _ref151.slot,
-        desc = _ref151.desc,
-        comp = _ref151.comp,
-        mat = _ref151.mat,
-        matCost = _ref151.matCost,
-        matConsumed = _ref151.matConsumed,
-        conc = _ref151.conc,
-        concSecs = _ref151.concSecs,
-        range = _ref151.range,
-        hand = _ref151.hand,
-        ritual = _ref151.ritual,
-        gp = _ref151.gp,
-        gpConsumed = _ref151.gpConsumed,
-        keep = _objectWithoutProperties(_ref151, _excluded1);
+    return a ? function (_ref153) {
+      var name = _ref153.name,
+        spell = _ref153.spell,
+        slot = _ref153.slot,
+        desc = _ref153.desc,
+        comp = _ref153.comp,
+        mat = _ref153.mat,
+        matCost = _ref153.matCost,
+        matConsumed = _ref153.matConsumed,
+        conc = _ref153.conc,
+        concSecs = _ref153.concSecs,
+        range = _ref153.range,
+        hand = _ref153.hand,
+        ritual = _ref153.ritual,
+        gp = _ref153.gp,
+        gpConsumed = _ref153.gpConsumed,
+        keep = _objectWithoutProperties(_ref153, _excluded1);
       return keep;
     }(a) : null;
   };
@@ -20012,14 +20029,14 @@ var spellTagList = function spellTagList() {
   return SPELL_TAG_LIST || (SPELL_TAG_LIST = Array.from(new Set((window.HBA_SPELLS || []).flatMap(spellTags))).sort());
 };
 // A spell search box that suggests tags as you type
-function SpellSearch(_ref152) {
-  var value = _ref152.value,
-    _onChange = _ref152.onChange,
-    colors = _ref152.colors,
-    style = _ref152.style,
-    testid = _ref152.testid,
-    label = _ref152.label,
-    placeholder = _ref152.placeholder;
+function SpellSearch(_ref154) {
+  var value = _ref154.value,
+    _onChange = _ref154.onChange,
+    colors = _ref154.colors,
+    style = _ref154.style,
+    testid = _ref154.testid,
+    label = _ref154.label,
+    placeholder = _ref154.placeholder;
   var _useState251 = useState(false),
     _useState252 = _slicedToArray(_useState251, 2),
     open = _useState252[0],
@@ -20095,9 +20112,9 @@ function SpellSearch(_ref152) {
     }, t);
   })));
 }
-function SpellMarks(_ref153) {
-  var sp = _ref153.sp,
-    colors = _ref153.colors;
+function SpellMarks(_ref155) {
+  var sp = _ref155.sp,
+    colors = _ref155.colors;
   if (!sp || !(sp.conc || sp.rit)) return null;
   var box = function box(t, title) {
     return /*#__PURE__*/React.createElement("span", {
@@ -20123,14 +20140,14 @@ function SpellMarks(_ref153) {
   };
   return /*#__PURE__*/React.createElement(React.Fragment, null, sp.conc && box("C", "Concentration"), sp.rit && box("R", "Ritual"));
 }
-function SpellRow(_ref154) {
-  var entry = _ref154.entry,
-    onRemove = _ref154.onRemove,
-    _ref154$onExtra = _ref154.onExtra,
-    onExtra = _ref154$onExtra === void 0 ? null : _ref154$onExtra,
-    colors = _ref154.colors,
-    fontDisplay = _ref154.fontDisplay,
-    summary = _ref154.summary;
+function SpellRow(_ref156) {
+  var entry = _ref156.entry,
+    onRemove = _ref156.onRemove,
+    _ref156$onExtra = _ref156.onExtra,
+    onExtra = _ref156$onExtra === void 0 ? null : _ref156$onExtra,
+    colors = _ref156.colors,
+    fontDisplay = _ref156.fontDisplay,
+    summary = _ref156.summary;
   var _useState253 = useState(false),
     _useState254 = _slicedToArray(_useState253, 2),
     open = _useState254[0],
@@ -20244,38 +20261,38 @@ function SpellRow(_ref154) {
     }
   }, /*#__PURE__*/React.createElement("strong", null, "Using a Higher-Level Spell Slot."), " ", sp.h) : null));
 }
-function SpellsTab(_ref155) {
-  var _ref155$spellExtra = _ref155.spellExtra,
-    spellExtra = _ref155$spellExtra === void 0 ? [] : _ref155$spellExtra,
-    _ref155$setSpellExtra = _ref155.setSpellExtra,
-    setSpellExtra = _ref155$setSpellExtra === void 0 ? function () {} : _ref155$setSpellExtra,
-    _ref155$casterRows = _ref155.casterRows,
-    casterRows = _ref155$casterRows === void 0 ? [] : _ref155$casterRows,
-    _ref155$sharedSlots = _ref155.sharedSlots,
-    sharedSlots = _ref155$sharedSlots === void 0 ? null : _ref155$sharedSlots,
-    _ref155$attnEdge = _ref155.attnEdge,
-    attnEdge = _ref155$attnEdge === void 0 ? function () {
+function SpellsTab(_ref157) {
+  var _ref157$spellExtra = _ref157.spellExtra,
+    spellExtra = _ref157$spellExtra === void 0 ? [] : _ref157$spellExtra,
+    _ref157$setSpellExtra = _ref157.setSpellExtra,
+    setSpellExtra = _ref157$setSpellExtra === void 0 ? function () {} : _ref157$setSpellExtra,
+    _ref157$casterRows = _ref157.casterRows,
+    casterRows = _ref157$casterRows === void 0 ? [] : _ref157$casterRows,
+    _ref157$sharedSlots = _ref157.sharedSlots,
+    sharedSlots = _ref157$sharedSlots === void 0 ? null : _ref157$sharedSlots,
+    _ref157$attnEdge = _ref157.attnEdge,
+    attnEdge = _ref157$attnEdge === void 0 ? function () {
       return {};
-    } : _ref155$attnEdge,
-    bookInfo = _ref155.bookInfo,
-    spellbook = _ref155.spellbook,
-    picks = _ref155.picks,
-    featureChoices = _ref155.featureChoices,
-    setFeatureChoices = _ref155.setFeatureChoices,
-    glow = _ref155.glow,
-    grantedSpells = _ref155.grantedSpells,
-    cls = _ref155.cls,
-    className = _ref155.className,
-    level = _ref155.level,
-    finalMods = _ref155.finalMods,
-    profBonus = _ref155.profBonus,
-    colors = _ref155.colors,
-    fontDisplay = _ref155.fontDisplay,
-    spells = _ref155.spells,
-    setSpells = _ref155.setSpells,
-    spellInfo = _ref155.spellInfo,
-    custom = _ref155.custom,
-    spellSummary = _ref155.spellSummary;
+    } : _ref157$attnEdge,
+    bookInfo = _ref157.bookInfo,
+    spellbook = _ref157.spellbook,
+    picks = _ref157.picks,
+    featureChoices = _ref157.featureChoices,
+    setFeatureChoices = _ref157.setFeatureChoices,
+    glow = _ref157.glow,
+    grantedSpells = _ref157.grantedSpells,
+    cls = _ref157.cls,
+    className = _ref157.className,
+    level = _ref157.level,
+    finalMods = _ref157.finalMods,
+    profBonus = _ref157.profBonus,
+    colors = _ref157.colors,
+    fontDisplay = _ref157.fontDisplay,
+    spells = _ref157.spells,
+    setSpells = _ref157.setSpells,
+    spellInfo = _ref157.spellInfo,
+    custom = _ref157.custom,
+    spellSummary = _ref157.spellSummary;
   var _useState255 = useState([]),
     _useState256 = _slicedToArray(_useState255, 2),
     levelsOff = _useState256[0],
@@ -20588,10 +20605,10 @@ function SpellsTab(_ref155) {
       borderBottom: "1px solid ".concat(colors.brass),
       margin: "4px 0 12px"
     }
-  }, [["prepared", "Prepared Spells (".concat(spellInfo.prepared).concat(prepMax == null ? "" : " of ".concat(prepMax), ")")], ["book", "Spellbook (".concat((spellbook || []).length, ")")]].map(function (_ref156) {
-    var _ref157 = _slicedToArray(_ref156, 2),
-      k = _ref157[0],
-      t = _ref157[1];
+  }, [["prepared", "Prepared Spells (".concat(spellInfo.prepared).concat(prepMax == null ? "" : " of ".concat(prepMax), ")")], ["book", "Spellbook (".concat((spellbook || []).length, ")")]].map(function (_ref158) {
+    var _ref159 = _slicedToArray(_ref158, 2),
+      k = _ref159[0],
+      t = _ref159[1];
     return /*#__PURE__*/React.createElement("button", {
       key: k,
       role: "tab",
@@ -21072,12 +21089,12 @@ function SpellsTab(_ref155) {
     return [l, levelName(l), !levelsOff.includes(l), function () {
       return toggleLevel(l);
     }];
-  })).map(function (_ref158) {
-    var _ref159 = _slicedToArray(_ref158, 4),
-      k = _ref159[0],
-      text = _ref159[1],
-      on = _ref159[2],
-      click = _ref159[3];
+  })).map(function (_ref160) {
+    var _ref161 = _slicedToArray(_ref160, 4),
+      k = _ref161[0],
+      text = _ref161[1],
+      on = _ref161[2],
+      click = _ref161[3];
     return /*#__PURE__*/React.createElement("button", {
       key: k,
       "data-testid": "level-chip-".concat(k),
@@ -21363,14 +21380,14 @@ function cleanJournal(raw, oldNotes, oldEquipment) {
   }
   return j;
 }
-function JournalTab(_ref160) {
-  var journal = _ref160.journal,
-    setJournal = _ref160.setJournal,
-    alignment = _ref160.alignment,
-    setAlignment = _ref160.setAlignment,
-    knownTools = _ref160.knownTools,
-    colors = _ref160.colors,
-    fontDisplay = _ref160.fontDisplay;
+function JournalTab(_ref162) {
+  var journal = _ref162.journal,
+    setJournal = _ref162.setJournal,
+    alignment = _ref162.alignment,
+    setAlignment = _ref162.setAlignment,
+    knownTools = _ref162.knownTools,
+    colors = _ref162.colors,
+    fontDisplay = _ref162.fontDisplay;
   var _React$useState7 = React.useState(0),
     _React$useState8 = _slicedToArray(_React$useState7, 2),
     page = _React$useState8[0],
@@ -21429,9 +21446,9 @@ function JournalTab(_ref160) {
       i = o.indexOf(key),
       k = i + by;
     if (k < 0 || k >= o.length) return;
-    var _ref161 = [o[k], o[i]];
-    o[i] = _ref161[0];
-    o[k] = _ref161[1];
+    var _ref163 = [o[k], o[i]];
+    o[i] = _ref163[0];
+    o[k] = _ref163[1];
     set({
       order: o
     });
@@ -21584,10 +21601,10 @@ function JournalTab(_ref160) {
           gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
           gap: 12
         }
-      }, [["traits", "Personality Traits"], ["ideals", "Ideals"], ["bonds", "Bonds"], ["flaws", "Flaws"]].map(function (_ref162) {
-        var _ref163 = _slicedToArray(_ref162, 2),
-          k = _ref163[0],
-          t = _ref163[1];
+      }, [["traits", "Personality Traits"], ["ideals", "Ideals"], ["bonds", "Bonds"], ["flaws", "Flaws"]].map(function (_ref164) {
+        var _ref165 = _slicedToArray(_ref164, 2),
+          k = _ref165[0],
+          t = _ref165[1];
         return /*#__PURE__*/React.createElement("div", {
           key: k
         }, /*#__PURE__*/React.createElement("div", {
@@ -22143,22 +22160,22 @@ function costInGp(cost) {
 }
 var inventoryFolded = false,
   inventoryOnlyProf = false; // stay as you left them while the page is open
-function InventoryTab(_ref164) {
-  var _ref164$itemSlots = _ref164.itemSlots,
-    itemSlots = _ref164$itemSlots === void 0 ? [] : _ref164$itemSlots,
-    _ref164$featureChoice = _ref164.featureChoices,
-    featureChoices = _ref164$featureChoice === void 0 ? {} : _ref164$featureChoice,
-    _ref164$setFeatureCho = _ref164.setFeatureChoices,
-    setFeatureChoices = _ref164$setFeatureCho === void 0 ? function () {} : _ref164$setFeatureCho,
-    inv = _ref164.inv,
-    prof = _ref164.prof,
-    magic = _ref164.magic,
-    mundane = _ref164.mundane,
-    components = _ref164.components,
-    setComponents = _ref164.setComponents,
-    spellMats = _ref164.spellMats,
-    colors = _ref164.colors,
-    fontDisplay = _ref164.fontDisplay;
+function InventoryTab(_ref166) {
+  var _ref166$itemSlots = _ref166.itemSlots,
+    itemSlots = _ref166$itemSlots === void 0 ? [] : _ref166$itemSlots,
+    _ref166$featureChoice = _ref166.featureChoices,
+    featureChoices = _ref166$featureChoice === void 0 ? {} : _ref166$featureChoice,
+    _ref166$setFeatureCho = _ref166.setFeatureChoices,
+    setFeatureChoices = _ref166$setFeatureCho === void 0 ? function () {} : _ref166$setFeatureCho,
+    inv = _ref166.inv,
+    prof = _ref166.prof,
+    magic = _ref166.magic,
+    mundane = _ref166.mundane,
+    components = _ref166.components,
+    setComponents = _ref166.setComponents,
+    spellMats = _ref166.spellMats,
+    colors = _ref166.colors,
+    fontDisplay = _ref166.fontDisplay;
   var isCaster = function isCaster(item) {
     return /component pouch|arcane focus|druidic focus|holy symbol/i.test(item.name);
   };
@@ -22348,10 +22365,10 @@ function InventoryTab(_ref164) {
     }));
   }), /*#__PURE__*/React.createElement("div", {
     "data-testid": "inventory-list"
-  }, groups.map(function (_ref165) {
-    var _ref166 = _slicedToArray(_ref165, 2),
-      g = _ref166[0],
-      items = _ref166[1];
+  }, groups.map(function (_ref167) {
+    var _ref168 = _slicedToArray(_ref167, 2),
+      g = _ref168[0],
+      items = _ref168[1];
     return /*#__PURE__*/React.createElement("div", {
       key: g,
       "data-testid": "inv-group-".concat(g),
@@ -22787,8 +22804,8 @@ var WEAPON_GROUPS = [["Simple Melee weapons", function (w) {
 }], ["Martial Ranged weapons", function (w) {
   return w.cat === "Martial" && w.ranged;
 }]];
-function KindOptions(_ref167) {
-  var item = _ref167.item;
+function KindOptions(_ref169) {
+  var item = _ref169.item;
   var kinds = magicGearKinds(item),
     info = magicGearInfo(item) || {};
   if (info.kind === "armor") return ["Light", "Medium", "Heavy"].map(function (cat) {
@@ -22805,10 +22822,10 @@ function KindOptions(_ref167) {
       }, a.name, " (AC ", a.base, a.dex ? a.max != null ? " + Dex, max ".concat(a.max) : " + Dex" : "", ")");
     })) : null;
   });
-  return WEAPON_GROUPS.map(function (_ref168) {
-    var _ref169 = _slicedToArray(_ref168, 2),
-      cat = _ref169[0],
-      fits = _ref169[1];
+  return WEAPON_GROUPS.map(function (_ref170) {
+    var _ref171 = _slicedToArray(_ref170, 2),
+      cat = _ref171[0],
+      fits = _ref171[1];
     var list = WEAPONS.filter(function (w) {
       return fits(w) && kinds.includes(w.name);
     });
@@ -22824,12 +22841,12 @@ function KindOptions(_ref167) {
   });
 }
 // The controls for one item: add it to the inventory, mark it important, or remove it.
-function ItemControls(_ref170) {
-  var item = _ref170.item,
-    inv = _ref170.inv,
-    colors = _ref170.colors,
-    small = _ref170.small,
-    onChoose = _ref170.onChoose;
+function ItemControls(_ref172) {
+  var item = _ref172.item,
+    inv = _ref172.inv,
+    colors = _ref172.colors,
+    small = _ref172.small,
+    onChoose = _ref172.onChoose;
   var b = function b(bg, fg) {
     return {
       minWidth: 22,
@@ -22879,10 +22896,10 @@ function ItemControls(_ref170) {
   }, "\xD7");
 }
 // A list of carried items with their controls (Notes tab and the side panels).
-function InventoryList(_ref171) {
-  var items = _ref171.items,
-    inv = _ref171.inv,
-    colors = _ref171.colors;
+function InventoryList(_ref173) {
+  var items = _ref173.items,
+    inv = _ref173.inv,
+    colors = _ref173.colors;
   return /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
@@ -22947,14 +22964,14 @@ function InventoryList(_ref171) {
     }));
   }));
 }
-function ItemRowHover(_ref172) {
-  var item = _ref172.item,
-    inv = _ref172.inv,
-    onSelect = _ref172.onSelect,
-    isSelected = _ref172.isSelected,
-    accentColor = _ref172.accentColor,
-    colors = _ref172.colors,
-    extraBadge = _ref172.extraBadge;
+function ItemRowHover(_ref174) {
+  var item = _ref174.item,
+    inv = _ref174.inv,
+    onSelect = _ref174.onSelect,
+    isSelected = _ref174.isSelected,
+    accentColor = _ref174.accentColor,
+    colors = _ref174.colors,
+    extraBadge = _ref174.extraBadge;
   var _React$useState27 = React.useState(false),
     _React$useState28 = _slicedToArray(_React$useState27, 2),
     hovered = _React$useState28[0],
@@ -23024,21 +23041,21 @@ function ItemRowHover(_ref172) {
     }
   }, "\u2713"));
 }
-function MagicItemsTab(_ref173) {
-  var itemSearch = _ref173.itemSearch,
-    setItemSearch = _ref173.setItemSearch,
-    itemRarityFilter = _ref173.itemRarityFilter,
-    setItemRarityFilter = _ref173.setItemRarityFilter,
-    itemTypeFilter = _ref173.itemTypeFilter,
-    setItemTypeFilter = _ref173.setItemTypeFilter,
-    itemAttunementFilter = _ref173.itemAttunementFilter,
-    setItemAttunementFilter = _ref173.setItemAttunementFilter,
-    selectedItem = _ref173.selectedItem,
-    setSelectedItem = _ref173.setSelectedItem,
-    inv = _ref173.inv,
-    keep = _ref173.keep,
-    colors = _ref173.colors,
-    fontDisplay = _ref173.fontDisplay;
+function MagicItemsTab(_ref175) {
+  var itemSearch = _ref175.itemSearch,
+    setItemSearch = _ref175.setItemSearch,
+    itemRarityFilter = _ref175.itemRarityFilter,
+    setItemRarityFilter = _ref175.setItemRarityFilter,
+    itemTypeFilter = _ref175.itemTypeFilter,
+    setItemTypeFilter = _ref175.setItemTypeFilter,
+    itemAttunementFilter = _ref175.itemAttunementFilter,
+    setItemAttunementFilter = _ref175.setItemAttunementFilter,
+    selectedItem = _ref175.selectedItem,
+    setSelectedItem = _ref175.setSelectedItem,
+    inv = _ref175.inv,
+    keep = _ref175.keep,
+    colors = _ref175.colors,
+    fontDisplay = _ref175.fontDisplay;
   var _React$useState29 = React.useState(false),
     _React$useState30 = _slicedToArray(_React$useState29, 2),
     expanded = _React$useState30[0],
@@ -23150,12 +23167,12 @@ function MagicItemsTab(_ref173) {
         return x !== r;
       }) : [].concat(_toConsumableArray(raritiesOff), [r]));
     }, RARITY_COLORS[r]];
-  })).map(function (_ref174) {
-    var _ref175 = _slicedToArray(_ref174, 4),
-      r = _ref175[0],
-      on = _ref175[1],
-      click = _ref175[2],
-      col = _ref175[3];
+  })).map(function (_ref176) {
+    var _ref177 = _slicedToArray(_ref176, 4),
+      r = _ref177[0],
+      on = _ref177[1],
+      click = _ref177[2],
+      col = _ref177[3];
     return /*#__PURE__*/React.createElement("button", {
       key: r,
       "data-testid": "rarity-chip-".concat(r),
@@ -23423,17 +23440,17 @@ function MagicItemsTab(_ref173) {
     }
   }, "Select an item to view details"))));
 }
-function MundaneItemsTab(_ref176) {
-  var mundaneSearch = _ref176.mundaneSearch,
-    setMundaneSearch = _ref176.setMundaneSearch,
-    mundaneTypeFilter = _ref176.mundaneTypeFilter,
-    setMundaneTypeFilter = _ref176.setMundaneTypeFilter,
-    selectedMundane = _ref176.selectedMundane,
-    setSelectedMundane = _ref176.setSelectedMundane,
-    inv = _ref176.inv,
-    keep = _ref176.keep,
-    colors = _ref176.colors,
-    fontDisplay = _ref176.fontDisplay;
+function MundaneItemsTab(_ref178) {
+  var mundaneSearch = _ref178.mundaneSearch,
+    setMundaneSearch = _ref178.setMundaneSearch,
+    mundaneTypeFilter = _ref178.mundaneTypeFilter,
+    setMundaneTypeFilter = _ref178.setMundaneTypeFilter,
+    selectedMundane = _ref178.selectedMundane,
+    setSelectedMundane = _ref178.setSelectedMundane,
+    inv = _ref178.inv,
+    keep = _ref178.keep,
+    colors = _ref178.colors,
+    fontDisplay = _ref178.fontDisplay;
   var allCategories = React.useMemo(function () {
     var cats = new Set(MUNDANE_ITEMS.map(function (i) {
       return i.category;
@@ -23760,10 +23777,10 @@ var SRD_ALL = {
   species: _objectSpread({}, SPECIES),
   backgrounds: _objectSpread({}, BACKGROUNDS),
   feats: _objectSpread({}, FEATS),
-  classes: Object.fromEntries(Object.entries(CLASSES).map(function (_ref177) {
-    var _ref178 = _slicedToArray(_ref177, 2),
-      c = _ref178[0],
-      v = _ref178[1];
+  classes: Object.fromEntries(Object.entries(CLASSES).map(function (_ref179) {
+    var _ref180 = _slicedToArray(_ref179, 2),
+      c = _ref180[0],
+      v = _ref180[1];
     return [c, v.features || {}];
   }))
 }; // everything, for the search, before anything switched off is taken out
@@ -23779,15 +23796,15 @@ var SRD_ALL = {
   Object.keys(FEATS).forEach(function (n) {
     if (off["Feat:" + n] && !HB_SRC["feat:" + n]) delete FEATS[n];
   });
-  Object.entries(CLASSES).forEach(function (_ref179) {
-    var _ref180 = _slicedToArray(_ref179, 2),
-      cl = _ref180[0],
-      c = _ref180[1];
+  Object.entries(CLASSES).forEach(function (_ref181) {
+    var _ref182 = _slicedToArray(_ref181, 2),
+      cl = _ref182[0],
+      c = _ref182[1];
     if (!c.features) return;
-    c.features = Object.fromEntries(Object.entries(c.features).map(function (_ref181) {
-      var _ref182 = _slicedToArray(_ref181, 2),
-        lv = _ref182[0],
-        list = _ref182[1];
+    c.features = Object.fromEntries(Object.entries(c.features).map(function (_ref183) {
+      var _ref184 = _slicedToArray(_ref183, 2),
+        lv = _ref184[0],
+        list = _ref184[1];
       return [lv, (list || []).filter(function (f) {
         return !off["Class feature:".concat(cl, ":").concat(f)];
       })];

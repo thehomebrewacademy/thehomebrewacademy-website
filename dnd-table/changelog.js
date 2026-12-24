@@ -1,18 +1,20 @@
 // The Proving Grounds: its version and what changed in each update (newest first). Shown by clicking the version number.
 window.HBA_VERSION = '5.9';
 window.HBA_CHANGELOG = [
-  {v: '5.9', date: 'December 23, 2026', title: 'Items, trading and haggling', items: [
+  {v: '5.9', date: 'December 24, 2026', title: 'Items, trading and haggling', items: [
       'Conditions follow the 2024 rules all the way. Grappled: Disadvantage on attacks against anyone but whoever holds you. Frightened: only counts while you can see what scares you, and you can\'t walk closer to it. Charmed: whoever charmed you is gray when you pick a target for anything harmful, and it has Advantage on social checks with you. Incapacitated: Disadvantage on Initiative.',
       'Optional rule, off by default: Charmed: Areas Too. A Charmed creature can\'t place a harmful area where it would catch whoever charmed it.',
       'Monsters do what their stat block says: a bear\'s claw knocks Prone, a crocodile\'s bite grabs and holds, a gorgon\'s breath Restrains and then turns to stone, with the right time, repeat save and size limit.',
       'Damage goes in the right order: Uncanny Dodge and Deflect Attacks first, then Resistance, then Vulnerability. Hail, acid rain, sandstorms and falls now count Death Ward, Instant Death and Concentration like any other damage.',
       'Concentration ends by itself when a creature is Incapacitated, drops to 0 Hit Points or dies. Damage typed in by hand asks for the Concentration save too.',
+      'Wooden things held together with iron, like chests, barrels, buckets and trapdoors, have the Armor Class of the wood and the Hit Points of the iron.',
+      'When you gain a feat at a level, you can pick an Origin feat too, and a Fighting Style feat if your class gives you a Fighting Style.',
       'Fires give light by themselves: campfires, torches, braziers, fireplaces, lanterns, lamp posts and candles. Right-click one to put it out or light it. Glowing mushrooms give Dim Light.',
       'About 80 more map items hold things: shelves, racks, desks, counters, coffins, cages and more. Pick up a full chest and what is in it comes along; set it down and it is the same chest. Break it and everything lands on the ground. A locked one no longer tells players what is inside.',
       'Soft plants give no cover any more, they only hide you, and they have Armor Class 11. Hedges and trees still do. Arrow slits give Three-Quarters Cover. You can jump over a wall that is low enough.',
       'Underwater, every ranged weapon has Disadvantage, and misses past its normal range.',
       'A rider saves to stay on when it or its mount is knocked Prone, and the rider\'s own player rolls it.',
-      'Character Builder: ability scores stop at 20 (30 with an Epic Boon), a background raises two or three different abilities, all your levels together stop at 20, and feats look at every class you have. Further Customization still goes past any of it, in red.',
+      'Character Builder: a feat, feature or item never raises an ability score past the number it names (usually 20), and a score already past it stays as it is, a background raises two or three different abilities, all your levels together stop at 20, and feats look at every class you have. Further Customization still goes past any of it, in red.',
       'Putting away a magic Shield takes off all of its Armor Class. Each Hit Point Die gives at least 1. Item uses that come back at dawn come back at dawn.',
       'Flying: up and down buttons right beside the creature, above and below its height. Each click is 5 feet, and on its turn in combat it uses 5 feet of flying movement (before, going up was free). You can still type a height and press Enter.',
       'Creatures in the air: in the three-quarter view they are drawn higher up the map, half a square for every 10 feet, on the same scale as walls. A shadow always marks the space they are really in, even with shadows off. Drag the creature and its shadow goes along.',

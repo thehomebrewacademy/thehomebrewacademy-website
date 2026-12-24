@@ -343,7 +343,7 @@ Ask which of these four it is. The first that fits is the answer.
 
 | It is | How you can tell | Rules |
 | --- | --- | --- |
-| **Joined** (agreed) | Its pieces are fixed together: a chest with iron bands, a door with a steel frame | You only have to break the part that is easiest to break through, so the Armor Class and the Break DC are that material's. Bands, a frame or plates of something stronger make it Resilient, which gives it more Hit Points. An iron-banded wooden chest: Armor Class 15 and Break DC 15, from the wood |
+| **Joined** (agreed) | Its pieces are fixed together: a chest with iron bands, a barrel with iron hoops | When it is made of two materials and most of it is the weaker one, it has the weaker one's Armor Class and Break DC, and the stronger one's Hit Points. An iron-banded wooden chest: Armor Class 15 and Break DC 15 from the wood, and Resilient from the iron, so 10 Hit Points at Small size instead of 3. When most of it is the stronger one, like an iron door with a wooden handle, it goes by the stronger one alone. A few nails, a lock or a handle don't count as a second material |
 | **Packed** | Its pieces sit in a case, roll or box: a tool kit, a game set | The case is what you hit, so its material counts. When the case breaks, the pieces fall out unharmed |
 | **Stacked** | Whole things set neatly on each other: crates, hay bales, sacks, firewood, books | Each one has its own Armor Class and Hit Points, and an attack hits one. When a low one breaks, the ones on it fall. Together they block, hide and give cover like one solid thing that size. Anyone can take one, and the stack gets smaller |
 | **Piled** | Loose, lying as they fell: coins, bones, rubble, leaves, a heap of weapons | It can't be broken, only scattered, so it has no Armor Class or Hit Points. It is Difficult Terrain. 3 feet or taller, it gives cover like anything else its height, if it is heavy enough to stop an attack. It holds any creature, since the ground is under it. Fire burns it if most of it burns. Anyone can take pieces, and the pile gets smaller |
@@ -462,7 +462,7 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 
 ### Wrong by the rules
 
-Every one found so far is fixed (Dec 24, not published). What was left over from them is in the lists below.
+Every one found so far is fixed (Dec 24). What was left over from them is in the lists below.
 
 ### Does nothing, or only half
 
