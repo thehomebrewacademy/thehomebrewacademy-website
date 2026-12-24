@@ -311,7 +311,7 @@ A prop is anything placed on a map that isn't a creature, a wall or ground.
 | Mithral | | 21 | 27 |
 | Adamantine | | 23 | 30 |
 
-The Armor Classes in the first column are the 2024 ones. The break DCs are ours, and "Breaks the same way" is proposed.
+The Armor Classes in the first column are the 2024 ones. The break DCs and "Breaks the same way" are ours.
 
 **Worked example: "Add a fish barrel, open, full of fish."** It is a barrel, so it copies the barrel: 2.5 feet across, 3.5 tall and wood, so Armor Class 15. It is hollow, so it is fragile: 4 Hit Points at its size. It has a lid, so Closed and Open, and it starts Open because that was asked for. Barrels don't have locks, so no Locked. It is hollow, so it holds things, and it starts with fish in it. Wood burns. It has no flame, so no light. A row of them repeats. It belongs in Shop, Tavern and Coast. Nothing needed asking.
 
@@ -452,7 +452,7 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 | SPELL-2 | 130 spells carry a note for a part that needed a map. Many were written before there was one | Go through each: play what the map can do now, keep the note only for what it can't |
 | RULE-1 | 143 of the 177 core rules have a switch that changes nothing. Most are definitions (Ally, Creature, Skill) | Definitions lose their switch. Real rules get wired |
 | RULE-3 | 3 of the 17 DM questions answer themselves when the DM is away from a session | All of them, by section 9 |
-| RULE-4 | The program doesn't know what playing without a DM is. On your own, your screen counts as the DM's, so it asks you everything and never uses a suggested answer. In a session, falling, resting, travel, weather, mounts, dropping what you hold and passing time run only on the DM's screen, so with the DM gone they stop | A "No DM" choice when a table starts. Falling, travel and mounts work by themselves. The players pass time and rest when they choose. The weather is what the adventure's maker set before play; in a game the players built themselves, they can change it whenever they like. The suggested answers are used (agreed) |
+| RULE-4 | The program doesn't know what playing without a DM is. On your own, your screen counts as the DM's, so it asks you everything and never uses a suggested answer. In a session, falling, resting, travel, weather, mounts, dropping what you hold and passing time run only on the DM's screen, so with the DM gone they stop | A "No DM" choice when a table starts. Falling, travel and mounts work by themselves. The players pass time and rest when they choose. The weather is what was set in Build before play, and Build is the only place to change it. Build is off in an adventure somebody else made, and on in a game the players built themselves. The suggested answers are used (agreed) |
 | RULE-5 | A few saves roll by themselves: against Sanctuary, on a falling mount, and for too little food | The creature's player gets the roll, as with every other save |
 | NPC-1 | An untrained hireling is given the skilled wage | 2 Gold Pieces a day if skilled, 2 Silver Pieces if not, from its trade |
 | WEAPON-1 | Push, Cleave and Nick only show a reminder | Push moves the target on the map. Cleave and Nick offer the extra attack |
