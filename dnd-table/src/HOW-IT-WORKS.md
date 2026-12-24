@@ -421,6 +421,8 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 
 **How to fix one:** find what it should be in this document; find the nearest thing that does it right; rebuild it that way; test it with the thing next to it; look at the screen; update the Content Pack instructions.
 
+**The drop test (Lincoln, Dec 23 2026).** Take each feature, item, prop and spell as if it were new, and answer "Adding anything new" for it from the rules alone, without looking at how it is built now. Then compare. The same: leave it. Different: rebuild it to match. If the rules don't give one answer, or the rule itself looks wrong, don't guess and don't make an exception: give it a REVIEW code below, because the rule has to change first.
+
 **Order:** wrong by the rules first, then does nothing, then missing, then tidy.
 
 ### Wrong by the rules
@@ -458,7 +460,7 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 | PROP-12 | Things can be taken out of a container that is closed | Taking something opens it first |
 | PROP-13 | A prop that is picked up and set down becomes a line of text on the ground | It is the same prop again, with its color and material |
 | PROP-14 | A prop's Armor Class, Hit Points and break DC are shown, but only the DM can break one, with a button | It can be attacked, or forced with a Strength check |
-| PROP-26 | Materials and weights are wrong on many props: a puddle is made of ice, shackles and playing cards of wood, bolts of cloth of wood, a horn of wood. A cage weighs 3,675 lb. and a summoning circle 4,800 | The material follows section 7. Weight counts only the solid part |
+| PROP-26 | Materials and weights are wrong on many props: a puddle is made of ice, shackles and playing cards of wood, bolts of cloth of wood, a horn of wood, clay pots of stone when pottery breaks like glass. A cage weighs 3,675 lb. and a summoning circle 4,800 | The material follows section 7. Weight counts only the solid part |
 | ITEM-10 | Adventuring gear is only text: Acid, Alchemist's Fire, Holy Water, Oil, Net, Caltrops, Ball Bearings, Hunting Trap, Manacles, Chain, Healer's Kit, Antitoxin, Basic Poison, Grappling Hook, Climber's Kit and more | Each has its action, save, damage and uses, and goes on the map if it covers a space |
 | ITEM-11 | A torch, lamp or lantern on the sheet gives no light. A light is added on the map by hand | It is lit, glows from whoever holds it, and burns for its time |
 | ITEM-1 | 16 magic items have no rules coded, besides the Spell Scrolls. Among them: Ring of Regeneration, Ring of Free Action, Ring of Feather Falling, Ring of Spell Storing, Periapt of Wound Closure, Mithral Armor, Shield of Missile Attraction, Ioun Stones of Mastery, Reserve and Sustenance, and the bags that hold things | Coded by the order in section 6 |
@@ -527,6 +529,19 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 | SCENE-2 | There are two weathers: the one that does things, and a line of text on the Trackers page that does nothing | One. The Trackers page shows and changes the real one |
 | ITEM-6 | What counts as metal for lightning is found by words such as chain or sword in a name | Every item has a material, and that is what is asked |
 | LIVE-1 | Whether somebody may change a thing in a session is checked by the program, not by the database | The database checks it too |
+
+### Rule updates to review
+
+These don't fit the rules as they are written. Each needs a rule changed or added, and Lincoln's yes, before the things it touches are rebuilt.
+
+| Code | What doesn't fit | Suggested rule |
+| --- | --- | --- |
+| REVIEW-1 | Shelves, racks, desks and stalls hold things but have no lid and aren't hollow, so "Does it hold things?" says no | A prop also holds things if storing or showing things is what it is for. With no lid or door, everyone can see what is on it |
+| REVIEW-2 | Curtains, tent flaps, shackles and stocks open, but have no lid, door or gate, so "Does it open?" says no | It opens if it has any part made to open and close |
+| REVIEW-3 | A puddle has no material. Water isn't in the table | Liquids can't be broken, so they have no Armor Class or Hit Points |
+| REVIEW-4 | No rule says how much a prop weighs. The program counts wood and metal things as nearly solid, so a cage weighs 3,675 lb. | The weight in the 2024 equipment list if it is there. Otherwise size and material, with hollow and open things counting only their solid part |
+| REVIEW-5 | Tool kits, game sets and other bundles are many small things of different materials | The material most of the bundle is made of |
+| REVIEW-6 | Nothing asks whether a prop hurts or catches a creature, holds a creature, has words, holds water, makes a sound, or works as tools, a vehicle or a weapon | Seven new questions in the settings table, each answered from what the thing is, with the 2024 rules for its numbers |
 
 ### What has been checked, and how
 
