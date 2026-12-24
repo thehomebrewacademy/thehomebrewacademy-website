@@ -289,6 +289,30 @@ A prop is anything placed on a map that isn't a creature, a wall or ground.
 | Can it be hidden, gathered from, worn, turned, mirrored? | Every prop can | The same on every prop |
 | Does it do something when touched or triggered? | Then it is an Advanced prop | Its trigger and its result |
 
+**How to know an item's Armor Class.** It is never asked. It comes from what the item is made of, by these steps:
+
+1. If its own text gives an Armor Class, use that.
+2. Otherwise, find what it is made of: the material of the part you would have to break. A wooden chest with iron bands is wood.
+3. Look that material up below.
+4. If it isn't listed, use the listed one it breaks most like.
+5. If it is made of parts, each part has its own.
+6. Size, shape and quality never change it. Size changes its Hit Points.
+
+| Made of | Breaks the same way | Armor Class | Break DC |
+| --- | --- | --- | --- |
+| Cloth, rope | Leather, soft plants, food, wax | 11 | 10 |
+| Paper | Parchment, dry leaves | 11 | 8 |
+| Glass | Pottery, thin shell | 13 | 10 |
+| Crystal, ice | Gems, packed snow | 13 | 12 |
+| Wood | Trees, woody shrubs, wicker | 15 | 15 |
+| Bone | Horn, antler, thick shell | 15 | 14 |
+| Stone | Brick, coral, dried mud | 17 | 20 |
+| Iron, steel | Bronze, copper, gold | 19 | 25 |
+| Mithral | | 21 | 27 |
+| Adamantine | | 23 | 30 |
+
+The Armor Classes in the first column are the 2024 ones. The break DCs are ours, and "Breaks the same way" is proposed.
+
 **Worked example: "Add a fish barrel, open, full of fish."** It is a barrel, so it copies the barrel: 2.5 feet across, 3.5 tall and wood, so Armor Class 15. It is hollow, so it is fragile: 4 Hit Points at its size. It has a lid, so Closed and Open, and it starts Open because that was asked for. Barrels don't have locks, so no Locked. It is hollow, so it holds things, and it starts with fish in it. Wood burns. It has no flame, so no light. A row of them repeats. It belongs in Shop, Tavern and Coast. Nothing needed asking.
 
 ### Things with parts
