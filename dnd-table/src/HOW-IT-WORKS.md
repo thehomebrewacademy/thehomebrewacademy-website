@@ -277,9 +277,11 @@ A prop is anything placed on a map that isn't a creature, a wall or ground.
 | Is it rooted? | Yes if it grows there or is built in | None |
 | Can you stand on it? | It can hold the creature and has a flat top 2.5 feet or wider | None, never a setting |
 | Is it in the way? | 3 feet or taller and filling most of its square: yes. Lower: Difficult Terrain. Flat: no | None |
-| Does it open? | It has a lid, a door or a gate | Closed, Open |
+| Does it have two states? (agreed, not built) | Any part of it is made to change between two ways: a lid, door or gate, but also a curtain, a tent flap, shackles, a lever, a flame. Broken is not one of them, since everything can be broken | Its two states by name: Closed and Open, Lit and Out, Up and Down |
 | Does it lock? | It opens, and real ones have locks | Adds Locked, with a DC of 15 |
-| Does it hold things? | It is hollow and opens, or it is a basket, sack or cart | What is in it |
+| Does it hold things? (agreed, not built) | It is hollow and opens, or it is a basket, sack or cart, or storing or showing things is what it is for: a shelf, rack, desk or stall | What is in it. With no lid or door, everyone can see what is on it |
+| Is it a liquid? (agreed, not built) | The liquid itself can't be broken: no Armor Class, no Hit Points. What it is in can be. A barrel of water is a wooden barrel, and when it breaks the water spills onto the ground under it | How deep it is |
+| How much does it weigh? (agreed, not built) | The 2024 weight if it is listed. Otherwise size and material, counting only the solid part, plus what is in it | A typed number replaces it |
 | Does it burn? | Wood, cloth, paper, rope, leather and plants | None |
 | Does it give light? | It has a flame or a glow | Lit and Out, if it has a flame |
 | Stretch or repeat? | Parts you would really add repeat. One solid piece stretches | Scale details |
@@ -287,6 +289,13 @@ A prop is anything placed on a map that isn't a creature, a wall or ground.
 | Colors? | One or two main parts | Twelve that suit the material |
 | Where is it found? | Rooms for props, biomes for nature | None |
 | Can it be hidden, gathered from, worn, turned, mirrored? | Every prop can | The same on every prop |
+| Is it one thing or many? (proposed) | See "Things made of more than one piece" below | How many pieces, for a stack or pile |
+| Does it hurt or catch a creature? (agreed, not built) | It is sharp, hot, sticky or poisonous | The 2024 damage, save or condition for that danger |
+| Can it hold a creature? (agreed, not built) | It is made to: a cage, shackles, stocks | Its escape DC, by the 2024 rules |
+| Does it have words? (agreed, not built) | Real ones are written on | The words |
+| Does it hold water? (agreed, not built) | It is made to: a well, trough, fountain or barrel | Full or empty |
+| Does it make a sound? (agreed, not built) | It is made to: a bell, gong or horn | How far away it is heard |
+| Does it work as something else? (agreed, not built) | It is a tool, a vehicle or a weapon in the 2024 rules | None, it follows that rule |
 | Does it do something when touched or triggered? | Then it is an Advanced prop | Its trigger and its result |
 
 **How to know an item's Armor Class.** It is never asked. It comes from what the item is made of, by these steps:
@@ -326,6 +335,19 @@ When parts of a thing behave differently, it is made of parts, and each part ans
 | Outer 5 feet | Same | No | Tiny only | Lightly Obscured |
 
 Give a thing parts when at least one answer differs between them: a table (a top on legs), a market stall (counter, posts, cloth roof), a tower crane, a ship. Each part says where it is, how high it starts and ends, what it is made of, and how open it is. Whatever only looks different is not a part.
+
+### Things made of more than one piece (proposed)
+
+Ask which of these four it is. The first that fits is the answer.
+
+| It is | How you can tell | Rules |
+| --- | --- | --- |
+| **Joined** | Its pieces are fixed together: a chest with iron bands, a door with a steel frame | The Armor Class is the material you have to break through. Bands, a frame or plates of something stronger make it Resilient, and its Break DC goes halfway up to the stronger material's. An iron-banded wooden chest: Armor Class 15, Break DC 20 instead of 15 |
+| **Packed** | Its pieces sit in a case, roll or box: a tool kit, a game set | The case is what you hit, so its material counts. When the case breaks, the pieces fall out unharmed |
+| **Stacked** | Whole things set neatly on each other: crates, hay bales, sacks, firewood, books | Each one has its own Armor Class and Hit Points, and an attack hits one. When a low one breaks, the ones on it fall. Together they block, hide and give cover like one solid thing that size. Anyone can take one, and the stack gets smaller |
+| **Piled** | Loose, lying as they fell: coins, bones, rubble, leaves, a heap of weapons | It can't be broken, only scattered, so it has no Armor Class or Hit Points. It is Difficult Terrain. 3 feet or taller, it gives cover like anything else its height, if it is heavy enough to stop an attack. It holds any creature, since the ground is under it. Fire burns it if most of it burns. Anyone can take pieces, and the pile gets smaller |
+
+The weight is all the pieces added up. A stack counts as nearly solid, and a pile as half solid, since the rest is air.
 
 ### How the pictures are made
 
@@ -437,6 +459,12 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 | MAP-8 | Underwater, crossbows, nets and some thrown weapons shoot normally. That is the 2014 rule | Every ranged weapon attack has Disadvantage in normal range and misses past it |
 | MOUNT-1 | A rider saves to stay on only when the mount falls Prone, and the program rolls it | Also when the rider is knocked Prone or the mount is moved against its will. The rider's player rolls |
 | MAP-4 | Arrow slits give Total Cover | Three-Quarters Cover |
+| CHAR-10 | Ability scores go past 20. A level 8 Fighter can have Strength 24 | 20 is the most, 30 for an Epic Boon or an item that says so. Past that takes Further Customization, in red |
+| CHAR-11 | A background's +2 and +1 can both go to the same ability, for +3 | Each goes to a different one |
+| CHAR-12 | Levels in two classes can add up to more than 20. Fighter 15 and Barbarian 12 is allowed, and keeps both sets of features | 20 in all |
+| CHAR-13 | When multiclassing, feats look only at the first class: its level, its name and whether it casts. A Fighter 1 / Wizard 4 is told Grappler needs level 4 | They look at the whole character |
+| REST-1 | A Hit Point Die in the Combat Resolver can give 0 Hit Points with a low Constitution | At least 1 for each die, as the Character Builder already does |
+| ITEM-13 | Putting away a +1, +2 or +3 Shield takes off only 2 Armor Class | It takes off all the Shield gives |
 | PROP-9 | Picking up a full container deletes what is in it, and its weight leaves that out | The things inside go with it and count toward its weight |
 | PROP-10 | What was in a broken container can't be reached until the DM repairs it | It falls to the ground |
 | PROP-11 | A player who right-clicks a locked container sees how many things are in it | It says only that it is locked |
@@ -456,6 +484,9 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 | --- | --- | --- |
 | CHAR-1 | 27 features spend their use and leave the rest to the player. Among them: Action Surge, Flurry of Blows, Cunning Action, Step of the Wind, Indomitable, Tactical Mind, Cutting Words, Stroke of Luck, Relentless Rage, Persistent Rage, Retaliation, Countercharm, Arcane Recovery, Natural Recovery, Metamagic, Stone's Endurance, Relentless Endurance, Cloud's Jaunt | Using it does what it says: gives the action, rolls again, gives slots back, lowers the damage |
 | CHAR-8 | Parts of species traits are missing: Adrenaline Rush doesn't Dash, Halfling Nimbleness and Naturally Stealthy do nothing, Large Form's Advantage on Strength checks is only a note, Powerful Build doesn't raise what you can carry, Hill's Tumble doesn't check the target's size, and the Rock Gnome's device and the High Elf's cantrip swap aren't there | Each part is coded |
+| PROP-27 | Fragile or resilient was picked one item at a time, so the same kind of thing differs. Tables are Resilient but all 20 work tables are Fragile. The same goes for beds, desks, wardrobes, workbenches and shelves next to their crude or craft versions, and a grindstone and a cairn are Fragile | It follows the question in section 7 |
+| PROP-28 | About 80 growing or fixed things don't count as rooted: bushes, flowers, crops, reeds, kelp, standing stones, steam vents | Rooted if it grows there or is built in |
+| PROP-29 | A creature can stand on things with no flat top: a tent, a banner, a crystal ball, a standing mirror, a skull with a candle, a scarecrow | Only on a flat top 2.5 feet or wider that can hold it |
 | CHAR-9 | Shadowy Form and Merge with Shadows don't look at the light where the character stands | The map's light turns them on and off |
 | PROP-12 | Things can be taken out of a container that is closed | Taking something opens it first |
 | PROP-13 | A prop that is picked up and set down becomes a line of text on the ground | It is the same prop again, with its color and material |
@@ -498,6 +529,7 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 | PROP-23 | Trees with fruit, berry bushes and crops ready to gather from, without the DM setting each one up |
 | PROP-24 | Workbenches, forges and tools on the map counting as the tools for crafting |
 | PROP-25 | Bells and gongs that ring, and how far away they are heard |
+| ITEM-12 | How many of an item you have. You can't own two daggers, or three Potions of Healing |
 | PROP-4 | Advanced props: levers, traps, portals, cranes, trapdoors that drop |
 | PROP-5 | Props made of parts, beyond the tree. No prop yet uses "solid on one side" |
 | ITEM-3 | Loot; thrown items that land; what picking something up costs in a fight |
@@ -518,11 +550,12 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 | CODE-4 | About 20 rolls are made on their own and not by the shared dice, so Exhaustion, Halfling Luck and effects miss some of them | All use the shared dice |
 | CODE-5 | Four settings of an effect are read and then never used, and 18 pieces of code are never used at all | Used, or removed |
 | MAP-1 | Sight, light, cover, fire and storms each look for walls in their own way | One place answers the five questions in section 3, and all of them ask it |
-| CHAR-3 | About 15 rules look for a name: Silence, Feather Fall, Spider Climb, Wild Shape, Hunter's Mark, Hex, Sleep, Animate Objects, ten Reactions, the spells that shed light | They look for what the thing does, so a homebrew one works the same |
+| CHAR-3 | About 20 rules look for a name: Silence, Feather Fall, Spider Climb, Wild Shape, Hunter's Mark, Hex, Sleep, Animate Objects, ten Reactions, the spells that shed light, which weapons a Barbarian or Rogue can master, Expertise, a class's tools, a Wizard's Memorize Spell, and the Epic Boons | They look for what the thing does, so a homebrew one works the same |
 | CHAR-4 | One setting used by Monk weapons isn't in the Content Pack instructions | Written down, so a homebrew class can use it |
 | PROP-6 | 278 of 469 map items have no openness written, so they count as solid blocks. That suits a boulder, not a desk with legs or a tent | Every item has a number |
 | PROP-7 | 266 map items have no search words for who would use them | Every item is tagged, or marked as needing none |
 | PROP-8 | 86 map items have no list of their parts and colors | Every item has one, or takes it from its family |
+| UI-4 | The printed sheet stops at 12 attacks and 20 other actions without saying so | It prints them all |
 | UI-1 | 165 places use the browser's own gray pop-up boxes: 26 to type in, 96 yes or no, 43 warnings | The program's own question boxes, with real choices |
 | UI-2 | Class tables are written twice, in the builder and in the rules file | Once |
 | UI-3 | About 240 buttons have no test name | Each has one, so it can be tested |
@@ -536,12 +569,12 @@ These don't fit the rules as they are written. Each needs a rule changed or adde
 
 | Code | What doesn't fit | Suggested rule |
 | --- | --- | --- |
-| REVIEW-1 | Shelves, racks, desks and stalls hold things but have no lid and aren't hollow, so "Does it hold things?" says no | A prop also holds things if storing or showing things is what it is for. With no lid or door, everyone can see what is on it |
-| REVIEW-2 | Curtains, tent flaps, shackles and stocks open, but have no lid, door or gate, so "Does it open?" says no | It opens if it has any part made to open and close |
-| REVIEW-3 | A puddle has no material. Water isn't in the table | Liquids can't be broken, so they have no Armor Class or Hit Points |
-| REVIEW-4 | No rule says how much a prop weighs. The program counts wood and metal things as nearly solid, so a cage weighs 3,675 lb. | The weight in the 2024 equipment list if it is there. Otherwise size and material, with hollow and open things counting only their solid part |
-| REVIEW-5 | Tool kits, game sets and other bundles are many small things of different materials | The material most of the bundle is made of |
-| REVIEW-6 | Nothing asks whether a prop hurts or catches a creature, holds a creature, has words, holds water, makes a sound, or works as tools, a vehicle or a weapon | Seven new questions in the settings table, each answered from what the thing is, with the 2024 rules for its numbers |
+| REVIEW-1 | Shelves, racks, desks and stalls hold things | Agreed. In section 7 |
+| REVIEW-2 | Curtains, tent flaps, shackles and stocks open | Agreed. In section 7, as two states |
+| REVIEW-3 | Liquids | Agreed. In section 7. A thing with a liquid in it can still be broken |
+| REVIEW-4 | Weight | Agreed. In section 7 |
+| REVIEW-5 | Things made of more than one piece | Proposed. In section 7: joined, packed, stacked or piled |
+| REVIEW-6 | The new questions for props | Agreed. In section 7 |
 
 ### What has been checked, and how
 
@@ -561,6 +594,8 @@ These don't fit the rules as they are written. Each needs a rule changed or adde
 | Each prop's options | All 469 against the questions in section 7: opens, locks, holds things, gives light, same options across a family, material, weight |
 | How it is coded | The whole program searched by machine for rules tied to names, the same rule worked out in several places, and code that leads nowhere |
 | Map movement, climbing, jumping, sight and what players remember | Read |
+| The Character Builder's Identity, Abilities, Skills, Combat, Features, Spells, Inventory and Journal tabs, how its numbers are worked out, and the printed sheet | Read, and the score, level and feat limits tried in the running program |
+| The combat page's sheet, Main tab | Read |
 | Everything else in the code | Searched by machine for rules tied to names, browser pop-ups, old terms and unnamed buttons. Not read line by line |
 
-Still to read closely: the map's drawing and trays, the sheet's screen code, the builder's screens, the journal and the printed sheet. They mostly show and collect things. Read each one in full before its system is rebuilt.
+Still to read closely: the map's drawing and trays, the combat page's other sheet tabs, menus and DM windows, and the Content Packs tab.
