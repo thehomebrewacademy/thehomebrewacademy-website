@@ -37,11 +37,15 @@ HBA_SPELLS.forEach(s => s.c.forEach(c => { if (!classes.has(c)) fail(`${s.n}: no
 
 // 3. choices
 const asks = /\b(of your choice|choose|your choice)\b/i, structural = /Subclass\||Ability Score Improvement|Epic Boon\||\|Spellcasting\||Pact Magic\||Fighting Style\|/;
-const gives = m => /"(options|choices|spellPicks|skillPicks|expertise|proficiencies|weaponMasteries|grantsFeat|targets|targetLimit|spellbook|askDM|area|versions|extraSpellLists|nextSpellFree|statBlock|unarmedForce|sculptSpells)"/.test(JSON.stringify(m)) || m.target === 'creature';
+const gives = m => /"(options|choices|spellPicks|skillPicks|expertise|proficiencies|weaponMasteries|grantsFeat|targets|targetLimit|spellbook|askDM|area|versions|extraSpellLists|nextSpellFree|statBlock|unarmedForce|sculptSpells|recoverSlots)"/.test(JSON.stringify(m)) || m.target === 'creature';
 const known = R.choicesOpen || {};
 Object.keys(HBA_RULES.text).forEach(k => { if (structural.test(k) || !asks.test(HBA_RULES.text[k])) return; const n = k.split('|')[2]; const got = all.filter(m => m.name === n || m.name.startsWith(n + ':') || m.feature === n || n.startsWith(m.name));
   if (!got.some(gives)) known[n] ? open.push(`${n}: its choice (${known[n]})`) : fail(`The rules give a choice and the program doesn't: ${k}`); });
 all.forEach(m => { if (/\b(note (it|them) in|write (it|them) (down|in))\b/i.test(JSON.stringify(m))) fail(`${where(m)} tells the player to write a choice down`); });
+
+// 4. questions: every kind of question the program asks is one that shows on screen
+{ const T = code.resolver, at = i => T.slice(i, T.indexOf('\n', i)), shown = ['const openPrompts = prompts.map', 'const flowPrompts = prompts.filter', 'const sidePrompts = prompts.filter', "const mine = prompts.filter(q => ['downtime'"].map(x => { const i = T.indexOf(x); if (i < 0) fail(`The list of questions on screen has moved: ${x}`); return x.startsWith('const openPrompts') ? T.slice(i, T.indexOf('}).filter(Boolean)', i)) : at(i); }).join(' ');
+  new Set((T.match(/setPrompts\(prev => \[[^;]*?kind: '[a-z]+'/g) || []).map(x => x.match(/kind: '([a-z]+)'$/)[1])).forEach(k => { if (k !== 'save' && !shown.includes(`'${k}'`)) fail(`A question that never shows on screen: ${k}`); }); }
 
 console.log(`${HBA_CORE_RULES.length} rules, ${all.length} features and item abilities, ${HBA_SPELLS.length} spells, ${HBA_ITEMS.length} items checked.`);
 if (open.length) console.log(`Known and in the fix list (${open.length}):\n  ` + open.join('\n  '));

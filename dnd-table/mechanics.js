@@ -5,7 +5,7 @@
 // An entry can change the sheet's numbers (statics), give something to activate (activation, roll, damage, onUse...),
 // define a pool of uses (resource), or offer a choice (options). A value that changes with level can be written as a
 // list of 20 values, one per level. See the Content Pack prompt for every field.
-// FIX CHAR-1: entries with only a cost and no result leave the rest to the player. FIX CHAR-4: monkWeapons (src/HOW-IT-WORKS.md, section 10)
+// FIX CHAR-4: monkWeapons (src/HOW-IT-WORKS.md, section 10)
 (function () {
   const R = window.HBA_RULES || { classes: {}, species: {} };
   const table = (cls, key) => ((R.classes[cls] || {}).table || {})[key] || [];
@@ -52,7 +52,7 @@
     cls("Barbarian", 1, "Rage", { resource: { name: "Rage", max: table("Barbarian", "rage_count"), recharge: "long", shortRegain: 1 },
       activation: "bonus", target: "self", roll: "none", uses: { pool: "Rage", cost: 1 },
       onUse: { effects: [{ name: "Rage", duration: min(10), resistDamage: ["Bludgeoning", "Piercing", "Slashing"], damageBonus: rageDmg, damageBonusFor: "Strength",
-        advantageOnSaves: "Strength", note: "Advantage on Strength checks. You can't maintain Concentration or cast spells. It ends early unless each round you attack, force a saving throw or spend a Bonus Action to extend it." }] } }),
+        advantageOnSaves: "Strength", advantageOnChecks: "Strength", cannotCastSpells: true, breaksConcentration: true, note: "It ends early unless each round you attack, force a saving throw or spend a Bonus Action to extend it." }] } }),
     cls("Barbarian", 1, "Weapon Mastery", { statics: { weaponMasteries: table("Barbarian", "weapon_mastery"), masteryOf: "melee" } }),
     cls("Barbarian", 1, "Unarmored Defense", { statics: { acBase: { formula: "10+DEX+CON", shield: true } } }),
     cls("Barbarian", 2, "Danger Sense", { statics: { saveAdvantage: ["Dexterity"], unlessIncapacitated: true } }),
@@ -70,13 +70,13 @@
       onUse: { effects: [{ name: "Staggering Blow", duration: rounds(1), note: "Disadvantage on the next saving throw it makes, and it can't make Opportunity Attacks." }] } }),
     cls("Barbarian", 13, "Brutal Strike: Sundering Blow", { feature: "Improved Brutal Strike", activation: "free", target: "creature", roll: "none", damage: [{ dice: byLevel({ 13: "1d10", 17: "2d10" }), type: "" }],
       onUse: { effects: [{ name: "Sundering Blow", duration: rounds(1), note: "The next attack roll made by another creature against it gains a +5 bonus." }] } }),
-    cls("Barbarian", 11, "Relentless Rage", { activation: "free", target: "self", roll: "none" }),
-    cls("Barbarian", 15, "Persistent Rage", { activation: "free", target: "self", roll: "none", uses: { max: 1, recharge: "long" } }),
+    cls("Barbarian", 11, "Relentless Rage", { activation: "free", target: "self", roll: "none", atZeroHitPoints: { hitPoints: "2*LEVEL", dc: 10, dcStep: 5, ability: "Constitution", needsEffect: "Rage" } }),
+    cls("Barbarian", 15, "Persistent Rage", { activation: "free", target: "self", roll: "none", regain: { pool: "Rage", amount: 9 }, uses: { max: 1, recharge: "long" } }),
     cls("Barbarian", 20, "Primal Champion", { statics: { scores: { Strength: 4, Constitution: 4 }, scoresMax: 25 } }),
     sub("Barbarian", "Path of the Berserker", 3, "Frenzy", { activation: "free", target: "creature", roll: "none", damage: [{ dice: rageDmg.map((n) => `${n}d6`), type: "" }] }),
     sub("Barbarian", "Path of the Berserker", 6, "Mindless Rage", { activation: "free", target: "self", roll: "none",
       onUse: { effects: [{ name: "Mindless Rage (Charmed)", duration: min(10), immuneTo: "Charmed" }, { name: "Mindless Rage (Frightened)", duration: min(10), immuneTo: "Frightened" }] } }),
-    sub("Barbarian", "Path of the Berserker", 10, "Retaliation", { activation: "reaction", target: "self", roll: "none" }),
+    sub("Barbarian", "Path of the Berserker", 10, "Retaliation", { activation: "reaction", trigger: "damage", target: "self", roll: "none", freeAttacks: { count: 1, kind: "melee" } }),
     sub("Barbarian", "Path of the Berserker", 14, "Intimidating Presence", { activation: "bonus", target: "creature", targets: "any", roll: "save", save: { ability: "Wisdom", dc: "8+STR+PROF" },
       onFail: { conditions: [{ name: "Frightened", duration: min(1), repeatSave: { when: "end", turn: "target" } }] }, uses: { max: 1, recharge: "long" } })
   );
@@ -88,11 +88,13 @@
       activation: "bonus", target: "creature", roll: "none", uses: { pool: "Bardic Inspiration", cost: 1 },
       onUse: { effects: [{ name: "Bardic Inspiration", duration: hours(1), inspirationDie: bardDie }] } }),
     cls("Bard", 2, "Jack of All Trades", { statics: { halfProficiency: true } }),
-    cls("Bard", 7, "Countercharm", { activation: "reaction", target: "self", roll: "none" }),
+    cls("Bard", 7, "Countercharm", { activation: "reaction", target: "self", roll: "none", changeRoll: { how: "reroll", who: "any", rolls: ["save"], against: ["Charmed", "Frightened"], advantage: true } }),
     cls("Bard", 20, "Words of Creation", { statics: spellsAt({ 20: ["Power Word Heal", "Power Word Kill"] }) }),
     sub("Bard", "College of Lore", 3, "Bonus Proficiencies", { statics: { skillPicks: { any: 3 } } }),
-    sub("Bard", "College of Lore", 3, "Cutting Words", { activation: "reaction", target: "self", roll: "none", uses: { pool: "Bardic Inspiration", cost: 1 } }),
-    sub("Bard", "College of Lore", 14, "Peerless Skill", { activation: "free", target: "self", roll: "none", uses: { pool: "Bardic Inspiration", cost: 1 } })
+    sub("Bard", "College of Lore", 3, "Cutting Words", { activation: "reaction", target: "self", roll: "none", uses: { pool: "Bardic Inspiration", cost: 1 }, changeRoll: { how: "subtract", who: "others", rolls: ["check", "attack"], dice: byLevel({ 1: "1d6", 5: "1d8", 10: "1d10", 15: "1d12" }) } }),
+    sub("Bard", "College of Lore", 3, "Cutting Words: damage roll", { feature: "Cutting Words", activation: "reaction", target: "creature", roll: "none", uses: { pool: "Bardic Inspiration", cost: 1 }, onUse: { effects: [{ name: "Cutting Words", duration: rounds(1), reduceNextDamage: { dice: byLevel({ 1: "1d6", 5: "1d8", 10: "1d10", 15: "1d12" }) } }] },
+      text: "Pick the creature that was hit, before the damage is rolled: the damage goes down by the Bardic Inspiration die." }),
+    sub("Bard", "College of Lore", 14, "Peerless Skill", { activation: "free", target: "self", roll: "none", uses: { pool: "Bardic Inspiration", cost: 1 }, changeRoll: { how: "add", rolls: ["check", "attack"], dice: byLevel({ 1: "1d6", 5: "1d8", 10: "1d10", 15: "1d12" }), keepIfStillFails: true } })
   );
 
   /* ───────────── CLERIC ───────────── */
@@ -142,7 +144,7 @@
       land("Tropical", { 3: ["Acid Splash", "Ray of Sickness", "Web"], 5: ["Stinking Cloud"], 7: ["Polymorph"], 9: ["Insect Plague"] }, "Poison")] } }),
     sub("Druid", "Circle of the Land", 3, "Land's Aid", { activation: "action", target: "creature", targets: "any", roll: "save", save: { ability: "Constitution", dc: "SPELLDC" },
       damage: [{ dice: byLevel({ 3: "2d6", 10: "3d6", 14: "4d6" }), type: "Necrotic" }], halfOnSave: true, uses: { pool: "Wild Shape", cost: 1 } }),
-    sub("Druid", "Circle of the Land", 6, "Natural Recovery", { activation: "free", target: "self", roll: "none", uses: { max: 1, recharge: "long" } }),
+    sub("Druid", "Circle of the Land", 6, "Natural Recovery", { activation: "free", target: "self", roll: "none", recoverSlots: { levels: "(LEVEL+1)/2", maxLevel: 5, afterShortRest: true }, uses: { max: 1, recharge: "long" } }),
     sub("Druid", "Circle of the Land", 14, "Nature's Sanctuary", { activation: "action", target: "self", roll: "none", uses: { pool: "Wild Shape", cost: 1 } })
   );
 
@@ -151,11 +153,11 @@
     cls("Fighter", 1, "Second Wind", { resource: { name: "Second Wind", max: table("Fighter", "second_wind_uses"), recharge: "long", shortRegain: 1 },
       activation: "bonus", target: "self", roll: "none", heal: "1d10+LEVEL", uses: { pool: "Second Wind", cost: 1 } }),
     cls("Fighter", 1, "Weapon Mastery", { statics: { weaponMasteries: table("Fighter", "weapon_mastery") } }),
-    cls("Fighter", 2, "Action Surge", { activation: "free", target: "self", roll: "none", uses: { max: byLevel({ 2: 1, 17: 2 }), recharge: "short" } }),
-    cls("Fighter", 2, "Tactical Mind", { activation: "free", target: "self", roll: "none", uses: { pool: "Second Wind", cost: 1 },
-      text: "When you fail an ability check, you can expend a use of your Second Wind to push yourself toward success. Rather than regaining Hit Points, you roll 1d10 and add the number rolled to the ability check, potentially turning it into a success. If the check still fails, this use of Second Wind isn't expended: give it back with the + beside Second Wind." }),
+    cls("Fighter", 2, "Action Surge", { activation: "free", target: "self", roll: "none", extraActionNow: true, uses: { max: byLevel({ 2: 1, 17: 2 }), recharge: "short" } }),
+    cls("Fighter", 2, "Tactical Mind", { activation: "free", target: "self", roll: "none", uses: { pool: "Second Wind", cost: 1 }, changeRoll: { how: "add", rolls: ["check"], dice: "1d10", keepIfStillFails: true },
+      text: "When you fail an ability check, you can expend a use of your Second Wind to push yourself toward success. Rather than regaining Hit Points, you roll 1d10 and add the number rolled to the ability check, potentially turning it into a success. If the check still fails, this use of Second Wind isn't expended." }),
     cls("Fighter", 5, "Extra Attack", { statics: { passives: { attacks: byLevel({ 5: 2, 11: 3, 20: 4 }) } } }),
-    cls("Fighter", 9, "Indomitable", { activation: "free", target: "self", roll: "none", uses: { max: byLevel({ 9: 1, 13: 2, 17: 3 }), recharge: "long" } }),
+    cls("Fighter", 9, "Indomitable", { activation: "free", target: "self", roll: "none", changeRoll: { how: "reroll", rolls: ["save"], bonus: "LEVEL" }, uses: { max: byLevel({ 9: 1, 13: 2, 17: 3 }), recharge: "long" } }),
     sub("Fighter", "Champion", 3, "Improved Critical", { statics: { passives: { criticalOn: byLevel({ 3: 19, 15: 18 }) } } }),
     sub("Fighter", "Champion", 3, "Remarkable Athlete", { statics: { passives: { initiativeAdvantage: true } } })
   );
@@ -166,13 +168,14 @@
     cls("Monk", 1, "Martial Arts", { statics: { unarmedDie: maDie, unarmedDexterity: true, monkWeapons: true } }),
     cls("Monk", 1, "Unarmored Defense", { statics: { acBase: { formula: "10+DEX+WIS", shield: false } } }),
     cls("Monk", 2, "Monk's Focus", { resource: { name: "Focus Points", max: table("Monk", "focus_points"), recharge: "short" } }),
-    cls("Monk", 2, "Flurry of Blows", { feature: "Monk's Focus", activation: "bonus", target: "self", roll: "none", uses: { pool: "Focus Points", cost: 1 },
-      text: "You can expend 1 Focus Point to make two Unarmed Strikes as a Bonus Action (three from Monk level 10). Spend the point here, then make the strikes." }),
-    cls("Monk", 2, "Patient Defense", { feature: "Monk's Focus", activation: "bonus", target: "self", roll: "none", uses: { pool: "Focus Points", cost: 1 },
-      onUse: { effects: [{ name: "Dodge", duration: rounds(1), attacksAgainstHaveDisadvantage: true, advantageOnSaves: "Dexterity" }] },
-      text: "You can take the Disengage action as a Bonus Action. Alternatively, you can expend 1 Focus Point to take both the Disengage and the Dodge actions as a Bonus Action." }),
-    cls("Monk", 2, "Step of the Wind", { feature: "Monk's Focus", activation: "bonus", target: "self", roll: "none", uses: { pool: "Focus Points", cost: 1 },
-      text: "You can take the Dash action as a Bonus Action. Alternatively, you can expend 1 Focus Point to take both the Disengage and Dash actions as a Bonus Action, and your jump distance is doubled for the turn." }),
+    cls("Monk", 2, "Flurry of Blows", { feature: "Monk's Focus", activation: "bonus", target: "self", roll: "none", uses: { pool: "Focus Points", cost: 1 }, freeAttacks: { count: byLevel({ 1: 2, 10: 3 }), kind: "unarmed" },
+      text: "You can expend 1 Focus Point to make two Unarmed Strikes as a Bonus Action (three from Monk level 10)." }),
+    cls("Monk", 2, "Patient Defense", { feature: "Monk's Focus", activation: "bonus", target: "self", roll: "none", takeActions: ["Disengage"], text: "You can take the Disengage action as a Bonus Action." }),
+    cls("Monk", 2, "Patient Defense: Disengage and Dodge", { feature: "Monk's Focus", activation: "bonus", target: "self", roll: "none", uses: { pool: "Focus Points", cost: 1 }, takeActions: ["Disengage", "Dodge"], atLevel: { 10: { onUse: { tempHP: "2d10" } }, 17: { onUse: { tempHP: "2d12" } } },
+      text: "You can expend 1 Focus Point to take both the Disengage and the Dodge actions as a Bonus Action. From Monk level 10 (Heightened Focus), you also gain Temporary Hit Points equal to two rolls of your Martial Arts die." }),
+    cls("Monk", 2, "Step of the Wind", { feature: "Monk's Focus", activation: "bonus", target: "self", roll: "none", takeActions: ["Dash"], text: "You can take the Dash action as a Bonus Action." }),
+    cls("Monk", 2, "Step of the Wind: Disengage and Dash", { feature: "Monk's Focus", activation: "bonus", target: "self", roll: "none", uses: { pool: "Focus Points", cost: 1 }, takeActions: ["Disengage", "Dash"],
+      text: "You can expend 1 Focus Point to take both the Disengage and Dash actions as a Bonus Action, and your jump distance is doubled for the turn. From Monk level 10 (Heightened Focus), you can bring a willing Large or smaller creature within 5 feet with you until the end of your turn; its movement doesn't provoke Opportunity Attacks." }),
     cls("Monk", 2, "Unarmored Movement", { statics: { speed: { formula: table("Monk", "unarmored_movement_bonus"), when: "noArmorNoShield" } } }),
     cls("Monk", 2, "Uncanny Metabolism", { activation: "free", target: "self", roll: "none", heal: maDie.map((d) => `1d${d}+LEVEL`), uses: { max: 1, recharge: "long" } }),
     cls("Monk", 3, "Deflect Attacks", { activation: "reaction", target: "self", roll: "none" }),
@@ -182,7 +185,7 @@
       onFail: { conditions: [{ name: "Stunned", duration: rounds(1) }] },
       onSuccess: { effects: [{ name: "Stunning Strike", duration: rounds(1), speedMultiplier: 0.5, attacksAgainstHaveAdvantage: true }] }, uses: { pool: "Focus Points", cost: 1 } }),
     cls("Monk", 7, "Evasion", { statics: { passives: { evasion: true } } }),
-    cls("Monk", 10, "Self-Restoration", { activation: "free", target: "self", roll: "none" }),
+    cls("Monk", 10, "Self-Restoration", { activation: "free", target: "self", roll: "none", removes: { conditions: ["Charmed", "Frightened", "Poisoned"], count: 1 } }),
     cls("Monk", 14, "Disciplined Survivor", { statics: { saveProficiency: "all" } }),
     cls("Monk", 18, "Superior Defense", { activation: "free", target: "self", roll: "none", uses: { pool: "Focus Points", cost: 3 },
       onUse: { effects: [{ name: "Superior Defense", duration: min(1), resistDamage: ["Acid", "Bludgeoning", "Cold", "Fire", "Lightning", "Necrotic", "Piercing", "Poison", "Psychic", "Radiant", "Slashing", "Thunder"] }] } }),
@@ -230,7 +233,7 @@
     cls("Ranger", 2, "Deft Explorer", { statics: { expertise: 1 }, options: { label: "Language", count: 2, choices: ["Common Sign Language", "Draconic", "Dwarvish", "Elvish", "Giant", "Gnomish", "Goblin", "Halfling", "Orc", "Abyssal", "Celestial", "Deep Speech", "Druidic", "Infernal", "Primordial", "Sylvan", "Thieves' Cant", "Undercommon"].map((l) => ({ name: l, statics: { languages: [l] } })) } }),
     cls("Ranger", 5, "Extra Attack", { statics: { passives: { attacks: 2 } } }),
     cls("Ranger", 6, "Roving", { statics: { speed: { formula: 10, when: "noHeavy" } } }),
-    cls("Ranger", 10, "Tireless", { activation: "action", target: "self", roll: "none", onUse: { tempHP: "1d8+MAX(1,WIS)" }, uses: { max: "MAX(1,WIS)", recharge: "long" } }),
+    cls("Ranger", 10, "Tireless", { statics: { passives: { restExhaustion: true } }, activation: "action", target: "self", roll: "none", onUse: { tempHP: "1d8+MAX(1,WIS)" }, uses: { max: "MAX(1,WIS)", recharge: "long" } }),
     cls("Ranger", 14, "Nature's Veil", { activation: "bonus", target: "self", roll: "none", onUse: { conditions: [{ name: "Invisible", duration: rounds(2) }] }, uses: { max: "MAX(1,WIS)", recharge: "long" } }),
     cls("Ranger", 18, "Feral Senses", { statics: { senses: ["Blindsight 30 ft."] } }),
     sub("Ranger", "Hunter", 3, "Hunter's Prey", { options: { label: "Hunter's Prey", changeOn: "short", choices: [
@@ -246,7 +249,7 @@
   M.push(
     cls("Rogue", 1, "Sneak Attack", { statics: { passives: { sneakAttackDice: table("Rogue", "sneak_attack").map((x) => (x && x.dice_count) || 0) } } }),
     cls("Rogue", 1, "Weapon Mastery", { statics: { weaponMasteries: 2, masteryOf: "proficient" } }),
-    cls("Rogue", 2, "Cunning Action", { activation: "bonus", target: "self", roll: "none" }),
+    cls("Rogue", 2, "Cunning Action", { activation: "bonus", target: "self", roll: "none", versions: ["Dash", "Disengage", "Hide"].map((n) => ({ name: n, takeActions: [n] })) }),
     cls("Rogue", 3, "Steady Aim", { activation: "bonus", target: "self", roll: "none", onUse: { effects: [{ name: "Steady Aim", duration: rounds(1), attackAdvantage: true, note: "For your next attack roll this turn only. Your Speed is 0 until the end of the turn." }] } }),
     cls("Rogue", 5, "Cunning Strike: Poison", { sneakCost: 1, feature: "Cunning Strike", activation: "free", target: "creature", roll: "save", save: { ability: "Constitution", dc: cunningDc },
       onFail: { conditions: [{ name: "Poisoned", duration: min(1), repeatSave: { when: "end", turn: "target" } }] },
@@ -263,7 +266,7 @@
       onFail: { conditions: [{ name: "Blinded", duration: rounds(1) }] } }),
     cls("Rogue", 14, "Devious Strikes: Daze", { sneakCost: 2, feature: "Devious Strikes", activation: "free", target: "creature", roll: "save", save: { ability: "Constitution", dc: cunningDc } }),
     cls("Rogue", 15, "Slippery Mind", { statics: { saveProficiency: ["Wisdom", "Charisma"] } }),
-    cls("Rogue", 20, "Stroke of Luck", { activation: "free", target: "self", roll: "none", uses: { max: 1, recharge: "short" } }),
+    cls("Rogue", 20, "Stroke of Luck", { activation: "free", target: "self", roll: "none", changeRoll: { how: "twenty" }, uses: { max: 1, recharge: "short" } }),
     sub("Rogue", "Thief", 3, "Fast Hands", { activation: "bonus", target: "self", roll: "none" })
   );
 
@@ -307,7 +310,7 @@
 
   /* ───────────── WIZARD ───────────── */
   M.push(
-    cls("Wizard", 1, "Arcane Recovery", { activation: "free", target: "self", roll: "none", uses: { max: 1, recharge: "long" } }),
+    cls("Wizard", 1, "Arcane Recovery", { activation: "free", target: "self", roll: "none", recoverSlots: { levels: "(LEVEL+1)/2", maxLevel: 5, afterShortRest: true }, uses: { max: 1, recharge: "long" } }),
     sub("Wizard", "Evoker", 3, "Potent Cantrip", { statics: { passives: { potentCantrip: true } } }),
     sub("Wizard", "Evoker", 10, "Empowered Evocation", { statics: { schoolDamage: { school: "Evocation", formula: "INT" } } }),
     sub("Wizard", "Evoker", 14, "Overchannel", { activation: "free", target: "self", roll: "none" })
@@ -325,16 +328,16 @@
     spc("Gnome", "Gnomish Cunning", { statics: { saveAdvantage: ["Intelligence", "Wisdom", "Charisma"] } }),
     legacy("Gnome", "Forest Gnome", spellsAt({ 1: ["Minor Illusion", "Speak with Animals"] }), "PROF"),
     legacy("Gnome", "Rock Gnome", spellsAt({ 1: ["Mending", "Prestidigitation"] })),
-    spc("Goliath", "Large Form", { activation: "bonus", target: "self", roll: "none", uses: { max: 1, recharge: "long" }, onUse: { effects: [{ name: "Large Form", duration: min(10), speed: 10, sizeChange: 1, note: "You are Large and have Advantage on Strength checks." }] } }, 5),
-    lin("Goliath", "Cloud's Jaunt", "Cloud's Jaunt", { activation: "bonus", target: "self", roll: "none", uses: { max: "PROF", recharge: "long" } }),
+    spc("Goliath", "Large Form", { activation: "bonus", target: "self", roll: "none", uses: { max: 1, recharge: "long" }, onUse: { effects: [{ name: "Large Form", duration: min(10), speed: 10, sizeChange: 1, advantageOnChecks: "Strength" }] } }, 5),
+    lin("Goliath", "Cloud's Jaunt", "Cloud's Jaunt", { activation: "bonus", target: "self", roll: "none", teleport: 30, uses: { max: "PROF", recharge: "long" } }),
     lin("Goliath", "Fire's Burn", "Fire's Burn", { activation: "free", target: "creature", roll: "none", damage: [{ dice: "1d10", type: "Fire" }], uses: { max: "PROF", recharge: "long" } }),
     lin("Goliath", "Frost's Chill", "Frost's Chill", { activation: "free", target: "creature", roll: "none", damage: [{ dice: "1d6", type: "Cold" }], onUse: { effects: [{ name: "Frost's Chill", duration: rounds(1), speed: -10 }] }, uses: { max: "PROF", recharge: "long" } }),
-    lin("Goliath", "Hill's Tumble", "Hill's Tumble", { activation: "free", target: "creature", roll: "none", onUse: { conditions: [{ name: "Prone" }] }, uses: { max: "PROF", recharge: "long" } }),
-    lin("Goliath", "Stone's Endurance", "Stone's Endurance", { activation: "reaction", target: "self", roll: "none", uses: { max: "PROF", recharge: "long" } }),
+    lin("Goliath", "Hill's Tumble", "Hill's Tumble", { activation: "free", target: "creature", roll: "none", targetLimit: { maxSize: "Large" }, onUse: { conditions: [{ name: "Prone" }] }, uses: { max: "PROF", recharge: "long" } }),
+    lin("Goliath", "Stone's Endurance", "Stone's Endurance", { activation: "reaction", trigger: "hit", target: "self", roll: "none", onUse: { effects: [{ name: "Stone's Endurance", duration: rounds(1), reduceNextDamage: { dice: "1d12+CON" } }] }, uses: { max: "PROF", recharge: "long" } }),
     lin("Goliath", "Storm's Thunder", "Storm's Thunder", { activation: "reaction", target: "creature", roll: "none", damage: [{ dice: "1d8", type: "Thunder" }], uses: { max: "PROF", recharge: "long" } }),
     spc("Halfling", "Brave", { statics: { conditionAdvantage: ["Frightened"] } }),
-    spc("Orc", "Adrenaline Rush", { activation: "bonus", target: "self", roll: "none", onUse: { tempHP: "PROF" }, uses: { max: "PROF", recharge: "short" } }),
-    spc("Orc", "Relentless Endurance", { activation: "free", target: "self", roll: "none", uses: { max: 1, recharge: "long" } }),
+    spc("Orc", "Adrenaline Rush", { activation: "bonus", target: "self", roll: "none", takeActions: ["Dash"], onUse: { tempHP: "PROF" }, uses: { max: "PROF", recharge: "short" } }),
+    spc("Orc", "Relentless Endurance", { activation: "free", target: "self", roll: "none", atZeroHitPoints: { hitPoints: 1 }, uses: { max: 1, recharge: "long" } }),
     spc("Tiefling", "Otherworldly Presence", { statics: spellsAt({ 1: ["Thaumaturgy"] }) }),
     legacy("Tiefling", "Abyssal", { resist: ["Poison"], spells: { 1: ["Poison Spray"], 3: ["Ray of Sickness"], 5: ["Hold Person"] } }),
     legacy("Tiefling", "Chthonic", { resist: ["Necrotic"], spells: { 1: ["Chill Touch"], 3: ["False Life"], 5: ["Ray of Enfeeblement"] } }),
@@ -398,8 +401,6 @@
     cls("Monk", 9, "Acrobatic Movement", { statics: { moves: ["Along vertical surfaces and across liquids on your turn (no armor or Shield)"] } }),
     cls("Monk", 15, "Perfect Focus", { statics: { passives: { regainOnInitiative: [{ pool: "Focus Points", to: 4 }] } } }),
     sub("Monk", "Warrior of the Open Hand", 11, "Fleet Step", { statics: { passives: { remindAfter: [{ after: "*bonus", text: "Fleet Step: you can also use Step of the Wind right after that Bonus Action." }] } } }));
-  { const pd = find("Monk", "Patient Defense"); if (pd) pd.atLevel = { 10: { onUse: { ...pd.onUse, tempHP: "2d10" } }, 17: { onUse: { ...pd.onUse, tempHP: "2d12" } } }; }
-  set("Monk", "Step of the Wind", { text: "You can take the Dash action as a Bonus Action. Alternatively, you can expend 1 Focus Point to take both the Disengage and Dash actions as a Bonus Action, and your jump distance is doubled for the turn. From Monk level 10 (Heightened Focus), you can bring a willing Large or smaller creature within 5 feet with you until the end of your turn; its movement doesn't provoke Opportunity Attacks." });
   // Paladin
   M.push(cls("Paladin", 14, "Restoring Touch", { feature: "Lay On Hands", activation: "bonus", target: "creature", roll: "none", uses: { pool: "Lay On Hands", cost: 5 }, removes: { conditions: ["Blinded", "Charmed", "Deafened", "Frightened", "Paralyzed", "Stunned"], count: 1 },
       text: "When you use Lay On Hands on a creature, you can also remove one of these conditions from it, expending 5 Hit Points from the pool for each: Blinded, Charmed, Deafened, Frightened, Paralyzed or Stunned. Those points don't restore Hit Points." }),
@@ -471,7 +472,9 @@
     sub("Wizard", "Evoker", 6, "Sculpt Spells", { statics: { passives: { sculptSpells: true } } }));
   // Species traits that still needed it
   M.push(spc("Halfling", "Luck", { statics: { passives: { luck: true } } }),
-    spc("Goliath", "Powerful Build", { statics: { passives: { escapeAdv: ["Grappled"] } } }),
+    spc("Goliath", "Powerful Build", { statics: { passives: { escapeAdv: ["Grappled"], carrySize: true } } }),
+    spc("Halfling", "Halfling Nimbleness", { statics: { passives: { throughLarger: true } } }),
+    spc("Halfling", "Naturally Stealthy", { statics: { passives: { hideBehindLarger: true } } }),
     spc("Human", "Resourceful", { statics: { passives: { heroicOnLongRest: true } } }),
     spc("Elf", "Trance", { statics: { passives: { longRestSecs: 14400, noSleep: true } } }));
 

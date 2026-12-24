@@ -2,6 +2,16 @@
 window.HBA_VERSION = '5.9';
 window.HBA_CHANGELOG = [
   {v: '5.9', date: 'December 24, 2026', title: 'Items, trading and haggling', items: [
+      'Features do what they say when you use them. Action Surge gives your action back, Flurry of Blows gives free strikes, Cunning Action and Step of the Wind take the Dash, Disengage or Hide for you, and Arcane Recovery asks which spell slots come back.',
+      'Indomitable, Tactical Mind, Stroke of Luck, Cutting Words, Peerless Skill and Countercharm change the roll they are about, and can only be used when there is one to change.',
+      'Relentless Rage and Relentless Endurance keep you up at 0 Hit Points. Rage gives Advantage on Strength checks and stops spells.',
+      'Push asks how far and moves the creature on the map. Cleave asks which second creature to swing at. Nick makes the extra attack without a Bonus Action.',
+      'The extra attack of a Light weapon comes after an attack with a different Light weapon, once a turn. Hand Crossbows have it too.',
+      'You can move through an ally or a Tiny creature without slowing down. Halflings can go through anything bigger than they are.',
+      'Species traits work: Adrenaline Rush, Cloud\'s Jaunt, Hill\'s Tumble, Stone\'s Endurance, Large Form, Powerful Build, Halfling Nimbleness and Naturally Stealthy.',
+      'Pearl of Power, Ring of Evasion, Luck Blade and Scarab of Protection change the slot or the roll themselves.',
+      'Wall of Thorns, Wall of Ice and Earthquake ask for their second save when it happens, not when they are cast. No spell with a Verbal component can be cast inside Silence. Constructs have Disadvantage against Shatter.',
+      'A Druid with Beast Spells can cast in Wild Shape. A mount that is pushed takes its rider along, and the rider saves to stay on.',
       'Sorcerers pick their Metamagic options from a list, and each one is on the sheet with its cost in Sorcery Points.',
       'Every character picks two languages. Bards pick three instruments, Monks a tool or instrument, and a Soldier which gaming set.',
       'Drow, High Elf, Wood Elf, Gnome and Tiefling spells ask which ability they use, and spellcasters can now cast them once for free each Long Rest.',

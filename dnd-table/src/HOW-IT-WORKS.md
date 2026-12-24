@@ -245,7 +245,11 @@ Then answer, from the text: who or what, how many, how far, what shape, what is 
 
 **What is optional about a feature.** Only what its text lets the player choose. The level, the numbers and the action it takes are never options.
 
-**A feature isn't finished until using it does what it says.** Spending the use and showing the text is half done (CHAR-1).
+**A feature isn't finished until using it does what it says.** Spending the use and showing the text is half done.
+
+**The ways a feature can act.** It takes an action for you (Cunning Action's Dash), gives your action back (Action Surge), gives attacks that cost nothing (Flurry of Blows, Retaliation), moves you to a spot you can see (Cloud's Jaunt), gives spell slots back up to a total (Arcane Recovery), changes the last roll that failed or succeeded (Indomitable, Cutting Words), or keeps you up at 0 Hit Points (Relentless Endurance). A feature that waits for something, such as a failed save, can't be used before it happens, and says so.
+
+**A question the program asks has to be seen.** Every kind of question is on the list of what shows on screen. The repeatable check fails if one isn't.
 
 ## 6. Items
 
@@ -486,20 +490,20 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 
 | Code | What is wrong | What it should be |
 | --- | --- | --- |
-| CHAR-1 | 27 features spend their use and leave the rest to the player. Among them: Action Surge, Flurry of Blows, Cunning Action, Step of the Wind, Indomitable, Tactical Mind, Cutting Words, Stroke of Luck, Relentless Rage, Persistent Rage, Retaliation, Countercharm, Arcane Recovery, Natural Recovery, Metamagic, Stone's Endurance, Relentless Endurance, Cloud's Jaunt | Using it does what it says: gives the action, rolls again, gives slots back, lowers the damage |
-| CHAR-8 | Parts of species traits are missing: Adrenaline Rush doesn't Dash, Halfling Nimbleness and Naturally Stealthy do nothing, Large Form's Advantage on Strength checks is only a note, Powerful Build doesn't raise what you can carry, Hill's Tumble doesn't check the target's size, and the Rock Gnome's device and the High Elf's cantrip swap aren't there | Each part is coded |
+| CHAR-8 | Two species traits are still text: the Rock Gnome's clockwork device, and the High Elf changing its cantrip after a Long Rest | Each is coded |
+| CHAR-1 | A few features spend their use and leave the rest to the player: the Metamagic options, Arcane Apotheosis, Overchannel, Dark One's Own Luck, Sorcerous Restoration, Divine Sense, Nature's Sanctuary, Fast Hands, and the Withdraw and Stealth Attack Cunning Strikes | Using it does what it says |
 | CHAR-11 | Divine Intervention makes the next Cleric spell free, but only one that is already prepared | It opens the list of Cleric spells of level 5 or lower to cast one from, with Wish at level 20, and the wait of 2d4 Long Rests after Wish is counted |
 | CHAR-9 | Shadowy Form and Merge with Shadows don't look at the light where the character stands | The map's light turns them on and off |
 | PROP-14 | A prop's Armor Class, Hit Points and break DC are shown, but only the DM can break one, with a button | It can be attacked, or forced with a Strength check |
 | ITEM-10 | Adventuring gear is only text: Acid, Alchemist's Fire, Holy Water, Oil, Net, Caltrops, Ball Bearings, Hunting Trap, Manacles, Chain, Healer's Kit, Antitoxin, Basic Poison, Grappling Hook, Climber's Kit and more | Each has its action, save, damage and uses, and goes on the map if it covers a space |
 | ITEM-11 | A torch, lamp or lantern on the sheet gives no light. A light is added on the map by hand | It is lit, glows from whoever holds it, and burns for its time |
 | ITEM-1 | 16 magic items have no rules coded, besides the Spell Scrolls. Among them: Ring of Regeneration, Ring of Free Action, Ring of Feather Falling, Ring of Spell Storing, Periapt of Wound Closure, Mithral Armor, Shield of Missile Attraction, Ioun Stones of Mastery, Reserve and Sustenance, and the bags that hold things | Coded by the order in section 6 |
-| CHAR-6 | Parts of finished features are missing: Tireless lowering Exhaustion on a Short Rest, Heightened Focus for Flurry of Blows and Step of the Wind, Superior Hunter's Prey, and Fast Wrestler from Grappler | Each part is coded |
+| CHAR-6 | Parts of finished features are missing: Heightened Focus carrying a willing creature with Step of the Wind, Superior Hunter's Prey, and Fast Wrestler from Grappler | Each part is coded |
 | CHAR-7 | Aura of Protection is put on allies and taken off by hand | It follows the Paladin on the map: in the area, you have it |
 | ITEM-8 | Items with a rolled number of charges (Luck Blade, Nine Lives Stealer, Necklace of Fireballs, Bag of Beans, the Helm of Brilliance's gems) start with the most they could have | The number is rolled when the item is added |
 | ITEM-9 | Parts of finished items are missing: Dragon Scale Mail's Advantage on saves, the Rings of Elemental Command against Elementals, the wrong holder's damage from the two Talismans, the drawbacks of the Robe of Eyes and Ring of X-ray Vision, the Energy Bow's Force damage | Each part is coded |
 | NPC-2 | The stat block editor lets you type any creature type, and doesn't work out the Proficiency Bonus from the CR | Type is picked from the 2024 list. The Proficiency Bonus follows the CR until it is changed by hand |
-| ITEM-2 | 21 item abilities are only a reminder, such as Ring of Evasion, Luck Blade, Pearl of Power, Scarab of Protection | They change the roll, the slot or the save themselves |
+| ITEM-2 | Some item abilities are only a reminder, such as Arrow-Catching Shield, Gloves of Missile Snaring and Ring of Warmth | They change the roll or the damage themselves |
 | SPELL-1 | 9 spells say they shed light and put none on the map: Conjure Celestial, Fire Shield, Flame Blade, Flaming Sphere, Prismatic Wall, Shining Smite, Starry Wisp, Sunbeam, Symbol | Their light is coded like the Light spell's |
 | SPELL-2 | 130 spells carry a note for a part that needed a map. Many were written before there was one | Go through each: play what the map can do now, keep the note only for what it can't |
 | RULE-1 | 143 of the 177 core rules have a switch that changes nothing. Most are definitions (Ally, Creature, Skill) | Definitions lose their switch. Real rules get wired |
@@ -507,8 +511,6 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | RULE-4 | The program doesn't know what playing without a DM is. On your own, your screen counts as the DM's, so it asks you everything and never uses a suggested answer. In a session, falling, resting, travel, weather, mounts, dropping what you hold and passing time run only on the DM's screen, so with the DM gone they stop | A "No DM" choice when a table starts. Falling, travel and mounts work by themselves. The players pass time and rest when they choose. The weather is what was set in Build before play, and Build is the only place to change it. Build is off in an adventure somebody else made, and on in a game the players built themselves. The suggested answers are used (agreed) |
 | RULE-5 | The save against Sanctuary rolls by itself | The attacker's player gets the roll, as with every other save |
 | MON-3 | Some parts of stat block effects are still only words: a charge that needs 20 feet of movement first, "Failure by 5 or More", an attack that attaches, being swallowed (getting out), moving the target when it is pushed or pulled, curses that take Hit Points every 24 hours | Each part is coded |
-| MOUNT-2 | A rider isn't asked to save when the mount is moved against its will, because nothing in the program moves a creature against its will yet (WEAPON-1) | It is asked, with the same save |
-| WEAPON-1 | Push, Cleave and Nick only show a reminder | Push moves the target on the map. Cleave and Nick offer the extra attack |
 
 ### Missing
 
@@ -600,6 +602,8 @@ These don't fit the rules as they are written. Each needs a rule changed or adde
 | Conditions, attack rolls, damage, Hit Points, dying, resting, passing time | Read line by line, and checked against the 2024 rules |
 | Vehicles, mounts, NPCs, hiring, shops, haggling, travel, crafting, downtime, sessions, trackers, notes, stat block editor | Read line by line |
 | Each prop's options | All 469 against the questions in section 7: opens, locks, holds things, gives light, same options across a family, material, weight |
+| What the builder makes against what the table keeps | Every feature, item and spell (1,573 of them) and every standing ability, by machine: nothing it does is lost on the way (Dec 24) |
+| Using features at the table | Characters made in the builder, taken to a fight, and their features and weapons used one by one (Dec 24) |
 | How it is coded | The whole program searched by machine for rules tied to names, the same rule worked out in several places, and code that leads nowhere |
 | Map movement, climbing, jumping, sight and what players remember | Read |
 | The Character Builder's Identity, Abilities, Skills, Combat, Features, Spells, Inventory and Journal tabs, how its numbers are worked out, and the printed sheet | Read, and the score, level and feat limits tried in the running program |

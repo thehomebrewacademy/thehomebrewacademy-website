@@ -27,10 +27,10 @@ module.exports = {
     'environment-thin-ice': ['auto', "ruleOn\\('environment-thin"], 'environment-deep-water': ['missing', 'RULE-8'], 'traps': ['control', '[Tt]rap'], 'chases': ['missing', 'RULE-10'], 'poison': ['control', '[Pp]oison']
   },
   // Rules that are not in the rules list of the program but are in the 2024 rules
-  choicesOpen: {'Arcane Recovery': 'CHAR-1', 'Natural Recovery': 'CHAR-1', 'Heightened Focus': 'CHAR-6', 'Greater Divine Intervention': 'CHAR-11'}, // choices the rules give that still wait for a fix
+  choicesOpen: {'Heightened Focus': 'CHAR-6', 'Greater Divine Intervention': 'CHAR-11'}, // choices the rules give that still wait for a fix
   more: {
     'Ammunition': ['auto', 'function ammoKind'], 'Loading': ['auto', 'const isLoading'], 'Weapon Mastery from several classes': ['auto', 'masterySlots', 'builder'], 'Languages at character creation': ['control', '"Languages"', 'mechanics'], 'Class tools': ['control', 'Musical Instruments', 'mechanics'],
-    'Metamagic options': ['control', 'Quickened Spell', 'mechanics'], 'Who can attune': ['auto', 'function attuneProblem', 'builder'], 'Known Forms': ['auto', 'const formOk'], 'Starting equipment': ['missing', 'CHAR-10'], 'Magic items of the same kind': ['missing', 'ITEM-13'], 'Push, Cleave and Nick': ['missing', 'WEAPON-1'],
+    'Metamagic options': ['control', 'Quickened Spell', 'mechanics'], 'Who can attune': ['auto', 'function attuneProblem', 'builder'], 'Known Forms': ['auto', 'const formOk'], 'Starting equipment': ['missing', 'CHAR-10'], 'Magic items of the same kind': ['missing', 'ITEM-13'], 'Push, Cleave and Nick': ['control', 'pushask'], 'The Light property': ['auto', 'const lightOk'],
     'Class features played in full': ['missing', 'CHAR-1'], 'Fear and mental stress': ['missing', 'RULE-11']
   }
 };
