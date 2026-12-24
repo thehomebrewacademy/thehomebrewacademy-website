@@ -269,7 +269,7 @@ A prop is anything placed on a map that isn't a creature, a wall or ground.
 | --- | --- | --- |
 | How big? | Its real size, rounded to 2.5 feet across and deep; real height | Length, depth, height |
 | What is it made of? | What most of it is made of | Only materials people really make it from |
-| Fragile or resilient? | Resilient if solid or heavy; fragile if hollow, thin or delicate | Both |
+| Fragile or resilient? | Resilient if solid or heavy; fragile if thin, light or delicate. The same kind of thing gets the same answer: every table, desk, bed, work table, bench for work, wardrobe, cabinet, and shelf for goods is resilient; chairs, stools, signs, stands and instruments are fragile. Two materials: section 7, Joined | Both |
 | Armor Class, break DC | From the material | A typed number replaces it |
 | Hit Points | From size, and fragile or resilient | A typed number replaces it |
 | How open is it? | The share of its outline you can't see through | None, it is worked out |
@@ -311,6 +311,7 @@ A prop is anything placed on a map that isn't a creature, a wall or ground.
 | --- | --- | --- | --- |
 | Cloth, rope | Leather, food, wax | 11 | 10 |
 | Plant | Soft plants: flowers, crops, reeds, mushrooms. Trees and woody shrubs are wood | 11 | 10 |
+| Pottery | Clay pots, vases, urns, flower pots. It breaks like glass | 13 | 10 |
 | Paper | Parchment, dry leaves | 11 | 8 |
 | Glass | Pottery, thin shell | 13 | 10 |
 | Crystal, ice | Gems, packed snow | 13 | 12 |
@@ -470,13 +471,8 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | --- | --- | --- |
 | CHAR-1 | 27 features spend their use and leave the rest to the player. Among them: Action Surge, Flurry of Blows, Cunning Action, Step of the Wind, Indomitable, Tactical Mind, Cutting Words, Stroke of Luck, Relentless Rage, Persistent Rage, Retaliation, Countercharm, Arcane Recovery, Natural Recovery, Metamagic, Stone's Endurance, Relentless Endurance, Cloud's Jaunt | Using it does what it says: gives the action, rolls again, gives slots back, lowers the damage |
 | CHAR-8 | Parts of species traits are missing: Adrenaline Rush doesn't Dash, Halfling Nimbleness and Naturally Stealthy do nothing, Large Form's Advantage on Strength checks is only a note, Powerful Build doesn't raise what you can carry, Hill's Tumble doesn't check the target's size, and the Rock Gnome's device and the High Elf's cantrip swap aren't there | Each part is coded |
-| PROP-27 | Fragile or resilient was picked one item at a time, so the same kind of thing differs. Tables are Resilient but all 20 work tables are Fragile. The same goes for beds, desks, wardrobes, workbenches and shelves next to their crude or craft versions, and a grindstone and a cairn are Fragile | It follows the question in section 7 |
-| PROP-28 | About 80 growing or fixed things don't count as rooted: bushes, flowers, crops, reeds, kelp, standing stones, steam vents | Rooted if it grows there or is built in |
-| PROP-29 | A creature can stand on things with no flat top: a tent, a banner, a crystal ball, a standing mirror, a skull with a candle, a scarecrow | Only on a flat top 2.5 feet or wider that can hold it |
 | CHAR-9 | Shadowy Form and Merge with Shadows don't look at the light where the character stands | The map's light turns them on and off |
-| PROP-12 | Things can be taken out of a container that is closed | Taking something opens it first |
 | PROP-14 | A prop's Armor Class, Hit Points and break DC are shown, but only the DM can break one, with a button | It can be attacked, or forced with a Strength check |
-| PROP-26 | Materials and weights are wrong on many props: a puddle is made of ice, shackles and playing cards of wood, bolts of cloth of wood, a horn of wood, clay pots of stone when pottery breaks like glass. A cage weighs 3,675 lb. and a summoning circle 4,800 | The material follows section 7. Weight counts only the solid part |
 | ITEM-10 | Adventuring gear is only text: Acid, Alchemist's Fire, Holy Water, Oil, Net, Caltrops, Ball Bearings, Hunting Trap, Manacles, Chain, Healer's Kit, Antitoxin, Basic Poison, Grappling Hook, Climber's Kit and more | Each has its action, save, damage and uses, and goes on the map if it covers a space |
 | ITEM-11 | A torch, lamp or lantern on the sheet gives no light. A light is added on the map by hand | It is lit, glows from whoever holds it, and burns for its time |
 | ITEM-1 | 16 magic items have no rules coded, besides the Spell Scrolls. Among them: Ring of Regeneration, Ring of Free Action, Ring of Feather Falling, Ring of Spell Storing, Periapt of Wound Closure, Mithral Armor, Shield of Missile Attraction, Ioun Stones of Mastery, Reserve and Sustenance, and the bags that hold things | Coded by the order in section 6 |
@@ -491,11 +487,9 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | RULE-1 | 143 of the 177 core rules have a switch that changes nothing. Most are definitions (Ally, Creature, Skill) | Definitions lose their switch. Real rules get wired |
 | RULE-3 | 3 of the 17 DM questions answer themselves when the DM is away from a session | All of them, by section 9 |
 | RULE-4 | The program doesn't know what playing without a DM is. On your own, your screen counts as the DM's, so it asks you everything and never uses a suggested answer. In a session, falling, resting, travel, weather, mounts, dropping what you hold and passing time run only on the DM's screen, so with the DM gone they stop | A "No DM" choice when a table starts. Falling, travel and mounts work by themselves. The players pass time and rest when they choose. The weather is what was set in Build before play, and Build is the only place to change it. Build is off in an adventure somebody else made, and on in a game the players built themselves. The suggested answers are used (agreed) |
-| RULE-5 | Two saves roll by themselves: against Sanctuary, and for too little food | The creature's player gets the roll, as with every other save |
-| MON-2 | Bonus Actions, Reactions and Legendary Actions in a stat block are only text: the program knows an Action's attack, save and conditions, but not theirs | They are read the same way as Actions |
+| RULE-5 | The save against Sanctuary rolls by itself | The attacker's player gets the roll, as with every other save |
 | MON-3 | Some parts of stat block effects are still only words: a charge that needs 20 feet of movement first, "Failure by 5 or More", an attack that attaches, being swallowed (getting out), moving the target when it is pushed or pulled, curses that take Hit Points every 24 hours | Each part is coded |
 | MOUNT-2 | A rider isn't asked to save when the mount is moved against its will, because nothing in the program moves a creature against its will yet (WEAPON-1) | It is asked, with the same save |
-| NPC-1 | An untrained hireling is given the skilled wage | 2 Gold Pieces a day if skilled, 2 Silver Pieces if not, from its trade |
 | WEAPON-1 | Push, Cleave and Nick only show a reminder | Push moves the target on the map. Cleave and Nick offer the extra attack |
 
 ### Missing

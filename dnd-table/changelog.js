@@ -2,6 +2,12 @@
 window.HBA_VERSION = '5.9';
 window.HBA_CHANGELOG = [
   {v: '5.9', date: 'December 24, 2026', title: 'Items, trading and haggling', items: [
+      'Monsters\' Bonus Actions, Reactions and Legendary Actions work when they have an attack or a save: a basilisk\'s gaze, a dragon\'s Cloud of Insects, a bugbear\'s Quick Grapple. They are in the monster\'s list of actions, and taking a Legendary Action picks its save for you.',
+      'The price or weight of 20 pieces of gear is corrected to the 2024 rules, like the Bedroll (1 GP, 7 lb.), the Chest (5 GP, 25 lb.) and the Climber\'s Kit (12 lb.).',
+      'Map items that are gear weigh what the gear weighs. Clay pots, vases and urns break like glass. Shackles are iron, and a puddle can\'t be broken.',
+      'The same kind of furniture is as tough as the rest of its kind: every table, desk, bed, workbench and wardrobe has the Hit Points of a sturdy item.',
+      'Putting something in a closed chest or taking it out opens it first, and players only see how many things are inside once it is open. Nobody can stand on a tent, a banner or a crystal ball.',
+      'Untrained hirelings are paid 2 Silver Pieces a day, not the skilled wage. When a character eats too little, its own player rolls the save.',
       'Conditions follow the 2024 rules all the way. Grappled: Disadvantage on attacks against anyone but whoever holds you. Frightened: only counts while you can see what scares you, and you can\'t walk closer to it. Charmed: whoever charmed you is gray when you pick a target for anything harmful, and it has Advantage on social checks with you. Incapacitated: Disadvantage on Initiative.',
       'Optional rule, off by default: Charmed: Areas Too. A Charmed creature can\'t place a harmful area where it would catch whoever charmed it.',
       'Monsters do what their stat block says: a bear\'s claw knocks Prone, a crocodile\'s bite grabs and holds, a gorgon\'s breath Restrains and then turns to stone, with the right time, repeat save and size limit.',
