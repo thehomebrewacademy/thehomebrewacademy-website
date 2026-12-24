@@ -1,6 +1,6 @@
 # The Proving Grounds: how the work is done
 
-Read this whole file before changing anything in dnd-table. Then read `NOTES.md` beside it (open items and deferred work) and the newest entries in `changelog.js` (what was done most recently). This file says how the work is done; NOTES.md says what is left to do.
+Read this whole file before changing anything in dnd-table. Then read `NOTES.md` beside it (open items and deferred work) and the newest entries in `changelog.js` (what was done most recently). This file says how the work is done; NOTES.md says what is left to do. **`HOW-IT-WORKS.md`** says how the whole program fits together, how every setting of anything new is worked out from rules, what happens with no DM, and holds the numbered fix list. Read it before asking Lincoln, and update it with every change.
 
 The Proving Grounds is Lincoln's D&D 5.5e (2024 rules) table program for The Homebrew Academy, live at https://thehomebrewacademy.com/dnd-table/. Lincoln is the owner, a DM and a homebrew designer. Much of what he sends comes by voice, so read for meaning, not exact words.
 
@@ -56,6 +56,7 @@ Everything lives in `dnd-table/` of the repo `thehomebrewacademy/thehomebrewacad
 | `builder.html`, `resolver.html` | Built pages. **Never edit these by hand**; they are generated from `src/`. |
 | `src/build.js` | The build script. |
 | `src/NOTES.md` | Open items, deferred work, rulings. |
+| `src/HOW-IT-WORKS.md` | How the program works, by section, how to add anything, and the fix list (codes such as PROP-1, marked FIX in the code). To be joined to the Content Pack instructions. |
 | `src/RULES-AUDIT.md` | The rules audit: what is handled and what is missing. |
 | `src/make-core-rules.py` | Makes `core-rules.js`. |
 | `changelog.js` | Version and "What's new" list (shown by clicking the version number). |
@@ -137,9 +138,11 @@ The Content Packs tab offers a prompt file that people give to an AI with their 
 
 **What it holds:** only how things are coded and how they are interacted with, written as specifically as possible so that everything is coded the same way by anyone's AI. It never lists specific features, items or content (Lincoln, Dec 18 2026).
 
+**It also explains the whole program (Lincoln, Dec 23 2026; this replaces "a moved button needs nothing there").** The part "THE PROGRAM, PLACE BY PLACE" says what every feature is, the rule it follows and where its buttons are, summarized, so that anything about the program can be worked out from it. **Read it before asking Lincoln a question**, and look there first for something like the new thing ("look at how doors operate"). Every change to the program, a moved button included, updates that part in the same commit. `test_guide.py` (outside the repo) compares it with the toolbox, the trays, the weather and the material numbers.
+
 **Every change gets this check (Lincoln, Dec 20 2026):** for every change to the program, without exception, decide whether it should update the Content Pack instructions, and say in the report which way you decided. Ask it this way (Dec 23 2026): does this present a new rule that could change how things are coded in the future, or set a ruling for future cases? If so, update them. **Every decision gets a written rule** (Lincoln, Dec 23 2026), not only object settings: every aspect, in the instructions, so two people's AIs always code the same thing the same way. Some decisions take several rules together; write each one down.
 
-**When to update it:** only when a change sets a **new standard for how content is coded**: new information content can carry, something that applies to new content, or a more consistent way to encode something. Then update the prompt and `checkPack()` in the same change. Do **not** add a code for every program change (moving a button, restyling the sheet, a new UI view needs nothing there). The list of known rule switches in the prompt must match the Combat Resolver's.
+**When to update it:** only when a change sets a **new standard for how content is coded**: new information content can carry, something that applies to new content, or a more consistent way to encode something. Then update the prompt and `checkPack()` in the same change. Do **not** add a new code for every program change (moving a button or restyling the sheet needs no code, only a line in the place-by-place part). The list of known rule switches in the prompt must match the Combat Resolver's.
 
 What the prompt must keep doing:
 

@@ -5,6 +5,7 @@
 // An entry can change the sheet's numbers (statics), give something to activate (activation, roll, damage, onUse...),
 // define a pool of uses (resource), or offer a choice (options). A value that changes with level can be written as a
 // list of 20 values, one per level. See the Content Pack prompt for every field.
+// FIX CHAR-1: entries with only a cost and no result leave the rest to the player. FIX CHAR-2: Nature's Ward and Foe Slayer have no entry. FIX CHAR-4: monkWeapons (src/HOW-IT-WORKS.md, section 10)
 (function () {
   const R = window.HBA_RULES || { classes: {}, species: {} };
   const table = (cls, key) => ((R.classes[cls] || {}).table || {})[key] || [];
