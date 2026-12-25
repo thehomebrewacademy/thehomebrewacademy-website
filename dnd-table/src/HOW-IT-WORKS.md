@@ -607,7 +607,6 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | UI-1 | 165 places use the browser's own gray pop-up boxes: 26 to type in, 96 yes or no, 43 warnings | The program's own question boxes, with real choices |
 | UI-2 | Class tables are written twice, in the builder and in the rules file | Once |
 | UI-3 | About 240 buttons have no test name | Each has one, so it can be tested |
-| SCENE-2 | There are two weathers: the one that does things, and a line of text on the Trackers page that does nothing | One. The Trackers page shows and changes the real one |
 | ITEM-6 | What counts as metal for lightning is found by words such as chain or sword in a name | Every item has a material, and that is what is asked |
 | LIVE-1 | Whether somebody may change a thing in a session is checked by the program, not by the database | The database checks it too |
 
