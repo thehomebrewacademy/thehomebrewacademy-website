@@ -326,7 +326,7 @@
     spc("Dwarf", "Stonecunning", { activation: "bonus", target: "self", roll: "none", uses: { max: "PROF", recharge: "long" }, onUse: { effects: [{ name: "Stonecunning", duration: min(10), sense: "Tremorsense 60 ft.", toggle: "Works only while on or touching stone" }] } }),
     spc("Elf", "Fey Ancestry", { statics: { conditionAdvantage: ["Charmed"] } }),
     legacy("Elf", "Drow", { senses: ["Darkvision 120 ft."], spells: { 1: ["Dancing Lights"], 3: ["Faerie Fire"], 5: ["Darkness"] } }),
-    legacy("Elf", "High Elf", spellsAt({ 1: ["Prestidigitation"], 3: ["Detect Magic"], 5: ["Misty Step"] })),
+    legacy("Elf", "High Elf", { ...spellsAt({ 3: ["Detect Magic"], 5: ["Misty Step"] }), spellPicks: [{ label: "High Elf cantrip", count: 1, level: 0, lists: ["Wizard"], start: "Prestidigitation", changeOn: "long" }] }),
     legacy("Elf", "Wood Elf", { speedBase: 35, spells: { 1: ["Druidcraft"], 3: ["Longstrider"], 5: ["Pass without Trace"] } }),
     spc("Gnome", "Gnomish Cunning", { statics: { saveAdvantage: ["Intelligence", "Wisdom", "Charisma"] } }),
     legacy("Gnome", "Forest Gnome", spellsAt({ 1: ["Minor Illusion", "Speak with Animals"] }), "PROF"),
@@ -415,6 +415,7 @@
   M.push(cls("Ranger", 20, "Foe Slayer", { statics: { spellMods: [{ spell: "Hunter's Mark", markDie: "1d10" }] } }),
     cls("Ranger", 13, "Relentless Hunter", { statics: { passives: { concProtect: ["Hunter's Mark"] } } }),
     cls("Ranger", 17, "Precise Hunter", { statics: { passives: { advVsMarked: "Hunter's Mark" } } }),
+    sub("Ranger", "Hunter", 11, "Superior Hunter's Prey", { statics: { passives: { markSplash: { of: "Hunter's Mark", feet: 30, name: "Superior Hunter's Prey" } } } }),
     sub("Ranger", "Hunter", 3, "Hunter's Lore", { statics: { passives: { revealMarked: "Hunter's Mark" } } }));
   // Rogue
   M.push(cls("Rogue", 1, "Thieves' Cant", { statics: { languages: ["Thieves' Cant"] }, options: { label: "Language", count: 1, choices: ["Common Sign Language", "Draconic", "Dwarvish", "Elvish", "Giant", "Gnomish", "Goblin", "Halfling", "Orc", "Abyssal", "Celestial", "Deep Speech", "Druidic", "Infernal", "Primordial", "Sylvan", "Undercommon"].map((l) => ({ name: l, statics: { languages: [l] } })) } }), // 2024: Thieves' Cant and one other language of your choice
@@ -489,7 +490,7 @@
   M.push(
     feat("Alert", "Alert", { statics: { initiative: "PROF", passives: { initiativeSwap: true } } }),
     feat("Savage Attacker", "Savage Attacker", { statics: { passives: { savageAttacker: true } } }),
-    feat("Grappler", "Grappler", { statics: { passives: { grappledAdvantage: true, punchAndGrab: true } } }),
+    feat("Grappler", "Grappler", { statics: { passives: { grappledAdvantage: true, punchAndGrab: true, freeDrag: true } } }),
     feat("Archery", "Archery", { statics: { passives: { rangedWeaponAttack: 2 } } }),
     feat("Defense", "Defense", { statics: { acBonus: { formula: 1, when: "armor" } } }),
     feat("Great Weapon Fighting", "Great Weapon Fighting", { statics: { passives: { greatWeaponFighting: true } } }),

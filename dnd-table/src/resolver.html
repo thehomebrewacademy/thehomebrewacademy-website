@@ -2182,6 +2182,13 @@ function parseDamage(expr, allowNegative, lowAs3) { // lowAs3: Great Weapon Figh
   return { total: allowNegative ? total : Math.max(0, total), parts };
 }
 
+// Heroic Inspiration rerolls any one die: the dice a roll shows (2d6=[3,5]), and that roll again with its worst die rolled anew
+const DICE_IN = /(\d+)d(\d+)=\[([^\]]*)\]/g;
+function diceIn(parts) { const out = []; (parts || []).forEach((p, i) => { let m, g = 0; const re = new RegExp(DICE_IN.source, 'g'); while ((m = re.exec(String(p.dice || '')))) { const k = g++; m[3].split(',').forEach((v, j) => { const n = parseInt(String(v).split('→').pop(), 10); if (Number.isFinite(n)) out.push({i, g: k, j, s: +m[2], v: n}); }); } }); return out; }
+const worstDie = list => list.reduce((a, d) => !a || (d.s + 1) / 2 - d.v > (a.s + 1) / 2 - a.v ? d : a, null); // the one with the most to gain
+function rerollPart(parts) { const w = worstDie(diceIn(parts)); if (!w) return null; const now = rollD(w.s);
+  return {was: w.v, now, s: w.s, parts: parts.map((p, i) => { if (i !== w.i) return p; let g = 0; return {...p, amount: Math.max(0, p.amount + now - w.v), dice: String(p.dice).replace(DICE_IN, (all, c, sd, l) => g++ !== w.g ? all : `${c}d${sd}=[${l.split(',').map((v, j) => j === w.j ? `${w.v}→${now}` : v).join(',')}]`)}; })}; }
+
 // ── ABILITY SCORE HELPERS ────────────────────────────────────────────────────
 function mod(score) { return Math.floor((score-10)/2); }
 function modStr(score) { const m=mod(score); return (m>=0?'+':'')+m; }
@@ -2380,9 +2387,10 @@ function rollCondSave(c, cond, adv) {
 function cleanPassives(p) {
   const out = {};
   if (!p || typeof p !== 'object') return out;
-  ['savage','gwf','grappler','prowess','evasion','discipleOfLife','blessedHealer','supremeHealing','initiativeAdvantage','saveAdvSpells','initiativeSwap','punchAndGrab'].forEach(k => { if (p[k]) out[k] = true; });
+  ['savage','gwf','grappler','prowess','evasion','discipleOfLife','blessedHealer','supremeHealing','initiativeAdvantage','saveAdvSpells','initiativeSwap','punchAndGrab','freeDrag'].forEach(k => { if (p[k]) out[k] = true; });
   [['savageAttacker', 'savage'], ['greatWeaponFighting', 'gwf'], ['grappledAdvantage', 'grappler'], ['peerlessAim', 'prowess']].forEach(([k, to]) => { if (p[k]) out[to] = true; }); // the names the Content Pack prompt uses
   if (p.archery || +p.rangedWeaponAttack) out.archery = p.archery === true ? 2 : Math.max(-10, Math.min(10, Math.round(+p.rangedWeaponAttack || +p.archery || 0)));
+  if (p.markSplash && typeof p.markSplash === 'object' && p.markSplash.of) out.markSplash = {of: String(p.markSplash.of).slice(0, 60), feet: Math.max(5, Math.min(300, Math.round(+p.markSplash.feet || 30))), name: String(p.markSplash.name || '').slice(0, 60)};
   if (+p.blinkSteps > 0) out.blinkSteps = Math.min(300, Math.round(+p.blinkSteps));
   if (Array.isArray(p.jumpFor) && +p.jumpFor[0] > 0) out.jumpFor = [Math.min(200, +p.jumpFor[0]), Math.max(0, Math.min(200, +p.jumpFor[1] || 0))]; // jumps this far for this much movement, once a turn
   ['noSleep','studiedAttacks','heroicEachTurn','heroicOnLongRest','deathAdv','elusive','thiefsReflexes','luck','jumpDex','sculptSpells','concAdvantage','grappleNoHand'].forEach(k => { if (p[k]) out[k] = true; });
@@ -4326,7 +4334,7 @@ function moveField(map, G, mover, others, from, to, avoid) { // avoid: steer aro
   const friend = o => o.rel !== 'neutral' && sideOfC(o) === sideOfC(mover);
   const occ = {}; others.forEach(o => { if (!o.pos || o.id === mover.id || o.currentHP <= 0) return; cellsOf(G, o).forEach(([x, y]) => { const gap = sizeIndex(o) - sizeIndex(mover), k = cellKey(x, y), easy = sizeOf(o) === 'Tiny' || friend(o), v = easy ? 'free' : cantAct(o) || Math.abs(gap) >= 2 || (gap >= 1 && (mover.passives || {}).throughLarger) || !foe(o) ? 'slow' : 'block'; if (occ[k] !== 'block' && !(occ[k] === 'slow' && v === 'free')) occ[k] = v; }); }); // 2024: an ally or a Tiny creature costs nothing extra. Incapacitated, or two sizes larger or smaller: Difficult Terrain. Halfling Nimbleness: anything a size larger
   // Each foot costs 1 extra foot for each of: Difficult Terrain (or another creature's space), crawling (Prone), swimming without a Swim Speed, dragging a Grappled creature, squeezing
-  const crawlX = hasCond(mover, 'Prone') && ruleOn('crawling') ? MAP_FT : 0, swims = canSwim(mover), dragX = ruleOn('grappled-condition') && others.some(o => o.pos && o.id !== mover.id && hasCond(o, 'Grappled') && (condInfoOf(o, 'Grappled') || {}).src === mover.name && sizeIndex(o) > 0 && sizeIndex(mover) - sizeIndex(o) < 2) ? MAP_FT : 0;
+  const crawlX = hasCond(mover, 'Prone') && ruleOn('crawling') ? MAP_FT : 0, swims = canSwim(mover), dragX = ruleOn('grappled-condition') && others.some(o => o.pos && o.id !== mover.id && hasCond(o, 'Grappled') && (condInfoOf(o, 'Grappled') || {}).src === mover.name && sizeIndex(o) > 0 && sizeIndex(mover) - sizeIndex(o) < 2 && !((mover.passives || {}).freeDrag && sizeIndex(o) <= sizeIndex(mover))) ? MAP_FT : 0;
   const B = bodyRules(map, G, mover), iCells = B.items, climbs = canClimb(mover), flies = B.flies;
   const anyGround = effs(mover).some(e => e.noSlow) || !!((mover || {}).passives || {}).freeAction; // Freedom of Movement, Ring of Free Action: Difficult Terrain costs nothing extra
   const stepCost = (x, y, part) => { let diff = false, wet = false, climbX = false; const env = map.env || {}, all = part === B.offs[0];
@@ -10031,11 +10039,12 @@ function App() {
     const b = effectiveInitBonus(c), t = parseInt(typed, 10);
     let v, how;
     if (Number.isFinite(t)) { v = t; how = 'entered by hand'; }
-    let nat = 0; if (!Number.isFinite(t)) { const sw = curAdv(); useRollSwitch(); LUCK_NEXT = !!(c.passives || {}).luck; const r = roll20(initMode(c, sw)); nat = r.total; v = r.total + b; how = `${rollsTxt(r)} ${signed(b)}${(c.passives || {}).initiativeAdvantage ? ' with Advantage' : ''}`; }
+    let nat = 0, two = null; if (!Number.isFinite(t)) { const sw = curAdv(); useRollSwitch(); LUCK_NEXT = !!(c.passives || {}).luck; const r = roll20(initMode(c, sw)); nat = r.total; two = twoOf(r); v = r.total + b; how = `${rollsTxt(r)} ${signed(b)}${(c.passives || {}).initiativeAdvantage ? ' with Advantage' : ''}`; }
     const kin = initKin(c).map(x => x.id);
     setCombatants(prev => prev.map(x => kin.includes(x.id) || kin.includes(x.after) ? {...x, initiative: v, initFor: initCall} : x.id === c.id ? {...x, initiative: v, initFor: initCall, ...(nat === 20 ? {shimmerAt: Date.now()} : {}), ...(nat === 1 ? {zzz: true} : {zzz: false}), ...(x.palOf ? {initRolled: v} : {})} : x.after === c.id ? {...x, initiative: v, initFor: initCall} : x));
-    setLog(prev => [...prev, stamp({type:'roll', ...(isDM && !c.owner && hideRolls ? {dmOnly: true} : {}), html:`<strong>${esc(c.name)}</strong>${kin.length ? ` and ${kin.length} more like it` : ''} · Initiative<br/><span class="log-result">🎲 ${v}</span><div class="log-dice">${esc(how)}</div>${nat === 20 ? '<div class="log-detail">Ready before the bards finish tuning.</div>' : ''}`})]);
+    setLog(prev => [...prev, stamp({type:'roll', ...(isDM && !c.owner && hideRolls ? {dmOnly: true} : {}), html:`<strong>${esc(c.name)}</strong>${kin.length ? ` and ${kin.length} more like it` : ''} · Initiative<br/><span class="log-result">🎲 ${v}</span><div class="log-dice">${esc(how)}</div>${nat === 20 ? '<div class="log-detail">Ready before the bards finish tuning.</div>' : ''}`, ...(nat ? {d20: plain({tot: v, vs: 0, k: 'init', seq: turnSeq(), die: nat, ...(two ? {two} : {}), who: c.id})} : {})})]);
   };
+  const initNow = (entry, tot) => { const d = (entry || {}).d20; if (!d || d.k !== 'init') return; setCombatants(prev => reorder(prev.map(x => x.id === d.who || x.after === d.who ? {...x, initiative: tot} : x))); }; // an Initiative roll changed after it was made
   // Several companions roll Initiative at once: one Combat Log entry, opened to see each
   const rollInitMany = (list) => { const mine = list.filter(c => initCall && canControl(c) && c.initFor !== initCall); if (!mine.length) return;
     const res = mine.map(c => { const b = effectiveInitBonus(c), r = roll20(initMode(c, 0)); return {c, v: r.total + b, how: `${rollsTxt(r)} ${signed(b)}`}; });
@@ -10122,7 +10131,7 @@ function App() {
       const PASSIVE_LINES = [['Alert', pz.initiativeSwap, [['Initiative', `+${c.pb || 2} Proficiency Bonus (in the Initiative breakdown)`], ['Initiative Swap', 'Offered in round 1 of a fight']]],
         ['Defense', true, [['Armor Class', '+1 while wearing armor (in the Armor Class breakdown)']]], ['Archery', pz.archery, [['Ranged weapon attacks', `${signed(+pz.archery || 2)} (already in To Hit)`]]],
         ['Great Weapon Fighting', pz.gwf, [['Damage', 'A 1 or 2 on a damage die counts as 3 with a Melee weapon held in two hands']]], ['Two-Weapon Fighting', true, [['Light extra attack', 'Adds your ability modifier to its damage']]],
-        ['Savage Attacker', pz.savage, [['Weapon damage', 'Once per turn on a hit, rolled twice and the higher is used']]], ['Grappler', pz.grappler, [['Attack rolls', 'Advantage against a creature you are grappling'], ['Punch and Grab', 'Once per turn, an Unarmed Strike hit also makes the target save against your Grapple']]],
+        ['Savage Attacker', pz.savage, [['Weapon damage', 'Once per turn on a hit, rolled twice and the higher is used']]], ['Grappler', pz.grappler, [['Attack rolls', 'Advantage against a creature you are grappling'], ['Punch and Grab', 'Once per turn, an Unarmed Strike hit also makes the target save against your Grapple'], ...(pz.freeDrag ? [['Fast Wrestler', 'No extra movement to move a creature your size or smaller that you are grappling']] : [])]],
         ['Boon of Combat Prowess', pz.prowess, [['Peerless Aim', c.prowessUsed ? 'Used, back at the start of your next turn' : 'Ready: a miss can become a hit']]], ['Boon of Dimensional Travel', pz.blinkSteps, [['Blink Steps', `Teleport up to ${pz.blinkSteps} feet after the Attack or Magic action`]]],
         ['Boon of Fate', pz.improveFate, [['Improve Fate', c.fateUsed ? 'Used, back on Initiative or a rest' : 'Ready (button in the Epic Boon box)']]], ['Boon of Irresistible Offense', pz.irresistible, [['Overcome Defenses', 'Your Bludgeoning, Piercing and Slashing damage ignores Resistance'], ['Overwhelming Strike', `+${pz.irresistible} damage on a 20`]]],
         ['Boon of Spell Recall', pz.freeCasting, [['Free Casting', `A d4 when you cast with a Level 1 to ${pz.freeCasting} slot; on its level the slot is not spent`]]], ['Boon of Truesight', true, [['Senses', 'Truesight 60 ft.']]]];
@@ -10629,7 +10638,7 @@ function App() {
     if (hasCond(c, 'Invisible') && (condInfoOf(c, 'Invisible') || {}).src === 'Hide' && ruleOn('hide-action') && ruleOpt('hide-action:open') !== 'stays') { const sb = seenByAt({...c, pos: {x: to.x, y: to.y}}); // stepping into plain view ends hiding
       if (sb.length) { removeCondition(c.id, 'Invisible'); setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> steps into the open and is no longer hidden<div class="log-detail">${esc(sb.map(v => v.name).join(', '))} can plainly see it there.</div>`})]); } }
     const grabbed = dragged.filter(id => { const o = combatants.find(x => x.id === id) || {}; return !o.mountedOn && !o.aboard; });
-    if (grabbed.length) setLog(prev => [...prev, stamp({type: 'roll', html: `<strong>${esc(c.name)}</strong> drags ${esc(grabbed.map(id => (combatants.find(x => x.id === id) || {}).name).join(' and '))} along<div class="log-detail">Grappled: every foot costs 1 extra foot (not for a Tiny creature or one two sizes smaller). To let go instead, remove the Grappled condition first.</div>`})]);
+    if (grabbed.length) setLog(prev => [...prev, stamp({type: 'roll', html: `<strong>${esc(c.name)}</strong> drags ${esc(grabbed.map(id => (combatants.find(x => x.id === id) || {}).name).join(' and '))} along<div class="log-detail">Grappled: every foot costs 1 extra foot (not for a Tiny creature or one two sizes smaller${(c.passives || {}).freeDrag ? ', and not for one its own size or smaller: Fast Wrestler' : ''}). To let go instead, remove the Grappled condition first.</div>`})]);
     if (catches) setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> catches fire (Burning)<div class="log-detail">1d4 Fire damage at the start of each of its turns until it is put out.</div>`})]);
     if (doused) setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> goes into the water: the fire is out`})]);
     if (combatStarted && run && run.ice && !((c.turn || {}).iced)) iceSave(c); // onto slippery ice for the first time this turn
@@ -10886,7 +10895,7 @@ function App() {
               ? `<strong style="color:var(--danger)">Fails automatically (${esc(t.autoFail)})</strong>`
               : `${sec(`Roll: ${rollsTxt(roll)} ${signed(saveMod)}${extras ? ` (${extras})` : ''} = <strong>${saveTotal}</strong> · `)}<strong style="color:${passed?'var(--success)':'var(--danger)'}">${passed?'Saved!':'Failed!'}</strong>`}
             ${modeText(t) && !t.autoFail ? `<div class="log-detail">${modeText(t)}</div>` : ''}
-            ${ruled ? `<div class="log-detail" style="color:#fff176">${rulingBy ? esc(rulingBy) : 'The DM ruled'} that it ${ruled === 'pass' ? 'succeeds' : 'fails'}.</div>` : ''}
+            ${ruled && rulingBy !== 'dice' ? `<div class="log-detail" style="color:#fff176">${rulingBy ? esc(rulingBy) + ':' : 'The DM ruled that'} it ${ruled === 'pass' ? 'succeeds' : 'fails'}.</div>` : ''}
             ${dmgHtml}${condHtml}
             ${action.desc?`<div class="log-detail">${esc(action.desc)}</div>`:''}`
     };
@@ -11651,7 +11660,7 @@ function App() {
     const step = action.type === 'attack' && !action.self && picked.length > 0; // changes are noted as they are made, so the DM can reverse the result from the log
     if (step) deferRef.current = [];
     try {
-    const sharedDamage = action.type === 'save' && ((action.dmgList && action.dmgList.length) || (action.dmg && action.dmg !== '0')) ? rollDamageParts(action, false) : null; // an area's damage is rolled once
+    const saveRid = newId(), sharedDamage = action.type === 'save' && ((action.dmgList && action.dmgList.length) || (action.dmg && action.dmg !== '0')) ? rollDamageParts(action, false) : null; // an area's damage is rolled once
     let healedOthers = false;
     const actionAll = action;
     const perTarget = (a, t) => { if (!t) return [a]; let out = a;
@@ -11711,7 +11720,7 @@ function App() {
       if (!nat20 && !nat1 && total < targetAC) { inspired = tryInspire(active, targetAC - total); if (inspired) total += inspired.add; }
       let hit = nat20 || (!nat1 && total >= targetAC);
       if (t.autoFail) { hit = false; featNotes.push(`It misses: ${t.autoFail}`); }
-      if (forced === 'hit') { hit = true; if (!(re && re.dmgStep)) featNotes.push(re && re.forceWhy ? `${re.forceWhy}: it hits` : 'The DM ruled that it hits'); }
+      if (forced === 'hit') { hit = true; if (!(re && (re.dmgStep || re.parts))) featNotes.push(re && re.forceWhy ? `${re.forceWhy}: it hits` : 'The DM ruled that it hits'); }
       if (keepHid) { if (hit) { setCombatants(prev => prev.map(c => c.id === active.id ? {...c, holdHide: turnKey} : c)); featNotes.push('Stealth Attack: still hidden if it ends its turn behind Three-Quarters or Total Cover'); } else showSelf('It made an attack roll.'); }
       if (!hit && feat.prowess && !active.prowessUsed && target && (!canControl(active) || window.confirm(`${active.name} missed ${target.name}. Use Peerless Aim to hit instead? It comes back at the start of ${active.name}'s next turn.`))) { // Boon of Combat Prowess: a miss becomes a hit, once until its next turn
         hit = true; featNotes.push('Boon of Combat Prowess turns the miss into a hit');
@@ -11756,7 +11765,7 @@ function App() {
       const rollShown = `Roll: ${rollsTxt(roll)} ${signed(action.atk)}${extras ? ` (${extras})` : ''} = <strong>${total}</strong><span class="ac-secret"> vs AC ${targetAC}</span>${modeText(t) ? `<div class="log-detail">${modeText(t)}</div>` : ''}`;
       const rollText = isDM && !active.owner ? `<span class="dm-secret">${rollShown}</span>` : rollShown;
 
-      let dmgHtml = '', dmgTotal = null;
+      let dmgHtml = '', dmgTotal = null, hitParts = null;
       if (hit && target) {
         const hasDmg = (action.dmgList && action.dmgList.length) || action.dmg;
         const gwf = feat.gwf && action.weapon && action.twoHanded && !action.ranged; // Great Weapon Fighting
@@ -11799,6 +11808,9 @@ function App() {
           parts.push({amount: feat.irresistible, type: parts[0].type, dice: `Overwhelming Strike ${feat.irresistible}`});
         }
         ((target.effects) || []).forEach(e => {
+          { const ms = feat.markSplash; if (ms && !target.thing && ms.of === e.name && e.bonusDmg && e.src === active.id && DMG_RE.test(String(e.bonusDmg)) && active.msAt !== turnKey) { const nm = String(ms.name || e.name).slice(0, 60); // Superior Hunter's Prey: once per turn the mark's damage also goes to another creature close to this one
+            featNotes.push(`${nm}: the same extra damage to a different creature within ${ms.feet} feet of ${target.name}. Use it from Active before the turn ends.`);
+            setCombatants(prev => prev.map(c => c.id !== active.id ? c : {...c, msAt: turnKey, running: [...(c.running || []).filter(r => r.name !== nm), plain({id: newId(), name: nm, act: 'free', conc: '', usedAt: '', once: true, ...(combatStarted ? {turnOnly: `${round}:${activeId}`} : {}), a: {name: nm, type: 'auto', activation: 'free', dmgList: [[e.bonusDmg, e.bonusType || '']], desc: `A different creature you can see within ${ms.feet} feet of ${target.name}.`}})].slice(-6)})); } }
           if (e.bonusDmg && e.src === active.id && DMG_RE.test(String(e.bonusDmg))) parts.push(...rollDamageParts({dmgList:[[e.bonusDmg, e.bonusType || '']]}, isCrit).map(pt => ({...pt, dice: `${esc(e.name)} ${pt.dice}`})));
         });
         if (action.explode && parts.length) { let n = (String(parts[0].dice).match(new RegExp('\\b' + action.explode.die + '\\b', 'g')) || []).length - 1, added = 0, extra = []; // Sorcerous Burst: each top roll adds another die
@@ -11806,6 +11818,7 @@ function App() {
           if (extra.length) parts.push({amount: extra.reduce((a, b) => a + b, 0), type: parts[0].type, dice: `extra d${action.explode.die}: ${extra.join(', ')}`}); }
         if (action.leap && parts.length) { const faces = (String(parts[0].dice).match(/\[([^\]]*)\]/) || [, ''])[1].split(',').map(x => x.trim()).filter(Boolean); if (new Set(faces).size < faces.length) { featNotes.push('Two damage dice match: it leaps to a new target. Use it again from Active.'); const nm = `${String(action.name).replace(/ \(Level \d slot\)$/, '')} (leap)`, {id, slot, pool, cost, usesMax, ...keep} = action; setCombatants(prev => prev.map(c => c.id !== active.id ? c : {...c, running: [...(c.running || []).filter(r => r.name !== nm), plain({id: newId(), name: nm, act: 'free', conc: '', usedAt: '', once: true, a: {...keep, name: nm}})].slice(-6)})); } }
         effs(active).filter(e => e.atkDmg).forEach(e => parts.push(...rollDamageParts({dmgList: [[e.atkDmg.dice, (e.atkDmg.types && elemType && e.atkDmg.types.includes(elemType) ? elemType : e.atkDmg.type) || (parts[0] || {}).type || '']]}, isCrit).map(pt => ({...pt, dice: `${esc(e.name)} ${pt.dice}`}))));
+        if (re && re.parts) parts = re.parts; hitParts = diceIn(parts).length ? parts : null; // Heroic Inspiration rerolled one of these dice
         { const guard = action.ranged && action.weapon && (target.passives || {}).resistRangedWeapons ? {...target, res: [target.res, ...new Set(parts.map(x => x.type).filter(Boolean))].filter(Boolean).join(', ')} : target; // Shield of Missile Attraction: Resistance to it
           const dr = parts.length ? dealDamage(guard, parts, false, feat.ignoreRes || null, isCrit) : null; if (dr) dmgTotal = dr.total; dmgHtml = (dr ? `<div class="log-detail">Damage: ${dr.html}</div>` : '') + applyOutcome(target, action.onHit, action, active) + (rush && rush.out && !target.thing ? applyOutcome(target, rush.out, action, active) : '');
           if (action.mv && action.mv.who === 'target' && ['push', 'pull'].includes(action.mv.kind) && +action.mv.feet > 0 && !target.thing) shoveFrom(target, active, action.mv);
@@ -11816,7 +11829,7 @@ function App() {
       }
       { const what = `<div class="log-detail">${action.spell ? 'Spell' : action.weapon ? 'Weapon' : action.unarmed ? 'Unarmed Strike' : 'Attack'}: ${esc(action.name)}</div>`; // the preview: who attacks whom, then what it did; the rest when opened
       entries.push({
-        type: isCrit && hit ? 'crit' : hit ? 'hit' : 'miss',
+        type: isCrit && hit ? 'crit' : hit ? 'hit' : 'miss', ...(hitParts ? {rr: plain({k: 'atk', id: newId(), who: active.id, n: action.name, seq: turnSeq(), parts: hitParts})} : {}),
         html: hit
           ? `⚔️ <strong>${actorName}</strong> → <strong>${targetName}</strong><span class="sr-only"> · ${esc(action.name)}</span><br/>
              <span class="log-result">${isCrit ? 'CRITICAL HIT' : 'Hit'}${dmgTotal != null ? ` · ${dmgTotal} damage` : ''}</span>
@@ -11831,8 +11844,9 @@ function App() {
     else if ((action.type === 'auto' || action.type === 'apply') && target) {
       const hasDmg = (action.dmgList && action.dmgList.length) || (action.dmg && action.dmg !== '0');
       const shielded = effs(target).find(e => e.immuneSpell && e.immuneSpell === String(action.name).replace(/ \(Level \d slot\)$/, ''));
-      const dmgHtml = shielded ? `<div class="log-detail">${esc(shielded.name)}: no damage</div>` : hasDmg ? dealDamage(target, rollDamageParts(action, false), false).html : '';
-      entries.push({
+      const autoParts = hasDmg && !shielded ? rollDamageParts(action, false) : [], dr = autoParts.length ? dealDamage(target, autoParts, false) : null;
+      const dmgHtml = shielded ? `<div class="log-detail">${esc(shielded.name)}: no damage</div>` : dr ? dr.html : '';
+      entries.push({ ...(dr && !target.thing && diceIn(autoParts).length ? {rr: plain({k: 'auto', id: newId(), who: active.id, n: action.name, to: target.id, seq: turnSeq(), parts: autoParts, did: dr.total})} : {}),
         type: hasDmg ? 'hit' : 'heal',
         html:`<strong>${actorName}</strong> → <strong>${targetName}</strong><br/>
               <span class="log-result">✨ ${esc(action.name)}</span><br/>
@@ -11848,10 +11862,10 @@ function App() {
       const saveAbility = bestSave(target, action.saveBest) || action.saveAbility; // "Strength or Dexterity (it chooses)": the better one
       const dc = action.dc + (action.spell ? sumEff(active, 'dcBonus') : 0); // Innate Sorcery raises a spell's DC
       setPrompts(prev => [...prev, plain({id: newId(), kind: 'save', by: myId, targetId: target.id, actorId: active.id, actorName: active.name,
-        action: {name, dc, saveAbility, dmgList, dmg, dmgType, halfOnSave, onFail, onSuccess, desc, ...(action.onFail5 ? {onFail5: action.onFail5} : {}), ...(action.mv ? {mv: action.mv} : {}), ...(action.hpMaxDrain ? {hpMaxDrain: true} : {}), conc: !!action.conc, ...(sculpt.includes(target.id) ? {sculpted: true} : {}), ...(action.disFirst && target === picked[0] ? {disBy: action.disFirst} : {}), ...(action.maxDmg ? {maxDmg: true} : {}), ...(action.empower ? {empower: action.empower} : {}), form: action.form || null, escape: action.escape || null, auto: action.auto || null, rerun: !!action.rerun, zone: action.zone || null, advIf: action.advIf || '', concSecs: action.concSecs || 0, rolled: sharedDamage, ...magicMark(action, castLvl),
+        action: {name, dc, saveAbility, dmgList, dmg, dmgType, halfOnSave, onFail, onSuccess, desc, ...(action.onFail5 ? {onFail5: action.onFail5} : {}), ...(action.mv ? {mv: action.mv} : {}), ...(action.hpMaxDrain ? {hpMaxDrain: true} : {}), conc: !!action.conc, ...(sculpt.includes(target.id) ? {sculpted: true} : {}), ...(action.disFirst && target === picked[0] ? {disBy: action.disFirst} : {}), ...(action.maxDmg ? {maxDmg: true} : {}), ...(action.empower ? {empower: action.empower} : {}), form: action.form || null, escape: action.escape || null, auto: action.auto || null, rerun: !!action.rerun, zone: action.zone || null, advIf: action.advIf || '', concSecs: action.concSecs || 0, rolled: sharedDamage, ...(sharedDamage ? {rid: saveRid} : {}), ...magicMark(action, castLvl),
           refund: action.refundOn && target === picked[0] ? {on: action.refundOn, pool: action.pool, cost: action.cost, usesMax: action.usesMax, id: action.id, slotLvl: castLvl} : null}})]);
       entries.push({
-        type:'roll',
+        type:'roll', ...(sharedDamage && target === picked[0] && diceIn(sharedDamage).length ? {rr: plain({k: 'save', id: saveRid, who: active.id, n: action.name, seq: turnSeq(), parts: sharedDamage})} : {}),
         html:`<strong>${actorName}</strong> → <strong>${targetName}</strong><br/>
               <span class="log-result">${esc(action.name)}</span><br/>
               DC ${dc} ${esc(saveAbility)} save<div class="log-detail">Waiting for ${targetName} to roll</div>`
@@ -11869,8 +11883,9 @@ function App() {
       if (healTarget !== active.id && castLvl) healedOthers = true;
       updateHP(healTarget, ht, true);
       if (action.spell && castLvl) combatants.filter(x => x.summonOf === healTarget && effs(x).some(e => e.lifeBond)).forEach(x => { updateHP(x.id, ht, true); parts = [...parts, `Life Bond: ${x.name} also regains ${ht}`]; });
+      { const hc = inPlay.find(c => c.id === healTarget), hp = [{amount: ht, dice: parts.join(' + ')}]; var healRR = hc && diceIn(hp).length ? {rr: plain({k: 'heal', id: newId(), who: active.id, n: action.name, to: healTarget, seq: turnSeq(), parts: hp, did: Math.max(0, Math.min(ht, totalHP(hc) - hc.currentHP))})} : {}; }
       entries.push({
-        type:'heal',
+        type:'heal', ...healRR,
         html:`<strong>${actorName}</strong> heals <strong>${healTargetName}</strong><br/>
               <span class="log-result">💚 ${esc(action.name)}</span><br/>
               <span class="log-heal-val">+${ht} HP</span>
@@ -12049,6 +12064,7 @@ function App() {
     return total;
   };
 
+  const quietConc = useRef(false); // the same damage with one die rerolled doesn't ask for the Concentration save again
   const giverOf = e => e.casterId || e.src || '';
   const wakeWards = (list, ids) => list.map(c => (c.effects || []).some(e => e.dormant && (!ids || ids.includes(giverOf(e)))) ? {...c, effects: c.effects.map(e => e.dormant && (!ids || ids.includes(giverOf(e))) ? (({dormant, ...rest}) => rest)(e) : e)} : c); // a shared ward works again after its giver's Long Rest
   const goneLog = name => stamp({type: 'roll', html: `<strong>${esc(name)}</strong> · Instant Death<div class="log-detail">The damage left over after dropping to 0 Hit Points equals or beats the Hit Point maximum.</div>`});
@@ -12066,7 +12082,7 @@ function App() {
       return sleepWard(next, sh); });
   };
   // What taking damage asks for afterwards, whatever dealt it: a save to keep Concentration, and saves that are made again when it is hurt
-  const concHurt = (t, dmg) => { if (!(dmg > 0) || !t.conc || !ruleOn('concentration') || ((t.passives || {}).concProtect || []).includes(t.conc.name)) return;
+  const concHurt = (t, dmg) => { if (quietConc.current || !(dmg > 0) || !t.conc || !ruleOn('concentration') || ((t.passives || {}).concProtect || []).includes(t.conc.name)) return;
     setPrompts(prev => [...prev, plain({id: newId(), kind: 'save', by: myId, targetId: t.id, actorId: '', actorName: 'Damage', action: {name: `Concentration on ${t.conc.name}`, dc: Math.min(30, Math.max(10, Math.floor(dmg / 2))), saveAbility: 'Constitution', concSave: t.conc.name}})]); };
   const handHurt = (t, n) => { updateHP(t.id, -n); concHurt(t, n); againAsk(t); endByFlag(t, 'endsOnDamage', 'It took damage.'); }; // damage typed in by hand
   const againAsk = t => { const again = [...(t.effects || []).filter(e => e.saveOnDamage && +e.dc > 0).map(e => plain({id: newId(), kind: 'save', by: myId, targetId: t.id, actorId: '', actorName: e.byName || 'The spell', action: {name: `${e.name} (repeat)`, dc: e.dc, saveAbility: e.abil || 'Wisdom', endEff: e.id, ...(e.spell ? {spell: true} : {})}})),
@@ -12085,15 +12101,19 @@ function App() {
   const rollDeathSave = (c) => { if (!c || c.currentHP > 0 || c.dead || isStable(c)) return;
     const t = {adv: effs(c).filter(e => e.deathAdv).map(e => e.name), dis: []}; if ((c.passives || {}).deathAdv) t.adv.push('Survivor'); if (curAdv() === 1) t.adv.push('chosen'); if (curAdv() === -1) t.dis.push('chosen'); useRollSwitch();
     LUCK_NEXT = !!(c.passives || {}).luck; const r = roll20(testMode(t)), crit = +(c.passives || {}).deathCritOn || 20, n = r.total >= crit ? 20 : Math.max(r.total, +(c.passives || {}).deathSaveMin || 0), ds = c.death || {s: 0, f: 0}; // Survivor: 18 to 20 counts as a 20
-    let next = {...ds}, out = '', change = {};
+    const {change, out} = deathGives(n, ds);
+    setCombatants(prev => prev.map(x => x.id === c.id ? {...x, ...change} : x));
+    const secret = deathHow() !== 'open'; // the table's choice: who rolls and who sees
+    setLog(prev => [...prev, stamp({type: n >= 10 ? 'save-pass' : 'save-fail', forId: c.id, ...(secret ? {dmOnly: true} : {}), html:`<strong>${esc(c.name)}</strong> · Death Saving Throw${secret ? ' (only the DM sees this)' : ''}<br/><span class="log-result">🎲 ${n}</span> ${esc(out)}<div class="log-dice">${rollsTxt(r)}${modeText(t) ? ' · ' + modeText(t) : ''}</div>`, ...(secret ? {} : {d20: plain({tot: n, vs: 10, k: 'death', seq: turnSeq(), die: n, ...(twoOf(r) ? {two: twoOf(r)} : {}), who: c.id, was: {s: +ds.s || 0, f: +ds.f || 0}, crit})})}),
+      ...(secret ? [stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> makes a Death Saving Throw<div class="log-detail">${deathHow() === 'dmrolls' ? 'The DM rolls it in secret.' : 'Only the DM sees how it went.'}</div>`})] : [])]); };
+  const deathAgain = (entry, n0) => { const d = (entry || {}).d20; if (!d || d.k !== 'death') return ''; const n = n0 >= (d.crit || 20) ? 20 : n0, {change, out} = deathGives(n, d.was || {s: 0, f: 0}); // the same Death Saving Throw with another number: what the first one did is taken back
+    setCombatants(prev => prev.map(x => x.id === d.who ? {...x, dead: false, stable: false, currentHP: 0, ...change} : x)); return out; };
+  const deathGives = (n, ds) => { let next = {...ds}, out = '', change = {}; // what a Death Saving Throw of n does
     if (n === 20) { change = {currentHP: 1, death: {s: 0, f: 0}}; out = 'a 20: back up with 1 Hit Point'; }
     else if (n === 1) { next.f = Math.min(3, ds.f + 2); out = 'a 1: two failures'; }
     else if (n >= 10) { next.s = Math.min(3, ds.s + 1); out = 'a success'; } else { next.f = Math.min(3, ds.f + 1); out = 'a failure'; }
     if (!change.death) { change.death = next; if (next.s >= 3) { change = {death: {s: 0, f: 0}, stable: true}; out += ', and now Stable'; } if (next.f >= 3) { change = {...change, dead: true}; out += ', and the third failure: dead'; } }
-    setCombatants(prev => prev.map(x => x.id === c.id ? {...x, ...change} : x));
-    const secret = deathHow() !== 'open'; // the table's choice: who rolls and who sees
-    setLog(prev => [...prev, stamp({type: n >= 10 ? 'save-pass' : 'save-fail', forId: c.id, ...(secret ? {dmOnly: true} : {}), html:`<strong>${esc(c.name)}</strong> · Death Saving Throw${secret ? ' (only the DM sees this)' : ''}<br/><span class="log-result">🎲 ${n}</span> ${esc(out)}<div class="log-dice">${rollsTxt(r)}${modeText(t) ? ' · ' + modeText(t) : ''}</div>`}),
-      ...(secret ? [stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> makes a Death Saving Throw<div class="log-detail">${deathHow() === 'dmrolls' ? 'The DM rolls it in secret.' : 'Only the DM sees how it went.'}</div>`})] : [])]); };
+    return {change, out}; };
   const deathHow = () => ruleOpt('death-saving-throw') === 'dm' ? 'dmrolls' : ruleOpt('death-saving-throw:sees') === 'dm' ? 'dmsees' : 'open'; // who rolls, and who sees
   const deathHidden = !isDM && deathHow() !== 'open', deathRoller = c => deathHow() === 'dmrolls' ? isDM : canControl(c);
   const setDeathMark = (c, key, i) => { // a click on a circle sets that many marks; a click on the last filled one clears it
@@ -13212,7 +13232,7 @@ function App() {
     setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> · ${esc(a.name)} on: ${esc(what)}<br/><span class="log-result">${d.tot} → ${tot}</span> ${esc(how)}<div class="log-detail">${d.vs ? (flips ? (now ? 'It becomes a success.' : 'It becomes a failure.') : `Still a ${now ? 'success' : 'failure'}.`) : ''}${back ? ' The use is not spent.' : ''}</div>`})]);
     if (back && a.pool) setTimeout(() => adjustPool(c.id, a.pool, a.cost || 1), 60);
     if (flips && entry.ov) setTimeout(() => overrideEntry(entry, `${a.name} (${c.name})`, tot, tag), 300);
-    tellChange({by: c, field: '', tag, entry, text: `${c.name} used ${a.name} on "${what}": ${d.tot} → ${tot}.${flips && !entry.ov ? ' Change what it did with ✎ on that entry.' : ''}`}); };
+    tellChange({by: c, field: '', tag, entry, text: `${c.name} used ${a.name} on "${what}": ${d.tot} → ${tot}.${flips && !entry.ov && entry.d20.k !== 'death' ? ' Change what it did with ✎ on that entry.' : ''}`}); };
   const doStd = (c, name, opt) => {
     if (name === 'Hide' && !hideWhere(c)) { setStdAct(null); return; }
     if (relNow && relNow.by === c.id && relNow.std === name) setRelNow(null); // a readied action let go: its Reaction is already spent
@@ -13533,8 +13553,8 @@ function App() {
   const [swapTo, setSwapTo] = useState({}); // Alert's Initiative Swap: {characterId: allyId}
   const INCAP = ['Incapacitated', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious'];
   const turnSeq = () => combatStarted ? round * 1000 + Math.max(0, inPlay.findIndex(c => c.id === activeId)) : 0;
-  const recentRoll = (e) => { if (!e || !e.d20) return false; const cur = turnSeq(); if (!cur || !e.d20.seq) { const ds = log.filter(x => x.d20 && !x.void); return ds.slice(-5).includes(e); } // out of a fight: one of the last few rolls
-    const idx = cur % 1000, prev = idx > 0 ? cur - 1 : (Math.floor(cur / 1000) - 1) * 1000 + Math.max(0, inPlay.length - 1); return e.d20.seq >= prev; }; // this turn or the one before
+  const recentRoll = (e) => { const eq = e && (e.d20 || e.rr); if (!eq) return false; const cur = turnSeq(); if (!cur || !eq.seq) { const ds = log.filter(x => (x.d20 || x.rr) && !x.void); return ds.slice(-5).includes(e); } // out of a fight: one of the last few rolls
+    const idx = cur % 1000, prev = idx > 0 ? cur - 1 : (Math.floor(cur / 1000) - 1) * 1000 + Math.max(0, inPlay.length - 1); return eq.seq >= prev; }; // this turn or the one before
   const lastD20 = () => { for (let i = log.length - 1; i >= 0; i--) { const e = log[i]; if (e && e.d20 && !e.void && !e.sys && !(e.dmOnly && !isDM)) return e; } return null; };
   const useFate = (c, sign, entry0) => { const entry = entry0 || lastD20(); if (!c || c.fateUsed || !entry) return; const old = !recentRoll(entry);
     const dice = (c.passives || {}).improveFate || '2d4', r = parseDamage(dice), n = sign * r.total, d = entry.d20, newTot = d.tot + n;
@@ -13545,12 +13565,14 @@ function App() {
     setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> · Improve Fate on: ${esc(what)}<br/><span class="log-result">${d.tot} → ${newTot}</span> (${n >= 0 ? '+' : ''}${n}: ${esc(dice)} ${esc(r.parts.join(' + '))})<div class="log-detail">${d.vs ? (flips ? `It becomes ${word(now)}.` : `Still ${word(now)}.`) : ''} Usable again after rolling Initiative or a Short or Long Rest.</div>`})]);
     setFatePick(null); setFateChoose(null); const tag = newId().slice(0, 14);
     if (flips && entry.ov) setTimeout(() => overrideEntry(entry, `Improve Fate (${c.name})`, newTot, tag), 300); // the result is undone and resolved the other way, with the same roll
-    tellChange({by: c, field: 'fateUsed', tag, flips: flips && !!entry.ov, entry, text: `${c.name} used Improve Fate (${n >= 0 ? '+' : ''}${n}) on "${what}": ${d.tot} → ${newTot}${d.vs ? (flips ? `, now ${word(now)}` : `, still ${word(now)}`) : ''}.${old ? ' The roll was from before the last turn.' : ''}${flips && !entry.ov ? ' Change what it did with ✎ on that entry.' : ''}`}); };
+    initNow(entry, newTot); deathAgain(entry, newTot);
+    tellChange({by: c, field: 'fateUsed', tag, flips: flips && !!entry.ov, entry, text: `${c.name} used Improve Fate (${n >= 0 ? '+' : ''}${n}) on "${what}": ${d.tot} → ${newTot}${d.vs ? (flips ? `, now ${word(now)}` : `, still ${word(now)}`) : ''}.${old ? ' The roll was from before the last turn.' : ''}${flips && !entry.ov && entry.d20.k !== 'death' ? ' Change what it did with ✎ on that entry.' : ''}`}); };
   // Something changed a roll after it was made (Improve Fate, Heroic Inspiration, cover): whoever rolled it is told, and the DM, who can reject it
-  const tellChange = ({by, field, tag, entry, text}) => { const who = entry && entry.d20 && entry.d20.who; const roller = combatants.find(x => x.id === who);
+  const tellChange = ({by, field, tag, entry, text, die}) => { const who = entry && entry.d20 && entry.d20.who; const roller = combatants.find(x => x.id === who);
     if (roller && roller.id !== by.id && !(isDM && !roller.owner)) setPrompts(prev => [...prev, plain({id: newId(), kind: 'tell', targetId: roller.id, by: myId, text: String(text).slice(0, 300)})]);
-    setPrompts(prev => [...prev, plain({id: newId(), kind: 'note', targetId: by.id, by: myId, text: String(text).slice(0, 300), reject: {tag, cId: by.id, field}})]); };
-  const rejectChange = (q) => { removePrompt(q.id); const r = q.reject || {}; const e = log.filter(x => x.tag === r.tag && !x.void).pop(); if (e && e.ov) overrideEntry(e, 'The DM rejected the change', null);
+    setPrompts(prev => [...prev, plain({id: newId(), kind: 'note', targetId: by.id, by: myId, text: String(text).slice(0, 300), reject: {tag, cId: by.id, field, ...(die ? {die} : {}), ...(entry && entry.d20 && ['init', 'death'].includes(entry.d20.k) ? {eid: entry.id} : {})}})]); };
+  const rejectChange = (q) => { removePrompt(q.id); const r = q.reject || {}; const e = log.filter(x => x.tag === r.tag && !x.void).pop(); if (r.die) { const x = log.filter(z => z.tag === r.tag && !z.void && z.rr).pop(); if (x) applyDice(x, r.die, newId().slice(0, 14)); } else if (e && e.ov) overrideEntry(e, 'The DM rejected the change', null); // rerolled dice go back to what they were
+    { const o = r.eid && log.find(z => z.id === r.eid); if (o && o.d20) { initNow(o, o.d20.tot); deathAgain(o, o.d20.tot); } }
     if (r.field === 'fateUsed') setCombatants(prev => prev.map(c => c.id === r.cId ? {...c, fateUsed: false} : c)); if (r.field === 'heroic') setCombatants(prev => prev.map(c => c.id === r.cId ? {...c, heroic: true} : c)); if (r.field === 'hero') setCombatants(prev => prev.map(c => { if (c.id !== r.cId) return c; const lv = +c.level || 1; return {...c, heroUsed: {[lv]: Math.max(0, (+((c.heroUsed || {})[lv]) || 0) - 1)}}; }));
     setLog(prev => [...prev, stamp({type: 'roll', html: `<strong>The DM</strong> rejected: ${esc(q.text || '')}`})]); };
   // Heroic Inspiration: reroll one die of your own last d20 roll, after the fact
@@ -13561,7 +13583,27 @@ function App() {
     setCombatants(prev => prev.map(x => x.id === c.id ? {...x, heroic: false} : x)); const tag = newId().slice(0, 14);
     setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> · Heroic Inspiration: rerolls the d20 of ${esc(what)}<br/><span class="log-result">${d.die} → ${nd}</span> total ${d.tot} → ${newTot}${flips ? ` · the result changes` : ''}${how2 ? `<div class="log-detail">It ${how2}.</div>` : ''}`})]);
     if (flips && entry.ov) setTimeout(() => overrideEntry(entry, `Heroic Inspiration (${c.name})`, newTot, tag), 300);
-    tellChange({by: c, field: 'heroic', tag, entry, text: `${c.name} used Heroic Inspiration on "${what}": ${d.tot} → ${newTot}.${flips && !entry.ov ? ' Change what it did with ✎ on that entry.' : ''}`}); };
+    initNow(entry, newTot); deathAgain(entry, newTot);
+    tellChange({by: c, field: 'heroic', tag, entry, text: `${c.name} used Heroic Inspiration on "${what}": ${d.tot} → ${newTot}.${flips && !entry.ov && entry.d20.k !== 'death' ? ' Change what it did with ✎ on that entry.' : ''}`}); };
+  // The same for any other die: damage, healing and Hit Point Dice. The die with the most to gain is rolled again, and what the roll did is worked out anew
+  const diceRolls = c => { const seen = new Set(); return log.slice().reverse().filter(x => { const r = x && !x.void && x.rr; if (!r || r.who !== c.id || seen.has(r.id)) return false; seen.add(r.id); return true; }); };
+  const applyDice = (entry, parts, tag) => { const r = entry.rr, sum = l => l.reduce((n, p) => n + p.amount, 0), t = r.to ? combatants.find(z => z.id === r.to) : null, keep = Math.max(sum(r.parts), sum(parts)) < 22; let did = +r.did || 0; // below 22 damage the Concentration save is DC 10 either way
+    const voidIt = e => { if (room && db) db.ref('rooms/' + room + '/log/' + e.id + '/void').set(true); setLogRaw(prev => prev.map(z => z.id === e.id ? {...z, void: true} : z)); };
+    if (r.k === 'atk' && entry.ov) { voidIt(entry); undoDelta(entry.ov.d); setTimeout(() => { quietConc.current = keep; try { resolveRef.current({...entry.ov.ctx, replay: true, force: 'hit', parts, tag, ...(entry.d20 && entry.d20.cover ? {cover: entry.d20.cover} : {})}); } finally { quietConc.current = false; } }, 60); }
+    else if (r.k === 'save') { setPrompts(prev => prev.map(q => q.action && q.action.rid === r.id ? {...q, action: {...q.action, rolled: parts}} : q)); // whoever has not rolled yet saves against the new damage; whoever has takes it instead
+      log.filter(e => e.ov && !e.void && e.ov.k === 'save' && ((e.ov.q || {}).action || {}).rid === r.id).forEach((e, i) => { voidIt(e); undoDelta(e.ov.d); setTimeout(() => againRef.current(e, parts, keep, tag), 60 + i * 60); }); }
+    else if (r.k === 'auto' && t) { const now = adjustDamage(t, parts, turnKey, false).total, diff = now - (+r.did || 0); did = now; quietConc.current = keep; try { if (diff > 0) dealDamage(t, [{amount: diff, type: (parts[0] || {}).type || '', dice: ''}], false, true); } finally { quietConc.current = false; } if (diff < 0) undoDelta([{id: t.id, hp: diff}]); }
+    else if (t) { const full = r.k === 'hd' ? diceIn(parts).reduce((n, d) => n + Math.max(1, d.v + (+r.cm || 0)), 0) * (+r.x || 1) : sum(parts), base = t.currentHP - (+r.did || 0); did = Math.max(0, Math.min(full, totalHP(t) - base)); setCombatants(prev => prev.map(z => z.id === t.id ? {...z, currentHP: Math.max(0, Math.min(totalHP(z), z.currentHP - (+r.did || 0) + did))} : z)); }
+    return did; };
+  const useHeroicDie = (c, entry) => { const r = entry && entry.rr; if (!c || !c.heroic || !r || r.who !== c.id) return; const x = rerollPart(r.parts); if (!x) return; setFatePick(null); setFateChoose(null);
+    const sum = l => l.reduce((t, p) => t + p.amount, 0), a = sum(r.parts), b = sum(x.parts), tag = newId().slice(0, 14);
+    setCombatants(prev => prev.map(z => z.id === c.id ? {...z, heroic: false} : z));
+    const did = applyDice(entry, x.parts, tag);
+    setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, tag, ...(r.k === 'atk' ? {} : {rr: plain({...r, parts: x.parts, did})}), html: `<strong>${esc(c.name)}</strong> · Heroic Inspiration: rerolls a d${x.s} of ${esc(r.n)}<br/><span class="log-result">${x.was} → ${x.now}</span> total ${a} → ${b}`})]);
+    tellChange({by: c, field: 'heroic', tag, entry: {}, die: r.parts, text: `${c.name} used Heroic Inspiration on a d${x.s} of ${r.n}: ${x.was} → ${x.now}, total ${a} → ${b}.`}); };
+  const againRef = useRef(null); againRef.current = (e, parts, keep, tag) => { const q = {...e.ov.q, action: {...e.ov.q.action, rolled: parts}}, tgt = combatants.find(z => z.id === q.targetId); if (!tgt) return; quietConc.current = keep; // the same save, with the damage as it is now
+    try { const tr = track(() => resolveSave(q.action, q.actorName || 'Someone', combatants.find(z => z.id === q.actorId) || null, tgt, e.ov.passed ? 'pass' : 'fail', e.ov.roll, 'dice')), {roll, ...rest} = tr.res; if (!rest.d20) delete rest.d20;
+      setLog(prev => [...prev, stamp({...rest, tag, forId: tgt.id, by: myId, ov: plain({k: 'save', r: round, passed: e.ov.passed, d: tr.d, q, roll})})]); } finally { quietConc.current = false; } };
   // Hero Points (a Common House Rule): 5 + half its level; spent after a d20 roll to add 1d6
   const heroLeft = c => c && c.sheet ? Math.max(0, 5 + Math.floor((+c.level || 1) / 2) - (+((c.heroUsed || {})[+c.level || 1]) || 0)) : 0;
   const useHeroPoint = (c, entry) => { if (!c || !entry || !entry.d20 || heroLeft(c) <= 0) return; setFatePick(null); setFateChoose(null); const d = entry.d20, r = rollD(6), newTot = d.tot + r;
@@ -13570,7 +13612,8 @@ function App() {
     setCombatants(prev => prev.map(x => x.id === c.id ? {...x, heroUsed: {[lv]: (+((x.heroUsed || {})[lv]) || 0) + 1}} : x)); const tag = newId().slice(0, 14);
     setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: `<strong>${esc(c.name)}</strong> · Hero Point: adds 1d6 to ${esc(what)}<br/><span class="log-result">+${r}</span> total ${d.tot} → ${newTot}${flips ? ' · the result changes' : ''}<div class="log-detail">${heroLeft(c) - 1} Hero Points left at this level.</div>`})]);
     if (flips && entry.ov) setTimeout(() => overrideEntry(entry, `Hero Point (${c.name})`, newTot, tag), 300);
-    tellChange({by: c, field: 'hero', tag, entry, text: `${c.name} spent a Hero Point on "${what}": ${d.tot} → ${newTot}.${flips && !entry.ov ? ' Change what it did with ✎ on that entry.' : ''}`}); };
+    initNow(entry, newTot); deathAgain(entry, newTot);
+    tellChange({by: c, field: 'hero', tag, entry, text: `${c.name} spent a Hero Point on "${what}": ${d.tot} → ${newTot}.${flips && !entry.ov && entry.d20.k !== 'death' ? ' Change what it did with ✎ on that entry.' : ''}`}); };
   // Cover after the fact: within two rounds, the target of an attack says it had cover
   const coverTarget = entry => { const ov = entry.ov || {}; return combatants.find(x => x.id === (ov.k === 'atk' ? (ov.ctx || {}).pickedIds?.[0] : (ov.q || {}).targetId)); };
   const coverable = entry => { const d = entry && entry.d20; if (!d || entry.void || !entry.ov || d.cover || round - (+entry.ov.r || 0) > 2 || log.some(x => x.coverOf === entry.id)) return false;
@@ -13601,7 +13644,7 @@ function App() {
     for (let i = 0; i < n; i++) { let r = rollD(die); if (ROLL_R1 && r === 1) r = rollD(die); if (ROLL_LOW3 && r < 3 && die >= 3) r = 3; rolls.push(r); } useRollSwitch();
     const heal = rolls.reduce((t, r) => t + Math.max(1, r + cm), 0) * ((c.passives || {}).hitDiceDouble ? 2 : 1), hp = Math.min(totalHP(c), c.currentHP + heal);
     setCombatants(prev => prev.map(x => x.id !== c.id ? x : {...x, hitDiceUsed: (+x.hitDiceUsed || 0) + n, ...(hd ? {hdUsedBy: {...(x.hdUsedBy || {}), [hd.name]: (+((x.hdUsedBy || {})[hd.name]) || 0) + n}} : {}), currentHP: Math.min(totalHP(x), x.currentHP + heal)}));
-    setLog(prev => [...prev, stamp({type: 'heal', forId: c.id, html: `<strong>${esc(c.name)}</strong> spends ${n} Hit Point ${n === 1 ? 'Die' : 'Dice'}<br/><span class="log-result">🎲 ${n}d${die}: ${rolls.join(', ')}${mods ? ` (${mods})` : ''}, ${signed(cm)} each${(c.passives || {}).hitDiceDouble ? ', doubled' : ''} = ${heal}</span> Hit Points ${c.currentHP} to ${hp}<div class="log-detail">${left - n} of ${hd ? hd.level : c.level}${hd && (c.hitDice || []).length > 1 ? ` ${esc(hd.name)}` : ''} Hit Point Dice left.</div>`})]);
+    setLog(prev => [...prev, stamp({type: 'heal', forId: c.id, rr: plain({k: 'hd', id: newId(), who: c.id, n: 'Hit Point Dice', to: c.id, seq: turnSeq(), did: hp - c.currentHP, cm, x: (c.passives || {}).hitDiceDouble ? 2 : 1, parts: [{amount: rolls.reduce((t, r) => t + r, 0), dice: `${n}d${die}=[${rolls.join(',')}]`}]}), html: `<strong>${esc(c.name)}</strong> spends ${n} Hit Point ${n === 1 ? 'Die' : 'Dice'}<br/><span class="log-result">🎲 ${n}d${die}: ${rolls.join(', ')}${mods ? ` (${mods})` : ''}, ${signed(cm)} each${(c.passives || {}).hitDiceDouble ? ', doubled' : ''} = ${heal}</span> Hit Points ${c.currentHP} to ${hp}<div class="log-detail">${left - n} of ${hd ? hd.level : c.level}${hd && (c.hitDice || []).length > 1 ? ` ${esc(hd.name)}` : ''} Hit Point Dice left.</div>`})]);
     setHdPick(h => h ? {...h, n: 1, last: `Rolled ${rolls.join(', ')} (${signed(cm)} each): ${heal} Hit Points back.`} : h); };
   const doBusy = (c) => { const secs = Math.round((parseFloat(busy.n) || 0) * (busy.unit === 'hours' ? HOUR : 60)), what = busy.what.trim(); if (!c || !what || !(secs > 0)) return;
     takesTime(c, 'other', what, secs); setBusy({what: '', n: '', unit: busy.unit}); };
@@ -13882,7 +13925,7 @@ function App() {
         <div className="pp-sticky" data-testid="pp-sticky"><div className="pp-mini">{c.type === 'player' && <div className={`pp-heroic ${c.heroic ? 'on' : ''}`} data-testid="heroic-line" data-ex="term:Heroic Inspiration">
                   <button className="pp-heroic-box" data-testid="heroic-toggle" disabled={!ctl} aria-pressed={!!c.heroic} title={c.heroic ? 'Remove Heroic Inspiration' : 'Add Heroic Inspiration'} onClick={() => { if (!isDM && !c.heroic) noticeDM('heroic', `gave ${c.name} Heroic Inspiration`, c); setCombatants(prev => prev.map(x => x.id === c.id ? {...x, heroic: !x.heroic} : x)); setLog(prev => [...prev, stamp({type: 'roll', forId: c.id, html: isDM && !c.owner ? `<strong>The DM</strong> ${c.heroic ? 'removes' : 'gives'} Heroic Inspiration ${c.heroic ? 'from' : 'to'} <strong>${esc(c.name)}</strong>` : `<strong>${esc(c.name)}</strong> ${c.heroic ? 'removes' : 'adds'} Heroic Inspiration${isDM ? ' (the DM)' : ''}`})]); }}>{c.heroic ? '✦' : ''}</button>
                   <span className="pp-heroic-label">Heroic Inspiration</span>
-                  {ctl && <button className="pp-chip on" data-testid={c.heroic ? 'heroic-use' : undefined} aria-hidden={!c.heroic} tabIndex={c.heroic ? 0 : -1} style={c.heroic ? {} : {visibility: 'hidden'}} title="Reroll the d20 of one of your rolls and use the new roll" onClick={() => { if (!c.heroic) return; setRollWin('heroic'); setFatePick({cId: c.id}); }}>Use</button>}
+                  {ctl && <button className="pp-chip on" data-testid={c.heroic ? 'heroic-use' : undefined} aria-hidden={!c.heroic} tabIndex={c.heroic ? 0 : -1} style={c.heroic ? {} : {visibility: 'hidden'}} title="Reroll one die you just rolled, and use the new roll" onClick={() => { if (!c.heroic) return; setRollWin('heroic'); setFatePick({cId: c.id}); }}>Use</button>}
                 </div>}</div>
         <div className="pp-tabs">
           {tabBtn('main', 'Main')}{(list.length > 0 || sh.spell) && tabBtn('spells', 'Spells')}{tabBtn('inventory', 'Inventory')}{tabBtn('character', 'Journal')}{tabBtn('features', 'Features')}{isDM && c.sheet && ((c.sheet.homebrew || []).length + (c.sheet.customizations || []).length + (c.sheet.extraSpells || []).length > 0) && !c.hbClosed && tabBtn('homebrew', `Homebrew (${(c.sheet.homebrew || []).filter(h => !(c.hbDone || []).includes('h:' + h.kind + ':' + h.name)).length + (c.sheet.customizations || []).filter(t => !(c.hbDone || []).includes('c:' + t)).length})`)}{tabBtn('companions', `Companions${palsOf(c).length + (c.blocks || []).length ? ` (${palsOf(c).length + (c.blocks || []).length})` : ''}`)}
@@ -14804,21 +14847,21 @@ function App() {
           </div>
         </div>); })()}
       {fatePick && !fateChoose && rollWin === 'heroic' && (() => { const c = combatants.find(x => x.id === fatePick.cId); if (!c) return null;
-        const mine = log.filter(x => x && x.d20 && !x.void && x.d20.who === c.id && x.d20.die && recentRoll(x)).slice(-8).reverse(); // its d20 rolls from this turn and the last, newest first
-        const e = log.find(x => x.id === (fatePick.entryId || '')) || mine[0] || lastOwnD20(c), old = e && !recentRoll(e), label = x => String(x.html || '').replace(/<br\s*\/?>[\s\S]*$/, '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, 70);
+        const ok = c.heroic ? new Set(diceRolls(c).map(x => x.id)) : new Set(), mine = log.filter(x => x && !x.void && recentRoll(x)).slice().reverse().flatMap(x => [...(ok.has(x.id) ? [{x, dm: true}] : []), ...(x.d20 && x.d20.who === c.id && x.d20.die ? [{x, dm: false}] : [])]).slice(0, 8); // its rolls from this turn and the last, newest first: d20s, and the dice of damage and healing
+        const at0 = log.find(x => x.id === (fatePick.entryId || '')), dm = at0 ? !!fatePick.dm || !(at0.d20 && at0.d20.who === c.id) : mine.length ? mine[0].dm : false, e = at0 || (mine[0] || {}).x || lastOwnD20(c), dl = x => diceIn(x.rr.parts).map(d => d.v).join(', '), old = e && !recentRoll(e), label = x => String(x.html || '').replace(/<br\s*\/?>[\s\S]*$/, '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, 70);
         const hp = ruleOn('hero-points') ? heroLeft(c) : 0; return (
         <div className="modal-overlay" onClick={() => setFatePick(null)}>
           <div className="modal" data-testid="heroic-modal" style={{maxWidth: 480}} onClick={ev => ev.stopPropagation()}>
             <div className="modal-header">{c.heroic ? 'Use Heroic Inspiration?' : 'Spend a Hero Point?'}</div>
             <div className="modal-body">
               {mine.length > 1 ? <div data-testid="heroic-list" style={{marginBottom: 6}}><div className="pp-muted" style={{fontSize: 12}}>Which roll? (this turn and the last)</div>
-                {mine.map(x => <label key={x.id} className="rule-label" data-testid="heroic-pick" style={{display: 'block', margin: '2px 0'}}><input type="radio" name="heroic-pick" checked={!!e && e.id === x.id} onChange={() => setFatePick({...fatePick, entryId: x.id})}/> {label(x)} <span className="pp-muted">(d20: {x.d20.die}, total {x.d20.tot})</span></label>)}</div>
-                : e ? <><div className="pp-muted" style={{fontSize: 12}}>{fatePick.entryId ? 'The roll you chose' : 'Your last roll'}:</div><div className="log-entry" data-testid="heroic-roll"><div className="log-html" dangerouslySetInnerHTML={{__html: sanitizeLogHtml(e.html)}}/></div></> : <div className="buff-note">You have no d20 roll in the Combat Log yet.</div>}
+                {mine.map(({x, dm: k}) => <label key={x.id + k} className="rule-label" data-testid="heroic-pick" style={{display: 'block', margin: '2px 0'}}><input type="radio" name="heroic-pick" checked={!!e && e.id === x.id && dm === k} onChange={() => setFatePick({...fatePick, entryId: x.id, dm: k})}/> {k ? `${x.rr.n}: ${x.rr.k === 'heal' ? 'healing' : x.rr.k === 'hd' ? 'Hit Points back' : 'damage'}` : label(x)} <span className="pp-muted">{k ? `(dice: ${dl(x)})` : `(d20: ${x.d20.die}, total ${x.d20.tot})`}</span></label>)}</div>
+                : e ? <><div className="pp-muted" style={{fontSize: 12}}>{fatePick.entryId ? 'The roll you chose' : 'Your last roll'}:</div><div className="log-entry" data-testid="heroic-roll"><div className="log-html" dangerouslySetInnerHTML={{__html: sanitizeLogHtml(e.html)}}/></div></> : <div className="buff-note">You have no roll in the Combat Log yet.</div>}
               {old && <div className="buff-note" data-testid="heroic-old" style={{color: '#fff176'}}>This roll is from before the last turn. Heroic Inspiration is used right after the roll; if you use it, the DM is told.</div>}
-              <div className="buff-note">{c.heroic ? 'Heroic Inspiration: reroll the d20 of that roll. You must use the new roll.' : ''}{hp > 0 ? `${c.heroic ? ' ' : ''}Hero Points (${hp} left): add 1d6 to that roll.` : ''}</div>
+              <div className="buff-note">{c.heroic ? dm && e && e.rr ? (() => { const w = worstDie(diceIn(e.rr.parts)); return `Heroic Inspiration: reroll one die of that roll, the ${w.v} on a d${w.s}. You must use the new roll.`; })() : 'Heroic Inspiration: reroll the d20 of that roll. You must use the new roll.' : ''}{hp > 0 ? `${c.heroic ? ' ' : ''}Hero Points (${hp} left): add 1d6 to that roll.` : ''}</div>
               <div className="do-row">
-                {e && c.heroic && <button className="btn btn-primary" data-testid="heroic-yes" onClick={() => useHeroic(c, e)}>Reroll it (Heroic Inspiration)</button>}
-                {e && hp > 0 && <button className="btn btn-primary" data-testid="hero-point" onClick={() => useHeroPoint(c, e)}>Add 1d6 (a Hero Point)</button>}
+                {e && c.heroic && <button className="btn btn-primary" data-testid="heroic-yes" onClick={() => dm ? useHeroicDie(c, e) : useHeroic(c, e)}>Reroll it (Heroic Inspiration)</button>}
+                {e && !dm && hp > 0 && <button className="btn btn-primary" data-testid="hero-point" onClick={() => useHeroPoint(c, e)}>Add 1d6 (a Hero Point)</button>}
                 <button className="btn btn-ghost" data-testid="heroic-choose" onClick={() => setFateChoose(c.id)}>Choose from the Combat Log</button>
                 <button className="btn btn-ghost btn-sm" data-testid="heroic-cancel" onClick={() => setFatePick(null)}>Cancel</button>
               </div>
@@ -14842,7 +14885,7 @@ function App() {
             </div>
           </div>
         </div>); })()}
-      {fateChoose && <div className="fate-dim" data-testid="fate-dim" onClick={() => { setFateChoose(null); }}><div className="fate-dim-note">{rollWin === 'heroic' ? 'Pick one of your own d20 rolls' : 'Pick a d20 roll'} in the Combat Log. Click here to go back.</div></div>}
+      {fateChoose && <div className="fate-dim" data-testid="fate-dim" onClick={() => { setFateChoose(null); }}><div className="fate-dim-note">{rollWin === 'heroic' ? 'Pick one of your own rolls' : 'Pick a d20 roll'} in the Combat Log. Click here to go back.</div></div>}
       {changePick && <div className="modal-overlay" onClick={() => setChangePick(null)}>
         <div className="modal" data-testid="change-modal" style={{maxWidth: 480}} onClick={e => e.stopPropagation()}>
           <div className="modal-header">Change what this did</div>
@@ -16521,7 +16564,7 @@ function App() {
                 : hiddenLog.includes(entry.id) ? null
                 : !isDM && entry.sys ? null
                 : <div key={entry.id||i} className={`log-entry ${entry.type} dice-result ${entry.void ? 'void' : ''} ${entry.flag ? 'flagged' : ''} ${fateChoose && entry.d20 && !entry.void && (rollWin !== 'heroic' || (entry.d20.who === fateChoose && entry.d20.die)) ? 'fate-pickable' : ''}`} data-testid={fateChoose && entry.d20 && !entry.void && (rollWin !== 'heroic' || (entry.d20.who === fateChoose && entry.d20.die)) ? 'fate-pickable' : undefined}
-                    onClickCapture={fateChoose && entry.d20 && !entry.void && (rollWin !== 'heroic' || (entry.d20.who === fateChoose && entry.d20.die)) ? (ev => { ev.stopPropagation(); ev.preventDefault(); const cid = fateChoose; setFateChoose(null); setFatePick({cId: cid, entryId: entry.id}); }) : undefined}>
+                    onClickCapture={fateChoose && !entry.void && ((entry.d20 && (rollWin !== 'heroic' || (entry.d20.who === fateChoose && entry.d20.die))) || (rollWin === 'heroic' && entry.rr && entry.rr.who === fateChoose)) ? (ev => { ev.stopPropagation(); ev.preventDefault(); const cid = fateChoose; setFateChoose(null); setFatePick({cId: cid, entryId: entry.id}); }) : undefined}>
                     {entry.flag && <button className="log-flagdot" data-testid="log-flag" title={`Against the rules: ${entry.flag}`} aria-label="Against the rules: show the reason" onClick={() => toggleLogOpen(entry.id)}>!</button>}
                     {isDM && dmHist.current[entry.id] && <button className="log-star" data-testid="log-undo" title="Take back only what this did (DM). Shift-click: go back to just before it, undoing everything after too" aria-label="Take back" onClick={(ev) => ev.shiftKey ? undoToEntry(entry) : reverseEntry(entry)}>↶</button>}
                     {isDM && dmHist.current[entry.id] && <button className="log-star" data-testid="log-change" title="Change what this did (DM)" aria-label="Change the result" onClick={() => openChange(entry)}>✎</button>}

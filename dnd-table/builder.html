@@ -989,7 +989,7 @@ PASSIVE FEATURES: statics
   "critExtraDice": "1d8"                                  dice added to the damage of a Critical Hit with a weapon or Unarmed Strike
   "itemSlots": { "Attunement": 1 }                        more item slots of that kind (Attunement, or a kind from "slotTypes"): the character can be attuned to one more item
   "spellPicks": [ { "label": "Mystic Arcanum (level 6)", "count": 1, "level": 6, "lists": ["Warlock"], "cast": "once" } ]
-                                                          spells the player chooses on the Spells tab. level: a number, "slot" (any level the character has slots for) or 0 for cantrips. lists: class spell lists to choose from. count can be a list of 20. Add "school": "Evocation" or "ritual": true to narrow the choice, "castingTime": "Action" for only spells cast with an action, and "fromBook": true for only spells in the spellbook. "cast": "book" writes the picks in the spellbook for free instead (Evocation Savant). cast: how the picks are cast (below); leave out for normal casting
+                                                          spells the player chooses on the Spells tab. level: a number, "slot" (any level the character has slots for) or 0 for cantrips. lists: class spell lists to choose from. count can be a list of 20. Add "school": "Evocation" or "ritual": true to narrow the choice, "castingTime": "Action" for only spells cast with an action, and "fromBook": true for only spells in the spellbook. "cast": "book" writes the picks in the spellbook for free instead (Evocation Savant). cast: how the picks are cast (below); leave out for normal casting. "start": "Prestidigitation" is the pick until the player changes it, and "changeOn": "long" (or "short") lists it among the things that can change after that rest (the High Elf's cantrip)
   "spellUses": [ { "spell": "Misty Step", "cast": "short" } ]   a spell the feature lets it cast in a special way. cast: "once" (once per Long Rest, no slot), "short" (once per Short or Long Rest, no slot), "atWill" (no slot, no limit), "ritualOnly" (only as a Ritual). Add "self": true when only on itself, "maxRoll": true when its healing dice count as their highest, "note" for anything else
   "spellMods": [ { "spell": "Eldritch Blast", "damage": "CHA", "range": "30*LEVEL", "note": "..." } ]   changes to one spell: damage added, range set to a formula; "markDie": "1d10" changes the extra damage die of a mark such as Hunter's Mark
   "spellbook": { "start": 6, "perLevel": 2, "lists": ["Wizard"] }   a spellbook: the player writes that many spells in it (start at level 1, more each level, more can be copied), and prepared spells of level 1+ must come from it
@@ -1016,6 +1016,8 @@ passives the Combat Resolver applies:
   "twoWeaponFighting": true    the extra attack of the Light property adds the ability modifier to its damage (Two-Weapon Fighting)
   "grappledAdvantage": true    Advantage on attack rolls against a creature Grappled by the user (Grappler)
   "punchAndGrab": true         once per turn, an Unarmed Strike that hits with the Attack action can also use the Grapple option (Grappler)
+  "freeDrag": true             no extra movement to move a creature Grappled by the user that is its size or smaller (Fast Wrestler)
+  "markSplash": { "of": "Hunter's Mark", "feet": 30, "name": "Superior Hunter's Prey" }   once per turn, when its damage to a creature under that effect from it includes the effect's extra damage, it can deal that extra damage to another creature within that many feet
   "initiativeSwap": true       right after Initiative is rolled, the user can swap Initiative with a willing ally (Alert)
   "peerlessAim": true          a missed attack roll can hit instead, once until the start of the user's next turn (Boon of Combat Prowess)
   "blinkSteps": 30             after the Attack action or the Magic action, the user can teleport that many feet (Boon of Dimensional Travel)
@@ -10865,7 +10867,10 @@ function gatherStatics(entries, ctx, gear, level) {
         ability: ABILITIES.includes(o.ability) ? o.ability : "",
         self: !!o.self,
         fromBook: !!o.fromBook,
-        castingTime: pStr(o.castingTime, 30)
+        castingTime: pStr(o.castingTime, 30),
+        start: pStr(o.start, 60),
+        changeOn: ["short", "long"].includes(o.changeOn) ? o.changeOn : "",
+        species: ["species", "lineage"].includes(pObj(e.grantedBy).type)
       });
     });
     pArr(s.spellUses).forEach(function (q) {
@@ -12695,7 +12700,7 @@ function CharacterSheet() {
   var bookFree = derived.spellbook ? derived.spellPicks.filter(function (q) {
     return q.cast === "book";
   }).flatMap(function (q) {
-    return String(featureChoices["spells:" + q.key] || "").split("|").filter(Boolean);
+    return String(featureChoices["spells:" + q.key] || q.start || "").split("|").filter(Boolean);
   }) : [];
   var spellbook = derived.spellbook ? Array.from(new Set([].concat(_toConsumableArray(String(featureChoices.spellbook || "").split("|").filter(Boolean)), _toConsumableArray(bookFree)))) : null;
   var spellInfo = useMemo(function () {
@@ -13160,11 +13165,11 @@ function CharacterSheet() {
     derived.spellPicks.filter(function (q) {
       return q.cast !== "book";
     }).forEach(function (q) {
-      return String(featureChoices["spells:" + q.key] || "").split("|").filter(Boolean).forEach(function (n) {
+      return String(featureChoices["spells:" + q.key] || q.start || "").split("|").filter(Boolean).forEach(function (n) {
         var sp = spellOf(n);
         if (!sp) return; // spells chosen through a feature (Mystic Arcanum, Magical Discoveries, Pact of the Tome)
         push(sp, _objectSpread(_objectSpread({}, tune), {}, {
-          ctx: abCtx(q.ability),
+          ctx: abCtx(q.ability || (q.species ? spAb : "")),
           cast: q.cast,
           self: q.self
         }, q.cast !== "slot" ? {
@@ -13427,18 +13432,20 @@ function CharacterSheet() {
         tab: "spells",
         text: "Memorize Spell: you can replace one prepared spell with another from your spellbook"
       });
-      if (kind === "long" && species === "Elf" && lineage === "High Elf") out.push({
-        key: "spells",
-        tab: "spells",
-        text: "High Elf: you can replace the Prestidigitation cantrip with another Wizard cantrip"
-      });
+      derived.spellPicks.forEach(function (q) {
+        if (q.changeOn && fits(q.changeOn)) out.push({
+          key: "spells:" + q.key,
+          tab: "spells",
+          text: "".concat(q.source, ": ").concat(String(featureChoices["spells:" + q.key] || q.start || "not chosen yet").split("|").join(", "), ", which you can replace")
+        });
+      }); // the High Elf's cantrip
       return out;
     };
     return {
       "short": list("short"),
       "long": list("long")
     };
-  }, [mech, derived, className, level, species, lineage]);
+  }, [mech, derived, className, level, species, lineage, featureChoices]);
   // During a rest each changeable thing is purple until it is changed, then gold.
   var restValue = function restValue(key) {
     return key === "mastery" ? masteries.join("|") : key === "spells" ? spells.filter(Boolean).join("|") : featureChoices[key] || "";
@@ -13530,7 +13537,7 @@ function CharacterSheet() {
       }
     });
     derived.spellPicks.forEach(function (q) {
-      var cur = String(featureChoices["spells:" + q.key] || "").split("|").filter(Boolean).length;
+      var cur = String(featureChoices["spells:" + q.key] || q.start || "").split("|").filter(Boolean).length;
       if (cur < q.count) {
         keys.add("spells:" + q.key);
         count.spells += q.count - cur;
@@ -13963,7 +13970,7 @@ function CharacterSheet() {
       })), _toConsumableArray(derived.spellPicks.filter(function (q) {
         return q.cast !== "book";
       }).flatMap(function (q) {
-        return String(featureChoices["spells:" + q.key] || "").split("|").filter(Boolean);
+        return String(featureChoices["spells:" + q.key] || q.start || "").split("|").filter(Boolean);
       })), _toConsumableArray(derived.spellUses.map(function (u) {
         return u.spell;
       }))).map(function (x) {
@@ -14178,7 +14185,7 @@ function CharacterSheet() {
       })), _toConsumableArray(derived.spellPicks.filter(function (q) {
         return q.cast !== "book";
       }).flatMap(function (q) {
-        return String(featureChoices["spells:" + q.key] || "").split("|").filter(Boolean);
+        return String(featureChoices["spells:" + q.key] || q.start || "").split("|").filter(Boolean);
       })), _toConsumableArray(derived.spellUses.map(function (u) {
         return u.spell;
       }))).map(function (x) {
@@ -21726,7 +21733,7 @@ function SpellsTab(_ref165) {
     fontDisplay: fontDisplay
   }, picks.map(function (q) {
     var k = "spells:" + q.key,
-      cur = String(featureChoices[k] || "").split("|"),
+      cur = String(featureChoices[k] || q.start || "").split("|"),
       top = q.level === "slot" ? maxLevel : q.level;
     var ok = function ok(sp) {
       return (q.lists === "any" || q.lists.some(function (l) {

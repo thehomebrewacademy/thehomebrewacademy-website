@@ -518,6 +518,8 @@ A scene is everything that makes a place: ground, nature, light and weather. The
 
 **Items found with a rolled number of charges.** The number is rolled once from the character and the item, so it is always the same and can't be rolled again.
 
+**Heroic Inspiration** rerolls any one die, right after it is rolled: a d20 (Initiative and Death Saving Throws too), a die of damage or healing, or a Hit Point Die. Of several dice it takes the one with the most to gain. What the first roll did is taken back and done again with the new number, for everyone it touched. Whatever rolls dice keeps them on its Combat Log entry (`rr`), so anything new that rolls does the same. The DM can reject it, and everything goes back.
+
 **An extra action, Bonus Action or Reaction** (Haste, Fleet Step) is spent by itself after the usual one, and only on what it may be used for.
 
 **Where a button goes.** By what it changes, read in this order; the first that fits wins.
@@ -596,10 +598,10 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 
 | Code | What is wrong | What it should be |
 | --- | --- | --- |
-| CHAR-8 | Two species traits are still text: the Rock Gnome's clockwork device, and the High Elf changing its cantrip after a Long Rest | Each is coded |
+| CHAR-8 | One species trait is still text: the Rock Gnome's clockwork device | It is coded |
 | CHAR-11 | Divine Intervention makes the next Cleric spell free, but only one that is already prepared | It opens the list of Cleric spells of level 5 or lower to cast one from, with Wish at level 20, and the wait of 2d4 Long Rests after Wish is counted |
 | ITEM-1 | These magic items have no rules coded: Ring of Spell Storing, Ioun Stones of Reserve and Sustenance, Bead of Nourishment, and the bags that hold things | Coded by the order in section 6 |
-| CHAR-6 | Parts of finished features are missing: Heightened Focus carrying a willing creature with Step of the Wind, Superior Hunter's Prey, and Fast Wrestler from Grappler | Each part is coded |
+| CHAR-6 | Parts of finished features are missing: Heightened Focus carrying a willing creature with Step of the Wind | It is coded |
 | ITEM-9 | Parts of finished items are missing: the damage the two Talismans do to the wrong holder, the drawbacks of the Robe of Eyes and Ring of X-ray Vision, the Energy Bow's Force damage | Each part is coded |
 | ITEM-2 | Arrow-Catching Shield, and the curse of the Shield of Missile Attraction, don't change who an attack hits | They move the attack to the holder |
 | SPELL-1 | Symbol fills its area with Dim Light only once it is triggered, and that light is put on the map by hand | It lights up when it is triggered |
@@ -615,7 +617,6 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | RULE-7 | Simultaneous effects: whoever's turn it is picks the order |
 | RULE-11 | Fear and mental stress |
 | MON-4 | Traits of stat blocks that are still only words: Mucus Cloud, a Hydra's heads and its extra Reactions, Water Susceptibility, Berserk, Spell Storing, Reflective Carapace, a Mimic's Adhesive, a Vampire's weaknesses, and coming back to life in another place |
-| CHAR-12 | Heroic Inspiration can reroll any die in the 2024 rules. Here it rerolls d20s only: not damage, Hit Point Dice, Initiative or a Death Saving Throw |
 | MAP-2 | Windows that open, close, lock, are picked and are hidden like doors, with a sill to climb and a width that decides who fits |
 | MAP-5 | Height in the ruler, the area shapes tool and fog from a spell high in the air |
 | MAP-6 | Floors: slopes between two heights, light from one floor reaching another, the label with the building and floor |
