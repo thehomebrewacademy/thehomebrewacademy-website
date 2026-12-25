@@ -4,7 +4,7 @@ window.HBA_CHANGELOG = [
   {v: '5.9', date: 'December 24, 2026', title: 'Items, trading and haggling', items: [
       'Maps can have floors. The top of a building\'s walls is a floor by itself, and the Floor height tool (Build, Scene) begins one anywhere, up in the air or below ground. Stairs join two floors by themselves, and stepping off the edge is a fall.',
       'You can see, attack and cast from one floor to another: from a balcony, a roof top, an open window or down a stairwell.',
-      'Spells have new looks on the map: Fog, Fire, Ice, Light, Runes and Thorns, in any color. Click a spell area to change how it looks, keep that look for your character, or press Reset to default.',
+      'Spells have new looks on the map: Fog, Fire, Ice, Light, Runes, Thorns and Shadow, in any color. Click a spell area to change how it looks, keep that look for your character, or press Reset to default.',
       'Monsters that charge do their extra damage and knock down when they really ran straight at the target. Pushes and pulls move the target on the map, even off an edge.',
       'Attacking, or casting a spell out loud, ends hiding. The Rogue\'s Stealth Attack keeps it if the turn ends behind good cover.',
       'Magic items from your Content Packs show up in shops, crafting, treasure and the Add items box.',

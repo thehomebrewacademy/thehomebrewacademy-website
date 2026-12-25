@@ -473,7 +473,7 @@ A pit is a hidden hatch. A drawbridge is an ordinary structure with two states. 
 
 Nothing starts by itself when a map opens: something has to set it off, and Initiative starting, or a round being reached, can be that something.
 
-**How a spell looks.** Six designs do for most spells: Fog, Fire, Ice, Light, Runes and Thorns, each in any color. They come from the spells that say how they look (Fog Cloud, Wall of Fire, Ice Storm, Moonbeam, Magic Circle, Wall of Thorns), and spells like them share them. A few suit none of the six and have Shimmer, Waves, Cracked or Plain. A spell nobody could see (Alarm, Detect Magic, Wall of Force, an illusion) is only an outline. A new spell gets its look from its own words, then its damage. Whoever casts it can pick another design and color and keep it for that spell; Reset to default brings back the usual one.
+**How a spell looks.** Seven designs do for most spells: Fog, Fire, Ice, Light, Runes, Thorns and Shadow, each in any color. Each fades out at the edge of its area, over a little less than half a square, and a thin line still shows which squares are in it. A design fills any space without looking like rows of the same picture. They come from the spells that say how they look (Fog Cloud, Wall of Fire, Ice Storm, Moonbeam, Magic Circle, Wall of Thorns, Circle of Death), and spells like them share them. A few suit none of the seven and have Shimmer, Waves, Cracked or Plain. A spell nobody could see (Alarm, Detect Magic, Wall of Force, an illusion) is only an outline. A new spell gets its look from its own words, then its damage. Whoever casts it can pick another design and color and keep it for that spell; Reset to default brings back the usual one.
 
 ## 8. Scenes
 
