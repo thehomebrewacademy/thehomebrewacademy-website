@@ -450,7 +450,30 @@ Candle, lamp, lantern and torch are the 2024 numbers. A fire counting as a torch
 
 **Creature tokens** use a picture, or their first letters, in a circle the size of their space. Outline: blue yours, green ally, red hostile, yellow neutral, black defeated. A flyer is drawn higher with its shadow on its real square.
 
-**Advanced props** are props that do something: levers, traps, portals, cranes. The tray is still empty. Each one is an ordinary prop plus four things: what sets it off, any check or save, what happens, and what resets it.
+**Advanced props** (planned with Lincoln, Dec 25 2026; agreed, not built). An advanced prop is anything that does something when it is set off. There is one idea under all of them: **a trigger changes the state of something.**
+
+- **The link.** Any two things on the map can be linked. One is the trigger, in the state that sets it off: a door unlocked, a chest opened, a torch lit, a square stepped on. The other is what changes. After linking, it asks one question: what does this look like once it has been triggered? The answer is a state that thing can already have, so nothing needs options of its own. The link also says how long the change takes: at once, or so much each round.
+- **What a trigger can change:** the state of an item, painted ground and hazards (flood a room, set the floor burning, fill it with gas, freeze it), a creature appearing, a sound, or words on the screen.
+- **Every item can be renamed**, so a list of links reads Lever 1, Lever 2, Lever 3.
+- **Three-way visibility**, where other things have the eye with two: seen, hidden but can be found, and never seen. Can be found means Passive Perception as a creature goes by, or a check, as the DM chose; and a Search action always gives a real roll.
+
+| Advanced prop | What it is |
+| --- | --- |
+| Trigger | An invisible area painted on the map. Something entering it sets it off |
+| Trigger with several conditions | A list of as many conditions as wanted, each showing the name of what it is linked to, folded or open, dragged into order. It goes off when all are met. A switch, In order, is off to begin with; on, they must be met in the order of the list |
+| Timer | Goes off after so many rounds, every so many rounds, or on chosen numbers of a die rolled each round. It is on or off, by hand or by a trigger |
+| Launcher | Aimed, and set to what it shoots: arrows, darts, a jet of fire, gas. An attack roll or a save, its damage, and how many shots it has |
+| Falling block | Anything up high that drops. Whoever is under it makes a Dexterity save or takes damage. What lands stays as rubble, by the rule for piled things |
+| Rising water | The same water as in the Ground tray, with its depth changing over time: how deep, and how many feet each round. It asks for a trigger, and draining is another trigger. Plain water stays where it is |
+| Portal | Two ends: click one, then the other, on any floor or map. Each end has a switch, Enter here: both on is two ways, one on is one way, none is closed. It has a size, which decides who fits, and a front: it is entered only from there. Three switches for its look, in any mix: Mirror (the other side is seen in it), Fog, and Shimmer. Without the mirror it is a color, which can be changed. What is on the other side can be seen through a mirror, but no attack or spell goes through, since nothing says it does. Gate uses this, 5 to 20 feet across, with the mirror on |
+| Moving platform | An area, with its ground, its walls and everything on it. Click each place it stops; where it starts is stop one. The stops are listed, can be renamed, and clicking one goes there on the map; their markers show only while it is being edited. Right-click, Use, and pick a stop, or a trigger sends it. It doesn't cross the map: it is gone from one place and there at the next. In Initiative it arrives at the top of a round, after the number of rounds set for each leg; outside it, at once. A switch, Stop at each one, is off to begin with. A stop with something in it is blocked, and it says so |
+| Glyph | A symbol on the floor, a door or a chest, holding a spell. In Add a spell, next to placing the spell itself, a Glyph button places a glyph with that spell in it. It is set off like anything else, once, unless it is set to reset. Finding a Glyph of Warding is an Intelligence (Investigation) check against the spell's save DC |
+
+A pit is a hidden hatch. A drawbridge is an ordinary structure with two states. A sliding wall and a cage that drops are, too.
+
+Nothing starts by itself when a map opens: something has to set it off, and Initiative starting, or a round being reached, can be that something.
+
+**How a spell looks.** Six designs do for most spells: Fog, Fire, Ice, Light, Runes and Thorns, each in any color. They come from the spells that say how they look (Fog Cloud, Wall of Fire, Ice Storm, Moonbeam, Magic Circle, Wall of Thorns), and spells like them share them. A few suit none of the six and have Shimmer, Waves, Cracked or Plain. A spell nobody could see (Alarm, Detect Magic, Wall of Force, an illusion) is only an outline. A new spell gets its look from its own words, then its damage. Whoever casts it can pick another design and color and keep it for that spell; Reset to default brings back the usual one.
 
 ## 8. Scenes
 
@@ -503,6 +526,12 @@ A scene is everything that makes a place: ground, nature, light and weather. The
 2. It is about the session (its code, inviting, leaving): the bar at the top.
 3. It works on the map: on the map. What changes the map itself sits around the outside, and the more "right now" it is, the closer to the center.
 4. It works on one creature or thing: in its own menu or window.
+
+**How big a thing on screen is.** By how it gets there (Lincoln, Dec 25 2026).
+
+1. Always on screen: as small as it can be and still be recognized. No line of text where a hover can explain it.
+2. Opened on purpose (a pop-up, a menu, a window): it may be larger and spell things out, because whoever opened it asked for it.
+3. On a phone there is no hover, so a long press shows what the hover would. A phone has its own, simpler design with fewer features, and not everything there needs explaining.
 
 **A rule has a switch only when switching it does something.** The rest (Ally, Skill, Creature) are definitions that everything stands on. They are always on and are listed without a box.
 
@@ -601,13 +630,15 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | PROP-23 | Trees with fruit, berry bushes and crops ready to gather from, without the DM setting each one up |
 | PROP-24 | Workbenches, forges and tools on the map counting as the tools for crafting |
 | PROP-25 | Bells and gongs that ring, and how far away they are heard |
-| PROP-4 | Advanced props: levers, traps, portals, cranes, trapdoors that drop. Looked at Dec 25: the tray is empty and nothing behind it is coded, so there is nothing to check yet |
+| PROP-4 | The advanced props in section 7: planned with Lincoln on Dec 25, and none is built. A picture of each menu first |
 | PROP-5 | Props made of parts, beyond the tree. No prop yet uses "solid on one side" |
 | ITEM-15 | Gear that helps with a check says so in words only: Crowbar, Ink and paper, tools and their Utilize actions, Ladder, Pole, Map, Magnifying Glass, Spyglass |
 | ITEM-3 | Loot; thrown items that land; what picking something up costs in a fight |
 | ITEM-4 | Containers on the sheet that hold other items and count their weight |
 | ITEM-5 | Breaking an item somebody carries |
 | SCENE-1 | Waterfalls; weather's remaining options; lava, cliffs and rivers that flow |
+| UI-4 | Long press on a phone shows what the hover shows on a computer. Text that is always on screen and could be a hover is still there in places |
+| PROP-26 | Every item can be renamed, not only the ones that can now |
 | RULE-6 | How creatures fight with no DM: general modes, and a chosen handful with their own style, picked when the ready-made sessions are made. Whether one runs away when it is losing comes from what it is, its Intelligence among other things. Not before the fixes, floors, weather and advanced props are done and Lincoln says so |
 | CONTENT-1 | Map items in Content Packs |
 
