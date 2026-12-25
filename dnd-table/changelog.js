@@ -2,6 +2,18 @@
 window.HBA_VERSION = '5.9';
 window.HBA_CHANGELOG = [
   {v: '5.9', date: 'December 24, 2026', title: 'Items, trading and haggling', items: [
+      'Go Live: a new session keeps the map to the DM until it is ready. Players can join and upload their characters, and see the map when the DM presses Go Live at the top of it.',
+      'Travel has a marching order. Put everyone in the front, middle or back, and anyone who isn\'t on the map yet lines up that way when Initiative starts.',
+      'Monster traits work by themselves, such as Magic Resistance, Pack Tactics, Regeneration, Undead Fortitude, Evasion, Death Burst and Aura of Authority.',
+      'Dispel Magic goes by the level of the spell, with a check when it is higher.',
+      'Help goes to an ally, and to a target within 5 feet. Dashing twice triples your Speed.',
+      'Initiative is a Dexterity check: Poisoned and Exhaustion count, and being Invisible gives Advantage. Monsters of the same kind share one roll.',
+      'Heroic Inspiration rerolls one of the two dice when you have Advantage or Disadvantage.',
+      'Haste\'s extra action and the Monk\'s Fleet Step are used without a warning. Turn Undead ends when the creature takes damage, or when the Cleric is Incapacitated.',
+      'Items found with a random number of charges get a real roll. A Necklace of Fireballs has 4 to 9 beads, not always 9.',
+      'Attack a stack of crates and one breaks while the rest come down. Loose piles, like rubble and coins, can\'t be broken.',
+      'Begin Combat is called Roll Initiative now, so it fits chases and anything else that takes turns.',
+      'Pop-ups and the map\'s toolbar are no longer covered by the trays and side panels.',
       'Walls break too, 5 feet at a time. Stone and metal shrug off any single hit under 10 damage.',
       'Spell Scrolls work. Choose the spell on it, and reading it casts the spell and uses the scroll up. A spell of a higher level than you can cast takes a check.',
       'You can have as many of an item as you like, magic items too.',

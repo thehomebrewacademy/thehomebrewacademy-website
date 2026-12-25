@@ -397,7 +397,7 @@ When parts of a thing behave differently, it is made of parts, and each part ans
 
 Give a thing parts when at least one answer differs between them: a table (a top on legs), a market stall (counter, posts, cloth roof), a tower crane, a ship. Each part says where it is, how high it starts and ends, what it is made of, and how open it is. Whatever only looks different is not a part.
 
-### Things made of more than one piece (proposed)
+### Things made of more than one piece
 
 Ask which of these four it is. The first that fits is the answer.
 
@@ -473,7 +473,21 @@ A scene is everything that makes a place: ground, nature, light and weather. The
 | How the program works, not a rule | How the program works |
 | About one map | That map's Settings |
 
+**Initiative, not combat.** The button is Roll Initiative, because turns are for anything that needs them: a fight, a chase, a race against a trap. There are no chase rules in the free rules, so a chase is Initiative with the normal Dash and Hide rules, and a table with its own chase rules uploads them. Initiative is a Dexterity check, so whatever changes one changes it: Poisoned, Exhaustion, and Advantage while Invisible. A group of identical creatures makes one roll.
+
+**Marching order.** The Travel window has a front, middle and back row. Anyone not put in one walks in the middle. When Initiative starts on the road, whoever isn't on the map yet is put behind the first of the party who is, away from the nearest enemy, row by row. Tokens already on the map stay where they are.
+
+**Items found with a rolled number of charges.** The number is rolled once from the character and the item, so it is always the same and can't be rolled again.
+
+**An extra action, Bonus Action or Reaction** (Haste, Fleet Step) is spent by itself after the usual one, and only on what it may be used for.
+
+**Before the DM goes live.** A new session starts waiting. Players join and upload their characters, and see no map and none of the DM's creatures. Go Live, at the top of the map (it is about the map, so it isn't with the session), shows them. Pressing it again takes the map down so the DM can go on building. While Initiative is running everything shows.
+
 **When it gets a switch.** When two sensible tables would play it differently. More than two ways: a list in place of a switch. A switch that does nothing is a mistake (RULE-1).
+
+**A stat block's traits are read from its words.** One reader (`traitsOf`) turns the 2024 wording into what it does, so a creature somebody writes plays the same as a built-in one. A trait it doesn't know shows as text (MON-4).
+
+**What a spell leaves behind knows its spell.** Every condition and effect from a spell carries the spell's name and the level it was cast at. Saves against it count as saves against a spell, and Dispel Magic goes by the level: up to 3, or the slot used, ends at once, and a higher one takes the caster's check, DC 10 plus the level. One put on by hand is matched by its name.
 
 **No DM (agreed; only three questions do it so far).** The players hold the DM's switches, and every question has a suggested answer that happens by itself.
 
@@ -529,19 +543,18 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | Code | What is wrong | What it should be |
 | --- | --- | --- |
 | CHAR-8 | Two species traits are still text: the Rock Gnome's clockwork device, and the High Elf changing its cantrip after a Long Rest | Each is coded |
-| CHAR-1 | A few features still leave a part to the player: the Stealth Attack Cunning Strike keeping the Invisible condition, Fleet Step's second Bonus Action, and Turn Undead ending when the Cleric is Incapacitated | Using it does what it says |
+| CHAR-1 | The Stealth Attack Cunning Strike doesn't keep the Invisible condition by itself | Using it does what it says |
 | CHAR-11 | Divine Intervention makes the next Cleric spell free, but only one that is already prepared | It opens the list of Cleric spells of level 5 or lower to cast one from, with Wish at level 20, and the wait of 2d4 Long Rests after Wish is counted |
 | ITEM-1 | These magic items have no rules coded: Ring of Spell Storing, Ioun Stones of Reserve and Sustenance, Bead of Nourishment, and the bags that hold things | Coded by the order in section 6 |
 | CHAR-6 | Parts of finished features are missing: Heightened Focus carrying a willing creature with Step of the Wind, Superior Hunter's Prey, and Fast Wrestler from Grappler | Each part is coded |
-| ITEM-8 | Items with a rolled number of charges (Luck Blade, Nine Lives Stealer, Necklace of Fireballs, Bag of Beans, the Helm of Brilliance's gems) start with the most they could have | The number is rolled when the item is added |
-| ITEM-9 | Parts of finished items are missing: the wrong holder's damage from the two Talismans, the drawbacks of the Robe of Eyes and Ring of X-ray Vision, the Energy Bow's Force damage | Each part is coded |
-| NPC-2 | The stat block editor lets you type any creature type, and doesn't work out the Proficiency Bonus from the CR | Type is picked from the 2024 list. The Proficiency Bonus follows the CR until it is changed by hand |
+| ITEM-9 | Parts of finished items are missing: the damage the two Talismans do to the wrong holder, the drawbacks of the Robe of Eyes and Ring of X-ray Vision, the Energy Bow's Force damage | Each part is coded |
+| NPC-2 | The stat block editor lets you type any creature type | Type is picked from the 2024 list |
 | ITEM-2 | Arrow-Catching Shield, and the curse of the Shield of Missile Attraction, don't change who an attack hits | They move the attack to the holder |
 | SPELL-1 | Symbol fills its area with Dim Light only once it is triggered, and that light is put on the map by hand | It lights up when it is triggered |
 | SPELL-2 | 130 spells carry a note for a part that needed a map. Many were written before there was one | Go through each: play what the map can do now, keep the note only for what it can't |
 | RULE-1 | 143 of the 177 core rules have a switch that changes nothing. Most are definitions (Ally, Creature, Skill) | Definitions lose their switch. Real rules get wired |
 | RULE-3 | 3 of the 17 DM questions answer themselves when the DM is away from a session | All of them, by section 9 |
-| RULE-4 | The program doesn't know what playing without a DM is. On your own, your screen counts as the DM's, so it asks you everything and never uses a suggested answer. In a session, falling, resting, travel, weather, mounts, dropping what you hold and passing time run only on the DM's screen, so with the DM gone they stop | A "No DM" choice when a table starts. Falling, travel and mounts work by themselves. The players pass time and rest when they choose. The weather is what was set in Build before play, and Build is the only place to change it. Build is off in an adventure somebody else made, and on in a game the players built themselves. The suggested answers are used (agreed) |
+| RULE-4 | The program doesn't know what playing without a DM is. On your own, your screen counts as the DM's, so it asks you everything and never uses a suggested answer. In a session, falling, resting, travel, weather, mounts, dropping what you hold and passing time run only on the DM's screen, so with the DM gone they stop | The opening screens (picture sent Dec 24): create or join a session, then upload a character or say you are the DM. With nobody the DM, load a map with its monsters on it and everyone plays. Falling, travel and mounts work by themselves. The players pass time and rest when they choose. The weather is what was set in Build before play, and Build is the only place to change it. Build is off in an adventure somebody else made, and on in a game the players built themselves. The suggested answers are used (agreed) |
 | MON-3 | Some parts of stat block effects are still only words: a charge that needs 20 feet of movement first, "Failure by 5 or More", an attack that attaches, being swallowed (getting out), moving the target when it is pushed or pulled, curses that take Hit Points every 24 hours | Each part is coded |
 
 ### Missing
@@ -549,11 +562,12 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | Code | What is missing |
 | --- | --- |
 | RULE-7 | Simultaneous effects: whoever's turn it is picks the order |
-| RULE-10 | Chases |
 | RULE-11 | Fear and mental stress |
+| MON-4 | Traits of stat blocks that are still only words: Mucus Cloud, a Hydra's heads and its extra Reactions, Water Susceptibility, Berserk, Spell Storing, Reflective Carapace, a Mimic's Adhesive, a Vampire's weaknesses, and coming back to life in another place |
+| CHAR-12 | Heroic Inspiration can reroll any die in the 2024 rules. Here it rerolls d20s only: not damage, Hit Point Dice, Initiative or a Death Saving Throw |
 | MAP-2 | Windows that open, close, lock, are picked and are hidden like doors, with a sill to climb and a width that decides who fits |
 | MAP-5 | Height in the ruler, the area shapes tool and fog from a spell high in the air |
-| MAP-6 | Ground height and floors: sight, light, cover, falling, stairs as slopes, the floor switcher, the drawing |
+| MAP-6 | Ground height and floors: sight, light, cover, falling, stairs as slopes, the floor switcher (agreed, on the map's right side), the drawing |
 | MAP-7 | Hiding for painted ground and hazards |
 | PROP-15 | The rowboat, cart and covered wagon props working as the vehicles of the same name |
 | PROP-16 | Loading, aiming and firing the ballista, catapult and cannon |
@@ -572,7 +586,7 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | ITEM-4 | Containers on the sheet that hold other items and count their weight |
 | ITEM-5 | Breaking an item somebody carries |
 | SCENE-1 | Waterfalls; weather's remaining options; lava, cliffs and rivers that flow |
-| RULE-6 | Instructions for how each creature fights, so it takes its own turns with no DM (agreed; Lincoln will set how they fight) |
+| RULE-6 | How creatures fight with no DM: general modes, and a chosen handful with their own style, picked when the ready-made sessions are made. Whether one runs away when it is losing comes from what it is, its Intelligence among other things. Not before the fixes, floors, weather and advanced props are done and Lincoln says so |
 | CONTENT-1 | Map items in Content Packs |
 | CONTENT-2 | Items from Content Packs in shops, crafting, the DM's Add items box and what can be gathered. Those lists only read the built-in items |
 
@@ -607,7 +621,7 @@ These don't fit the rules as they are written. Each needs a rule changed or adde
 | REVIEW-2 | Curtains, tent flaps, shackles and stocks open | Agreed. In section 7, as two states |
 | REVIEW-3 | Liquids | Agreed. In section 7. A thing with a liquid in it can still be broken |
 | REVIEW-4 | Weight | Agreed. In section 7 |
-| REVIEW-5 | Things made of more than one piece | Joined is agreed (Dec 24): you break the weaker part, so a wood chest with iron bands goes by the wood. Packed, stacked and piled are still proposed. In section 7 |
+| REVIEW-5 | Things made of more than one piece | Agreed, all four (Dec 24). A new kind may be added, or one of these changed, if something doesn't fit, as long as everything else still works with it. In section 7 |
 | REVIEW-6 | The new questions for props | Agreed. In section 7 |
 | REVIEW-7 | Squeezing through a gap one size too small | Settled (Dec 24): it stays. The 2024 books leave it out, but it is in the older free rules (SRD 5.1), which are credited. Moving costs 1 extra foot per foot, and while part of its space is wall it has Disadvantage on attacks and Dexterity saves, and attacks against it have Advantage |
 
@@ -639,6 +653,5 @@ These don't fit the rules as they are written. Each needs a rule changed or adde
 | The pictures of the items | Every one of the 467 drawn in 35,898 ways by machine (each view, turn, state, material, worn, broken, small, big), by `test_art` (Dec 24) |
 | The Character Builder's Identity, Abilities, Skills, Combat, Features, Spells, Inventory and Journal tabs, how its numbers are worked out, and the printed sheet | Read, and the score, level and feat limits tried in the running program |
 | The combat page's sheet, all its tabs, and the Content Packs tab | Read |
-| Everything else in the code | Searched by machine for rules tied to names, browser pop-ups, old terms and unnamed buttons. Not read line by line |
-
-Still to read closely: the boxes that open over the page (NPC menu, shops, Trackers, vehicles' stations and the like were read; the rest of the combat page's boxes were only searched).
+| The boxes that open over the page, turns and Initiative, the questions on screen, the creature cards, the action panel, the log and the dice | Read line by line (Dec 24). What was wrong is fixed |
+| Stat block traits | Every trait of all 330 creatures listed. The common ones were never coded, and now are. The rest are MON-4 |

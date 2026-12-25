@@ -109,7 +109,8 @@
     cls("Cleric", 2, "Divine Spark (harm)", { feature: "Channel Divinity", activation: "action", target: "creature", roll: "save", save: { ability: "Constitution", dc: "SPELLDC" },
       damage: [{ dice: sparkDice, type: "Radiant" }], halfOnSave: true, uses: { pool: "Channel Divinity", cost: 1 } }),
     cls("Cleric", 2, "Turn Undead", { feature: "Channel Divinity", activation: "action", target: "creature", targets: "any", roll: "save", save: { ability: "Wisdom", dc: "SPELLDC" },
-      onFail: { conditions: [{ name: "Frightened", duration: min(1) }, { name: "Incapacitated", duration: min(1) }] }, uses: { pool: "Channel Divinity", cost: 1 },
+      onFail: { conditions: [{ name: "Frightened", duration: min(1) }, { name: "Incapacitated", duration: min(1) }],
+        effects: [{ name: "Turn Undead", duration: min(1), endsOnDamage: true, endsWhenIncapacitated: true, note: "It moves as far from the Cleric as it can on its turns. Frightened and Incapacitated end with this: when it takes damage, or when the Cleric is Incapacitated or dies." }] }, uses: { pool: "Channel Divinity", cost: 1 },
       atLevel: { 5: { damage: [{ dice: "(MAX(1,WIS))d8", type: "Radiant" }] } } }),
     cls("Cleric", 7, "Blessed Strikes", { options: { label: "Blessed Strikes", choices: [
       { name: "Divine Strike", activation: "free", target: "creature", roll: "none", damage: [{ dice: byLevel({ 7: "1d8", 14: "2d8" }), type: "Radiant" }],
@@ -403,7 +404,7 @@
   M.push(cls("Monk", 6, "Empowered Strikes", { statics: { unarmedForce: true } }),
     cls("Monk", 9, "Acrobatic Movement", { statics: { moves: ["Along vertical surfaces and across liquids on your turn (no armor or Shield)"] } }),
     cls("Monk", 15, "Perfect Focus", { statics: { passives: { regainOnInitiative: [{ pool: "Focus Points", to: 4 }] } } }),
-    sub("Monk", "Warrior of the Open Hand", 11, "Fleet Step", { statics: { passives: { remindAfter: [{ after: "*bonus", text: "Fleet Step: you can also use Step of the Wind right after that Bonus Action." }] } } }));
+    sub("Monk", "Warrior of the Open Hand", 11, "Fleet Step", { statics: { passives: { extraBonusAfter: ["Step of the Wind"], remindAfter: [{ after: "*bonus", text: "Fleet Step: you can also use Step of the Wind right after that Bonus Action." }] } } }));
   // Paladin
   M.push(cls("Paladin", 14, "Restoring Touch", { feature: "Lay On Hands", activation: "bonus", target: "creature", roll: "none", uses: { pool: "Lay On Hands", cost: 5 }, removes: { conditions: ["Blinded", "Charmed", "Deafened", "Frightened", "Paralyzed", "Stunned"], count: 1 },
       text: "When you use Lay On Hands on a creature, you can also remove one of these conditions from it, expending 5 Hit Points from the pool for each: Blinded, Charmed, Deafened, Frightened, Paralyzed or Stunned. Those points don't restore Hit Points." }),

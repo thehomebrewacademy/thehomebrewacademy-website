@@ -49,6 +49,9 @@ all.forEach(m => { if (/\b(note (it|them) in|write (it|them) (down|in))\b/i.test
 { const T = code.resolver, at = i => T.slice(i, T.indexOf('\n', i)), shown = ['const openPrompts = prompts.map', 'const flowPrompts = prompts.filter', 'const sidePrompts = prompts.filter', "const mine = prompts.filter(q => ['downtime'"].map(x => { const i = T.indexOf(x); if (i < 0) fail(`The list of questions on screen has moved: ${x}`); return x.startsWith('const openPrompts') ? T.slice(i, T.indexOf('}).filter(Boolean)', i)) : at(i); }).join(' ');
   new Set((T.match(/setPrompts\(prev => \[[^;]*?kind: '[a-z]+'/g) || []).map(x => x.match(/kind: '([a-z]+)'$/)[1])).forEach(k => { if (k !== 'save' && !shown.includes(`'${k}'`)) fail(`A question that never shows on screen: ${k}`); }); }
 
+// 5. a part of the page never asks for its state after it has already returned: that blanks the whole screen
+['resolver', 'builder'].forEach(f => { let name = '', out = 0; code[f].split('\n').forEach((l, i) => { const m = /^function ([A-Z]\w*)\(/.exec(l); if (m) { name = m[1]; out = 0; } else if (/^}/.test(l)) name = ''; if (!name) return; if (/^  if \(.*\) return\b/.test(l) || (/^  if \(.*\) return \($/.test(l))) out = out || i + 1; else if (out && /^  (const|let|var)?.*\buse(State|Ref|Effect|Memo|Callback|LayoutEffect)\(/.test(l)) fail(`${f}, line ${i + 1}: ${name} asks for its state after it may have returned at line ${out}`); }); });
+
 console.log(`${HBA_CORE_RULES.length} rules, ${all.length} features and item abilities, ${HBA_SPELLS.length} spells, ${HBA_ITEMS.length} items checked.`);
 if (open.length) console.log(`Known and in the fix list (${open.length}):\n  ` + open.join('\n  '));
 console.log(bad.length ? `WRONG (${bad.length}):\n  ` + bad.join('\n  ') : 'Nothing wrong.');
