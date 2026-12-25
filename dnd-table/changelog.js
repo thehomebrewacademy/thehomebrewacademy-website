@@ -2,7 +2,12 @@
 window.HBA_VERSION = '5.9';
 window.HBA_CHANGELOG = [
   {v: '5.9', date: 'December 24, 2026', title: 'Items, trading and haggling', items: [
-      'Maps can have floors. In Build, press + on the right side of the map to go up a story, or B+ for a basement. The top of a building\'s walls is its next floor, stairs join the two by themselves, and stepping off the edge is a fall.',
+      'Maps can have floors. The top of a building\'s walls is a floor by itself, and the Floor height tool (Build, Scene) begins one anywhere, up in the air or below ground. Stairs join two floors by themselves, and stepping off the edge is a fall.',
+      'You can see, attack and cast from one floor to another: from a balcony, a roof top, an open window or down a stairwell.',
+      'Monsters that charge do their extra damage and knock down when they really ran straight at the target. Pushes and pulls move the target on the map, even off an edge.',
+      'Attacking, or casting a spell out loud, ends hiding. The Rogue\'s Stealth Attack keeps it if the turn ends behind good cover.',
+      'Magic items from your Content Packs show up in shops, crafting, treasure and the Add items box.',
+      'Every map item can be found by where it belongs: search for temple, prison, farm, tavern and more.',
       'The weather on the Trackers page and the weather on the map are the same weather now. Name it in one and it changes in the other.',
       'Heavy rain puts out burning ground in the open, and hail and storms reach whoever is on top of a roof.',
       'Legendary Resistance is offered on every failed save, including repeated ones.',

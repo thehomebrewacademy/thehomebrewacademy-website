@@ -5,7 +5,6 @@
 // An entry can change the sheet's numbers (statics), give something to activate (activation, roll, damage, onUse...),
 // define a pool of uses (resource), or offer a choice (options). A value that changes with level can be written as a
 // list of 20 values, one per level. See the Content Pack prompt for every field.
-// FIX CHAR-4: monkWeapons (src/HOW-IT-WORKS.md, section 10)
 (function () {
   const R = window.HBA_RULES || { classes: {}, species: {} };
   const table = (cls, key) => ((R.classes[cls] || {}).table || {})[key] || [];
@@ -422,7 +421,7 @@
     cls("Rogue", 7, "Reliable Talent", { statics: { passives: { reliableTalent: 10 } } }),
     cls("Rogue", 18, "Elusive", { statics: { passives: { elusive: true } } }),
     sub("Rogue", "Thief", 3, "Second-Story Work", { statics: { moves: ["Climb Speed equal to your Speed"], passives: { jumpDex: true } } }),
-    sub("Rogue", "Thief", 9, "Cunning Strike: Stealth Attack", { sneakCost: 1, feature: "Supreme Sneak", activation: "free", target: "self", roll: "none", text: "Cost: 1d6 of your Sneak Attack. If you have the Hide action's Invisible condition, this attack doesn't end that condition on you if you end the turn behind Three-Quarters Cover or Total Cover." }),
+    sub("Rogue", "Thief", 9, "Cunning Strike: Stealth Attack", { sneakCost: 1, keepsHide: true, feature: "Supreme Sneak", activation: "free", target: "self", roll: "none", text: "Cost: 1d6 of your Sneak Attack. If you have the Hide action's Invisible condition, this attack doesn't end that condition on you if you end the turn behind Three-Quarters Cover or Total Cover." }),
     sub("Rogue", "Thief", 13, "Use Magic Device", { statics: { itemSlots: { Attunement: 1 }, passives: { chargeSaver: 6, anyScroll: "Intelligence" } } }),
     sub("Rogue", "Thief", 17, "Thief's Reflexes", { statics: { passives: { thiefsReflexes: true } } }));
   // Sorcerer

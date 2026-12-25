@@ -161,17 +161,25 @@ A map is a stack of layers. Each layer has one job, and a new thing belongs to e
 
 **Moving to reach a target** is a move like any other: Opportunity Attacks, being Frightened, ice and the run-up before a jump all count.
 
+**Hiding ends** when an enemy finds it, when it makes an attack roll, and when it casts a spell with a Verbal component. The attack itself still has its Advantage.
+
+**A charge** is one straight line toward the target, this turn, with nothing else done in between. Turning aside, or going around something, starts it over.
+
 **Distance** is the larger of across and up. **Areas** are solid shapes with a height. **Falling** is 1d6 for each 10 feet. The full numbered list of map rules is in the Content Pack instructions, and it is the one to follow.
 
 **Floors.** Each floor above or below the first is a layer of its own on the same grid: its walls, items, painted ground, lights and spell areas (`map.up`). Floor two is every building's own second story, whatever its real height.
 
-- What holds: the surface on top of a building's walls is its next floor. A room on that floor has one too, and so does ground painted there (a balcony, a bridge). Everywhere else is open air, with the floor below faded under it.
-- How high: a story is as tall as the walls around that spot, 10 feet unless set. The feet are added up from the ground at that spot.
-- Stairs and ladders are one thing through two floors. Put down on one, they show on the next one up, and move or go with it. A hatch on an upper floor drops to the one below.
-- Moving to where nothing holds: a creature falls to the first floor down that has something to stand on, by the falling rule. One that flies is in the air over that floor.
+- There are two ways to make a floor (Lincoln, Dec 25 2026), and no button that adds one. **Walls:** the top of a building's walls is a floor by itself. Build shows it on the switcher as soon as the walls close, and it counts in the game once something is put on it. A room with a roof on has none. **Floor height** (Build, Scene, Ground): pick a height, then click or drag where that floor begins (`at`: square to feet). Below 0 is a basement, with solid earth around it.
+- The switcher on the right side only goes between floors that exist. A floor with nothing left on it is gone.
+- What holds: the top of a building's walls, a room on that floor, ground painted there, and wherever a floor was begun by hand. Everywhere else is open air, with the floor below faded under it; in a basement it is earth, which walls it in.
+- How high: a story is as tall as the walls around that spot, 10 feet unless set. The feet are added up from the ground at that spot. A height set by hand wins.
+- Stairs and ladders are one thing through two floors. Put down on one, they show on the next one up, and move or go with it. A hatch drops to the floor below.
+- Moving, or being pushed, to where nothing holds: a creature falls to the first floor down that has something to stand on, by the falling rule. One that flies is in the air over that floor. One that flies or climbs as high as a floor that is there is on it.
+- **From floor to floor**, everything is asked of the whole building at once (`stackMap`, `pairOn`): every wall, item, roof and floor at its real height. Seeing, cover, range, reach, hiding, being noticed, auras and spell areas all use it. A floor stops a line, except past its edge, down a stairwell and through an open hatch or window. Light and fog are those of the floor each one is on. An area reaches another floor only where nothing solid is between it and the creature.
+- Whoever is in sight on another floor shows faded on the map, with an arrow and its floor, and can be picked as a target.
 - Weather reaches a square of any floor with no roof and no floor above it.
 - Where something stands is its slot (`slotOf`): `a` or `b` for a map's first floor, `a2`, `a-1` and so on for the others. Everything that asks which map something is on asks that.
-- Not yet: seeing, aiming and moving between floors other than by stairs, a hatch or falling; ground that rises on a slope; a height set by hand in a cave.
+- Not yet: a slope between two heights, the light of one floor reaching another, and a label with the building and its floor.
 
 **Weather, rules only for now**
 
@@ -535,7 +543,7 @@ A question shows its suggested answer to a DM as the first button, marked. If an
 | Moving time on for a Ritual or a task | Yes, by that long | Waits |
 | Advantage on a save if you are fighting it | Yes, if it has been attacked or hurt by that side in this fight | The roller decides |
 | Cover on a Dexterity save | Worked out on the map | Partly |
-| Legendary Resistance | Used on the first failed save that would stop it from acting | Waits |
+| Legendary Resistance | Not decided: too early (Lincoln, Dec 25). The worry is a creature wasting it on minor things | Waits. With a DM, it is offered on every failed save and the DM decides |
 | A creature's Reaction | Used the first time its trigger happens | Waits |
 | What a spell reveals | What the program knows from the map and the sheets; the rest is story | Waits |
 | A player joining | Everyone at the table can accept | Waits |
@@ -560,17 +568,16 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | Code | What is wrong | What it should be |
 | --- | --- | --- |
 | CHAR-8 | Two species traits are still text: the Rock Gnome's clockwork device, and the High Elf changing its cantrip after a Long Rest | Each is coded |
-| CHAR-1 | The Stealth Attack Cunning Strike doesn't keep the Invisible condition by itself | Using it does what it says |
 | CHAR-11 | Divine Intervention makes the next Cleric spell free, but only one that is already prepared | It opens the list of Cleric spells of level 5 or lower to cast one from, with Wish at level 20, and the wait of 2d4 Long Rests after Wish is counted |
 | ITEM-1 | These magic items have no rules coded: Ring of Spell Storing, Ioun Stones of Reserve and Sustenance, Bead of Nourishment, and the bags that hold things | Coded by the order in section 6 |
 | CHAR-6 | Parts of finished features are missing: Heightened Focus carrying a willing creature with Step of the Wind, Superior Hunter's Prey, and Fast Wrestler from Grappler | Each part is coded |
 | ITEM-9 | Parts of finished items are missing: the damage the two Talismans do to the wrong holder, the drawbacks of the Robe of Eyes and Ring of X-ray Vision, the Energy Bow's Force damage | Each part is coded |
 | ITEM-2 | Arrow-Catching Shield, and the curse of the Shield of Missile Attraction, don't change who an attack hits | They move the attack to the holder |
 | SPELL-1 | Symbol fills its area with Dim Light only once it is triggered, and that light is put on the map by hand | It lights up when it is triggered |
-| SPELL-2 | 130 spells carry a note for a part that needed a map. Many were written before there was one | Go through each: play what the map can do now, keep the note only for what it can't |
+| SPELL-2 | 125 spells carry a note for a part that needed a map. Many were written before there was one | Go through each: play what the map can do now, keep the note only for what it can't |
 | RULE-3 | 3 of the 17 DM questions answer themselves when the DM is away from a session | All of them, by section 9 |
 | RULE-4 | The program doesn't know what playing without a DM is. On your own, your screen counts as the DM's, so it asks you everything and never uses a suggested answer. In a session, falling, resting, travel, weather, mounts, dropping what you hold and passing time run only on the DM's screen, so with the DM gone they stop | The opening screens (picture sent Dec 24): create or join a session, then upload a character or say you are the DM. With nobody the DM, load a map with its monsters on it and everyone plays. Falling, travel and mounts work by themselves. The players pass time and rest when they choose. The weather is what was set in Build before play, and Build is the only place to change it. Build is off in an adventure somebody else made, and on in a game the players built themselves. The suggested answers are used (agreed) |
-| MON-3 | Some parts of stat block effects are still only words: a charge that needs 20 feet of movement first, "Failure by 5 or More", an attack that attaches, being swallowed (getting out), moving the target when it is pushed or pulled, curses that take Hit Points every 24 hours | Each part is coded |
+| MON-3 | Some parts of stat block effects are still only words: being swallowed (getting out), a Darkmantle covering a head, curses that take Hit Points every 24 hours | Each part is coded |
 
 ### Missing
 
@@ -582,7 +589,7 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | CHAR-12 | Heroic Inspiration can reroll any die in the 2024 rules. Here it rerolls d20s only: not damage, Hit Point Dice, Initiative or a Death Saving Throw |
 | MAP-2 | Windows that open, close, lock, are picked and are hidden like doors, with a sill to climb and a width that decides who fits |
 | MAP-5 | Height in the ruler, the area shapes tool and fog from a spell high in the air |
-| MAP-6 | Floors: seeing and aiming from one floor to another (a window, a balcony), slopes, heights set by hand in caves, the label with the building and floor, the 10-foot fade on a slope |
+| MAP-6 | Floors: slopes between two heights, light from one floor reaching another, the label with the building and floor |
 | MAP-7 | Hiding for painted ground and hazards |
 | PROP-15 | The rowboat, cart and covered wagon props working as the vehicles of the same name |
 | PROP-16 | Loading, aiming and firing the ballista, catapult and cannon |
@@ -603,24 +610,19 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | SCENE-1 | Waterfalls; weather's remaining options; lava, cliffs and rivers that flow |
 | RULE-6 | How creatures fight with no DM: general modes, and a chosen handful with their own style, picked when the ready-made sessions are made. Whether one runs away when it is losing comes from what it is, its Intelligence among other things. Not before the fixes, floors, weather and advanced props are done and Lincoln says so |
 | CONTENT-1 | Map items in Content Packs |
-| CONTENT-2 | Items from Content Packs in shops, crafting, the DM's Add items box and what can be gathered. Those lists only read the built-in items |
 
 ### Tidy: works, but not by the system
 
 | Code | What is wrong | What it should be |
 | --- | --- | --- |
 | CODE-3 | How much movement is left is worked out in about 17 places | Once, and everything asks it |
-| CODE-4 | About 10 rolls are made on their own and not by the shared dice, so Exhaustion, Halfling Luck and effects miss some of them | All use the shared dice |
 | CODE-5 | Four settings of an effect are read and then never used, and 18 pieces of code are never used at all | Used, or removed |
 | MAP-1 | Sight, light, cover, fire and storms each look for walls in their own way | One place answers the five questions in section 3, and all of them ask it |
 | CHAR-3 | About 20 rules look for a name: Silence, Feather Fall, Spider Climb, Wild Shape, Hunter's Mark, Hex, Sleep, Animate Objects, ten Reactions, the spells that shed light, which weapons a Barbarian or Rogue can master, Expertise, a class's tools, a Wizard's Memorize Spell, and the Epic Boons | They look for what the thing does, so a homebrew one works the same |
-| CHAR-4 | One setting used by Monk weapons isn't in the Content Pack instructions | Written down, so a homebrew class can use it |
-| PROP-7 | 266 map items have no search words for who would use them | Every item is tagged, or marked as needing none |
 | PROP-8 | 86 map items have no list of their parts and colors | Every item has one, or takes it from its family |
 | UI-1 | 165 places use the browser's own gray pop-up boxes: 26 to type in, 96 yes or no, 43 warnings | The program's own question boxes, with real choices |
 | UI-2 | Class tables are written twice, in the builder and in the rules file | Once |
 | UI-3 | About 240 buttons have no test name | Each has one, so it can be tested |
-| ITEM-6 | What counts as metal for lightning is found by words such as chain or sword in a name | Every item has a material, and that is what is asked |
 | LIVE-1 | Whether somebody may change a thing in a session is checked by the program, not by the database | The database checks it too |
 
 ### Rule updates to review
