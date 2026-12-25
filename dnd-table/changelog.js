@@ -2,6 +2,15 @@
 window.HBA_VERSION = '5.9';
 window.HBA_CHANGELOG = [
   {v: '5.9', date: 'December 24, 2026', title: 'Items, trading and haggling', items: [
+      'Walls break too, 5 feet at a time. Stone and metal shrug off any single hit under 10 damage.',
+      'Spell Scrolls work. Choose the spell on it, and reading it casts the spell and uses the scroll up. A spell of a higher level than you can cast takes a check.',
+      'You can have as many of an item as you like, magic items too.',
+      'Only one pair of boots, gloves or bracers, one cloak and one hat works at a time. Your Inventory shows which one isn\'t worn.',
+      'A cursed item keeps its hold on you until somebody casts Remove Curse or Greater Restoration. The curses of the Armor of Vulnerability, Berserker Axe and Demon Armor count.',
+      'Moving, copying, turning, mirroring or saving part of a map keeps everything: how high and what style a wall is, its locks, what an item is set to, and a room\'s floor and roof.',
+      'A light carried in a Cone is drawn as a Cone, and a light with a time limit keeps counting down when somebody picks it up.',
+      'Moving to reach a target now warns about Opportunity Attacks.',
+      'Secret doors look exactly like the wall they are in until somebody finds them.',
       'Attack doors, windows, chests and other items on the map. Pick the attack on your sheet, then click the thing. It has an Armor Class and Hit Points, and it breaks at 0. Attacks that need a creature still need one.',
       'Force it open: right-click a locked door or chest to try it with a Strength check. A Crowbar or a Portable Ram helps. This and picking a lock take your action.',
       'Walls, closed doors, windows and gaps stop movement. The way a creature takes goes around them, and the map says so when there is no way through. Large creatures squeeze through narrow gaps, ghosts pass through walls, and oozes slip through any crack.',

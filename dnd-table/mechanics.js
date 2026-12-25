@@ -422,7 +422,7 @@
     cls("Rogue", 18, "Elusive", { statics: { passives: { elusive: true } } }),
     sub("Rogue", "Thief", 3, "Second-Story Work", { statics: { moves: ["Climb Speed equal to your Speed"], passives: { jumpDex: true } } }),
     sub("Rogue", "Thief", 9, "Cunning Strike: Stealth Attack", { sneakCost: 1, feature: "Supreme Sneak", activation: "free", target: "self", roll: "none", text: "Cost: 1d6 of your Sneak Attack. If you have the Hide action's Invisible condition, this attack doesn't end that condition on you if you end the turn behind Three-Quarters Cover or Total Cover." }),
-    sub("Rogue", "Thief", 13, "Use Magic Device", { statics: { itemSlots: { Attunement: 1 }, passives: { chargeSaver: 6 } } }),
+    sub("Rogue", "Thief", 13, "Use Magic Device", { statics: { itemSlots: { Attunement: 1 }, passives: { chargeSaver: 6, anyScroll: "Intelligence" } } }),
     sub("Rogue", "Thief", 17, "Thief's Reflexes", { statics: { passives: { thiefsReflexes: true } } }));
   // Sorcerer
   { const is = find("Sorcerer", "Innate Sorcery"); if (is) M.push(cls("Sorcerer", 7, "Innate Sorcery (2 Sorcery Points)", { feature: "Sorcery Incarnate", activation: "bonus", target: "self", roll: "none", uses: { pool: "Sorcery Points", cost: 2 }, onUse: is.onUse,

@@ -149,10 +149,17 @@ A map is a stack of layers. Each layer has one job, and a new thing belongs to e
 **Breaking things.** An attack picked on the sheet can be aimed at a door, a window or a prop on the map, unless its text says it needs a creature. While a target is being picked, what is under the pointer lights up. A door counts a little to each side of its line, but a creature is always picked first, and then a prop. There is no Attack choice in the right-click menu: there is one way to attack.
 
 - A door is wood: Armor Class 15, 18 Hit Points (27 if wider than 5 feet). A window is glass: Armor Class 13, 4 Hit Points (5 if wider). A prop goes by its material and size.
+- **A wall breaks 5 feet at a time.** Armor Class by its material, 27 Hit Points for each 5 feet (5 for glass and ice). Stone and metal have a Damage Threshold of 10: a single hit for less does nothing. The books say castle walls have one and use 10 as their example, so that is the number. A wall is only picked when nothing else is under the pointer. Broken, that section is a way through that costs 5 feet more, and the rest stands.
 - Objects are immune to Poison and Psychic damage, fail every saving throw, and take no conditions, effects or Weapon Masteries.
 - At 0 Hit Points it breaks. A door or window becomes a way through (a window costs 5 feet more, over its sill), what a prop held lies on the ground, and whoever stood on it falls. The DM can repair it from its menu.
 - **Force it open** is in the right-click menu of anything locked: a Strength (Athletics) check against the break DC of what it is made of. It takes the action. A Crowbar gives Advantage, and a Portable Ram adds 4 against a door. No DM is needed.
 - Picking a lock takes the action too.
+
+**Moving things that are already placed.** Whatever is selected, copied, turned, mirrored, saved or put in Ready to Play keeps everything about it: a wall its height, look, lock, damage and whether it is hidden; an item its settings and what stands on it. A room whose walls are all selected takes its floor and roof along. Open ground stays where it is. A copy of something that holds things is its own thing.
+
+**What a player's screen may show.** A secret door nobody has found is drawn as the wall it is in: the same look, the same height, the same shadow. A hidden item casts no shadow and gathers no snow. Nothing drawn may give away what hasn't been found.
+
+**Moving to reach a target** is a move like any other: Opportunity Attacks, being Frightened, ice and the run-up before a jump all count.
 
 **Distance** is the larger of across and up. **Areas** are solid shapes with a height. **Falling** is 1d6 for each 10 feet. The full numbered list of map rules is in the Content Pack instructions, and it is the one to follow.
 
@@ -166,6 +173,7 @@ A map is a stack of layers. Each layer has one job, and a new thing belongs to e
 - What strikes does it at the start of a round. What wears you down does it by the hour.
 - 2024 numbers are used where there are any. Where there are none the DM's number is used, and it starts at a suggested one.
 - What it leaves behind (ice, snow, puddles, fire) is ground, and follows the ground's rules.
+- Water more than 100 feet deep: each hour in it without a Swim Speed is a DC 10 Constitution save, or 1 Exhaustion level.
 
 **Adding a tool to the map.** It looks, measures or marks: the toolbox on the left, with a key of its own. It makes something: the tray along the bottom. It changes the whole map: that map's Settings. Only the DM may use it: only the DM sees it.
 
@@ -292,7 +300,13 @@ Then answer, from the text: who or what, how many, how far, what shape, what is 
 
 **What is optional about an item.** Its kind when it says "any", its name, its cost, its look, and whether it is known. Its power isn't optional: changing that makes it a different item.
 
-**How many.** Each item has a count. Two of the same can be held, one in each hand. Using a thing that is used up takes one away, on the table and on the sheet.
+**How many.** Each item has a count, with no limit, magic items too. Two of the same can be held, one in each hand. Using a thing that is used up takes one away, on the table and on the sheet.
+
+**Worn things.** One pair of footwear, one pair of gloves, one pair of bracers, one cloak and one thing on the head work at a time: the one that is attuned, or else the one higher in the list. The Inventory says which one isn't worn. An item says where it is worn, so a homebrew one follows the same rule.
+
+**Spell Scrolls.** The spell is in the name: "Spell Scroll (Bless)". Only somebody with the spell on their class's list can read it (a Thief of level 13 reads any). A spell of a higher level than they can cast takes a check with their spellcasting ability, DC 10 plus its level, and failing it loses the scroll. It needs no Material components, and its save DC and attack bonus go by the spell's level. A scroll a character made keeps its maker's numbers.
+
+**Cursed items.** Attunement to one can't be ended until the curse is broken. Remove Curse and Greater Restoration free its owner; the item stays cursed. What the curse does is coded like any other standing ability.
 
 **What is used up:** potions, oils, flasks, thrown gear, torches and candles, and any item whose text says it is destroyed, disappears or works once. A thing left on the map (Caltrops, Ball Bearings, a Hunting Trap) comes back when it is picked up. A lamp or lantern uses up a flask of Oil for 6 hours.
 
@@ -517,7 +531,7 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | CHAR-8 | Two species traits are still text: the Rock Gnome's clockwork device, and the High Elf changing its cantrip after a Long Rest | Each is coded |
 | CHAR-1 | A few features still leave a part to the player: the Stealth Attack Cunning Strike keeping the Invisible condition, Fleet Step's second Bonus Action, and Turn Undead ending when the Cleric is Incapacitated | Using it does what it says |
 | CHAR-11 | Divine Intervention makes the next Cleric spell free, but only one that is already prepared | It opens the list of Cleric spells of level 5 or lower to cast one from, with Wish at level 20, and the wait of 2d4 Long Rests after Wish is counted |
-| ITEM-1 | These magic items have no rules coded: Spell Scrolls, Ring of Spell Storing, Ioun Stones of Reserve and Sustenance, Bead of Nourishment, and the bags that hold things | Coded by the order in section 6 |
+| ITEM-1 | These magic items have no rules coded: Ring of Spell Storing, Ioun Stones of Reserve and Sustenance, Bead of Nourishment, and the bags that hold things | Coded by the order in section 6 |
 | CHAR-6 | Parts of finished features are missing: Heightened Focus carrying a willing creature with Step of the Wind, Superior Hunter's Prey, and Fast Wrestler from Grappler | Each part is coded |
 | ITEM-8 | Items with a rolled number of charges (Luck Blade, Nine Lives Stealer, Necklace of Fireballs, Bag of Beans, the Helm of Brilliance's gems) start with the most they could have | The number is rolled when the item is added |
 | ITEM-9 | Parts of finished items are missing: the wrong holder's damage from the two Talismans, the drawbacks of the Robe of Eyes and Ring of X-ray Vision, the Energy Bow's Force damage | Each part is coded |
@@ -534,14 +548,10 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 
 | Code | What is missing |
 | --- | --- |
-| ITEM-13 | Only one worn item of a kind works: one cloak, one pair of boots, one pair of gloves, one pair of bracers, one hat, one suit of armor |
 | RULE-7 | Simultaneous effects: whoever's turn it is picks the order |
-| RULE-8 | Deep water, more than 100 feet down: a DC 10 Constitution save for each hour of swimming without a Swim Speed, or 1 Exhaustion level |
-| RULE-9 | Curses: a cursed item that can't be let go of until Remove Curse or the like |
 | RULE-10 | Chases |
 | RULE-11 | Fear and mental stress |
 | MAP-2 | Windows that open, close, lock, are picked and are hidden like doors, with a sill to climb and a width that decides who fits |
-| MAP-3 | Breaking walls: hitting a section of one, its Damage Threshold, and what a smashed wall leaves. Doors, windows and props can be broken |
 | MAP-5 | Height in the ruler, the area shapes tool and fog from a spell high in the air |
 | MAP-6 | Ground height and floors: sight, light, cover, falling, stairs as slopes, the floor switcher, the drawing |
 | MAP-7 | Hiding for painted ground and hazards |
@@ -625,8 +635,10 @@ These don't fit the rules as they are written. Each needs a rule changed or adde
 | Using features at the table | Characters made in the builder, taken to a fight, and their features and weapons used one by one (Dec 24) |
 | How it is coded | The whole program searched by machine for rules tied to names, the same rule worked out in several places, and code that leads nowhere |
 | Map movement, climbing, jumping, sight and what players remember | Read |
+| The map: how it is drawn, its tools, trays, menus, Ready to Play, targeting, and the DM Controls | Read line by line (Dec 24). What was wrong is fixed |
+| The pictures of the items | Every one of the 467 drawn in 35,898 ways by machine (each view, turn, state, material, worn, broken, small, big), by `test_art` (Dec 24) |
 | The Character Builder's Identity, Abilities, Skills, Combat, Features, Spells, Inventory and Journal tabs, how its numbers are worked out, and the printed sheet | Read, and the score, level and feat limits tried in the running program |
 | The combat page's sheet, all its tabs, and the Content Packs tab | Read |
 | Everything else in the code | Searched by machine for rules tied to names, browser pop-ups, old terms and unnamed buttons. Not read line by line |
 
-Still to read closely: the map's drawing and trays, menus and DM windows.
+Still to read closely: the boxes that open over the page (NPC menu, shops, Trackers, vehicles' stations and the like were read; the rest of the combat page's boxes were only searched).
