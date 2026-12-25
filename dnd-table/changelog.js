@@ -2,7 +2,13 @@
 window.HBA_VERSION = '5.9';
 window.HBA_CHANGELOG = [
   {v: '5.9', date: 'December 24, 2026', title: 'Items, trading and haggling', items: [
-      'Go Live: a new session keeps the map to the DM until it is ready. Players can join and upload their characters, and see the map when the DM presses Go Live at the top of it.',
+      'Maps can have floors. In Build, press + on the right side of the map to go up a story, or B+ for a basement. The top of a building\'s walls is its next floor, stairs join the two by themselves, and stepping off the edge is a fall.',
+      'The weather on the Trackers page and the weather on the map are the same weather now. Name it in one and it changes in the other.',
+      'Heavy rain puts out burning ground in the open, and hail and storms reach whoever is on top of a roof.',
+      'Legendary Resistance is offered on every failed save, including repeated ones.',
+      'Tables, chairs, shelves and carts give cover by how open they really are. Flowers and crops give none.',
+      'A rule switch lets monsters of the same kind roll their own Initiative. Rules that are only definitions no longer show a switch that did nothing.',
+      'Go Live: a new session keeps the map to the DM until it is ready. Players can join and upload their characters, and see the map when the DM presses Go Live beside the Sheet and Map tabs.',
       'Travel has a marching order. Put everyone in the front, middle or back, and anyone who isn\'t on the map yet lines up that way when Initiative starts.',
       'Monster traits work by themselves, such as Magic Resistance, Pack Tactics, Regeneration, Undead Fortitude, Evasion, Death Burst and Aura of Authority.',
       'Dispel Magic goes by the level of the spell, with a check when it is higher.',

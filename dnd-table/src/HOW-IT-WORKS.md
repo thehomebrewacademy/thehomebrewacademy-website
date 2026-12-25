@@ -163,7 +163,15 @@ A map is a stack of layers. Each layer has one job, and a new thing belongs to e
 
 **Distance** is the larger of across and up. **Areas** are solid shapes with a height. **Falling** is 1d6 for each 10 feet. The full numbered list of map rules is in the Content Pack instructions, and it is the one to follow.
 
-**Elevation (agreed, being built).** Ground has a height in feet for each square. The surface on top of a building's walls is its next floor. Floors belong to the building and count from its own ground. Open ground is floor one unless heights are set there by hand.
+**Floors.** Each floor above or below the first is a layer of its own on the same grid: its walls, items, painted ground, lights and spell areas (`map.up`). Floor two is every building's own second story, whatever its real height.
+
+- What holds: the surface on top of a building's walls is its next floor. A room on that floor has one too, and so does ground painted there (a balcony, a bridge). Everywhere else is open air, with the floor below faded under it.
+- How high: a story is as tall as the walls around that spot, 10 feet unless set. The feet are added up from the ground at that spot.
+- Stairs and ladders are one thing through two floors. Put down on one, they show on the next one up, and move or go with it. A hatch on an upper floor drops to the one below.
+- Moving to where nothing holds: a creature falls to the first floor down that has something to stand on, by the falling rule. One that flies is in the air over that floor.
+- Weather reaches a square of any floor with no roof and no floor above it.
+- Where something stands is its slot (`slotOf`): `a` or `b` for a map's first floor, `a2`, `a-1` and so on for the others. Everything that asks which map something is on asks that.
+- Not yet: seeing, aiming and moving between floors other than by stairs, a hatch or falling; ground that rises on a slope; a height set by hand in a cave.
 
 **Weather, rules only for now**
 
@@ -473,7 +481,7 @@ A scene is everything that makes a place: ground, nature, light and weather. The
 | How the program works, not a rule | How the program works |
 | About one map | That map's Settings |
 
-**Initiative, not combat.** The button is Roll Initiative, because turns are for anything that needs them: a fight, a chase, a race against a trap. There are no chase rules in the free rules, so a chase is Initiative with the normal Dash and Hide rules, and a table with its own chase rules uploads them. Initiative is a Dexterity check, so whatever changes one changes it: Poisoned, Exhaustion, and Advantage while Invisible. A group of identical creatures makes one roll.
+**Initiative, not combat.** The button is Roll Initiative, because turns are for anything that needs them: a fight, a chase, a race against a trap. There are no chase rules in the free rules, so a chase is Initiative with the normal Dash and Hide rules, and a table with its own chase rules uploads them. Initiative is a Dexterity check, so whatever changes one changes it: Poisoned, Exhaustion, and Advantage while Invisible. A group of identical creatures makes one roll; a rule switch (on, as the 2024 rules have it) lets a table roll for each.
 
 **Marching order.** The Travel window has a front, middle and back row. Anyone not put in one walks in the middle. When Initiative starts on the road, whoever isn't on the map yet is put behind the first of the party who is, away from the nearest enemy, row by row. Tokens already on the map stay where they are.
 
@@ -481,7 +489,16 @@ A scene is everything that makes a place: ground, nature, light and weather. The
 
 **An extra action, Bonus Action or Reaction** (Haste, Fleet Step) is spent by itself after the usual one, and only on what it may be used for.
 
-**Before the DM goes live.** A new session starts waiting. Players join and upload their characters, and see no map and none of the DM's creatures. Go Live, at the top of the map (it is about the map, so it isn't with the session), shows them. Pressing it again takes the map down so the DM can go on building. While Initiative is running everything shows.
+**Where a button goes.** By what it changes, read in this order; the first that fits wins.
+
+1. It shows or hides a whole page (Sheet, Map) for everyone: on the row of page tabs, right after the tabs. Go Live is one.
+2. It is about the session (its code, inviting, leaving): the bar at the top.
+3. It works on the map: on the map. What changes the map itself sits around the outside, and the more "right now" it is, the closer to the center.
+4. It works on one creature or thing: in its own menu or window.
+
+**A rule has a switch only when switching it does something.** The rest (Ally, Skill, Creature) are definitions that everything stands on. They are always on and are listed without a box.
+
+**Before the DM goes live.** A new session starts waiting. Players join and upload their characters, and see no map and none of the DM's creatures. Go Live, beside the Sheet and Map tabs, shows them. Pressing it again takes the map down so the DM can go on building. While Initiative is running everything shows.
 
 **When it gets a switch.** When two sensible tables would play it differently. More than two ways: a list in place of a switch. A switch that does nothing is a mistake (RULE-1).
 
@@ -548,11 +565,9 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | ITEM-1 | These magic items have no rules coded: Ring of Spell Storing, Ioun Stones of Reserve and Sustenance, Bead of Nourishment, and the bags that hold things | Coded by the order in section 6 |
 | CHAR-6 | Parts of finished features are missing: Heightened Focus carrying a willing creature with Step of the Wind, Superior Hunter's Prey, and Fast Wrestler from Grappler | Each part is coded |
 | ITEM-9 | Parts of finished items are missing: the damage the two Talismans do to the wrong holder, the drawbacks of the Robe of Eyes and Ring of X-ray Vision, the Energy Bow's Force damage | Each part is coded |
-| NPC-2 | The stat block editor lets you type any creature type | Type is picked from the 2024 list |
 | ITEM-2 | Arrow-Catching Shield, and the curse of the Shield of Missile Attraction, don't change who an attack hits | They move the attack to the holder |
 | SPELL-1 | Symbol fills its area with Dim Light only once it is triggered, and that light is put on the map by hand | It lights up when it is triggered |
 | SPELL-2 | 130 spells carry a note for a part that needed a map. Many were written before there was one | Go through each: play what the map can do now, keep the note only for what it can't |
-| RULE-1 | 143 of the 177 core rules have a switch that changes nothing. Most are definitions (Ally, Creature, Skill) | Definitions lose their switch. Real rules get wired |
 | RULE-3 | 3 of the 17 DM questions answer themselves when the DM is away from a session | All of them, by section 9 |
 | RULE-4 | The program doesn't know what playing without a DM is. On your own, your screen counts as the DM's, so it asks you everything and never uses a suggested answer. In a session, falling, resting, travel, weather, mounts, dropping what you hold and passing time run only on the DM's screen, so with the DM gone they stop | The opening screens (picture sent Dec 24): create or join a session, then upload a character or say you are the DM. With nobody the DM, load a map with its monsters on it and everyone plays. Falling, travel and mounts work by themselves. The players pass time and rest when they choose. The weather is what was set in Build before play, and Build is the only place to change it. Build is off in an adventure somebody else made, and on in a game the players built themselves. The suggested answers are used (agreed) |
 | MON-3 | Some parts of stat block effects are still only words: a charge that needs 20 feet of movement first, "Failure by 5 or More", an attack that attaches, being swallowed (getting out), moving the target when it is pushed or pulled, curses that take Hit Points every 24 hours | Each part is coded |
@@ -567,7 +582,7 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | CHAR-12 | Heroic Inspiration can reroll any die in the 2024 rules. Here it rerolls d20s only: not damage, Hit Point Dice, Initiative or a Death Saving Throw |
 | MAP-2 | Windows that open, close, lock, are picked and are hidden like doors, with a sill to climb and a width that decides who fits |
 | MAP-5 | Height in the ruler, the area shapes tool and fog from a spell high in the air |
-| MAP-6 | Ground height and floors: sight, light, cover, falling, stairs as slopes, the floor switcher (agreed, on the map's right side), the drawing |
+| MAP-6 | Floors: seeing and aiming from one floor to another (a window, a balcony), slopes, heights set by hand in caves, the label with the building and floor, the 10-foot fade on a slope |
 | MAP-7 | Hiding for painted ground and hazards |
 | PROP-15 | The rowboat, cart and covered wagon props working as the vehicles of the same name |
 | PROP-16 | Loading, aiming and firing the ballista, catapult and cannon |
@@ -579,7 +594,7 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | PROP-23 | Trees with fruit, berry bushes and crops ready to gather from, without the DM setting each one up |
 | PROP-24 | Workbenches, forges and tools on the map counting as the tools for crafting |
 | PROP-25 | Bells and gongs that ring, and how far away they are heard |
-| PROP-4 | Advanced props: levers, traps, portals, cranes, trapdoors that drop |
+| PROP-4 | Advanced props: levers, traps, portals, cranes, trapdoors that drop. Looked at Dec 25: the tray is empty and nothing behind it is coded, so there is nothing to check yet |
 | PROP-5 | Props made of parts, beyond the tree. No prop yet uses "solid on one side" |
 | ITEM-15 | Gear that helps with a check says so in words only: Crowbar, Ink and paper, tools and their Utilize actions, Ladder, Pole, Map, Magnifying Glass, Spyglass |
 | ITEM-3 | Loot; thrown items that land; what picking something up costs in a fight |
@@ -594,20 +609,17 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 
 | Code | What is wrong | What it should be |
 | --- | --- | --- |
-| CODE-1 | A saving throw has three paths: against an effect, a repeated save, and one that is asked for. They don't all include the same things. Legendary Resistance works only on the first | One path for every save, and the three ask it |
 | CODE-3 | How much movement is left is worked out in about 17 places | Once, and everything asks it |
-| CODE-4 | About 20 rolls are made on their own and not by the shared dice, so Exhaustion, Halfling Luck and effects miss some of them | All use the shared dice |
+| CODE-4 | About 10 rolls are made on their own and not by the shared dice, so Exhaustion, Halfling Luck and effects miss some of them | All use the shared dice |
 | CODE-5 | Four settings of an effect are read and then never used, and 18 pieces of code are never used at all | Used, or removed |
 | MAP-1 | Sight, light, cover, fire and storms each look for walls in their own way | One place answers the five questions in section 3, and all of them ask it |
 | CHAR-3 | About 20 rules look for a name: Silence, Feather Fall, Spider Climb, Wild Shape, Hunter's Mark, Hex, Sleep, Animate Objects, ten Reactions, the spells that shed light, which weapons a Barbarian or Rogue can master, Expertise, a class's tools, a Wizard's Memorize Spell, and the Epic Boons | They look for what the thing does, so a homebrew one works the same |
 | CHAR-4 | One setting used by Monk weapons isn't in the Content Pack instructions | Written down, so a homebrew class can use it |
-| PROP-6 | 278 of 469 map items have no openness written, so they count as solid blocks. That suits a boulder, not a desk with legs or a tent | Every item has a number |
 | PROP-7 | 266 map items have no search words for who would use them | Every item is tagged, or marked as needing none |
 | PROP-8 | 86 map items have no list of their parts and colors | Every item has one, or takes it from its family |
 | UI-1 | 165 places use the browser's own gray pop-up boxes: 26 to type in, 96 yes or no, 43 warnings | The program's own question boxes, with real choices |
 | UI-2 | Class tables are written twice, in the builder and in the rules file | Once |
 | UI-3 | About 240 buttons have no test name | Each has one, so it can be tested |
-| SCENE-2 | There are two weathers: the one that does things, and a line of text on the Trackers page that does nothing | One. The Trackers page shows and changes the real one |
 | ITEM-6 | What counts as metal for lightning is found by words such as chain or sword in a name | Every item has a material, and that is what is asked |
 | LIVE-1 | Whether somebody may change a thing in a session is checked by the program, not by the database | The database checks it too |
 
@@ -654,4 +666,5 @@ These don't fit the rules as they are written. Each needs a rule changed or adde
 | The Character Builder's Identity, Abilities, Skills, Combat, Features, Spells, Inventory and Journal tabs, how its numbers are worked out, and the printed sheet | Read, and the score, level and feat limits tried in the running program |
 | The combat page's sheet, all its tabs, and the Content Packs tab | Read |
 | The boxes that open over the page, turns and Initiative, the questions on screen, the creature cards, the action panel, the log and the dice | Read line by line (Dec 24). What was wrong is fixed |
+| Weather | Read line by line, and tried in the running program (Dec 25). What was wrong is fixed |
 | Stat block traits | Every trait of all 330 creatures listed. The common ones were never coded, and now are. The rest are MON-4 |
