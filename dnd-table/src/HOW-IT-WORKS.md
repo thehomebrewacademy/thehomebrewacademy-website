@@ -146,6 +146,14 @@ A map is a stack of layers. Each layer has one job, and a new thing belongs to e
 
 **Moving past walls.** The route a creature takes, how far it can reach and what a move costs all go around walls, closed doors, windows and solid things. A slanted step can't cross the corner of a wall. A creature a size too large for a gap squeezes through it. A creature that stops while squeezed stays on its own side of the walls. Above the top of a wall is open air. Incorporeal Movement passes through walls as Difficult Terrain, and an Amorphous creature goes through any gap at no extra cost. In a fight everyone is told when there is no way. Outside a fight, players are, and the DM can put a creature anywhere.
 
+**Breaking things.** An attack picked on the sheet can be aimed at a door, a window or a prop on the map, unless its text says it needs a creature. While a target is being picked, what is under the pointer lights up. A door counts a little to each side of its line, but a creature is always picked first, and then a prop. There is no Attack choice in the right-click menu: there is one way to attack.
+
+- A door is wood: Armor Class 15, 18 Hit Points (27 if wider than 5 feet). A window is glass: Armor Class 13, 4 Hit Points (5 if wider). A prop goes by its material and size.
+- Objects are immune to Poison and Psychic damage, fail every saving throw, and take no conditions, effects or Weapon Masteries.
+- At 0 Hit Points it breaks. A door or window becomes a way through (a window costs 5 feet more, over its sill), what a prop held lies on the ground, and whoever stood on it falls. The DM can repair it from its menu.
+- **Force it open** is in the right-click menu of anything locked: a Strength (Athletics) check against the break DC of what it is made of. It takes the action. A Crowbar gives Advantage, and a Portable Ram adds 4 against a door. No DM is needed.
+- Picking a lock takes the action too.
+
 **Distance** is the larger of across and up. **Areas** are solid shapes with a height. **Falling** is 1d6 for each 10 feet. The full numbered list of map rules is in the Content Pack instructions, and it is the one to follow.
 
 **Elevation (agreed, being built).** Ground has a height in feet for each square. The surface on top of a building's walls is its next floor. Floors belong to the building and count from its own ground. Open ground is floor one unless heights are set there by hand.
@@ -287,6 +295,8 @@ Then answer, from the text: who or what, how many, how far, what shape, what is 
 **How many.** Each item has a count. Two of the same can be held, one in each hand. Using a thing that is used up takes one away, on the table and on the sheet.
 
 **What is used up:** potions, oils, flasks, thrown gear, torches and candles, and any item whose text says it is destroyed, disappears or works once. A thing left on the map (Caltrops, Ball Bearings, a Hunting Trap) comes back when it is picked up. A lamp or lantern uses up a flask of Oil for 6 hours.
+
+**Light shines all around, in a square, or in a Cone.** A Cone of light is a setting of any light: one the DM draws, one a creature carries, or one from an item, spell or feature. Whoever carries it points it on the map, and it keeps pointing that way as they move, until they point it again.
 
 **Everyday gear is an item like any other.** Its action, save, damage and time are written the same way as a magic item's. A thrown flask or Net takes the place of one attack.
 
@@ -507,7 +517,6 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | CHAR-8 | Two species traits are still text: the Rock Gnome's clockwork device, and the High Elf changing its cantrip after a Long Rest | Each is coded |
 | CHAR-1 | A few features still leave a part to the player: the Stealth Attack Cunning Strike keeping the Invisible condition, Fleet Step's second Bonus Action, and Turn Undead ending when the Cleric is Incapacitated | Using it does what it says |
 | CHAR-11 | Divine Intervention makes the next Cleric spell free, but only one that is already prepared | It opens the list of Cleric spells of level 5 or lower to cast one from, with Wish at level 20, and the wait of 2d4 Long Rests after Wish is counted |
-| PROP-14 | A prop's Armor Class, Hit Points and break DC are shown, but only the DM can break one, with a button | It can be attacked, or forced with a Strength check |
 | ITEM-1 | These magic items have no rules coded: Spell Scrolls, Ring of Spell Storing, Ioun Stones of Reserve and Sustenance, Bead of Nourishment, and the bags that hold things | Coded by the order in section 6 |
 | CHAR-6 | Parts of finished features are missing: Heightened Focus carrying a willing creature with Step of the Wind, Superior Hunter's Prey, and Fast Wrestler from Grappler | Each part is coded |
 | ITEM-8 | Items with a rolled number of charges (Luck Blade, Nine Lives Stealer, Necklace of Fireballs, Bag of Beans, the Helm of Brilliance's gems) start with the most they could have | The number is rolled when the item is added |
@@ -532,7 +541,7 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | RULE-10 | Chases |
 | RULE-11 | Fear and mental stress |
 | MAP-2 | Windows that open, close, lock, are picked and are hidden like doors, with a sill to climb and a width that decides who fits |
-| MAP-3 | Breaking doors, windows and walls with an object's Armor Class, Hit Points and break DC, and what a smashed wall leaves |
+| MAP-3 | Breaking walls: hitting a section of one, its Damage Threshold, and what a smashed wall leaves. Doors, windows and props can be broken |
 | MAP-5 | Height in the ruler, the area shapes tool and fog from a spell high in the air |
 | MAP-6 | Ground height and floors: sight, light, cover, falling, stairs as slopes, the floor switcher, the drawing |
 | MAP-7 | Hiding for painted ground and hazards |
@@ -548,7 +557,6 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | PROP-25 | Bells and gongs that ring, and how far away they are heard |
 | PROP-4 | Advanced props: levers, traps, portals, cranes, trapdoors that drop |
 | PROP-5 | Props made of parts, beyond the tree. No prop yet uses "solid on one side" |
-| ITEM-14 | The Bullseye Lantern: its light is a 60-foot Cone, and the map can only light circles |
 | ITEM-15 | Gear that helps with a check says so in words only: Crowbar, Ink and paper, tools and their Utilize actions, Ladder, Pole, Map, Magnifying Glass, Spyglass |
 | ITEM-3 | Loot; thrown items that land; what picking something up costs in a fight |
 | ITEM-4 | Containers on the sheet that hold other items and count their weight |
@@ -597,6 +605,7 @@ These don't fit the rules as they are written. Each needs a rule changed or adde
 
 | Part | Checked |
 | --- | --- |
+| Every map item's menu | All 467, opened in Play and in Build, and each one's Armor Class, Hit Points and break DC, by `test_allprops` (Dec 24) |
 | Every rule has a route | All 177 rules, every feature with a choice in it, and everything they name, by `src/check-rules.js`. Every menu of every class at level 20 opened and compared with the rules (Dec 24) |
 | Prices and weights | Every weapon, armor, tool and piece of gear against the official tables, name by name (Dec 24). Fourteen were wrong and are fixed |
 | Numbers | All 339 spells (level, school, classes, range, time, parts, length), all 330 creatures (Armor Class, Hit Points, Challenge Rating), every weapon, every class table and who can attune to each item, against a separate copy of the official rules (Dec 24) |
