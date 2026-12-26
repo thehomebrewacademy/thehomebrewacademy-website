@@ -80,6 +80,7 @@ Check them from the rules toward the program, starting from the rules text and l
 | mechanics.js | What each class feature, species trait and feat does |
 | spells.js, items.js, equipment.js | Spells, magic items, ordinary gear |
 | monsters.js, monster-spells.js | Stat blocks and the spells they cast |
+| adv.js, adv-ui.js, glyph-spells.js | Advanced props: what they do, their menus, and the spells a glyph can hold |
 | core-rules.js, glossary.js | The Rules list and its text |
 | academy-pack.js, packs.js | The Homebrew Academy's pack; how packs are stored and switched |
 
@@ -451,10 +452,10 @@ Candle, lamp, lantern and torch are the 2024 numbers. A fire counting as a torch
 
 **Creature tokens** use a picture, or their first letters, in a circle the size of their space. Outline: blue yours, green ally, red hostile, yellow neutral, black defeated. A flyer is drawn higher with its shadow on its real square.
 
-**Advanced props** (planned with Lincoln, Dec 25 2026; agreed, not built). An advanced prop is anything that does something when it is set off. There is one idea under all of them: **a trigger changes the state of something.**
+**Advanced props** (planned with Lincoln, Dec 25 and 26 2026; built Dec 26). An advanced prop is anything that does something when it is set off. There is one idea under all of them: **a trigger changes the state of something.**
 
 - **The link.** Any two things on the map can be linked. One is the trigger, in the state that sets it off: a door unlocked, a chest opened, a torch lit, a square stepped on. The other is what changes. After linking, it asks one question: what does this look like once it has been triggered? The answer is a state that thing can already have, so nothing needs options of its own. The link also says how long the change takes: at once, or so much each round.
-- **Setting what it looks like once triggered.** After the link is made, the whole map is dimmed except the thing being worked on. Drag it to where it will be, or change its settings, or both; a dashed outline shows where it normally stands. A banner across the top names the thing and its trigger, and says that the thing itself is not being changed, only how it will be once the trigger has gone off. It has Done and Cancel, and either one brings the map back. Example: a statue stands on a staircase, a lever is linked to it, and the statue is dragged one square over; when the lever is pulled, the statue moves and the stairs are there.
+- **Setting what it looks like once triggered.** After the link is made, the whole map is dimmed (lightly: the map still shows through) except the thing being worked on. Drag it to where it will be, or change its settings, or both; a dashed outline shows where it normally stands. A banner across the top names the thing and its trigger, and says that the thing itself is not being changed, only how it will be once the trigger has gone off. It has Done and Cancel, and either one brings the map back. Example: a statue stands on a staircase, a lever is linked to it, and the statue is dragged one square over; when the lever is pulled, the statue moves and the stairs are there.
 - **What a trigger can change:** where an item or a wall is (a sliding secret wall, walls closing in), the state of an item, painted ground and hazards (flood a room, set the floor burning, fill it with gas, freeze it), a creature appearing, a sound, or words on the screen.
 - **Every item can be renamed**, so a list of links reads Lever 1, Lever 2, Lever 3.
 - **Three-way visibility**, where other things have the eye with two: seen, hidden but can be found, and never seen. Can be found means Passive Perception as a creature goes by, or a check, as the DM chose; and a Search action always gives a real roll.
@@ -467,11 +468,19 @@ Candle, lamp, lantern and torch are the 2024 numbers. A fire counting as a torch
 | Launcher | Aimed, and set to what it shoots: arrows, darts, a jet of fire, gas. An attack roll or a save, its damage, and how many shots it has |
 | Falling block | Anything up high that drops. Whoever is under it makes a Dexterity save or takes damage. What lands stays as rubble, by the rule for piled things |
 | Rising water | The same water as in the Ground tray, with its depth changing over time: how deep, and how many feet each round. It asks for a trigger, and draining is another trigger. Plain water stays where it is |
-| Portal | Two ends: click one, then the other, on any floor or map. Each end has a switch, Enter here: both on is two ways, one on is one way, none is closed. It has a size, which decides who fits, and a front: it is entered only from there. Three switches for its look, in any mix: Mirror (the other side is seen in it), Fog, and Shimmer. Without the mirror it is a color, which can be changed. What is on the other side can be seen through a mirror, but no attack or spell goes through, since nothing says it does. Gate uses this, 5 to 20 feet across, with the mirror on |
+| Portal | Two ends, on any floor or map. Click to place the first end, move the mouse to turn it, click to set which way it faces; then the same for the second. Each end has a switch, Enter here: both on is two ways, one on is one way, none is closed. It has a size, which decides who fits, and a front: it is entered only from there. Three switches for its look, in any mix: Mirror (the other side is seen in it), Fog, and Shimmer. Without the mirror it is a color, which can be changed. What is on the other side can be seen through a mirror, but no attack or spell goes through, since nothing says it does. Gate uses this, 5 to 20 feet across, with the mirror on |
 | Moving platform | An area, with its ground, its walls and everything on it. Click each place it stops; where it starts is stop one. The stops are listed, can be renamed, and clicking one goes there on the map; their markers show only while it is being edited. Right-click, Use, and pick a stop, or a trigger sends it. It doesn't cross the map: it is gone from one place and there at the next. In Initiative it arrives at the top of a round, after the number of rounds set for each leg; outside it, at once. A switch, Stop at each one, is off to begin with. A stop with something in it is blocked, and it says so |
-| Glyph | A symbol on the floor, a door or a chest, holding a spell. In Add a spell, next to placing the spell itself, a Glyph button places a glyph with that spell in it. It is set off like anything else, once, unless it is set to reset. Finding a Glyph of Warding is an Intelligence (Investigation) check against the spell's save DC |
+| Glyph | A symbol on the floor, a door or a chest, holding a spell. In Add a spell, next to placing the spell itself, a Glyph button places a glyph with that spell in it. It is set off like anything else, once, unless it is set to reset. Finding a Glyph of Warding is an Intelligence (Investigation) check against the spell's save DC. The glyph has its own color; the spell in it keeps its own look (design and color), changed in the same pop-up as any spell |
+| Spawner | A marker players never see, a cave mouth or a door, with a list of waves: each a set of creatures and how many (four goblins and a goblin boss). Each time it is set off, creatures appear in the open squares nearest the marker. Three ways: the same group every time, the waves in order, or any wave at random. A cap is the most creatures it ever makes. In Initiative they roll and join from the next round; outside it, Initiative starts. With a timer, a new wave comes each round |
+| Message | Words on everyone's screen, a sound, or both |
 
 A pit is a hidden hatch. A drawbridge is an ordinary structure with two states. A sliding wall and a cage that drops are, too.
+
+**Where it is in the code.** `adv.js` holds what they are (`clean`) and what they do (`run`); `adv-ui.js` holds their menus and drawings; `glyph-spells.js` is every spell a glyph can hold, written by the builder's own spell code. All three are loaded as they are, not built. A map keeps `adv` (the props), `links` (what sets off what, and how it will be), `pend` (changes on their way) and `say` (words on the screen). A linked item or wall gets a number of its own (`aid`; the tenth number of a wall). The DM's screen runs them: after every change it asks which door, lever or item is in a new state, who moved and over which squares, and whether a round went by. Outside Initiative everything happens at once. In Build nothing is set off, except with Set it off now.
+
+**What sets off a trigger:** a creature on the ground, or up to 5 feet above it, moving over any of its squares, pushed or by itself. Repositioning by the DM does not. A creature goes through a portal only from its front, and only if its space is no wider than the portal; it comes out in the square in front of the other end. A creature that a spawner brings in rolls Initiative and acts from the next round.
+
+**Not yet:** seeing the other side of a mirror is only a picture, not a line of sight; a platform moves in one step, not a little each round.
 
 Nothing starts by itself when a map opens: something has to set it off, and Initiative starting, or a round being reached, can be that something.
 
@@ -641,7 +650,6 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | ITEM-5 | Breaking an item somebody carries |
 | SCENE-1 | Waterfalls; weather's remaining options; lava, cliffs and rivers that flow |
 | UI-4 | Long press on a phone shows what the hover shows on a computer. Text that is always on screen and could be a hover is still there in places |
-| PROP-26 | Every item can be renamed, not only the ones that can now |
 | RULE-6 | How creatures fight with no DM: general modes, and a chosen handful with their own style, picked when the ready-made sessions are made. Whether one runs away when it is losing comes from what it is, its Intelligence among other things. Not before the fixes, floors, weather and advanced props are done and Lincoln says so |
 | CONTENT-1 | Map items in Content Packs |
 
