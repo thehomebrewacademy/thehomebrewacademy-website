@@ -40,5 +40,9 @@
     o.addEventListener('click', function (e) { if (e.target === o || (e.target.getAttribute && e.target.getAttribute('data-testid') === 'legal-close')) o.remove(); });
     document.body.appendChild(o);
   }
-  window.HBA_LEGAL = {BOOKS: BOOKS, ATTRIBUTION: ATTRIBUTION, DISCLAIMER: DISCLAIMER, CONTENT_POLICY: CONTENT_POLICY, owned: owned, owns: owns, setOwned: setOwned, confirmText: confirmText, askUnlock: askUnlock, show: show};
+  // Report a problem: opens the person's own mail with what is needed to look into it. The link shows once there is an address
+  var REPORT_TO = '';
+  function report() { if (!REPORT_TO) return; var where = (document.querySelector('.tab.on, .tab-btn.on, [aria-selected="true"]') || {}).textContent || document.title, body = 'What happened:\n\n\nWhat you were doing:\n\n\nWhat you expected:\n\n\n(Leave the lines below. They help find the problem.)\nVersion ' + (window.HBA_VERSION || '?') + '\nPage: ' + String(where).trim() + '\nScreen: ' + window.innerWidth + ' x ' + window.innerHeight + '\nBrowser: ' + navigator.userAgent; window.location.href = 'mailto:' + REPORT_TO + '?subject=' + encodeURIComponent('Proving Grounds: a problem') + '&body=' + encodeURIComponent(body); }
+  document.addEventListener('DOMContentLoaded', function () { var l = document.getElementById('report-link'); if (l && REPORT_TO) l.hidden = false; });
+  window.HBA_LEGAL = {report: report, REPORT_TO: REPORT_TO, BOOKS: BOOKS, ATTRIBUTION: ATTRIBUTION, DISCLAIMER: DISCLAIMER, CONTENT_POLICY: CONTENT_POLICY, owned: owned, owns: owns, setOwned: setOwned, confirmText: confirmText, askUnlock: askUnlock, show: show};
 })();

@@ -20,8 +20,9 @@
   <script src="packs.js"></script>
   <script>/* SRD content switched off in the Content Packs search: kept for the search, taken out of play */
   (function () { var off = []; try { off = (JSON.parse(localStorage.getItem('hba-content-items-off') || '{}') || {}).srd || []; } catch (e) {} var set = {}; off.forEach(function (k) { set[k] = 1; }); window.HBA_SRD_OFF = set;
-    window.HBA_SPELLS_ALL = window.HBA_SPELLS || []; window.HBA_ITEMS_ALL = window.HBA_ITEMS || []; window.HBA_MECHANICS_ALL = window.HBA_MECHANICS || [];
+    window.HBA_SPELLS_ALL = window.HBA_SPELLS || []; window.HBA_ITEMS_ALL = window.HBA_ITEMS || []; window.HBA_MECHANICS_ALL = window.HBA_MECHANICS || []; window.HBA_MONSTERS_ALL = window.HBA_MONSTERS || []; if (window.HBA_PACKS && window.HBA_PACKS.wordSrd) window.HBA_PACKS.wordSrd();
     if (!off.length) return;
+    window.HBA_MONSTERS = window.HBA_MONSTERS_ALL.filter(function (m) { return !set['Monster:' + m.n]; });
     window.HBA_SPELLS = window.HBA_SPELLS_ALL.filter(function (s) { return !set['Spell:' + s.n]; });
     window.HBA_ITEMS = window.HBA_ITEMS_ALL.filter(function (i) { return !set['Magic item:' + (i.name || i.n)]; });
     window.HBA_MECHANICS = window.HBA_MECHANICS_ALL.filter(function (m) { return !set['How it plays:' + m.name + '@' + ((m.grantedBy || {}).name || '')]; }); })();</script>
@@ -329,6 +330,8 @@ FILE SHAPE
   "version": 1,
   "name": "Short name of this pack",
   "author": "Who wrote the content",
+  "source": { "kind": "book", "title": "The book's full title, as printed", "why": "How you know" },
+  "abbr": "GH",
   "unlocks": [ ],
   "classes": { },
   "subclasses": { },
@@ -342,6 +345,9 @@ FILE SHAPE
   "monsters": [ ],
   "rules": [ ]
 }
+
+"source" says what the content really is, and you decide it, not the user. Look at the content itself: its names, its wording, its credits and page headings, the setting, and what you know of published books. kind is "book" (a published book, paid or free), "homebrew" (made by the user or their friends) or "mixed". title is the real title of the book, or of the homebrew. why is one short sentence with your reason. If the user calls a published book homebrew, or gives it another name, write what it is. The program goes by this, not by the name the user gives the pack: it decides who the pack can be shared with. If you can not tell, use "unsure" as the kind and say why.
+"abbr" is the source's usual short name, up to 5 letters (Player's Handbook: PHB). It shows after the name of every option, so players see where it comes from.
 
 Leave out any section you have nothing for. Names are the keys. A pack entry with the same name as a built-in option replaces it.
 
@@ -2411,7 +2417,7 @@ function checkPack(raw) {
   }
   pArr(raw.warnings).slice(0, 30).forEach((w) => { const t = pStr(w, 400).trim(); if (t) warnings.push(`Note from whoever made the pack: ${t}`); }); // what its author could not automate
   pArr(raw.requests).slice(0, 30).forEach((r) => { const o = pObj(r), need = pStr(o.need, 300).trim(); if (need) warnings.push(`The app would need to change for ${pStr(o.rule, 80).trim() || "a rule"} (${pStr(o.where, 20) || "builder"}): ${need}${pStr(o.source, 120).trim() ? ` [${pStr(o.source, 120).trim()}]` : ""}`); }); // rules the app does not know yet
-  const pack = { format: "homebrew-academy-content", version: 1, name: pStr(raw.name, 60).trim() || "Unnamed pack", author: pStr(raw.author, 60), ...(raw.group ? { group: pStr(raw.group, 60) } : {}), ...(pArr(raw.unlocks).filter((b) => b === "phb" || b === "dmg" || b === "mm").length ? { unlocks: Array.from(new Set(pArr(raw.unlocks).filter((b) => b === "phb" || b === "dmg" || b === "mm"))) } : {}),
+  const pack = { format: "homebrew-academy-content", version: 1, name: pStr(raw.name, 60).trim() || "Unnamed pack", author: pStr(raw.author, 60), ...(raw.group ? { group: pStr(raw.group, 60) } : {}), ...(/^(book|homebrew|mixed|unsure)$/.test(pObj(raw.source).kind) ? { source: { kind: raw.source.kind, title: pStr(raw.source.title, 80).trim(), why: pStr(raw.source.why, 300) } } : {}), ...(pStr(raw.abbr, 6).trim() ? { abbr: pStr(raw.abbr, 6).trim() } : {}), ...(pArr(raw.unlocks).filter((b) => b === "phb" || b === "dmg" || b === "mm").length ? { unlocks: Array.from(new Set(pArr(raw.unlocks).filter((b) => b === "phb" || b === "dmg" || b === "mm"))) } : {}),
     classes: {}, subclasses: {}, species: {}, backgrounds: {}, feats: {}, spells: [], items: [], abilities: [] };
   const levels = (o, where) => {
     const out = {};
@@ -2899,6 +2905,20 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
     }).catch(() => alert("Could not read that file."));
   };
   const groupWith = (g, fn) => { if (storePacks(storedPacks().map((p) => sameName(window.HBA_PACKS.groupOf(p), g) ? fn({ ...p }) : p))) reloadHere(); };
+  const [csBy, setCsBy] = useState("kind"), [srcOpen, setSrcOpen] = useState({}), [wordOn, setWordOn] = useState(null), [wrong, setWrong] = useState(null); // the search listed by kind or by source; which sources are open; the entry whose wording is being changed
+  const csCan = (x) => !x.patch && (x.srdKey || (x.group && x.key)) && (x.status === "On" || /^Off \((switched off|switched off in Manage versions)\)$/.test(x.status));
+  const csSwitch = (list, on) => { const P = window.HBA_PACKS, by = {}; list.filter(csCan).forEach((x) => { const g = x.srdKey ? "SRD" : x.group; (by[g] = by[g] || []).push(x.srdKey || x.key); }); Object.entries(by).forEach(([g, keys]) => P.setItemsOff(g, keys, !on)); setOffMap(P.itemsOff()); setCsTick(csTick + 1); setCsDirty(true); };
+  // Everything of one source under one heading: a switch for all of it, one for each kind, and one for each thing. Off: it folds shut, and is grey when opened
+  const SrcBlock = (src, list, row, start) => { const packOff = list.length > 0 && list.every((x) => /pack is switched off/.test(x.status)), sw = list.filter(csCan), swable = sw.filter((x) => !(x.srdKey && /^(Class feature|How it plays):/.test(x.srdKey))), nOn = swable.filter((x) => x.status === "On").length, on = !packOff && (swable.length ? nOn > 0 : true), open = srcOpen[src] !== undefined ? srcOpen[src] : start && on, P = window.HBA_PACKS;
+    const flip = (go) => { if (src !== "SRD" && packOff !== !go) { const built = P.builtin().some((p) => sameName(P.groupOf(p), src)); if (built) P.setBuiltinOff(src, !go); storePacks(storedPacks().map((q) => sameName(P.groupOf(q), src) ? (go ? (({ off, ...r }) => r)(q) : { ...q, off: true }) : q)); setCsTick(csTick + 1); setCsDirty(true); } else csSwitch(swable, go); setSrcOpen({ ...srcOpen, [src]: go }); };
+    const kinds = CS_CATS.flatMap(([c, subs]) => subs || [c]).map((c) => [c, list.filter((x) => x.cat === c)]).filter(([, l]) => l.length);
+    return <div key={src} data-testid="src-block" data-src={src} style={{ borderTop: `1px solid ${colors.brass}44`, padding: "6px 0", opacity: on ? 1 : 0.6 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}><label className="cs-switch" title={on ? `Switch everything from ${srcFull(src)} off` : `Switch everything from ${srcFull(src)} on`}><input type="checkbox" data-testid="src-switch" checked={on} onChange={() => flip(!on)} /><span className="cs-knob" /></label>
+        <button data-testid="src-open" aria-expanded={!!open} onClick={() => setSrcOpen({ ...srcOpen, [src]: !open })} style={{ flex: 1, textAlign: "left", background: "none", border: "none", color: colors.brassLight, fontFamily: fontDisplay, fontSize: 17, cursor: "pointer", padding: "4px 0" }}>{open ? "▾" : "▸"} {srcFull(src)} <SrcTag src={src} /> <span style={{ fontFamily: "inherit", fontSize: 13, color: colors.parchment, opacity: 0.7 }}>{on ? (nOn < swable.length ? `${nOn} of ${swable.length} on` : `${list.length}`) : "off"}</span></button></div>
+      {open && <div style={{ margin: "4px 0 6px 40px" }}>{src === "SRD" && <div style={{ fontSize: 13, opacity: 0.7 }}>The switch leaves the classes' own features on: the game needs them. They can be switched off one at a time.</div>}{kinds.map(([c, l]) => { const l2 = l.filter(csCan), kOn = l2.some((x) => x.status === "On"), k = src + "|" + c, kOpen = srcOpen[k] !== undefined ? srcOpen[k] : l.length <= 12; return <div key={c} data-testid="src-kind" data-kind={c} style={{ opacity: kOn || !l2.length ? 1 : 0.6 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "3px 0" }}>{l2.length > 0 && !packOff ? <label className="cs-switch" title={kOn ? `Switch ${c.toLowerCase()} from ${srcFull(src)} off` : `Switch ${c.toLowerCase()} from ${srcFull(src)} on`}><input type="checkbox" data-testid="src-kind-switch" checked={kOn} onChange={() => { csSwitch(l2, !kOn); setSrcOpen({ ...srcOpen, [k]: !kOn }); }} /><span className="cs-knob" /></label> : <span style={{ width: 30 }} />}
+          <button data-testid="src-kind-open" aria-expanded={!!kOpen} onClick={() => setSrcOpen({ ...srcOpen, [k]: !kOpen })} style={{ background: "none", border: "none", color: colors.parchment, fontSize: 15, cursor: "pointer", padding: "2px 0" }}>{kOpen ? "▾" : "▸"} {c} <span style={{ opacity: 0.6, fontSize: 13 }}>{l2.length && l2.some((x) => x.status !== "On") ? `${l2.filter((x) => x.status === "On").length} of ${l2.length} on` : l.length}</span></button></div>
+        {kOpen && <div style={{ marginLeft: 38 }}>{l.slice(0, 400).map(row)}</div>}</div>; })}</div>}</div>; };
   const switchPack = (g, on) => groupWith(g, (p) => { if (on) delete p.off; else p.off = true; return p; });
   const laterUsing = (g, id) => { const P = window.HBA_PACKS, list = P.patchesOf(storedPacks().find((p) => sameName(P.groupOf(p), g) && !p.variant) || {}), i = list.findIndex((x) => x.id === id); if (i < 0) return []; const mine = P.patchKeys(list[i].data || {}).map((k) => k.toLowerCase());
     return list.slice(i + 1).filter((x) => !x.off).map((x) => ({ id: x.id, name: x.name, keys: P.patchKeys(x.data || {}).filter((k) => mine.includes(k.toLowerCase())) })).filter((x) => x.keys.length); }; // later patches that change the same entries: they were made on top of this one
@@ -2923,6 +2943,11 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
     const t = (h1.toString(36).toUpperCase().padStart(6, "0") + (h2 >>> 0).toString(36).toUpperCase().padStart(6, "0")); return `${t.slice(0, 4)}-${t.slice(4, 8)}`; };
   return (
     <div>
+      {wordOn && (() => { const { x, ok, text } = wordOn, P = window.HBA_PACKS, g = x.srdKey ? "srd" : x.group, key = x.srdKey || x.key, had = P.wordOf(g, key) != null, save = (v) => { P.setWord(g, key, v); setWordOn(null); setCsTick(csTick + 1); setCsDirty(true); };
+        return <div data-testid="words-box" style={{ position: "fixed", inset: 0, background: "#000a", zIndex: 60, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}><div style={{ width: "min(640px, 100%)", background: colors.ink, border: `1px solid ${colors.brass}`, borderRadius: 10, padding: 18 }}>
+          <div style={{ fontFamily: fontDisplay, fontSize: 18, color: colors.brassLight, marginBottom: 8 }}>{x.name} <SrcTag src={x.src} /></div>
+          {!ok ? <><p style={{ fontSize: 16, lineHeight: 1.5, margin: "0 0 14px" }}>This changes only the words. What the program does with {x.name} stays the same, whatever you write here.</p><div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}><button style={ghost} data-testid="words-cancel" onClick={() => setWordOn(null)}>Cancel</button><button style={btn} data-testid="words-ok" onClick={() => setWordOn({ ...wordOn, ok: true })}>I understand</button></div></>
+            : <><textarea data-testid="words-text" autoFocus value={text} onChange={(e) => setWordOn({ ...wordOn, text: e.target.value })} style={{ ...fieldStyle(colors), width: "100%", minHeight: 220, lineHeight: 1.5, resize: "vertical" }} /><div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 10, flexWrap: "wrap" }}>{had && <button style={ghost} data-testid="words-back" onClick={() => save(null)}>Put the first wording back</button>}<button style={ghost} onClick={() => setWordOn(null)}>Cancel</button><button style={btn} data-testid="words-save" onClick={() => save(text)}>Save</button></div></>}</div></div>; })()}
       {csDirty && <div data-testid="cs-reload" className="pk-reload">Switched. Reload to use the change in play. <button style={{ ...btn, padding: "4px 12px", fontSize: 13 }} data-testid="cs-reload-now" onClick={() => reloadHere()}>Reload now</button></div>}
       <div data-testid="packs-top" style={{ display: "flex", gap: 16, alignItems: "flex-start", flexWrap: "wrap", marginBottom: 14 }}>
         <div data-testid="packs-howto" style={{ flex: "1 1 320px", fontSize: 15, lineHeight: 1.5 }}>Content Packs bring homebrew, or books you own, into the Proving Grounds. <strong>Make a pack</strong> gives you a prompt for an AI, <strong>Upload a pack</strong> adds the file it gives back, <strong>Fix an entry</strong> changes a few entries with a patch, and <strong>Your packs</strong> lists everything you have, to switch on or off. Open a section below to use it.</div>
@@ -2932,7 +2957,7 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
         <div className="pk-drop-big">Drop a pack file here, or click to choose one</div>
         <div className="pk-drop-small">It goes in {uploadAs ? `as a patch for ${uploadAs}` : `the batch ${batch || "(name it below)"}`}. Change that under Upload a pack.</div>
       </div>
-        <div data-testid="packs-search" style={{ flex: "1 1 100%", textAlign: "right" }}><input data-testid="content-search" placeholder="Search, e.g. Sneak Attack" value={csQ} onChange={(e) => setCsQ(e.target.value)} style={{ width: 240 }} title="Find everything, in every source and every version, that is, changes or mentions something (Sneak Attack, Speed, a condition). Put it in quotes for only the things that name it." />
+        <div data-testid="packs-search" style={{ flex: "1 1 100%", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 8 }}><span role="group" aria-label="List it by" style={{ display: "inline-flex", border: `1px solid ${colors.brass}`, borderRadius: 8, overflow: "hidden" }}>{[["kind", "By kind"], ["source", "By source"]].map(([k, l]) => <button key={k} data-testid={"cs-by-" + k} aria-pressed={csBy === k} onClick={() => setCsBy(k)} style={{ border: "none", padding: "5px 12px", fontSize: 13, cursor: "pointer", background: csBy === k ? colors.brass : "transparent", color: csBy === k ? colors.ink : colors.brassLight }}>{l}</button>)}</span><input data-testid="content-search" placeholder="Search, e.g. Sneak Attack" value={csQ} onChange={(e) => setCsQ(e.target.value)} style={{ width: 240 }} title="Find everything, in every source and every version, that is, changes or mentions something (Sneak Attack, Speed, a condition). Put it in quotes for only the things that name it." />
         <button style={{ ...ghost, padding: "3px 12px", fontSize: 13, marginLeft: 8 }} data-testid="cs-filters-btn" onClick={() => setCsShowF(!csShowF)}>{csShowF ? "Hide filters" : "Filters"}{(csSrc.length + csType.length + (csStatus !== "all" ? 1 : 0) + csHow.length) ? ` (${csSrc.length + csType.length + (csStatus !== "all" ? 1 : 0) + csHow.length})` : ""}</button></div>
       </div>
       <div data-testid="packs-search-results">
@@ -2944,22 +2969,24 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
             <div style={{ marginTop: 4 }}><strong>Show:</strong> <select data-testid="cs-f-status" value={csStatus} onChange={(e) => setCsStatus(e.target.value)}><option value="all">Everything, on or off</option><option value="on">Only what is on</option><option value="off">Only what is off or not in use</option></select>
               {(csSrc.length + csType.length + csHow.length + csCats.length > 0 || csStatus !== "all") && <button style={{ ...ghost, padding: "1px 10px", fontSize: 12, marginLeft: 10 }} data-testid="cs-f-clear" onClick={() => { setCsSrc([]); setCsType([]); setCsHow([]); setCsStatus("all"); setCsCats([]); }}>Clear filters</button>}</div>
             <div style={{ fontSize: 12, opacity: 0.7, marginTop: 4 }}>Nothing ticked in a row means all of it. With a filter set, an empty search lists everything the filters allow.</div></div>; })()}
-        {(csQ.trim().length >= 3 || csSrc.length + csType.length + csCats.length > 0) && (() => { const r0 = searchAllContent(csQ, csSrc.length + csType.length + csCats.length > 0), keep = (x) => (!csSrc.length || csSrc.includes(x.src)) && (!csType.length || csType.includes(x.type)) && (!csCats.length || csCats.includes(x.cat)) && (!csHow.length || !x.how || csHow.includes(x.how)) && (csStatus === "all" || (csStatus === "on") === (x.status === "On"));
+        {(csQ.trim().length >= 3 || csBy === "source" || csSrc.length + csType.length + csCats.length > 0) && (() => { const qs = csQ.trim().replace(/^"|"$/g, "").toLowerCase(), r0 = searchAllContent(csQ, csBy === "source" || csSrc.length + csType.length + csCats.length > 0), srcAll = qs.length >= 2 ? searchAllContent("", true).hits : [], srcHit = Array.from(new Set(srcAll.map((x) => x.src))).filter((s) => srcFull(s).toLowerCase().includes(qs) || srcAbbr(s).toLowerCase() === qs), /* a source by its name, or its short name */ keep = (x) => (!csSrc.length || csSrc.includes(x.src)) && (!csType.length || csType.includes(x.type)) && (!csCats.length || csCats.includes(x.cat)) && (!csHow.length || !x.how || csHow.includes(x.how)) && (csStatus === "all" || (csStatus === "on") === (x.status === "On"));
           const all = { hits: r0.hits.filter(keep), related: csHow.length && !csHow.includes("Changes your attacks or their damage") ? [] : r0.related.filter(keep) }, r = { hits: all.hits.slice(0, 150), related: all.related.slice(0, 150) }, row = (x, i) => (
           <div key={i} data-testid="cs-result" data-status={x.status} style={{ fontSize: 15, padding: "4px 0", borderTop: `1px solid ${colors.brass}22`, opacity: x.status === "On" ? 1 : 0.6, display: "flex", gap: 8, alignItems: "baseline" }}>
             {(() => { const canSw = !x.patch && (x.srdKey || (x.group && x.key)) && (x.status === "On" || /^Off \((switched off|switched off in Manage versions)\)$/.test(x.status)), on = x.status === "On";
               return <label className="cs-switch" title={canSw ? (on ? "On: click to switch it off. It leaves play when you reload." : "Off: click to switch it back on") : x.patch ? "A patch: open it to switch it" : "Switch the whole pack on, or pick this copy, in Your packs"} style={{ opacity: canSw ? 1 : 0.4 }}>
                 <input type="checkbox" data-testid="cs-switch" checked={on} disabled={!canSw} onChange={() => { const P = window.HBA_PACKS; if (x.srdKey) P.setItemOff("SRD", x.srdKey, on); else setOffMap(P.setItemOff(x.group, x.key, on)); setCsTick(csTick + 1); setCsDirty(true); }} /><span className="cs-knob" /></label>; })()}
-            <span><strong>{x.name}</strong> <span style={{ opacity: 0.7 }}>({x.type}, {x.source})</span>{x.how && <> · <span>{x.how}</span></>}{x.what && <span style={{ opacity: 0.85 }}>: {x.what}</span>} · <span data-testid="cs-status" style={{ color: x.status === "On" ? colors.brassLight : "#e8a87c" }}>{x.status}</span>
-            {x.group && <button style={{ ...ghost, padding: "0 8px", fontSize: 12, marginLeft: 6 }} data-testid="cs-open" onClick={() => { setReviewing(x.group); setRevQ(x.name); setTimeout(() => { const el = document.querySelector('[data-testid="pack-review-list"]'); if (el) el.scrollIntoView({ block: "center" }); }, 60); }}>Open</button>}</span></div>);
+            <span><strong>{x.name}</strong> <span style={{ opacity: 0.7 }}>({x.type}{/^SRD$/.test(x.source) ? "" : `, ${x.source}`})</span> <SrcTag src={x.src} />{x.how && <> · <span>{x.how}</span></>}{x.what && <span style={{ opacity: 0.85 }}>: {x.what}</span>} · <span data-testid="cs-status" style={{ color: x.status === "On" ? colors.brassLight : "#e8a87c" }}>{x.status}</span>
+            {x.group && <button style={{ ...ghost, padding: "0 8px", fontSize: 12, marginLeft: 6 }} data-testid="cs-open" onClick={() => { setCsBy("kind"); setReviewing(x.group); setRevQ(x.name); setTimeout(() => { const el = document.querySelector('[data-testid="pack-review-list"]'); if (el) el.scrollIntoView({ block: "center" }); }, 60); }}>Open</button>}{csText(x) !== null && !x.patch && <button style={{ ...ghost, padding: "0 8px", fontSize: 12, marginLeft: 6 }} data-testid="cs-words" title="Change how it is worded, by hand" onClick={() => setWordOn({ x, ok: false, text: csText(x) })}>Edit the words</button>}</span></div>);
           const nCat = (c) => [...r0.hits, ...r0.related].filter((x) => x.cat === c).length, box = (c, sub) => <label key={c} style={{ whiteSpace: "nowrap", marginRight: 10, opacity: nCat(c) ? 1 : 0.45, fontSize: sub ? 12.5 : 13 }}><input type="checkbox" data-testid="cs-cat" data-v={c} checked={csCats.includes(c)} onChange={(e) => setCsCats(e.target.checked ? [...csCats, c] : csCats.filter((y) => y !== c))} /> {c} ({nCat(c)})</label>;
           return <div data-testid="cs-results" style={{ marginTop: 8 }}>
             <div data-testid="cs-cats" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 0", fontSize: 15, padding: "6px 8px", border: `1px solid ${colors.brass}33`, borderRadius: 6, marginBottom: 6 }}>
               <strong style={{ marginRight: 10 }}>Show:</strong>{CS_CATS.map(([c, subs]) => subs ? <span key={c} style={{ display: "inline-flex", alignItems: "center", flexWrap: "wrap", marginRight: 10, paddingRight: 10, borderRight: `1px solid ${colors.brass}33` }}><label style={{ marginRight: 8, fontWeight: 600 }}><input type="checkbox" data-testid="cs-cat-group" data-v={c} checked={subs.every((y) => csCats.includes(y))} onChange={(e) => setCsCats(e.target.checked ? [...new Set([...csCats, ...subs])] : csCats.filter((y) => !subs.includes(y)))} /> {c}:</label>{subs.map((y) => box(y, true))}</span> : box(c))}
               {csCats.length > 0 && <button style={{ ...ghost, padding: "1px 10px", fontSize: 12 }} data-testid="cs-cat-clear" onClick={() => setCsCats([])}>Show everything</button>}</div>
             <div data-testid="cs-count" style={{ fontSize: 13, opacity: 0.75 }}>{all.hits.length + all.related.length} found{all.hits.length > 150 || all.related.length > 150 ? " (showing the first 150 of each list: narrow it with filters)" : ""}</div>
-            {r.hits.length === 0 && r.related.length === 0 && <div style={{ fontSize: 15, opacity: 0.7 }}>Nothing found.</div>}
-            {CS_CATS.flatMap(([c, subs]) => subs || [c]).map((c) => { const grp = r.hits.filter((x) => x.cat === c); return grp.length ? <div key={c} data-testid="cs-group" data-cat={c}><div className="pk-ghead">{c} <span>{grp.length}</span></div>{grp.map(row)}</div> : null; })}
+            {srcHit.map((s) => SrcBlock(s, srcAll.filter((x) => x.src === s), row, true))}
+            {csBy === "source" && Array.from(new Set(all.hits.map((x) => x.src))).filter((s) => !srcHit.includes(s)).sort((a, b) => (b === "SRD") - (a === "SRD") || a.localeCompare(b)).map((s) => SrcBlock(s, all.hits.filter((x) => x.src === s), row, qs.length >= 3))}
+            {r.hits.length === 0 && r.related.length === 0 && !srcHit.length && <div style={{ fontSize: 15, opacity: 0.7 }}>Nothing found.</div>}
+            {csBy === "kind" && CS_CATS.flatMap(([c, subs]) => subs || [c]).map((c) => { const grp = r.hits.filter((x) => x.cat === c); return grp.length ? <div key={c} data-testid="cs-group" data-cat={c}><div className="pk-ghead">{c} <span>{grp.length}</span></div>{grp.map(row)}</div> : null; })}
             {r.related.length > 0 && <div data-testid="cs-related" style={{ marginTop: 10 }}><div style={{ fontSize: 15, color: colors.brass }}>Also affects it: things that change all your attacks or their damage</div>{r.related.map(row)}</div>}
           </div>; })()}
 </div>
@@ -3066,6 +3093,10 @@ function ContentPacksTab({ colors, fontDisplay, sheetActions }) {
                         <button data-testid="pack-menu-review" onClick={() => { setReviewing(reviewing === g ? "" : g); setRevQ(""); setPackMenu(""); }}>Manage versions</button>
                         <button data-testid="pack-remove" onClick={() => { setPackMenu(""); removePack(p.name); }}>Remove</button></div>}</span>}
                   </div>
+                  {!p.builtin && (() => { const P = window.HBA_PACKS, s = P.sourceOf(p), said = { book: `A book: ${s.title}`, mixed: `Partly from a book: ${s.title}`, homebrew: "Homebrew", unsure: "Not checked: what it is" }[s.kind], on = wrong && wrong.g === g;
+                    const ask = () => { const text = `The Proving Grounds: check what this Content Pack is\n\nThe pack is at the end of this file. It says its source is: ${s.kind}${s.title ? `, ${s.title}` : ""}. The person who has it says that is wrong. They say it is:\n\n${wrong.text.trim() || "(they did not say)"}\n\nDo not take their word for it, or the pack's. Look for yourself: at the names, the wording, the setting, the credits, and what you know of published books. If you have the original document, look there too; ask for it if you need it.\n\nThen give back the whole pack as one JSON file, the same in every way but "source": { "kind": "book", "homebrew", "mixed" or "unsure", "title": the real title, "why": your reason in one sentence }, and "abbr", its usual short name. If you find they are wrong, leave the source as it should be and tell them why. If they told you of other mistakes in how it was made, check those against the original text and put them right.\n\nTHE PACK\n\n${JSON.stringify(parts.length === 1 ? P.stripLocal(parts[0]) : parts.map((q) => P.stripLocal(q)), null, 1)}\n`, a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" })); a.download = `check-${String(g).toLowerCase().replace(/[^a-z0-9]+/g, "-")}.txt`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
+                    return <div data-testid="pack-source" style={{ margin: "4px 0 0 28px", fontSize: 14 }}><span style={{ opacity: 0.8 }} title={s.why || ""}>{p.borrowed ? `Borrowed from ${p.table || "a DM's table"}, for that campaign only` : said}</span>{!p.borrowed && <button style={{ ...ghost, padding: "1px 10px", fontSize: 12, marginLeft: 8 }} data-testid="pack-wrong" onClick={() => setWrong(on ? null : { g, text: "" })}>{on ? "Close" : "This is wrong"}</button>}
+                      {on && <div data-testid="pack-wrong-box" style={{ marginTop: 6, padding: 10, border: `1px solid ${colors.brass}55`, borderRadius: 8 }}><div style={{ marginBottom: 6 }}>What is wrong, and what is it really?</div><textarea data-testid="pack-wrong-text" value={wrong.text} onChange={(e) => setWrong({ g, text: e.target.value })} placeholder="It says this is from a book. It is my own homebrew." style={{ ...fieldStyle(colors), width: "100%", minHeight: 60 }} /><div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8, flexWrap: "wrap" }}><button style={{ ...btn, padding: "6px 14px" }} data-testid="pack-wrong-file" onClick={ask}>Download the file for your AI</button><span style={{ fontSize: 13, opacity: 0.8, flex: 1 }}>Give it to your AI. It looks for itself, puts the pack right, and gives it back. Then drop that file in the box at the top.</span></div></div>}</div>; })()}
                   {!p.builtin && (() => { const P = window.HBA_PACKS, vars = P.variantsOf(g, storedPacks()), use = P.using(g), tp = P.tablePacks(), tparts = tp ? tp.packs.filter((x) => sameName(P.groupOf(x), g) || parts.some((q) => sameName(q.name, x.name))) : [];
                     const usedE = P.effective(storedPacks().filter((q) => sameName(P.groupOf(q), g)).map((q) => ({ ...q, patches: [] }))), differs = tparts.length && JSON.stringify(usedE.map((q) => P.stripLocal(q)).map((q) => { const { group, name, ...r } = q; return r; })) !== JSON.stringify(tparts.map((q) => P.stripLocal(q)).map((q) => { const { group, name, ...r } = q; return r; }));
                     const fl = P.flags(g); if (vars.length < 2 && !differs && !fl.length) return null; return (
@@ -3155,7 +3186,13 @@ const CS_CATS = [["Features", ["Class features", "Subclass features", "Feats", "
 const csCat = (e) => { const t = CS_KIND[e.kind] || e.kind, gb = (e.value && e.value.grantedBy) || {}, sub = e.sub || ({ class: "Class feature", subclass: "Subclass feature", feat: "Feat", species: "Species trait", lineage: "Species trait", background: "Background" })[gb.type];
   if (t === "Feat" || sub === "Feat") return "Feats"; if (t === "Feature") return sub === "Subclass feature" ? "Subclass features" : sub === "Species trait" ? "Species traits" : sub === "Background" ? "Species and backgrounds" : "Class features";
   return { Spell: "Spells", "Magic item": "Items", Class: "Classes and subclasses", Subclass: "Classes and subclasses", Species: "Species and backgrounds", Background: "Species and backgrounds", Monster: "Monsters", Rule: "Rules" }[t] || "Rules"; };
+const SRD_NAME = "SRD 5.2.1", srcFull = (s) => (s === "SRD" ? SRD_NAME : s), srcAbbr = (s) => (window.HBA_PACKS ? window.HBA_PACKS.abbrOf(srcFull(s)) : "SRD"), srcOf = (kind, n) => HB_SRC[kind + ":" + n] || SRD_NAME;
+// The short name of where a thing comes from, in small brackets; the whole name on hover
+function SrcTag({ kind, name, src }) { const s = src || srcOf(kind, name); return <abbr data-testid="src-tag" title={`From ${srcFull(s)}`} style={{ fontSize: "0.78em", opacity: 0.7, textDecoration: "none", cursor: "help", whiteSpace: "nowrap" }}>({srcAbbr(s)})</abbr>; }
+const withSrc = (kind, n) => `${n} (${srcAbbr(srcOf(kind, n))})`;
 const CS_KIND = { feats: "Feat", spells: "Spell", items: "Magic item", classes: "Class", subclasses: "Subclass", species: "Species", backgrounds: "Background", abilities: "Feature", monsters: "Monster", rules: "Rule", "Class feature": "Feature", "How it plays": "Feature" };
+// The words of a search result, as they are now, or null when it has none of its own
+function csText(x) { const P = window.HBA_PACKS, w = P && P.wordOf ? P.wordOf(x.srdKey ? "srd" : x.group, x.srdKey || x.key) : null; if (w != null) return w; if (/^(Monster|Species|Background):/.test(x.srdKey || "")) return null; if (/^Class feature:/.test(x.srdKey || "")) { const [, cl, f] = x.srdKey.split(":"); return featureText(cl, "", f, 1) || null; } const k = P && P.textKey ? P.textKey(x.value) : ""; return k ? x.value[k] : null; }
 function searchAllContent(q0, browse) {
   const raw = String(q0 || "").trim(), exact = /^"[^"]+"$/.test(raw), q = raw.replace(/^"|"$/g, "").trim().toLowerCase(); if (q.length < 3 && !browse) return { hits: [], related: [], exact }; // in quotes: only what names it, changes it or has it in its text; with filters set, an empty search lists everything they allow
   const P = window.HBA_PACKS, entries = [];
@@ -3169,6 +3206,7 @@ function searchAllContent(q0, browse) {
   Object.entries(SRD_ALL.feats).forEach(([n, v]) => { if (srd("feat", n)) S("Feat", n, "Feat:" + n, "SRD", v); });
   (window.HBA_SPELLS_ALL || window.HBA_SPELLS || []).forEach((sp) => { if (srd("spell", sp.n)) S("Spell", sp.n, "Spell:" + sp.n, "SRD", sp); });
   (window.HBA_ITEMS_ALL || window.HBA_ITEMS || []).forEach((it) => S("Magic item", it.name || it.n, "Magic item:" + (it.name || it.n), "SRD", it));
+  (window.HBA_MONSTERS_ALL || window.HBA_MONSTERS || []).forEach((m) => S("Monster", m.n, "Monster:" + m.n, "SRD", { type: m.t, cr: m.cr }));
   // every pack: every version, switched on or off, and every patch
   if (P) { const off = P.itemsOff(), sw = P.switches ? P.switches() : {}; const all = P.stored().concat(P.builtin());
     all.forEach((p) => { const g = P.groupOf(p), use = P.using(g), offs = off[String(g).toLowerCase()] || [], kindOf = (k) => k.slice(0, k.indexOf(":"));
@@ -3273,6 +3311,7 @@ function featureSu(className, subName, name, level) {
   return ab ? String(ab.summary).slice(0, 200) : "";
 }
 function featureText(className, subName, name, level) {
+  const mine = window.HBA_PACKS && window.HBA_PACKS.wordOf && window.HBA_PACKS.wordOf("srd", `Class feature:${className}:${name}`); if (mine != null) return mine;
   if (!RULES) return "";
   const exact = RULES.text[`${className}|${subName || ""}|${name}|${level}`];
   if (exact) return exact;
@@ -4301,6 +4340,7 @@ function CharacterSheet() {
   function buildCharacterFile() {
     return {
       format: "homebrew-academy-character",
+      ...(() => { const P = window.HBA_PACKS, here = P.campaign(), b = {}; if (!here) return {}; P.stored().filter((p) => p.borrowed === here).forEach((p) => { b[pStr(p.name, 48).trim()] = { room: here, table: p.table || "", group: P.groupOf(p), title: P.sourceOf(p).title }; }); const used = Object.keys(b).filter((n) => Object.values(HB_SRC).includes(n)); return used.length ? { campaign: here, borrowed: Object.fromEntries(used.map((n) => [n, b[n]])) } : {}; })(), // borrowed from a DM's table: it works in that campaign only
       packUse: (() => { try { return JSON.parse(window.localStorage.getItem("hba-pack-using") || "{}") || {}; } catch (e) { return {}; } })(), // which version of each Content Pack this character uses
       version: 3,
       charId, ...(portrait ? { portrait, portraitThumb } : {}),
@@ -4475,6 +4515,7 @@ function CharacterSheet() {
   function applyCharacterFile(data) {
     if (!data || data.format !== "homebrew-academy-character") { alert("That file is not a Character Builder save."); return; }
     const keepUse = (() => { try { const k = window.sessionStorage.getItem("hba-packuse-keep"); window.sessionStorage.removeItem("hba-packuse-keep"); return !!k; } catch (e) { return false; } })(); /* a version was just switched in Content Packs: the open character takes it */
+    { const P = window.HBA_PACKS, want = String(data.campaign || ""), has = P && P.stored().some((p) => p.borrowed); if (has && want && want !== P.campaign()) { P.setCampaign(want); try { window.localStorage.setItem(charKey(playerCode), JSON.stringify(data)); } catch (e) {} window.location.reload(); return; } } // a character that borrowed from a table opens with what that table lends
     if (!keepUse && data.packUse && typeof data.packUse === "object" && window.HBA_PACKS) { const P = window.HBA_PACKS, have = (() => { try { return JSON.parse(window.localStorage.getItem(P.USING_KEY) || "{}") || {}; } catch (e) { return {}; } })(), want = {};
       Object.keys(data.packUse).forEach((g) => { const v = String(data.packUse[g] || ""); if (!v || P.variantsOf(g, storedPacks()).includes(v)) want[g] = v; }); /* each character keeps its own version of each pack (if this computer has it) */
       Object.keys(have).forEach((g) => { if (!(g in want)) want[g] = ""; });
@@ -5028,15 +5069,17 @@ function IdentityTab({ sizePick = "", setSizePick = () => {}, mcCustom = false, 
           <div>
             <label style={{ fontSize: 13, opacity: 0.8 }}>Class</label>
             <select value={className} onChange={e => { setClassName(e.target.value); setSubclassName(""); }} style={fieldStyle(colors)}>
-              {Object.keys(CLASSES).map(c => <option key={c} value={c}>{c}</option>)}
+              {Object.keys(CLASSES).map(c => <option key={c} value={c}>{withSrc("class", c)}</option>)}
             </select>
+            <AboutOption kind="class" name={className} colors={colors} />
           </div>
           <div>
             <label style={{ fontSize: 13, opacity: 0.8 }}>{cls.subclassName} {hasSubclassYet ? "" : `(at level ${subclassLevel})`}</label>
             <select aria-label="Subclass" value={subclassName} onChange={e => setSubclassName(e.target.value)} disabled={!hasSubclassYet} style={{ ...fieldStyle(colors), opacity: hasSubclassYet ? 1 : 0.5, ...attnEdge("subclass") }}>
               <option value="">— none yet —</option>
-              {Object.keys(cls.subclasses).map(s => <option key={s} value={s}>{s}</option>)}
+              {Object.keys(cls.subclasses).map(s => <option key={s} value={s}>{withSrc("subclass", s)}</option>)}
             </select>
+            {subclassName && <AboutOption kind="subclass" name={subclassName} className={className} colors={colors} />}
           </div>
           <div>
             <label style={{ fontSize: 13, opacity: 0.8 }}>{extraClasses.length ? `${className} level` : "Level"}</label>
@@ -5087,8 +5130,9 @@ function IdentityTab({ sizePick = "", setSizePick = () => {}, mcCustom = false, 
           <div>
             <label style={{ fontSize: 13, opacity: 0.8 }}>Species</label>
             <select value={species} onChange={e => { setSpecies(e.target.value); setLineage(""); setSizePick(""); }} style={fieldStyle(colors)}>
-              {Object.keys(SPECIES).map(s => <option key={s} value={s}>{s}</option>)}
+              {Object.keys(SPECIES).map(s => <option key={s} value={s}>{withSrc("species", s)}</option>)}
             </select>
+            <AboutOption kind="species" name={species} colors={colors} />
             {speciesSizes(species).length > 1 && (
               <select aria-label="Size" data-testid="species-size" value={sizePick || speciesSizes(species)[0][0]} onChange={e => setSizePick(e.target.value)} style={{ ...fieldStyle(colors), marginTop: 8 }}>
                 {speciesSizes(species).map(([z, h]) => <option key={z} value={z}>Size: {z}{h ? ` (${h[0]} to ${h[1]} feet tall)` : ""}</option>)}
@@ -5105,7 +5149,7 @@ function IdentityTab({ sizePick = "", setSizePick = () => {}, mcCustom = false, 
             <label style={{ fontSize: 13, opacity: 0.8 }}>Background</label>
             <div style={{ display: "flex", gap: 8 }}>
               <select value={background} onChange={e => { setBackground(e.target.value); setBgBonusChoices([]); setOriginCustom(null); setOriginOpen(false); }} style={fieldStyle(colors)}>
-                {Object.keys(BACKGROUNDS).map(b => <option key={b} value={b}>{b}</option>)}
+                {Object.keys(BACKGROUNDS).map(b => <option key={b} value={b}>{withSrc("background", b)}</option>)}
               </select>
               <button onClick={() => (originOpen ? setOriginOpen(false) : startOrigin())} data-testid="customize-origin" style={{ whiteSpace: "nowrap", background: originCustom ? colors.brass : "transparent", color: originCustom ? colors.ink : colors.brassLight, border: `1px solid ${colors.brass}`, borderRadius: 6, padding: "0 12px", fontFamily: fontDisplay, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
                 {originOpen ? "Done" : "Customize Origin"}
@@ -5603,6 +5647,7 @@ function FeatChoices({ name, choices, onChange, colors, listsUsed = [] }) {
   const label = { fontSize: 13, opacity: 0.8, margin: "8px 0 4px" };
   return (
     <div data-testid="feat-choices">
+      <AboutOption kind="feat" name={featBase(name)} colors={colors} />
       {def.prereq && <div style={{ fontSize: 13, opacity: 0.75, marginTop: 6 }}><strong>Prerequisite:</strong> {def.prereq}</div>}
       <div style={{ fontSize: 15, opacity: 0.9, marginTop: 6, lineHeight: 1.5 }}>{def.text}</div>
       {g.skills && (<>
@@ -5681,6 +5726,16 @@ function FeatChoices({ name, choices, onChange, colors, listsUsed = [] }) {
 }
 
 // A dropdown of feats. allowed: names the rules allow in this slot. With Further Customization on, the rest are listed too.
+// What an option says, folded until it is opened: its traits or features, and where it comes from
+function AboutOption({ kind, name, className, colors }) {
+  const [open, setOpen] = useState(false); if (!name) return null; let rows = [];
+  if (open) { const mech = (n) => { const m = [...BUILTIN_MECHANICS, ...PACK_ABILITIES].find((x) => x && x.name === n && x.text && (x.grantedBy || {}).name === name); return m ? m.text : ""; };
+    if (kind === "species") { const s = SPECIES[name] || {}; rows = (s.traits || []).map((t) => { const i = String(t).indexOf(": "), n = i > 0 ? t.slice(0, i) : String(t); return [n, mech(n.replace(/ \(.*$/, "")) || (i > 0 ? t.slice(i + 2) : "")]; }); if (s.speed) rows.unshift(["Speed", `${s.speed} feet`]); if (s.lineage) Object.entries(s.lineage.options || {}).forEach(([o, v]) => rows.push([o, (v.traits || []).map((t) => `${t.level > 1 ? `Level ${t.level}, ` : ""}${t.name}: ${t.text}`).join(" ")])); }
+    else if (kind === "feat") { const f = featDef(name) || {}; if (f.prereq) rows.push(["Needs", String(f.prereq)]); rows.push(["", f.text || ""]); }
+    else { const by = kind === "subclass" ? ((CLASSES[className] || {}).subclasses || {})[name] : (CLASSES[name] || {}).features; Object.entries(by || {}).forEach(([l, list]) => (list || []).forEach((f) => { if (!/^(Ability Score Improvement|Epic Boon|Subclass feature|Subclass)$/i.test(f)) rows.push([`Level ${l}: ${f}`, featureText(kind === "subclass" ? className : name, kind === "subclass" ? name : "", f, +l) || mech(f)]); })); } }
+  return <div style={{ marginTop: 4, fontSize: 14 }}><button data-testid={`about-${kind}`} aria-expanded={open} onClick={() => setOpen(!open)} style={{ background: "none", border: "none", color: colors.brassLight, cursor: "pointer", padding: "2px 0", fontSize: 14 }}>{open ? "▾" : "▸"} About {name}</button> <SrcTag kind={kind} name={name} />
+    {open && <div data-testid="about-text" style={{ maxHeight: 340, overflowY: "auto", margin: "4px 0 6px", padding: "8px 12px", border: `1px solid ${colors.brass}44`, borderRadius: 8, lineHeight: 1.5 }}>{rows.filter(([a, b]) => a || b).map(([a, b], i) => <p key={i} style={{ margin: "0 0 8px" }}>{a && <strong style={{ color: colors.brassLight }}>{a}{b ? ". " : ""}</strong>}{b}</p>)}{!rows.some(([a, b]) => a || b) && <span style={{ opacity: 0.7 }}>No description came with it.</span>}</div>}</div>;
+}
 function FeatPicker({ value, onPick, cats, taken, custom, colors, label, className }) {
   const names = Object.keys(FEATS).filter(n => n !== "Ability Score Improvement");
   const free = (n) => FEATS[n].repeatable || n === value || !taken.includes(n);
@@ -5694,7 +5749,7 @@ function FeatPicker({ value, onPick, cats, taken, custom, colors, label, classNa
       {unknown && <option value={value}>{value}</option>}
       {FEAT_CATEGORIES.concat("Any").map(cat => {
         const list = legal.filter(n => FEATS[n].category === cat);
-        return list.length ? <optgroup key={cat} label={cat === "Any" ? "Content Pack feats" : `${cat} feats`}>{list.map(n => <option key={n} value={n}>{n}</option>)}</optgroup> : null;
+        return list.length ? <optgroup key={cat} label={cat === "Any" ? "Content Pack feats" : `${cat} feats`}>{list.map(n => <option key={n} value={n}>{withSrc("feat", n)}</option>)}</optgroup> : null;
       })}
       {others.length > 0 && <optgroup label="Beyond the rules (shown in red)">{others.map(n => <option key={n} value={n}>{n} ({FEATS[n].category})</option>)}</optgroup>}
     </select>
@@ -5847,6 +5902,11 @@ function registerSpell(sp) {
 (window.HBA_SPELLS || []).forEach(registerSpell);
 // A sheet stores spell names. Older sheets may hold "Name (Level 2 Evocation)" or a name typed by hand.
 const spellOf = (str) => { const t = String(str || "").trim().toLowerCase(); return SPELL_BY_NAME[t] || SPELL_BY_NAME[t.replace(/\s*\([^)]*\)\s*$/, "")] || null; };
+const spellSrc = (n) => HB_SRC["spell:" + n] || SRD_NAME, srcRank = (s) => (s === SRD_NAME ? "0" : "1" + s.toLowerCase());
+const spellSrcFits = (n, q) => { const s = spellSrc(n); return s.toLowerCase().includes(q) || srcAbbr(s).toLowerCase() === q; };
+const packGroupOf = (name) => { const P = window.HBA_PACKS, p = P ? P.stored().concat(P.builtin()).find((x) => sameName(x.name, name) || sameName(P.groupOf(x), name)) : null; return p ? P.groupOf(p) : name; };
+const spellIsOff = (sp) => { const P = window.HBA_PACKS; if (!P) return false; const s = spellSrc(sp.n), o = P.itemsOff(); return (o[s === SRD_NAME ? "srd" : packGroupOf(s).toLowerCase()] || []).includes((s === SRD_NAME ? "Spell:" : "spells:") + sp.n); };
+const offSpells = () => { const P = window.HBA_PACKS; if (!P) return []; const o = P.itemsOff(), srd = new Set(o.srd || []), out = (window.HBA_SPELLS_ALL || []).filter((s) => srd.has("Spell:" + s.n)).map((s) => ({ ...s, src: SRD_NAME })); P.effective().forEach((p) => { const off = new Set(o[P.groupOf(p).toLowerCase()] || []); (Array.isArray(p.spells) ? p.spells : []).forEach((s) => { const n = P.entryName(s); if (n && off.has("spells:" + n)) out.push({ n, l: +(s.level || s.l) || 0, s: s.school || s.s || "", c: s.classes || s.c || [], src: pStr(p.name, 48).trim() }); }); }); return out; };
 const spellLine = (sp) => (sp.l ? `Level ${sp.l} ${sp.s}` : `${sp.s} cantrip`);
 // Prepared Spells by class level, from the class tables.
 const PREPARED_SPELLS = {
@@ -6240,6 +6300,7 @@ function SpellsTab({ spellExtra = [], setSpellExtra = () => {}, casterRows = [],
   const [bookTab, setBookTab] = useState("prepared"); // a Wizard: Prepared Spells or the Spellbook
   const [extraQ, setExtraQ] = useState(""); // searching for an additional spell
   const addExtra = false;
+  const [spTick, setSpTick] = useState(0), [spOpen, setSpOpen] = useState({}), [spNote, setSpNote] = useState("");
   const [sortBy, setSortBy] = useState("level");      // "level" (alphabetical inside each level) or "name"
   const [search, setSearch] = useState("");
   const [anyList, setAnyList] = useState(false);     // customization: spells from every class list
@@ -6253,8 +6314,11 @@ function SpellsTab({ spellExtra = [], setSpellExtra = () => {}, casterRows = [],
   const q = search.trim().toLowerCase();
   const pool = ALL_SPELLS.filter(sp =>
     !chosen.has(sp.n) && (wideList || (caster && (sp.c.includes(className) || (spellInfo.extraLists || []).some(l => sp.c.includes(l) && sp.l > 0)))) && (sp.l === 0 || sp.l <= topLevel)
-    && (!spellInfo.book || wideList || addExtra || wideLevel && sp.l > maxLevel || sp.l === 0 || spellInfo.book.includes(sp.n)) && !levelsOff.includes(sp.l) && spellMatch(sp, q))
-    .sort((a, b) => (sortBy === "level" ? a.l - b.l : 0) || a.n.localeCompare(b.n));
+    && (!spellInfo.book || wideList || addExtra || wideLevel && sp.l > maxLevel || sp.l === 0 || spellInfo.book.includes(sp.n)) && !levelsOff.includes(sp.l) && !spellIsOff(sp) && (spellMatch(sp, q) || (q.length >= 2 && spellSrcFits(sp.n, q))))
+    .sort((a, b) => (sortBy === "source" ? srcRank(spellSrc(a.n)).localeCompare(srcRank(spellSrc(b.n))) || a.l - b.l : sortBy === "level" ? a.l - b.l : 0) || a.n.localeCompare(b.n));
+  // By source: a heading for each, with a switch. What is switched off is folded, and grey when it is opened
+  const spellSrcs = sortBy === "source" ? (() => { const m = {}; ALL_SPELLS.forEach((sp) => { const s = spellSrc(sp.n); (m[s] = m[s] || { on: [], off: [] })[spellIsOff(sp) ? "off" : "on"].push(sp); }); offSpells().forEach((sp) => { if (spellOf(sp.n)) return; (m[sp.src] = m[sp.src] || { on: [], off: [] }).off.push(sp); }); return m; })() : {};
+  const flipSpells = (s, names, on) => { window.HBA_PACKS.setItemsOff(s === SRD_NAME ? "SRD" : packGroupOf(s), names.map((n) => (s === SRD_NAME ? "Spell:" : "spells:") + n), !on); setSpTick(spTick + 1); if (on && names.some((n) => !spellOf(n))) setSpNote(`Switched on. What was off when this page opened is loaded the next time you open the Character Builder.`); };
   const levelChoices = Array.from({ length: topLevel + 1 }).map((_, i) => i); // 0 is cantrips; only the levels this character can reach
   const shownLevels = levelChoices.filter(l => !levelsOff.includes(l));
   const allOn = shownLevels.length === levelChoices.length;
@@ -6267,6 +6331,15 @@ function SpellsTab({ spellExtra = [], setSpellExtra = () => {}, casterRows = [],
   const flipExtra = (name) => setSpellExtra(spellExtra.includes(name) ? spellExtra.filter(n => n !== name) : [...spellExtra, name]);
   const rows = spellInfo.list.filter(e => e.raw);
   const cantripRows = rows.filter(e => e.sp && e.sp.l === 0), spellRows = rows.filter(e => e.sp && e.sp.l > 0).sort((a, b) => a.sp.l - b.sp.l), handRows = rows.filter(e => !e.sp);
+  const poolRow = (sp) => { const ok = legal(sp); return (<div key={sp.n} data-testid={`pool-${sp.n}`} style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 10px", borderBottom: `1px solid ${colors.brass}18` }}>
+                  <div style={{ flex: 1 }}>
+                    <strong style={{ fontSize: 15 }}>{sp.n}</strong>
+                    <span style={{ fontSize: 13, opacity: 0.7, marginLeft: 8 }}>{spellLine(sp)} · {sp.c.join(", ")}</span> <SrcTag kind="spell" name={sp.n} /><SpellMarks sp={sp} colors={colors} />
+                  </div>
+                  {sortBy === "source" && <button data-testid="pool-one-off" title="Switch this spell off" onClick={() => flipSpells(spellSrc(sp.n), [sp.n], false)} style={{ background: "none", border: "none", color: colors.parchment, opacity: 0.6, fontSize: 13, cursor: "pointer" }}>Switch off</button>}
+                  <button disabled={!ok && !custom && !addExtra} onClick={() => add(sp.n)} title={addExtra ? "Added as an additional spell" : ok ? "" : custom ? "Past your limits: it will show in red" : "Past your limits"}
+                    style={{ background: "transparent", border: `1px solid ${ok ? colors.brass : CUSTOM_RED}`, color: ok ? colors.brassLight : CUSTOM_RED, borderRadius: 6, padding: "3px 12px", fontSize: 13, cursor: ok || custom ? "pointer" : "default", opacity: ok || custom ? 1 : 0.35 }}>Add</button>
+                </div>); };
   const stat = (label, val, red) => (
     <div style={{ background: colors.inkLight, border: red ? `1.5px solid ${CUSTOM_RED}` : `1px solid ${colors.brass}55`, borderRadius: 8, padding: "10px 6px", textAlign: "center", minWidth: 0 }}>
       <div style={{ fontSize: 10.5, textTransform: "uppercase", opacity: 0.8, color: red ? CUSTOM_RED : undefined }}>{label}</div>
@@ -6397,6 +6470,7 @@ function SpellsTab({ spellExtra = [], setSpellExtra = () => {}, casterRows = [],
             <select aria-label="Sort spells" value={sortBy} onChange={e => setSortBy(e.target.value)} style={{ ...fieldStyle(colors), width: 170 }}>
               <option value="level">Sort by level</option>
               <option value="name">Sort A to Z</option>
+              <option value="source">By source</option>
             </select>
             <SpellSearch label="Search spells" value={search} onChange={setSearch} colors={colors} placeholder="Name or tag: ritual, fire, charmed…" style={{ ...fieldStyle(colors), width: 260 }} />
             {custom && <label style={check}><input type="checkbox" checked={anyList} onChange={e => setAnyList(e.target.checked)} data-testid="any-list" /> Any spell list</label>}
@@ -6407,19 +6481,18 @@ function SpellsTab({ spellExtra = [], setSpellExtra = () => {}, casterRows = [],
             {custom ? " Spells past your limits can still be added and will show in red." : ""}
           </div>
           <div style={{ maxHeight: 420, overflowY: "auto", border: `1px solid ${colors.brass}30`, borderRadius: 6 }}>
-            {pool.map((sp, i) => {
+            {spNote && <div data-testid="pool-note" style={{ padding: "6px 10px", fontSize: 13, color: colors.brassLight }}>{spNote}</div>}
+            {sortBy === "source" && Object.keys(spellSrcs).sort((a, b) => srcRank(a).localeCompare(srcRank(b))).filter((s) => !q || pool.some((sp) => spellSrc(sp.n) === s) || s.toLowerCase().includes(q)).map((s) => { const { on, off } = spellSrcs[s], isOn = on.length > 0, open = spOpen[s] !== undefined ? spOpen[s] : isOn, mine = pool.filter((sp) => spellSrc(sp.n) === s); return (<div key={s} data-testid="pool-src" data-src={s} style={{ opacity: isOn ? 1 : 0.55 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", background: colors.inkLight, position: "sticky", top: 0, zIndex: 1 }}><label className="cs-switch" title={isOn ? `Switch the spells from ${s} off` : `Switch the spells from ${s} on`}><input type="checkbox" data-testid="pool-src-switch" checked={isOn} onChange={() => { flipSpells(s, isOn ? on.map((x) => x.n) : off.map((x) => x.n), !isOn); setSpOpen({ ...spOpen, [s]: !isOn }); }} /><span className="cs-knob" /></label><button data-testid="pool-src-open" aria-expanded={open} onClick={() => setSpOpen({ ...spOpen, [s]: !open })} style={{ background: "none", border: "none", color: colors.brassLight, fontFamily: fontDisplay, fontSize: 14, cursor: "pointer", flex: 1, textAlign: "left" }}>{open ? "▾" : "▸"} {s} <SrcTag src={s} /> <span style={{ opacity: 0.7, fontSize: 12 }}>{isOn ? `${mine.length} here${off.length ? `, ${off.length} off` : ""}` : "off"}</span></button></div>
+              {open && mine.map((sp) => poolRow(sp))}
+              {open && off.filter((sp) => !q || sp.n.toLowerCase().includes(q) || s.toLowerCase().includes(q)).sort((a, b) => a.n.localeCompare(b.n)).map((sp) => <div key={sp.n} data-testid="pool-off" style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 10px", opacity: 0.5, borderBottom: `1px solid ${colors.brass}18` }}><strong style={{ fontSize: 15, flex: 1 }}>{sp.n}</strong><button data-testid="pool-one-on" onClick={() => flipSpells(s, [sp.n], true)} style={{ background: "transparent", border: `1px solid ${colors.brass}`, color: colors.brassLight, borderRadius: 6, padding: "3px 12px", fontSize: 13, cursor: "pointer" }}>Switch on</button></div>)}
+            </div>); })}
+            {sortBy !== "source" && pool.map((sp, i) => {
               const ok = legal(sp);
               const head = sortBy === "level" && (i === 0 || pool[i - 1].l !== sp.l);
               return (<React.Fragment key={sp.n}>
                 {head && <div data-testid="pool-heading" style={{ fontFamily: fontDisplay, fontSize: 13, color: colors.brassLight, textTransform: "uppercase", padding: "8px 10px 4px", background: colors.inkLight }}>{levelName(sp.l)}</div>}
-                <div data-testid={`pool-${sp.n}`} style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 10px", borderBottom: `1px solid ${colors.brass}18` }}>
-                  <div style={{ flex: 1 }}>
-                    <strong style={{ fontSize: 15 }}>{sp.n}</strong>
-                    <span style={{ fontSize: 13, opacity: 0.7, marginLeft: 8 }}>{spellLine(sp)} · {sp.c.join(", ")}</span><SpellMarks sp={sp} colors={colors} />
-                  </div>
-                  <button disabled={!ok && !custom && !addExtra} onClick={() => add(sp.n)} title={addExtra ? "Added as an additional spell" : ok ? "" : custom ? "Past your limits: it will show in red" : "Past your limits"}
-                    style={{ background: "transparent", border: `1px solid ${ok ? colors.brass : CUSTOM_RED}`, color: ok ? colors.brassLight : CUSTOM_RED, borderRadius: 6, padding: "3px 12px", fontSize: 13, cursor: ok || custom ? "pointer" : "default", opacity: ok || custom ? 1 : 0.35 }}>Add</button>
-                </div>
+                {poolRow(sp)}
               </React.Fragment>);
             })}
             {pool.length === 0 && <div style={{ padding: 12, fontSize: 15, opacity: 0.7 }}>No spells match.</div>}
@@ -7234,10 +7307,12 @@ function PacksPage() { // Content Packs on its own (the Proving Grounds' Content
 }
 const SRD_ALL = { species: { ...SPECIES }, backgrounds: { ...BACKGROUNDS }, feats: { ...FEATS }, classes: Object.fromEntries(Object.entries(CLASSES).map(([c, v]) => [c, v.features || {}])) }; // everything, for the search, before anything switched off is taken out
 (() => { const off = window.HBA_SRD_OFF || {}; if (!Object.keys(off).length) return;
+  { const none = (o, k, h) => !Object.keys(o).some((n) => !off[k + n] || HB_SRC[h + n]); if (none(SPECIES, "Species:", "species:")) delete off["Species:Human"]; if (none(BACKGROUNDS, "Background:", "background:")) delete off["Background:" + Object.keys(BACKGROUNDS)[0]]; } // one is always left, or there is nothing to build with
   Object.keys(SPECIES).forEach((n) => { if (off["Species:" + n] && !HB_SRC["species:" + n]) delete SPECIES[n]; });
   Object.keys(BACKGROUNDS).forEach((n) => { if (off["Background:" + n] && !HB_SRC["background:" + n]) delete BACKGROUNDS[n]; });
   Object.keys(FEATS).forEach((n) => { if (off["Feat:" + n] && !HB_SRC["feat:" + n]) delete FEATS[n]; });
   Object.entries(CLASSES).forEach(([cl, c]) => { if (!c.features) return; c.features = Object.fromEntries(Object.entries(c.features).map(([lv, list]) => [lv, (list || []).filter((f) => !off[`Class feature:${cl}:${f}`])])); }); })();
+{ const w = window.HBA_PACKS && window.HBA_PACKS.words ? window.HBA_PACKS.words() : {}; Object.keys(FEATS).forEach((n) => { if (w["srd|Feat:" + n] != null && !HB_SRC["feat:" + n]) FEATS[n] = { ...FEATS[n], text: w["srd|Feat:" + n] }; }); } // feats with their wording changed by hand
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(PACKS_ONLY ? <PacksPage /> : <CharacterSheet />);
   </script>

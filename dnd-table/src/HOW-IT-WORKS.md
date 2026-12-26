@@ -462,17 +462,39 @@ Candle, lamp, lantern and torch are the 2024 numbers. A fire counting as a torch
 
 | Advanced prop | What it is |
 | --- | --- |
-| Trigger | An invisible area painted on the map. Something entering it sets it off |
+| Trigger | An invisible area painted on the map. It is set off by something entering it (anyone, only players, only monsters, or certain creatures picked on the map: the portcullis drops only when the enemy retreats behind it), or by weight: when what is on it weighs more than so many pounds, or less. Weight counts creatures, what they carry, items and things on the ground, so a halfling may not set it off and two people will, and an idol can be swapped for a bag of sand |
+| Creature trigger | Watches one or more creatures picked on the map. Set off when it drops to a number of Hit Points or a percent, drops to 0, dies, gains a condition, or loses one. With several creatures: any of them, or all of them. Once, or every time |
 | Trigger with several conditions | A list of as many conditions as wanted, each showing the name of what it is linked to, folded or open, dragged into order. It goes off when all are met. A switch, In order, is off to begin with; on, they must be met in the order of the list |
 | Timer | Goes off after so many rounds, every so many rounds, or on chosen numbers of a die rolled each round. It is on or off, by hand or by a trigger |
 | Launcher | Aimed, and set to what it shoots: arrows, darts, a jet of fire, gas. An attack roll or a save, its damage, and how many shots it has |
 | Falling block | Anything up high that drops. Whoever is under it makes a Dexterity save or takes damage. What lands stays as rubble, by the rule for piled things |
+| Moving object | Any item (a boulder, a mine cart, a blade), or an area with no item (a wall of fire), and the path it takes. Two ways to set the path: draw it and give its feet each round or how many rounds the whole way takes; or click where it is at the end of each round. The feet between the points are shown. What is in its way takes the hit: a creature makes a save (damage, and if chosen Prone, or pushed along); an item, a door or a wall takes the damage by the rules for objects. If that breaks it, it keeps going; if not, it stops there and hits it again each round until it is through, and then goes on at the same pace, later, never skipping ahead. Fire sets what can burn alight. While it is selected its points show on the map: drag one to move it, click one and then ✕ to take it out |
 | Rising water | The same water as in the Ground tray, with its depth changing over time: how deep, and how many feet each round. It asks for a trigger, and draining is another trigger. Plain water stays where it is |
 | Portal | Two ends, on any floor or map. Click to place the first end, move the mouse to turn it, click to set which way it faces; then the same for the second. Each end has a switch, Enter here: both on is two ways, one on is one way, none is closed. It has a size, which decides who fits, and a front: it is entered only from there. Three switches for its look, in any mix: Mirror (the other side is seen in it), Fog, and Shimmer. Without the mirror it is a color, which can be changed. What is on the other side can be seen through a mirror, but no attack or spell goes through, since nothing says it does. Gate uses this, 5 to 20 feet across, with the mirror on |
 | Moving platform | An area, with its ground, its walls and everything on it. Click each place it stops; where it starts is stop one. The stops are listed, can be renamed, and clicking one goes there on the map; their markers show only while it is being edited. Right-click, Use, and pick a stop, or a trigger sends it. It doesn't cross the map: it is gone from one place and there at the next. In Initiative it arrives at the top of a round, after the number of rounds set for each leg; outside it, at once. A switch, Stop at each one, is off to begin with. A stop with something in it is blocked, and it says so |
-| Glyph | A symbol on the floor, a door or a chest, holding a spell. In Add a spell, next to placing the spell itself, a Glyph button places a glyph with that spell in it. It is set off like anything else, once, unless it is set to reset. Finding a Glyph of Warding is an Intelligence (Investigation) check against the spell's save DC. The glyph has its own color; the spell in it keeps its own look (design and color), changed in the same pop-up as any spell |
+| Glyph | A symbol on the floor, a door or a chest, holding a spell. In Add a spell, next to placing the spell itself, a Glyph button is a quick way to the glyph in the Triggers tray, with that spell in it. It is set off like anything else, once, unless it is set to reset. Finding a Glyph of Warding is an Intelligence (Investigation) check against the spell's save DC. The glyph has its own color; the spell in it keeps its own look (design and color), changed in the same pop-up as any spell |
 | Spawner | A marker players never see, a cave mouth or a door, with a list of waves: each a set of creatures and how many (four goblins and a goblin boss). Each time it is set off, creatures appear in the open squares nearest the marker. Three ways: the same group every time, the waves in order, or any wave at random. A cap is the most creatures it ever makes. In Initiative they roll and join from the next round; outside it, Initiative starts. With a timer, a new wave comes each round |
 | Message | Words on everyone's screen, a sound, or both |
+
+**Puzzles**, in the same tray:
+
+| Puzzle | What it is |
+| --- | --- |
+| Beam of light | A beam that goes straight out from where it is, in one of eight directions, until something solid stops it. Glass lets it through, and an open door does. A trigger can switch it on or off |
+| Mirror | A standing mirror that can be turned. It throws a beam off again, by the way it faces |
+| Light catcher | Goes off when a beam reaches it |
+| Turning item | Any item can be set to turn. In play, whoever is next to it turns it an eighth of a turn, and which way it faces is a state like any other, for a link or for several conditions |
+| Push block | Any loose item can be pushed or pulled a square at a time, by the rule: up to twice what the creature can carry, and with more than it can carry its Speed is 5 feet. A push block is on rollers: anyone can push it |
+| Combination dial | One to eight wheels of numbers, letters or symbols, and the right answer. Players next to it turn the wheels; the right answer sets it off |
+| Keyed slot | Takes one certain item, by name, from the inventory of a creature next to it, and goes off when it is in |
+
+**The tray has five parts:** Triggers (trigger, creature trigger, several conditions, timer, glyph), Hazards (launcher, falling block, rising water, moving object), Passages (portal, moving platform), Events (spawner, message) and Puzzles.
+
+**Inspect.** Every item, door and visible advanced prop can have words to read when it is inspected, set in Build. In play: right-click, Inspect; or hold I and click it. A second line can be hidden behind a check (Investigation, Perception and so on, against a DC): everyone reads the first line, and only who makes the check reads the second. Each creature has one try. In Initiative the check takes an action (Study, or Search), like any other.
+
+**What a creature weighs** (the SRD gives no table, so these are ours): Tiny 5 lb., Small 40, Medium 165, Large 1,000, Huge 8,000, Gargantuan 60,000, and what it carries.
+
+**An item's trigger button.** Click any item in Build and a small ⚡ button shows with its other buttons; a right-click has it too (Triggers…). It opens what is set on the item: its path, what changes it, what waits for it, or Use it as a trigger.
 
 A pit is a hidden hatch. A drawbridge is an ordinary structure with two states. A sliding wall and a cage that drops are, too.
 
@@ -485,6 +507,20 @@ A pit is a hidden hatch. A drawbridge is an ordinary structure with two states. 
 Nothing starts by itself when a map opens: something has to set it off, and Initiative starting, or a round being reached, can be that something.
 
 **How a spell looks.** Seven designs do for most spells: Fog, Fire, Ice, Light, Runes, Thorns and Shadow, each in any color. Each fades out at the edge of its area, over a little less than half a square, and a thin line still shows which squares are in it. A design fills any space without looking like rows of the same picture. They come from the spells that say how they look (Fog Cloud, Wall of Fire, Ice Storm, Moonbeam, Magic Circle, Wall of Thorns, Circle of Death), and spells like them share them. A few suit none of the seven and have Shimmer, Waves, Cracked or Plain. A spell nobody could see (Alarm, Detect Magic, Wall of Force, an illusion) is only an outline. A new spell gets its look from its own words, then its damage. Whoever casts it can pick another design and color and keep it for that spell; Reset to default brings back the usual one.
+
+### Content: sources, wording and sharing (settled Dec 26 2026)
+
+Built Dec 26 2026, all but line 9, which is for after 6.0. In the code: `packs.js` (`setItemsOff`, `wordOf`, `setWord`, `abbrOf`, `sourceOf`, `owns`, `borrow`, `withoutBorrowed`, `takeVersion`), the Content Packs search in `src/builder.html` (`SrcBlock`, `AboutOption`, `SrcTag`), and the Monster Roster, Rules and shared content panels in `src/resolver.html`. A pack made before this has no source written in it: it counts as a book until an AI has looked at it.
+
+1. **Rules, spells, monsters, subclasses, species, feats, items: by source.** Every list can be sorted by source: one heading for each book or pack (Grim Hollow, say), with one switch for all of it and a switch for each thing in it. Off: the heading folds shut, and what is in it is grey when opened. Typing the name of a source finds its heading.
+2. **Finding by tag or by words.** A search finds what is about it (attack also finds Sneak Attack); words in quotes find only those words ("sneak attack").
+3. **Wording can be changed by hand**, for any rule or feature. Pressing edit first says that this changes only the words, not what the program does, and takes I understand.
+4. **Where a thing comes from** shows after its name: the short name of the source in small brackets, and the whole name on hover. SRD 5.2.1 content first.
+5. **Descriptions in the Character Builder.** Every subclass, species and feat has its description there, folded until it is opened. SRD text only in the program; the rest comes from the person's own upload.
+6. **What owning a book does.** I own this book is only for the three 2024 core books and only opens rules in our own words. A book's own wording comes only from the person's own upload.
+7. **Sharing.** The DM can share anything at their table. A player can send their version of a feature to another player only if both have that source; the other can switch it on. A player can choose to always use the DM's version at that table. What is borrowed works only in that campaign. A character can be saved to a file; a feature changed on a character for good can not be changed back.
+8. **What a source really is.** The AI that codes an upload looks at what it is (homebrew, or which book) and writes that down, and the program goes by that, not by the name the person gives it. A This is wrong button: the person says what is wrong and what it is, downloads the file for the AI, and the AI checks it again for itself and corrects it.
+9. **The three core books.** The program has every building block their features need, and a way to look up each feature by name, book and page, with none of the text. The test: about half of what is in them, the most unlike each other, built several ways from the instructions, on more than one AI, and compared. It is a test only, nothing of it goes in the program. (After 6.0.)
 
 ## 8. Scenes
 
