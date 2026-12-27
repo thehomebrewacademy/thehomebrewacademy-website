@@ -239,6 +239,22 @@ A map is a stack of layers. Each layer has one job, and a new thing belongs to e
 
 **Adding a tool to the map.** It looks, measures or marks: the toolbox on the left, with a key of its own. It makes something: the tray along the bottom. It changes the whole map: that map's Settings. Only the DM may use it: only the DM sees it.
 
+### Spells tied to a place
+
+Each is a setting on the spell, so a homebrew one works the same (the settings are in the Content Pack instructions).
+
+- **Near the caster** (Holy Aura, Pass without Trace, Aura of Life): the effect stays, and does nothing while the creature is farther away than that.
+- **Inside the area** (Web, Zone of Truth, Silence, Moonbeam, Hallow): leaving the area ends it.
+- **Too far apart** (Warding Bond): past that distance it ends for both.
+- **Kept out** (Magic Circle, Hallow, Antilife Shell, Tiny Hut, Wind Wall): the creatures it names can't move in. One already inside can leave.
+- **No magic** (Antimagic Field): no spell or magic from inside, or on anyone inside. A **Globe of Invulnerability** stops spells of its level or lower from outside.
+- **Only enemies, or only some kinds** (Guardian of Faith, Forbiddance), and **used up** after so much damage (Guardian of Faith, 60).
+- **Running away** (Fear, Eyebite, Command, Dissonant Whispers): to the square it can reach that is farthest from the caster, around fire and harmful areas. On its own turn its player presses Run, or moves it by hand.
+- **Out of sight** (Fear's repeat save, Eyebite's end) means no line of sight: Total Cover, darkness or fog.
+- **Moving an area** (Moonbeam 60 feet, Flaming Sphere, Conjure Animals and Conjure Celestial 30): drag it.
+- **Things in the area:** damage, a push, flames out, water frozen, Darkness undone.
+- **When it ends in the air:** Levitate sets the creature down gently; Fly lets it fall. Coming back to a space that is taken puts it in the nearest free one.
+
 ### Hexagon maps
 
 Both kinds of hexagons (pointed and flat tops) follow the same rules as squares, one hexagon for one square.
