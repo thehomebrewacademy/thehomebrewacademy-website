@@ -140,7 +140,7 @@ window.HBA_TALL = (function () {
       var all = groups[g], want = String(use[g] || ''), mine = all.filter(function (p) { return !p.variant; }), pick = all.filter(function (p) { return String(p.variant || '') === want; });
       var parts = pick.length ? pick : (mine.length ? mine : all), variant = pick.length ? want : '';
       // my own patches (kept on my copy) go on top of whichever version is used; a version's own patches first
-      var pats = (variant ? patchesOf(parts[0]) : []).concat(patchesOf((mine[0] || parts[0]))), seenP = {}; pats = pats.filter(function (x) { var k = x.id || x.name; if (seenP[k]) return false; seenP[k] = 1; return true; });
+      var pats = (variant ? patchesOf(parts[0]) : []).concat(patchesOf((mine[0] || parts[0]))), seenP = {}; pats = pats.filter(function (x) { if ((parts[0].patchesIn || []).indexOf(String(x.id)) >= 0) return false; var k = x.id || x.name; if (seenP[k]) return false; seenP[k] = 1; return true; });
       pats.forEach(function (pt) { if (pt.off) return; var data = pt.data || {}, skip = (Array.isArray(pt.dormant) ? pt.dormant : []).slice();
         if (pt.base && typeof pt.base === 'object') patchKeys(data).forEach(function (key) { if (skip.indexOf(key) >= 0) return; if (pt.base[key] !== undefined && pt.base[key] !== hash(valueOf(parts, key))) { skip.push(key); if (!list || list === 'flag') FLAGS.push({ group: groupOf(parts[0]), patchId: pt.id, patch: pt.name, key: key, variant: variant }); } });
         applyPatch(parts, withoutKeys(data, skip)); });
@@ -188,7 +188,7 @@ window.HBA_TALL = (function () {
       var labels = Object.keys(Object.assign({}, a, b)).filter(function (k) { return !a[k] || !b[k] || a[k][1] !== b[k][1]; }).map(function (k) { return (a[k] || b[k])[0] + (!a[k] ? " (only the DM's)" : !b[k] ? ' (only yours)' : ''); });
       out.push({group: g, labels: labels, table: tp.table}); });
     return out; }
-  function stripLocal(p) { var o = clone(p); delete o.off; delete o.batch; delete o.patches; delete o.tableVersion; delete o.obsolete; delete o.variant; delete o.allowCopy; delete o.borrowed; delete o.table; delete o.sharedBy; return o; }
+  function stripLocal(p) { var o = clone(p); delete o.off; delete o.batch; delete o.patches; delete o.tableVersion; delete o.obsolete; delete o.patchesIn; delete o.variant; delete o.allowCopy; delete o.borrowed; delete o.table; delete o.sharedBy; return o; }
   window.HBA_PACKS = { PACKS_KEY: PACKS_KEY, BATCHES_KEY: BATCHES_KEY, SECTIONS: SECTIONS, OBJ_KEYS: OBJ_KEYS, ARR_KEYS: ARR_KEYS,
     stored: stored, builtin: builtin, setBuiltinOff: setBuiltinOff, switches: switches, batchOf: batchOf, groupOf: groupOf, isOn: isOn, patchesOf: patchesOf, patchFits: patchFits,
     applyPatch: applyPatch, effective: effective, active: active, entryName: entryName, stripLocal: stripLocal,

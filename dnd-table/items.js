@@ -7,6 +7,19 @@ window.HBA_ITEM_ABILITIES = [{"name": "Ammunition of Slaying", "grantedBy": {"ty
 (function () { // worn: one of each kind works at a time. cursed: Attunement to it can't be ended until the curse is broken
   var kinds = [["feet", /^(Winged )?Boots|^Slippers/], ["hands", /^(Gloves|Gauntlets)/], ["arms", /^Bracers/], ["cloak", /^(Cloak|Cape|Mantle)/], ["head", /^(Hat|Helm|Headband|Circlet)/]], cursed = ["Armor of Vulnerability", "Berserker Axe", "Demon Armor", "Shield of Missile Attraction"];
   window.HBA_ITEMS.forEach(function (i) { var k = kinds.find(function (x) { return x[1].test(i.name); }); if (k) i.worn = k[0]; if (cursed.indexOf(i.name) >= 0) i.cursed = true; });
+  var AB = window.HBA_ITEM_ABILITIES, of = function (n) { return AB.filter(function (a) { return a.grantedBy.name === n; }); }, add = function (n, o) { o.grantedBy = {type: "item", name: n}; o.name = o.name || n; AB.push(o); };
+  of("Shield of Missile Attraction")[0].statics.passives.pullsRanged = 10;
+  of("Arrow-Catching Shield").filter(function (a) { return a.activation; })[0].onUse = {effects: [{name: "Arrow-Catching Shield", becomesTargetOfRanged: true, duration: {amount: 1, unit: "rounds"}, note: "The next ranged attack against a creature within 5 feet hits or misses it instead."}]};
+  add("Talisman of Pure Good", {statics: {passives: {burnsHolder: [{dice: "8d6", type: "Radiant", types: ["Fiend", "Undead"], from: "Talisman of Pure Good"}]}}});
+  add("Talisman of Ultimate Evil", {statics: {passives: {burnsHolder: [{dice: "8d6", type: "Necrotic", notTypes: ["Fiend", "Undead"], from: "Talisman of Ultimate Evil"}]}}});
+  add("Robe of Eyes", {name: "Drawbacks", statics: {passives: {lightBlinds: {Light: 11, Daylight: 15}}}});
+  of("Ring of X-ray Vision")[0].usedAgain = {save: "Constitution", dc: 15, exhaustion: 1};
+  add("Ioun Stone (Sustenance)", {statics: {passives: {noFood: true}}});
+  add("Bead of Nourishment", {activation: "action", target: "self", roll: "none", usesItUp: true, onUse: {effects: [{name: "Nourished", countsAsFood: true, duration: {amount: 1, unit: "days"}, note: "It counts as a day of Rations."}]}, text: "This flavorless, gelatinous bead dissolves on your tongue and provides as much nourishment as 1 day of Rations."});
+  add("Ring of Spell Storing", {name: "Store a spell", activation: "free", target: "self", roll: "none", storeSpell: {maxLevel: 5, levels: 5}, text: "Cast one of your spells of level 1 through 5 into the ring. It has no effect now: it is stored, and spends its slot. The ring holds 5 levels of spells. Cast a stored spell from Active; it needs no slot then."});
+  add("Ioun Stone (Reserve)", {name: "Store a spell", activation: "free", target: "self", roll: "none", storeSpell: {maxLevel: 4, levels: 4}, text: "Cast one of your spells into the stone. It has no effect now: it is stored, and spends its slot. The stone holds 4 levels of spells. Cast a stored spell from Active; it needs no slot then."});
+  (function () { var w = of("Energy Bow"), r = w.filter(function (a) { return a.name === "Arrow of Restraint"; })[0]; AB.splice(AB.indexOf(r), 1);
+    add("Energy Bow", {statics: {weaponDamageType: "Force", weaponVersions: [{name: "Arrow of Restraint", noDamage: true, save: r.save, onFail: r.onFail, escape: r.escape, text: r.text}]}}); })();
   var three = ["Bludgeoning", "Piercing", "Slashing"]; window.HBA_ITEM_ABILITIES.forEach(function (a) { var n = a.grantedBy.name;
     if (n === "Armor of Vulnerability" && a.options) a.options.choices.forEach(function (c) { c.statics.vulnerable = three.filter(function (t) { return t !== c.name; }); });
     if (n === "Berserker Axe" && a.statics) a.statics.passives = {attackDisExcept: "Berserker Axe"};

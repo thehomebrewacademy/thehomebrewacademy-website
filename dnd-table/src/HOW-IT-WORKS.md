@@ -183,6 +183,37 @@ A map is a stack of layers. Each layer has one job, and a new thing belongs to e
 - Where something stands is its slot (`slotOf`): `a` or `b` for a map's first floor, `a2`, `a-1` and so on for the others. Everything that asks which map something is on asks that.
 - Not yet: a slope between two heights, the light of one floor reaching another, and a label with the building and its floor.
 
+**Elevation (settled with Lincoln, Dec 26 2026).** The ground has a height at every square. A tray of its own in Build, Scene.
+- Raise or lower: one tool with a switch. By 5 feet unless changed.
+- Flatten: the square in the middle of the brush shows a see-through blue, with its height next to it. Press, and that height is kept; the blue goes away, and everything dragged over becomes that height.
+- Set to a height: a number, and what is painted becomes that height.
+- Slope: 1 to 2 (ordinary ground), 1 to 1 (Difficult Terrain) or 2 to 1 (climbing). Drag from where it starts to where it ends: it starts at the height that is there, goes up or down, and is as wide as the brush.
+- The brush works like every other one: square or round, and the mouse wheel sizes it.
+- With any of these in hand, the square under the pointer says its height.
+- Height colors: a see-through color by height, only while this tray is open, with a small on and off button in the tray, half the size of the others. In Play, the tools down the left side have one too.
+- Always, for everyone: a soft shadow along the low side of every change in height, because from straight above there is no other way to tell.
+- With the height colors come numbers. How often a number shows can be set: every 5 feet unless changed, up to every 20 and down to every 1.25 (a quarter of a square).
+- The ground can be any height, up or down. The colors always go from the lowest to the highest ground on the map, so they look the same however tall the map is; the numbers tell the feet.
+- With the colors off, the ground itself still gets clearly lighter as it goes up, and a little darker as it goes down (raised ground shifts more than lowered ground does).
+- A slope is drawn smooth, with a faint contour line for every 5 feet up: a slope has no edge for the soft shadow to show.
+- Each floor has its own colors, from its lowest to its highest ground. A building does not count toward the ground's. A mound on a roof is that floor's ground.
+- One button goes through four looks: both, colors, contour lines with numbers, off. Off is only the soft shadow and the lighter and darker ground. In Build it starts on both, for players it starts off, and everyone sets their own. Players get the colors, lines and numbers only on ground they can see.
+- How steep it is comes from the heights. Up to 1 foot up for every 2 across is ordinary ground. Above that, up to 1 for 1, is Difficult Terrain. Steeper is climbing.
+- How low the ground can go: on the ground floor, inside a building or out, as far as anyone digs. On a floor above, no lower than that floor itself, because what is under it is the floor below. The one exception is earth: a building against a hillside can have a tunnel leading off its second floor into the hill. There that floor is under the ground, so it works like a basement: solid earth around it, and it can be dug down.
+- Hill: a hill or pit with one click, a ridge or ravine with a drag, on top of the height that is there. Rounded, pointed (V shape) or flat on top (flat bottom), with its height and how wide it is; the mouse wheel sizes it. It says how steep its sides are.
+- Smooth: a brush with a switch, gentler or steeper. Each square changes once for each press. It changes the heights, never the rocks and plants.
+- Path: drag from one spot to another. It goes evenly from the height of the first to the height of the last, cutting through what is higher and filling in what is lower. A covered tunnel is not in it yet: a square of ground has only one height, so a tunnel needs a floor of its own.
+- Water level: set a level, then drag a box, or press Whole map. Ground lower than the level is under water, as deep as it is lower; higher ground is dry.
+- The gear beside the trays' names: a bar of shades. Its ends drag inward to leave out the darkest or lightest, and the number under each end is the height that shade is for; the ones between follow. It goes with the map, so everyone sees it that way. How often lines and numbers show is there too.
+- **Water in a pit or ravine (Lincoln, Dec 26 2026).** The Hill tool has a Water box for these two: how deep it is at the bottom, 0 for dry, which is how it starts. The water is level, only where the digging went down, and never above the rim. Water of any depth is solid enough to see at once, and darker the deeper it is.
+- **Falling into water.** A creature that falls into water is asked first: with its Reaction it can make a DC 15 Strength (Athletics) or Dexterity (Acrobatics) check, and on a success it takes half the damage. It can keep the Reaction and take all of it.
+- **An upper floor that runs into a hill** is underground there: earth closes it in, against the open side of the building too, and it can be dug.
+- Ceilings are not painted. The ceiling is as high as the walls around that spot, on whatever floor is open: under a roof, under a floor, below the ground, and in any room of a map whose setting is indoors or underground. Anywhere else is open sky. A small label on the wall says it, one for each part with its own height, while the height colors or lines are on. A creature can't fly higher than its head allows, and one taller than the ceiling has to squeeze.
+
+**Replace with (Lincoln, Dec 26 2026).** Under what a trigger changes, an item or a creature can be set to become another one: type its name and pick it. It happens on the spot where the thing is at that moment. A creature that takes another's place takes its place in Initiative too. A player's character is never replaced.
+
+**Numbers in the settings** (every tool): the mouse wheel over a number changes it by one step. The box that moves a creature up and down is left out, because it spends movement.
+
 **Weather, rules only for now**
 
 - Weather belongs to the party's travel and to the map at the same time. There is one set of switches.
@@ -488,7 +519,9 @@ Candle, lamp, lantern and torch are the 2024 numbers. A fire counting as a torch
 | Combination dial | One to eight wheels of numbers, letters or symbols, and the right answer. Players next to it turn the wheels; the right answer sets it off |
 | Keyed slot | Takes one certain item, by name, from the inventory of a creature next to it, and goes off when it is in |
 
-**The tray has five parts:** Triggers (trigger, creature trigger, several conditions, timer, glyph), Hazards (launcher, falling block, rising water, moving object), Passages (portal, moving platform), Events (spawner, message) and Puzzles.
+**The tray has two parts (Lincoln, Dec 26 2026):** Triggers (trigger, creature trigger, several conditions, timer, glyph) and Traps and Puzzles (everything else, the spawner and the message too). The portal and the moving platform are in Structures: a structure can be simple or not, a prop is always simple. The Triggers tray starts with a box: drag a trigger into it and a copy of its settings, not of what it was linked to, stays in the tray with a star. Ready-made ones (pressure plate, tripwire, sight trigger) are the same trigger with its settings filled in, not kinds of their own. A trigger from the tray dropped on an item goes on that item.
+
+**Ready to Play takes everything:** items, structures, advanced props, creatures, lights, spell areas, and hazards at the size and shape they were painted. Select several by dragging over them, or Shift or Ctrl and click to add or take away. They come out held by the same point they were picked up by.
 
 **Inspect.** Every item, door and visible advanced prop can have words to read when it is inspected, set in Build. In play: right-click, Inspect; or hold I and click it. A second line can be hidden behind a check (Investigation, Perception and so on, against a DC): everyone reads the first line, and only who makes the check reads the second. Each creature has one try. In Initiative the check takes an action (Study, or Search), like any other.
 
@@ -645,17 +678,10 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 
 | Code | What is wrong | What it should be |
 | --- | --- | --- |
-| CHAR-8 | One species trait is still text: the Rock Gnome's clockwork device | It is coded |
-| CHAR-11 | Divine Intervention makes the next Cleric spell free, but only one that is already prepared | It opens the list of Cleric spells of level 5 or lower to cast one from, with Wish at level 20, and the wait of 2d4 Long Rests after Wish is counted |
-| ITEM-1 | These magic items have no rules coded: Ring of Spell Storing, Ioun Stones of Reserve and Sustenance, Bead of Nourishment, and the bags that hold things | Coded by the order in section 6 |
-| CHAR-6 | Parts of finished features are missing: Heightened Focus carrying a willing creature with Step of the Wind | It is coded |
-| ITEM-9 | Parts of finished items are missing: the damage the two Talismans do to the wrong holder, the drawbacks of the Robe of Eyes and Ring of X-ray Vision, the Energy Bow's Force damage | Each part is coded |
-| ITEM-2 | Arrow-Catching Shield, and the curse of the Shield of Missile Attraction, don't change who an attack hits | They move the attack to the holder |
-| SPELL-1 | Symbol fills its area with Dim Light only once it is triggered, and that light is put on the map by hand | It lights up when it is triggered |
+| ITEM-1 | The bags that hold things (Bag of Holding and its like) have no rules coded | Coded by the order in section 6 |
 | SPELL-2 | 125 spells carry a note for a part that needed a map. Many were written before there was one | Go through each: play what the map can do now, keep the note only for what it can't |
 | RULE-3 | 3 of the 17 DM questions answer themselves when the DM is away from a session | All of them, by section 9 |
 | RULE-4 | The program doesn't know what playing without a DM is. On your own, your screen counts as the DM's, so it asks you everything and never uses a suggested answer. In a session, falling, resting, travel, weather, mounts, dropping what you hold and passing time run only on the DM's screen, so with the DM gone they stop | The opening screens (picture sent Dec 24): create or join a session, then upload a character or say you are the DM. With nobody the DM, load a map with its monsters on it and everyone plays. Falling, travel and mounts work by themselves. The players pass time and rest when they choose. The weather is what was set in Build before play, and Build is the only place to change it. Build is off in an adventure somebody else made, and on in a game the players built themselves. The suggested answers are used (agreed) |
-| MON-3 | Some parts of stat block effects are still only words: being swallowed (getting out), a Darkmantle covering a head, curses that take Hit Points every 24 hours | Each part is coded |
 
 ### Missing
 
@@ -663,7 +689,7 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | --- | --- |
 | RULE-7 | Simultaneous effects: whoever's turn it is picks the order |
 | RULE-11 | Fear and mental stress |
-| MON-4 | Traits of stat blocks that are still only words: Mucus Cloud, a Hydra's heads and its extra Reactions, Water Susceptibility, Berserk, Spell Storing, Reflective Carapace, a Mimic's Adhesive, a Vampire's weaknesses, and coming back to life in another place |
+| MON-4 | Traits of stat blocks that are still only words: a Mimic's Adhesive, a Shield Guardian's Spell Storing, and a Vampire's weaknesses other than sunlight |
 | MAP-2 | Windows that open, close, lock, are picked and are hidden like doors, with a sill to climb and a width that decides who fits |
 | MAP-5 | Height in the ruler, the area shapes tool and fog from a spell high in the air |
 | MAP-6 | Floors: slopes between two heights, light from one floor reaching another, the label with the building and floor |
@@ -672,13 +698,11 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | PROP-16 | Loading, aiming and firing the ballista, catapult and cannon |
 | PROP-17 | Shackles, stocks, a cage or an iron maiden holding a creature, with a way to escape |
 | PROP-18 | Props that do something to a creature that goes into them: giant web, spiked barricade, campfire, forge, steam vent |
-| PROP-19 | Words on notice boards, signs, books, gravestones and papers |
 | PROP-20 | Water in wells, fountains, troughs and barrels, which can put out a fire |
 | PROP-22 | Open and closed for about 28 more props: desks, cabinets, coffins, cages, stoves, curtains, tents. Locks for about 13 of them |
 | PROP-23 | Trees with fruit, berry bushes and crops ready to gather from, without the DM setting each one up |
 | PROP-24 | Workbenches, forges and tools on the map counting as the tools for crafting |
 | PROP-25 | Bells and gongs that ring, and how far away they are heard |
-| PROP-4 | The advanced props in section 7: planned with Lincoln on Dec 25, and none is built. A picture of each menu first |
 | PROP-5 | Props made of parts, beyond the tree. No prop yet uses "solid on one side" |
 | ITEM-15 | Gear that helps with a check says so in words only: Crowbar, Ink and paper, tools and their Utilize actions, Ladder, Pole, Map, Magnifying Glass, Spyglass |
 | ITEM-3 | Loot; thrown items that land; what picking something up costs in a fight |
@@ -728,7 +752,7 @@ These don't fit the rules as they are written. Each needs a rule changed or adde
 | Class and subclass features | Every one's rules text against its code: actions, dice, saves, DCs, conditions, damage, rests. What didn't match was looked at by hand |
 | Species traits and feats | Every one's rules text against its code, by hand |
 | Magic items | All 348, the same way as features |
-| Spells | All 339: dice, saves, conditions and damage types. Nothing wrong beyond SPELL-1 and SPELL-2 |
+| Spells | All 339: dice, saves, conditions and damage types. Nothing wrong beyond SPELL-2 |
 | Stat blocks | Every action, run through the program, and what each does on a hit or a failed save compared with its text |
 | Map items | All 469: size, material, colors, openness, states, holding, light |
 | Drawings | Every map item drawn in all three views. None fails, and all fit their real size |

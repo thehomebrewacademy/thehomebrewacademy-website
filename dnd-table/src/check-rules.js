@@ -39,7 +39,7 @@ HBA_SPELLS.forEach(s => s.c.forEach(c => { if (!classes.has(c)) fail(`${s.n}: no
 const asks = /\b(of your choice|choose|your choice)\b/i, structural = /Subclass\||Ability Score Improvement|Epic Boon\||\|Spellcasting\||Pact Magic\||Fighting Style\|/;
 const gives = m => /"(options|choices|spellPicks|skillPicks|expertise|proficiencies|weaponMasteries|grantsFeat|targets|targetLimit|spellbook|askDM|area|versions|extraSpellLists|nextSpellFree|statBlock|unarmedForce|sculptSpells|recoverSlots)"/.test(JSON.stringify(m)) || m.target === 'creature';
 const known = R.choicesOpen || {};
-Object.keys(HBA_RULES.text).forEach(k => { if (structural.test(k) || !asks.test(HBA_RULES.text[k])) return; const n = k.split('|')[2]; const got = all.filter(m => m.name === n || m.name.startsWith(n + ':') || m.feature === n || n.startsWith(m.name));
+Object.keys(HBA_RULES.text).forEach(k => { if (structural.test(k) || !asks.test(HBA_RULES.text[k])) return; const n = k.split('|')[2]; const got = all.filter(m => m.name === ((R.choicesIn || {})[n] || n) || m.name.startsWith(n + ':') || m.feature === n || n.startsWith(m.name));
   if (!got.some(gives)) known[n] ? open.push(`${n}: its choice (${known[n]})`) : fail(`The rules give a choice and the program doesn't: ${k}`); });
 all.forEach(m => { if (/\b(note (it|them) in|write (it|them) (down|in))\b/i.test(JSON.stringify(m))) fail(`${where(m)} tells the player to write a choice down`); });
 
