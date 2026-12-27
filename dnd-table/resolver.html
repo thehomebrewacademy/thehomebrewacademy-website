@@ -5373,6 +5373,12 @@ function cleanEffect(e) {
 // Creature sizes, smallest to largest. An effect can make a creature one size larger or smaller.
 var SIZES = ['Tiny', 'Small', 'Medium', 'Large', 'Huge', 'Gargantuan'];
 // The form a creature that shape-shifts is in, by its Shape-Shift effect; '' in its true form. Its size and Speeds are that form's
+var movedOf = function movedOf(c) {
+    return +((c || {}).turn || {}).moved || 0;
+  },
+  moveLeft = function moveLeft(c, speed) {
+    return speed - movedOf(c);
+  }; // how far it has moved this turn, and what is left of a Speed: the one place that works it out
 var formEff = function formEff(c) {
     return (c && c.effects || []).find(function (e) {
       return e.formAs && !e.off;
@@ -6030,7 +6036,7 @@ function cleanAction(a, i) {
   if (a.needItem && _typeof(a.needItem) === 'object' && /^[A-Za-z |]{0,60}$/.test(String(a.needItem.re || ''))) out.needItem = {
     re: String(a.needItem.re)
   };
-  if (a.zone && _typeof(a.zone) === 'object') out.zone = _objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread({
+  if (a.zone && _typeof(a.zone) === 'object') out.zone = _objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread({
     enter: !!a.zone.enter,
     start: !!a.zone.start,
     end: !!a.zone.end,
@@ -6049,6 +6055,8 @@ function cleanAction(a, i) {
     against: true
   } : {}), a.zone.air ? {
     air: true
+  } : {}), a.zone.silent ? {
+    silent: true
   } : {}), +a.zone.drift > 0 ? {
     drift: Math.min(120, Math.round(+a.zone.drift))
   } : {}), Array.isArray(a.zone.per5) && a.zone.per5.length ? {
@@ -7301,6 +7309,7 @@ function traitsOf(c) {
       n: n,
       feet: +m[1]
     };
+    if (/can climb difficult surfaces, including [^.]*ceilings, without needing to make an ability check/i.test(t)) o.clings = n;
     if (/^While underwater/i.test(t) && (m = /Constitution Saving Throw: DC (\d+), each creature in a (\d+)-foot Emanation [^.]*? at the end of/i.exec(t))) o.wetAura = {
       n: n,
       dc: +m[1],
@@ -10770,7 +10779,7 @@ function cleanZone0(z) {
       return n(x, -2000, 20000);
     }) : null;
   };
-  return _objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread({
+  return _objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread({
     sid: id(z.sid),
     spell: String(z.spell || '').slice(0, 60),
     shape: z.shape,
@@ -10814,6 +10823,8 @@ function cleanZone0(z) {
     against: true
   } : {}), z.air ? {
     air: true
+  } : {}), z.silent ? {
+    silent: true
   } : {}), +z.drift > 0 ? {
     drift: Math.min(120, Math.round(+z.drift))
   } : {}), Array.isArray(z.per5) && z.per5.length ? {
@@ -15351,9 +15362,18 @@ function objMoveCells(G, map) {
   });
   return out;
 }
-// FIX CHAR-3: Spider Climb is looked for by name (HOW-IT-WORKS.md, section 10)
+// Climbing without a check, on walls and ceilings: a stat block trait, a feature or an effect that says so, whatever it is called
+var stopsFall = function stopsFall(a) {
+  return /^feather fall/i.test(a.name || '') || a.activation === 'reaction' && /rate of descent slows|falls? (?:slowly|at a rate of)|takes no damage from the fall/i.test(String(a.desc || ''));
+}; // a Reaction that stops a fall, by its words
+var CLINGS = /climb(?:s)? (?:on )?(?:difficult surfaces|vertical surfaces|walls)?[^.]*(?:ceilings?|upside down)/i;
+var clings = function clings(c) {
+  return !!c && (!!traitsOf(c).clings || !!(c.passives || {}).clings || effs(c).some(function (e) {
+    return e.clings || CLINGS.test([e.move, e.note].join(' '));
+  }));
+};
 var canClimb = function canClimb(c) {
-  return /\bclimb/.test(moveKindsOf(c)) || /spider climb/i.test(JSON.stringify(c.traits || c.a || ''));
+  return /\bclimb/.test(moveKindsOf(c)) || clings(c);
 }; // a Climb Speed (or Spider Climb) climbs without the extra cost
 // Which steps between two squares side by side have a wall across them: worked out once for each map's walls. "x,y>x,y" -> the walls there
 var stepMemo = new WeakMap();
@@ -41286,7 +41306,7 @@ function MapViewIn(_ref891) {
       return;
     }
     var inTurn = combatStarted && c.id === activeId,
-      left = inTurn ? speedOf(c) - (+(c.turn || {}).moved || 0) : 0,
+      left = inTurn ? moveLeft(c, speedOf(c)) : 0,
       where = w.other ? " It leads to ".concat(slotName(w.mate.slot, slotBase(w.mate.slot) !== slotBase(slot)), ".") : '';
     if (!window.confirm("".concat(c.name, ": ").concat(w.verb, " the ").concat(w.name, ", ").concat(w.ft, " feet?").concat(where).concat(inTurn ? "\n\nThat is ".concat(w.cost, " feet of movement").concat(w.climb && w.cost > w.ft ? ' (climbing costs 1 extra foot for each foot)' : '', ", and ").concat(c.name, " has ").concat(Math.max(0, left), " feet left.").concat(w.cost > left ? ' It will be flagged in the log.' : '') : ''))) return;
     onWay(c, _objectSpread(_objectSpread({}, w), {}, {
@@ -42558,7 +42578,7 @@ function MapViewIn(_ref891) {
       return o.wall ? wallKey(o.wall) : objKeyOf(o);
     },
     climbDC = function climbDC(c, o) {
-      return o.wall && !/spider climb/i.test(JSON.stringify(c.traits || c.a || '')) ? WALL_STYLE[wallStyle(map, o.wall)][2] : 0;
+      return o.wall && !clings(c) ? WALL_STYLE[wallStyle(map, o.wall)][2] : 0;
     }; // Spider Climb needs no check
   var atWall = function atWall(c) {
     var w = c.perch && c.climb && /^w:/.test(c.climb.id || '') ? walls.find(function (q) {
@@ -42616,7 +42636,7 @@ function MapViewIn(_ref891) {
       return canClimb(c) ? 1 : 2;
     },
     climbLeft = function climbLeft(c) {
-      return onTurn(c) ? Math.max(0, speedOf(c) - (+(c.turn || {}).moved || 0)) : 0;
+      return onTurn(c) ? Math.max(0, moveLeft(c, speedOf(c))) : 0;
     };
   var climbSay = function climbSay(o, c, up, side) {
     if (o.wall) return up >= cTop(o) ? "at the top of the ".concat(objNm(o)) : "hanging on to the ".concat(objNm(o));
@@ -42723,7 +42743,7 @@ function MapViewIn(_ref891) {
     }
     var dist = Math.round(G.dist(at, to)) * MAP_FT,
       cost = Math.max(dist ? MAP_FT : 0, Math.ceil(Math.abs(up - was) * rate));
-    var held = first && climbHand && c.sheet && !c.handsIgnore && !/spider climb/i.test(JSON.stringify(c.traits || c.a || '')) ? handsOf(c) : ['', ''],
+    var held = first && climbHand && c.sheet && !c.handsIgnore && !clings(c) ? handsOf(c) : ['', ''],
       full = held[0] && held[1] ? held[0] === held[1] ? "".concat(held[0], " in both hands") : "".concat(held[0], " and ").concat(held[1]) : ''; // its hands are full: the DM decides; with no DM it has to free one
     if (full && !dmIn) {
       window.alert("Climbing takes a free hand, and ".concat(c.name, " holds ").concat(full, ". Put something away first."));
@@ -43290,10 +43310,9 @@ function MapViewIn(_ref891) {
   var unseenInvis = isDM ? [] : placedAll.filter(function (c) {
     return isInvis(c) && !canControl(c) && !canSee(c);
   });
-  // FIX CHAR-3: Silence is looked for by name (HOW-IT-WORKS.md, section 10)
   var inSilence = function inSilence(c) {
     return (map.zones || []).some(function (z, i) {
-      return /^silence\b/i.test(String(z.spell || z.name || '')) && (zoneMap.cells[i] || []).some(function (_ref964) {
+      return (z.silent || /^silence\b/i.test(String(z.spell || z.name || ''))) && /* older saved maps don't have the setting yet */(zoneMap.cells[i] || []).some(function (_ref964) {
         var _ref965 = _slicedToArray(_ref964, 2),
           x = _ref965[0],
           y = _ref965[1];
@@ -43449,7 +43468,7 @@ function MapViewIn(_ref891) {
     return _callSpread(G.cellAt, G, _toConsumableArray(pxOf(ev)));
   };
   var used = function used(c) {
-      return +(c.turn || {}).moved || 0;
+      return movedOf(c);
     },
     budget = function budget(c) {
       return speedOf(c) || 0;
@@ -43761,7 +43780,7 @@ function MapViewIn(_ref891) {
     }), mt && !c0.mountCtl ? c0.id : '', false, run);
     if (c.type !== 'vehicle') stepOnWay(_objectSpread(_objectSpread({}, c), {}, {
       turn: _objectSpread(_objectSpread({}, c.turn || {}), {}, {
-        moved: (+(c.turn || {}).moved || 0) + (+ft || 0)
+        moved: movedOf(c) + (+ft || 0)
       })
     }), cell, c.pos);
   };
@@ -46130,7 +46149,7 @@ function MapViewIn(_ref891) {
     var any = objOpt(o).ps === 2,
       cap = carryCap(c),
       heavy = !any && lb > cap,
-      used = +(c.turn || {}).moved || 0;
+      used = movedOf(c);
     if (!any && lb > cap * 2) {
       say("".concat(c.name, " can push up to ").concat((cap * 2).toLocaleString(), " lb. This weighs about ").concat(lb.toLocaleString(), " lb."));
       return;
@@ -67052,7 +67071,7 @@ function App() {
           pos: _objectSpread({}, v.pos)
         } : {}), atSlot(v.mapSlot)), inFight ? {
           turn: _objectSpread(_objectSpread({}, x.turn || {}), {}, {
-            moved: (+(x.turn || {}).moved || 0) + half
+            moved: movedOf(x) + half
           })
         } : {});
       });
@@ -67100,7 +67119,7 @@ function App() {
           pos: at
         } : {}), inFight ? {
           turn: _objectSpread(_objectSpread({}, x.turn || {}), {}, {
-            moved: (+(x.turn || {}).moved || 0) + half
+            moved: movedOf(x) + half
           })
         } : {});
       });
@@ -71866,7 +71885,7 @@ function App() {
       start: z0.start,
       end: z0.end,
       once: z0.once
-    }, Object.fromEntries(['slow', 'half', 'foes', 'against', 'air', 'drift', 'per5'].filter(function (k) {
+    }, Object.fromEntries(['slow', 'half', 'foes', 'against', 'air', 'drift', 'per5', 'silent'].filter(function (k) {
       return z0[k];
     }).map(function (k) {
       return [k, z0[k]];
@@ -72477,7 +72496,7 @@ function App() {
           return prev.map(function (x) {
             return x.id !== c.id ? x : _objectSpread(_objectSpread({}, x), {}, {
               turn: _objectSpread(_objectSpread({}, x.turn || {}), {}, {
-                moved: (+(x.turn || {}).moved || 0) + q.jump.j.cost
+                moved: movedOf(x) + q.jump.j.cost
               })
             });
           });
@@ -72539,7 +72558,7 @@ function App() {
           perch: false
         } : {}), counts ? {
           turn: _objectSpread(_objectSpread(_objectSpread({}, x.turn || {}), !moves && cost ? {
-            moved: (+(x.turn || {}).moved || 0) + cost
+            moved: movedOf(x) + cost
           } : {}), {}, {
             run: 0,
             runFoot: 0
@@ -74249,7 +74268,7 @@ function App() {
             return prev.map(function (x) {
               return x.id === c.id ? _objectSpread(_objectSpread({}, cor ? freed(x) : x), {}, {
                 turn: _objectSpread(_objectSpread({}, x.turn || {}), {}, {
-                  moved: (+(x.turn || {}).moved || 0) + extra
+                  moved: movedOf(x) + extra
                 })
               }) : let0.some(function (y) {
                 return y.id === x.id;
@@ -74432,7 +74451,7 @@ function App() {
           } : {};
         }(mapOn(slotOf(x))) : {}), +ft > 0 ? {
           turn: _objectSpread(_objectSpread({}, x.turn || {}), {}, {
-            moved: (+(x.turn || {}).moved || 0) + +ft
+            moved: movedOf(x) + +ft
           }, run && run !== 'jump' ? function () {
             var t = x.turn || {},
               k = turnKeyOf(t),
@@ -74670,7 +74689,7 @@ function App() {
           movedRound: round
         }, w.cost > 0 ? {
           turn: _objectSpread(_objectSpread({}, x.turn || {}), {}, {
-            moved: (+(x.turn || {}).moved || 0) + w.cost
+            moved: movedOf(x) + w.cost
           })
         } : {}) : party.includes(x.id) ? _objectSpread(_objectSpread({}, put(x)), {}, {
           elev: 0
@@ -76324,7 +76343,7 @@ function App() {
   // Standing up, dropping Prone, putting out a fire on yourself
   var stance = function stance(c, what) {
     var inFight = combatStarted && c.id === activeId,
-      moved = +(c.turn || {}).moved || 0,
+      moved = movedOf(c),
       say = function say(h) {
         return setLog(function (prev) {
           return [].concat(_toConsumableArray(prev), [stamp({
@@ -76356,7 +76375,7 @@ function App() {
         return prev.map(function (x) {
           return x.id !== c.id ? x : _objectSpread(_objectSpread({}, x), {}, {
             turn: _objectSpread(_objectSpread({}, x.turn || {}), {}, {
-              moved: (+(x.turn || {}).moved || 0) + half
+              moved: movedOf(x) + half
             })
           });
         });
@@ -76571,7 +76590,7 @@ function App() {
           return o.currentHP > 0 && !o.dead && !o.pending && !(o.turn || {}).r && !CANT.some(function (k) {
             return hasCond(o, k);
           }) && (GAP_FT(o, c) == null || GAP_FT(o, c) <= 60 || o.id === c.id) && (o.id === c.id || seesFall(o, c)) && buildActions(o).some(function (a) {
-            return /^feather fall/i.test(a.name || '');
+            return stopsFall(a);
           });
         });
       if (cands.length) {
@@ -76860,7 +76879,7 @@ function App() {
     }
     if (yes) {
       var ff = buildActions(o).find(function (a) {
-          return /^feather fall/i.test(a.name || '');
+          return stopsFall(a);
         }),
         L = +lvl || 0;
       removePrompt(q.id);
@@ -76999,12 +77018,12 @@ function App() {
       sp = effectiveSpeed(r),
       half = Math.floor(sp / 2),
       costs = inFight && ruleOn('mounted-combat'),
-      left = sp - (+(r.turn || {}).moved || 0);
+      left = sp - movedOf(r);
     if (costs && left < half && !window.confirm("".concat(what === 'on' ? 'Mounting' : 'Dismounting', " costs ").concat(half, " feet (half ").concat(r.name, "'s Speed) and ").concat(r.name, " has ").concat(Math.max(0, left), " left. Do it anyway? It will be flagged in the log."))) return;
     var cost = function cost(x) {
       return costs ? {
         turn: _objectSpread(_objectSpread({}, x.turn || {}), {}, {
-          moved: (+(x.turn || {}).moved || 0) + half
+          moved: movedOf(x) + half
         })
       } : {};
     };
@@ -77233,7 +77252,7 @@ function App() {
           speedUse: 'fly'
         } : {}), by && by.cost > 0 ? {
           turn: _objectSpread(_objectSpread({}, x.turn || {}), {}, {
-            moved: (+(x.turn || {}).moved || 0) + by.cost
+            moved: movedOf(x) + by.cost
           })
         } : {}) : held.includes(x.id) ? _objectSpread(_objectSpread({}, x), {}, {
           elev: ft,
@@ -88781,7 +88800,7 @@ function App() {
       return prev.map(function (x) {
         return x.id !== c.id ? x : _objectSpread(_objectSpread(_objectSpread({}, x), combatStarted && c.id === activeId ? {
           turn: _objectSpread(_objectSpread({}, x.turn || {}), {}, {
-            moved: (+(x.turn || {}).moved || 0) - n
+            moved: movedOf(x) - n
           })
         } : {}), f.noOA ? {
           effects: [].concat(_toConsumableArray((x.effects || []).filter(function (e) {
@@ -105639,7 +105658,7 @@ function App() {
           className: "p-btns"
         }, function () {
           var ff = buildActions(o).find(function (a) {
-              return /^feather fall/i.test(a.name || '');
+              return stopsFall(a);
             }) || {},
             lv = ff.innate ? [] : rxLevels(o, ff),
             first = (lv.find(function (x) {
@@ -111744,7 +111763,7 @@ function App() {
         return prev.map(function (x) {
           return x.id !== c.id ? x : _objectSpread(_objectSpread({}, x), {}, {
             turn: _objectSpread(_objectSpread({}, x.turn || {}), {}, {
-              moved: Math.max(0, Math.min(sp, (+(x.turn || {}).moved || 0) + by))
+              moved: Math.max(0, Math.min(sp, movedOf(x) + by))
             })
           });
         });
