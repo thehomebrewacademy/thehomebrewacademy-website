@@ -5138,6 +5138,9 @@ function cleanEffect(e) {
   if (e.off) out.off = true; // toggle: it can be switched off and on while it lasts (Stonecunning off stone)
   if (e.note) out.note = String(e.note).slice(0, 300);
   if (e.checkDisAll) out.checkDisAll = true;
+  ['aloft', 'needSight', 'shunt'].forEach(function (k) {
+    if (e[k]) out[k] = true;
+  });
   if (+e.within > 0) out.within = Math.min(500, Math.round(+e.within));
   if (+e.leash > 0) out.leash = Math.min(5280, Math.round(+e.leash));
   if (e.inArea) out.inArea = true;
@@ -5343,11 +5346,13 @@ function cleanEffect(e) {
     dice: String(e.failDmg.dice),
     type: String(e.failDmg.type || '').slice(0, 20)
   };
-  if (e.atkDmg && _typeof(e.atkDmg) === 'object' && DMG_RE.test(String(e.atkDmg.dice || ''))) out.atkDmg = _objectSpread({
+  if (e.atkDmg && _typeof(e.atkDmg) === 'object' && DMG_RE.test(String(e.atkDmg.dice || ''))) out.atkDmg = _objectSpread(_objectSpread({
     dice: String(e.atkDmg.dice),
     type: String(e.atkDmg.type || '').slice(0, 20)
   }, Array.isArray(e.atkDmg.types) ? {
     types: e.atkDmg.types.slice(0, 8).map(String)
+  } : {}), +e.atkDmg.near > 0 ? {
+    near: Math.min(300, +e.atkDmg.near)
   } : {});
   if (e.healEachTurn && DMG_RE.test(String(e.healEachTurn).replace(/\s/g, ''))) out.healEachTurn = String(e.healEachTurn).replace(/\s/g, '');
   if (e.turnDmg && _typeof(e.turnDmg) === 'object' && DMG_RE.test(String(e.turnDmg.dice || '').replace(/\s/g, ''))) out.turnDmg = _objectSpread({
@@ -5471,6 +5476,7 @@ function targetProblem(a, user, t) {
   if (a && t && (t.effects || []).some(function (e) {
     return e.noAgain && e.noAgain === String(a.name).replace(/ \(Level \d slot\)$/, '');
   })) return "".concat(t.name, " can't be affected by ").concat(String(a.name).replace(/ \(Level \d slot\)$/, ''), " again yet.");
+  if (a && a.mustSee && t && hasCond(t, 'Blinded')) return "".concat(t.name, " is Blinded: ").concat(a.name, " only affects a creature that can see it.");
   var g = a && a.tgt;
   if (!g || !t) return '';
   if (g.size && SIZES.includes(g.size) && sizeIndex(t) > SIZES.indexOf(g.size)) return "".concat(t.name, " is ").concat(sizeOf(t), ": ").concat(a.name, " only works on a creature that is ").concat(g.size, " or smaller.");
@@ -6058,6 +6064,15 @@ function cleanAction(a, i) {
     dis: String(a.escape.dis).slice(0, 40)
   } : {});
   if (a.noCover) out.noCover = true;
+  if (a.mustSee) out.mustSee = true;
+  if (a.near5) out.near5 = true;
+  if (a.things && _typeof(a.things) === 'object') out.things = _objectSpread(_objectSpread(_objectSpread({}, a.things.dmg ? {
+    dmg: true
+  } : {}), +a.things.push > 0 ? {
+    push: Math.min(60, +a.things.push)
+  } : {}), a.things.douse ? {
+    douse: true
+  } : {});
   if (a.trueForm) {
     out.trueForm = String(a.trueForm).slice(0, 30);
     if (a.notWhen) out.notWhen = String(a.notWhen).slice(0, 10);
@@ -6958,7 +6973,7 @@ function d20Test(c, kind, ctx) {
         (close ? adv : dis).push(close ? 'target Prone, within 5 feet' : 'target Prone, attacker not within 5 feet');
       }
       (t.effects || []).forEach(function (e) {
-        if (e.advAgainst && helpCounts(e, c)) adv.push(e.name);
+        if (e.advAgainst && helpCounts(e, c) && !(e.needSight && hasCond(c, 'Blinded'))) adv.push(e.name);
         if (e.protect && PROTECTED_FROM.some(function (p) {
           return new RegExp('\\b' + p + '\\b', 'i').test(c.sub || '');
         })) dis.push(e.name);
@@ -71963,6 +71978,123 @@ function App() {
     });
   };
   // A blast whose own text sets things alight (Fireball, Burning Hands): every flammable item in the area that nobody wears or carries starts burning
+  var castThings = function castThings(action, caster) {
+    var th = action.things,
+      ar = actArea(action);
+    if (!th || !ar || !caster.pos) return;
+    var aim = aimPointRef.current && Date.now() - aimPointRef.current.at < 120000 ? aimPointRef.current.pt : null,
+      slot = slotOf(caster),
+      mp = mapOn(slot);
+    if (!mp || !aim && ar.shape !== 'emanation') return;
+    var Gm = mapGeo(mp),
+      f = areaTest(Gm, _objectSpread(_objectSpread({}, ar), {}, {
+        size: ar.size + (+action.areaUp || 0)
+      }), caster, aim ? Gm.toPlane(aim[0], aim[1]) : null, aim ? +aim[2] || 0 : 0);
+    if (!f) return;
+    var hit = function hit(o) {
+        return _toConsumableArray(objCellsOf(Gm, o)).some(function (k) {
+          var _k$split$map69 = k.split(',').map(Number),
+            _k$split$map70 = _slicedToArray(_k$split$map69, 2),
+            x = _k$split$map70[0],
+            y = _k$split$map70[1];
+          return f(x, y, 0, Math.max(1, Math.ceil(objDims(o)[2] / MAP_FT)));
+        });
+      },
+      whole = function whole(o) {
+        return _toConsumableArray(objCellsOf(Gm, o)).every(function (k) {
+          var _k$split$map71 = k.split(',').map(Number),
+            _k$split$map72 = _slicedToArray(_k$split$map71, 2),
+            x = _k$split$map72[0],
+            y = _k$split$map72[1];
+          return f(x, y, 0, 1);
+        });
+      },
+      nm = function nm(o) {
+        return String((OBJ_BY[o[2]] || [])[1] || 'item').toLowerCase();
+      },
+      lines = [];
+    var next = mp;
+    if (th.douse) {
+      var ks = Object.keys(mp.env || {}).filter(function (k) {
+        return mp.env[k] === 'fire' && _callSpread(f, void 0, _toConsumableArray(k.split(',').map(Number)).concat([0, 1]));
+      });
+      if (ks.length) next = snuffFire(next, ks);
+      var out = (next.objects || []).filter(function (o) {
+        return (OBJ_STATES[o[2]] || [])[1] === 'Out' && objState(o) === 'Lit' && hit(o);
+      });
+      if (out.length) next = _objectSpread(_objectSpread({}, next), {}, {
+        objects: next.objects.map(function (o) {
+          return out.includes(o) ? [].concat(_toConsumableArray(o.slice(0, 8)), [o[8] || 0, _objectSpread(_objectSpread({}, objOpt(o)), {}, {
+            st: 1
+          })]) : o;
+        })
+      });
+      var wetC = combatants.filter(function (c) {
+        return c.pos && slotOf(c) === slot && (c.effects || []).some(function (e) {
+          return e.burning;
+        }) && inTest(Gm, f, c);
+      });
+      if (wetC.length) setCombatants(function (prev) {
+        return prev.map(function (c) {
+          return wetC.some(function (x) {
+            return x.id === c.id;
+          }) ? _objectSpread(_objectSpread({}, c), {}, {
+            effects: c.effects.filter(function (e) {
+              return !e.burning;
+            })
+          }) : c;
+        });
+      });
+      if (ks.length || out.length || wetC.length) lines.push("Put out: ".concat([ks.length ? 'the fire there' : ''].concat(_toConsumableArray(out.map(nm)), _toConsumableArray(wetC.map(function (c) {
+        return c.name;
+      }))).filter(Boolean).map(esc).join(', '), "."));
+    }
+    if (th.push) {
+      var me = _callSpread(Gm.toPx, Gm, _toConsumableArray(tokenMid(Gm, caster))),
+        px = Gm.s / MAP_FT * th.push,
+        moved = [];
+      next = _objectSpread(_objectSpread({}, next), {}, {
+        objects: (next.objects || []).map(function (o) {
+          if (objRooted(o) || OBJ_2D[o[2]] || OBJ_PILED.has(o[2]) || !whole(o)) return o;
+          var dx = o[0] - me[0],
+            dy = o[1] - me[1];
+          var d = Math.hypot(dx, dy) || 1,
+            ex = o[0] + dx / d * px,
+            ey = o[1] + dy / d * px;
+          if ((mp.walls || []).some(function (w) {
+            return w[4] !== 2 && !doorBroken(mp, w) && segCross(o[0], o[1], ex, ey, w[0], w[1], w[2], w[3]);
+          }) || !Gm.cellAt(ex, ey)) return o;
+          moved.push(nm(o));
+          return [Math.round(ex), Math.round(ey)].concat(_toConsumableArray(o.slice(2)));
+        })
+      });
+      if (moved.length) lines.push("Pushed ".concat(th.push, " feet: ").concat(esc(moved.join(', ')), "."));
+    }
+    if (next !== mp) _putSlotMap(slot, next);
+    if (th.dmg && (action.dmgList || []).length) {
+      var parts = rollDamageParts(action, false),
+        got = (next.objects || []).filter(function (o) {
+          return objBreakable(o) && objHp(o) > 0 && hit(o);
+        });
+      got.forEach(function (o) {
+        var t = tgOf(thingId(slot, next, {
+          o: o
+        }));
+        if (!t) return;
+        var r = hitThing(t, parts);
+        lines.push("".concat(esc(nm(o)), ": ").concat(r.total, " damage").concat(r.total >= t.currentHP ? ', it breaks' : '', "."));
+      });
+    }
+    if (lines.length) setLog(function (prev) {
+      return [].concat(_toConsumableArray(prev), [stamp({
+        type: 'roll',
+        forId: caster.id,
+        html: "<strong>".concat(esc(String(action.name).replace(/ \(Level \d slot\)$/, '')), "</strong> \xB7 things in its area").concat(lines.map(function (l) {
+          return "<div class=\"log-detail\">".concat(l, "</div>");
+        }).join(''))
+      })]);
+    });
+  };
   var castFire = function castFire(action, caster) {
     var ar = actArea(action);
     if (!ar || !FLAM_TEXT.test(String(action.desc || '')) || !caster.pos) return;
@@ -73818,10 +73950,10 @@ function App() {
         if (!mp || hasCond(c, 'Blinded') || cantAct(c)) return false;
         var G = mapGeo(mp);
         return cells.some(function (k) {
-          var _k$split$map69 = k.split(',').map(Number),
-            _k$split$map70 = _slicedToArray(_k$split$map69, 2),
-            x = _k$split$map70[0],
-            y = _k$split$map70[1];
+          var _k$split$map73 = k.split(',').map(Number),
+            _k$split$map74 = _slicedToArray(_k$split$map73, 2),
+            x = _k$split$map74[0],
+            y = _k$split$map74[1];
           return lineClear(G, mp, c, {
             id: '_',
             size: 'Medium',
@@ -75464,6 +75596,24 @@ function App() {
         wearThing(t, n);
       }, 0);
       thingHurt.current[t.id] = had + adj.total;
+    }
+    {
+      var ak = actionRef.current || {},
+        slot = slotOf(t),
+        mp = mapOn(slot),
+        o = mp && thingObj(mp, t.id);
+      if (adj.total > 0 && left && o && ak.spell && parts.some(function (x) {
+        return x.type === 'Fire';
+      }) && FLAM_TEXT.test(String(ak.desc || '')) && canBurn(o)) setTimeout(function () {
+        var m2 = mapOn(slot, mapLatest.current || map);
+        _putSlotMap(slot, lightFire(m2, objCellsOf(mapGeo(m2), o)));
+        setLog(function (prev) {
+          return [].concat(_toConsumableArray(prev), [stamp({
+            type: 'roll',
+            html: "The <strong>".concat(esc(String((OBJ_BY[o[2]] || [])[1] || 'item').toLowerCase()), "</strong> starts burning")
+          })]);
+        });
+      }, 80);
     }
     var notes = [].concat(_toConsumableArray(adj.notes), [left && !adj.total ? '' : left ? "".concat(left, " of its ").concat(t.maxHP, " Hit Points left") : 'It breaks']);
     return {
@@ -77714,6 +77864,123 @@ function App() {
       if (why) fallNow(c, c.elev, why);
     });
   }, [combatants]);
+  // Magic that held it up is over: Levitate sets it down gently, Fly lets it fall. Back from another place to a space that is taken: the nearest free one
+  var upWas = useRef({}),
+    awayWas = useRef({});
+  useEffect(function () {
+    if (!isDM) return;
+    combatants.forEach(function (c) {
+      var es = c.effects || [],
+        aloft = es.some(function (e) {
+          return e.aloft && !e.off;
+        }),
+        flies = /\bfly\b/.test(moveKindsOf(c)),
+        was = upWas.current[c.id],
+        away = es.find(function (e) {
+          return e.away && !e.off;
+        }),
+        gone = awayWas.current[c.id];
+      upWas.current[c.id] = {
+        aloft: aloft,
+        flies: flies
+      };
+      awayWas.current[c.id] = away ? {
+        name: away.name,
+        shunt: !!away.shunt
+      } : null;
+      if (was && +c.elev > 0 && !c.dead && !c.perch && !c.climb && !c.falling && !aloft && !flies) {
+        if (was.aloft) {
+          setCombatants(function (prev) {
+            return prev.map(function (x) {
+              return x.id === c.id ? _objectSpread(_objectSpread({}, x), {}, {
+                elev: 0,
+                speedUse: ''
+              }) : x;
+            });
+          });
+          setLog(function (prev) {
+            return [].concat(_toConsumableArray(prev), [stamp({
+              type: 'roll',
+              forId: c.id,
+              html: "<strong>".concat(esc(c.name), "</strong> floats gently to the ground")
+            })]);
+          });
+        } else if (was.flies && c.speedUse === 'fly') fallNow(c, c.elev, 'it can no longer fly');
+      }
+      if (gone && !away && c.pos && !c.dead) {
+        var mp = mapOn(slotOf(c));
+        if (!mp) return;
+        var G = mapGeo(mp),
+          others = combatants.filter(function (o) {
+            return o.id !== c.id && o.pos && !o.dead && slotOf(o) === slotOf(c) && !(o.effects || []).some(function (e) {
+              return e.away;
+            }) && o.mountedOn !== c.id && c.mountedOn !== o.id;
+          }),
+          taken = new Set(others.flatMap(function (o) {
+            return cellsOf(G, o).map(function (q) {
+              return q.join(',');
+            });
+          })),
+          free = function free(q) {
+            return cellsOf(G, _objectSpread(_objectSpread({}, c), {}, {
+              pos: q
+            })).every(function (z) {
+              return G.inside(z[0], z[1]) && !taken.has(z.join(','));
+            });
+          };
+        if (free(c.pos)) return;
+        var best = null;
+        for (var y = 0; y < G.H; y++) for (var x = 0; x < G.W; x++) {
+          var d = G.dist({
+            x: x,
+            y: y
+          }, c.pos);
+          if ((!best || d < best.d) && free({
+            x: x,
+            y: y
+          })) best = {
+            x: x,
+            y: y,
+            d: d
+          };
+        }
+        if (!best) return;
+        var ft = best.d * MAP_FT;
+        setCombatants(function (prev) {
+          return prev.map(function (x) {
+            return x.id === c.id ? _objectSpread(_objectSpread({}, x), {}, {
+              pos: {
+                x: best.x,
+                y: best.y
+              },
+              tpAt: Date.now()
+            }) : x;
+          });
+        });
+        setLog(function (prev) {
+          return [].concat(_toConsumableArray(prev), [stamp({
+            type: 'roll',
+            forId: c.id,
+            html: "<strong>".concat(esc(c.name), "</strong> comes back ").concat(ft, " feet away: its space is taken")
+          })]);
+        });
+        if (gone.shunt) setTimeout(function () {
+          var d = dealDamage(c, [{
+            amount: ft * 2,
+            type: 'Force',
+            dice: "2 x ".concat(ft, " feet")
+          }]);
+          setLog(function (prev) {
+            return [].concat(_toConsumableArray(prev), [stamp({
+              type: 'attack',
+              forId: c.id,
+              html: "<strong>".concat(esc(c.name), "</strong> is pushed out").concat(d.html)
+            })]);
+          });
+        }, 60);
+      }
+    });
+  }, [combatants, isDM]);
   // A day passed: water and food for each character
   var applyDays = function applyDays() {
     var ask = dayAsk;
@@ -80694,6 +80961,7 @@ function App() {
         if (!action.deferred) castLight(action, active);
         lightHurts(action, active);
         castLvlNow.current = +castLvl || 0;
+        castThings(action, active);
         castZone(action, active);
         castMove(action, active);
       } else if (action.zone && !re) castZone(action, active); // an item or feature that leaves an area (the Eversmoking Bottle's smoke)
@@ -82118,7 +82386,7 @@ function App() {
               }
             }
             effs(active).filter(function (e) {
-              return e.atkDmg;
+              return e.atkDmg && !(e.atkDmg.near && GAP_FT(active, target) > e.atkDmg.near);
             }).forEach(function (e) {
               var _parts8;
               return _callSpread((_parts8 = _parts).push, _parts8, _toConsumableArray(rollDamageParts({
