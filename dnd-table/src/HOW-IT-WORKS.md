@@ -456,6 +456,20 @@ The Armor Classes in the first column are the 2024 ones. The break DCs and "Brea
 
 **Worked example: "Add a fish barrel, open, full of fish."** It is a barrel, so it copies the barrel: 2.5 feet across, 3.5 tall and wood, so Armor Class 15. It is hollow, so it is fragile: 4 Hit Points at its size. It has a lid, so Closed and Open, and it starts Open because that was asked for. Barrels don't have locks, so no Locked. It is hollow, so it holds things, and it starts with fish in it. Wood burns. It has no flame, so no light. A row of them repeats. It belongs in Shop, Tavern and Coast. Nothing needed asking.
 
+**What a change of state does (built Dec 27 2026).** Whoever or whatever changes it, a hand or a trigger:
+
+- Shackles, stocks, a torture rack, an iron maiden, a cage, a coffin or a sarcophagus closed with a creature in its space holds it. It gets out with an action and a check: Manacles' DCs for shackles (Dexterity (Sleight of Hand) DC 20, Strength (Athletics) DC 25), and the Break DC of what the thing is made of for the rest. Opening, breaking or removing it lets the creature go. A cage, coffin or sarcophagus only keeps it in; the others give it the Restrained condition.
+- A bell or gong set to Ringing is heard 2d6 x 50 feet away, and is still again.
+- A fountain, trough, bathtub, bucket or quenching tub that is emptied puts out fire in its squares and next to them, and creatures Burning there.
+
+**What hurts to go into.** Going into it, or starting a turn there: a lit campfire or cooking fire is Burning; a giant web is a DC 12 Dexterity save or Restrained (escape DC 12); a spiked barricade is a DC 15 Dexterity save or 1d10 Piercing; a steam vent is a DC 12 Constitution save, 1d10 Fire, half on a success. The first is the 2024 rule; the others are ours, with the 2024 damage for a small danger.
+
+**What grows can be gathered.** Crops, berry bushes and mushrooms give four for every 5-foot patch, with no setting up. The DM's own setting replaces it.
+
+**Crafting needs the tools at hand:** in the crafter's pack, or on the map it is on (a workbench or tools of that trade; an anvil or forge for a smith).
+
+**A thrown weapon** lands in the target's space, hit or miss, unless its text says it comes back. It can't be thrown again until it is picked up. In a fight, picking one thing up is the free object interaction.
+
 ### Things with parts
 
 When parts of a thing behave differently, it is made of parts, and each part answers the questions above for itself. The tree is the model.
@@ -616,6 +630,12 @@ A scene is everything that makes a place: ground, nature, light and weather. The
 
 **Initiative, not combat.** The button is Roll Initiative, because turns are for anything that needs them: a fight, a chase, a race against a trap. There are no chase rules in the free rules, so a chase is Initiative with the normal Dash and Hide rules, and a table with its own chase rules uploads them. Initiative is a Dexterity check, so whatever changes one changes it: Poisoned, Exhaustion, and Advantage while Invisible. A group of identical creatures makes one roll; a rule switch (on, as the 2024 rules have it) lets a table roll for each.
 
+**Two things at the same moment.** Whoever's turn it is picks the order (2024). The program picks for them, the way that leaves the creature better off: at the start of a turn healing comes first, unless it is at full Hit Points and the damage can't drop it, and then the damage does.
+
+**A stat block's Shape-Shift** is read from its words: each form with its size and Speeds, and the way back. It is in one form at a time. An action marked (Bat or Vampire Form Only) can be used only in those forms.
+
+**Running water** is a body of water that comes onto the map in one place and leaves it in another. A pond, or a sea along one side, stands still.
+
 **Ready for Initiative (settled with Lincoln, Dec 27 2026).** Before the DM presses Roll Initiative, anyone can load their creatures into the tracker: Add and Remove, then clicking creatures on the map, or Add all for everything they control. Each one loaded has an X. Once the DM has called for it, Roll all rolls for all of your own, and never for anyone else's.
 
 - Whoever loaded some brings only those. Whoever loaded none brings all of theirs, so nobody is left out by forgetting.
@@ -650,7 +670,7 @@ A scene is everything that makes a place: ground, nature, light and weather. The
 
 **When it gets a switch.** When two sensible tables would play it differently. More than two ways: a list in place of a switch. A switch that does nothing is a mistake (RULE-1).
 
-**A stat block's traits are read from its words.** One reader (`traitsOf`) turns the 2024 wording into what it does, so a creature somebody writes plays the same as a built-in one. A trait it doesn't know shows as text (MON-4).
+**A stat block's traits are read from its words.** One reader (`traitsOf`) turns the 2024 wording into what it does, so a creature somebody writes plays the same as a built-in one. A trait it doesn't know shows as text.
 
 **What a spell leaves behind knows its spell.** Every condition and effect from a spell carries the spell's name and the level it was cast at. Saves against it count as saves against a spell, and Dispel Magic goes by the level: up to 3, or the slot used, ends at once, and a higher one takes the caster's check, DC 10 plus the level. One put on by hand is matched by its name.
 
@@ -716,25 +736,17 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 
 | Code | What is missing |
 | --- | --- |
-| RULE-7 | Simultaneous effects: whoever's turn it is picks the order |
-| RULE-11 | Fear and mental stress |
-| MON-4 | Traits of stat blocks that are still only words: a Mimic's Adhesive, a Shield Guardian's Spell Storing, and a Vampire's weaknesses other than sunlight |
 | MAP-2 | Windows that open, close, lock, are picked and are hidden like doors, with a sill to climb and a width that decides who fits |
-| MAP-5 | Height in the ruler, the area shapes tool and fog from a spell high in the air |
+| MAP-5 | Height in the area shapes tool, and fog from a spell high in the air. The ruler has it |
 | MAP-6 | Floors: slopes between two heights, light from one floor reaching another, the label with the building and floor |
 | MAP-7 | Hiding for painted ground and hazards |
 | PROP-15 | The rowboat, cart and covered wagon props working as the vehicles of the same name |
 | PROP-16 | Loading, aiming and firing the ballista, catapult and cannon |
-| PROP-17 | Shackles, stocks, a cage or an iron maiden holding a creature, with a way to escape |
-| PROP-18 | Props that do something to a creature that goes into them: giant web, spiked barricade, campfire, forge, steam vent |
-| PROP-20 | Water in wells, fountains, troughs and barrels, which can put out a fire |
-| PROP-22 | Open and closed for about 28 more props: desks, cabinets, coffins, cages, stoves, curtains, tents. Locks for about 13 of them |
-| PROP-23 | Trees with fruit, berry bushes and crops ready to gather from, without the DM setting each one up |
-| PROP-24 | Workbenches, forges and tools on the map counting as the tools for crafting |
-| PROP-25 | Bells and gongs that ring, and how far away they are heard |
+| PROP-20 | Water in a barrel. Fountains, troughs, bathtubs, buckets and quenching tubs are Full or Empty, and pouring one out puts out the fire next to it |
+| PROP-22 | A picture of the open state for the desks, cabinets, coffins, cages, curtains and tents that now open, close and lock |
 | PROP-5 | Props made of parts, beyond the tree. No prop yet uses "solid on one side" |
 | ITEM-15 | Gear that helps with a check says so in words only: Crowbar, Ink and paper, tools and their Utilize actions, Ladder, Pole, Map, Magnifying Glass, Spyglass |
-| ITEM-3 | Loot; thrown items that land; what picking something up costs in a fight |
+| ITEM-3 | Loot. Thrown weapons land and picking something up costs the object interaction |
 | ITEM-4 | Containers on the sheet that hold other items and count their weight |
 | ITEM-5 | Breaking an item somebody carries |
 | SCENE-1 | Waterfalls; weather's remaining options; lava, cliffs and rivers that flow |
@@ -746,14 +758,11 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 
 | Code | What is wrong | What it should be |
 | --- | --- | --- |
-| CODE-3 | How much movement is left is worked out in about 17 places | Once, and everything asks it |
-| CODE-5 | Four settings of an effect are read and then never used, and 18 pieces of code are never used at all | Used, or removed |
 | MAP-1 | Sight, light, cover, fire and storms each look for walls in their own way | One place answers the five questions in section 3, and all of them ask it |
-| CHAR-3 | About 20 rules look for a name: Silence, Feather Fall, Spider Climb, Wild Shape, Hunter's Mark, Hex, Sleep, Animate Objects, ten Reactions, the spells that shed light, which weapons a Barbarian or Rogue can master, Expertise, a class's tools, a Wizard's Memorize Spell, and the Epic Boons | They look for what the thing does, so a homebrew one works the same |
+| CHAR-3 | About 16 rules look for a name: Wild Shape, Hunter's Mark, Hex, Sleep, Animate Objects, some Reactions, which weapons a Barbarian or Rogue can master, Expertise, a class's tools, a Wizard's Memorize Spell, and the Epic Boons | They look for what the thing does, so a homebrew one works the same. Silence, Spider Climb, reactions to a fall and the light of spells do |
 | PROP-8 | 86 map items have no list of their parts and colors | Every item has one, or takes it from its family |
 | UI-1 | 165 places use the browser's own gray pop-up boxes: 26 to type in, 96 yes or no, 43 warnings | The program's own question boxes, with real choices |
 | UI-2 | Class tables are written twice, in the builder and in the rules file | Once |
-| UI-3 | About 240 buttons have no test name | Each has one, so it can be tested |
 | LIVE-1 | Whether somebody may change a thing in a session is checked by the program, not by the database | The database checks it too |
 
 ### Rule updates to review
@@ -800,4 +809,4 @@ These don't fit the rules as they are written. Each needs a rule changed or adde
 | The combat page's sheet, all its tabs, and the Content Packs tab | Read |
 | The boxes that open over the page, turns and Initiative, the questions on screen, the creature cards, the action panel, the log and the dice | Read line by line (Dec 24). What was wrong is fixed |
 | Weather | Read line by line, and tried in the running program (Dec 25). What was wrong is fixed |
-| Stat block traits | Every trait of all 330 creatures listed. The common ones were never coded, and now are. The rest are MON-4 |
+| Stat block traits | Every trait of all 330 creatures listed. The common ones were never coded, and now are. The mimic, the shield guardian, shape-shifters and vampires came last (Dec 27) |
