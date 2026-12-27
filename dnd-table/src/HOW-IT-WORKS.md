@@ -184,6 +184,7 @@ A map is a stack of layers. Each layer has one job, and a new thing belongs to e
 - Not yet: a slope between two heights, the light of one floor reaching another, and a label with the building and its floor.
 
 **Elevation (settled with Lincoln, Dec 26 2026).** The ground has a height at every square. A tray of its own in Build, Scene.
+
 - Raise or lower: one tool with a switch. By 5 feet unless changed.
 - Flatten: the square in the middle of the brush shows a see-through blue, with its height next to it. Press, and that height is kept; the blue goes away, and everything dragged over becomes that height.
 - Set to a height: a number, and what is painted becomes that height.
@@ -220,6 +221,8 @@ A map is a stack of layers. Each layer has one job, and a new thing belongs to e
 - Elevation: how the heights show, the bar of shades, and how often lines and numbers show.
 - A setting for a whole tray goes here, and a new tray gets the box too. A setting for one item goes with the item. Picking any box in the tray closes the settings.
 
+**What a spell's area does by itself (Dec 27 2026).** Besides Difficult Terrain, being obscured, and entering, starting or ending a turn in it, an area can: cost 4 feet for every foot; halve Speed; slow only the caster's enemies; slow only what moves toward the caster; slow flying creatures too, when it fills the air; move away from the caster at the start of each of the caster's turns; and hurt for every 5 feet travelled in it, however the creature moves except by teleporting. A new spell uses these instead of a note.
+
 **Replace with (Lincoln, Dec 26 2026).** Under what a trigger changes, an item or a creature can be set to become another one: type its name and pick it. It happens on the spot where the thing is at that moment. A creature that takes another's place takes its place in Initiative too. A player's character is never replaced.
 
 **Numbers in the settings** (every tool): the mouse wheel over a number changes it by one step. The box that moves a creature up and down is left out, because it spends movement.
@@ -235,6 +238,15 @@ A map is a stack of layers. Each layer has one job, and a new thing belongs to e
 - Water more than 100 feet deep: each hour in it without a Swim Speed is a DC 10 Constitution save, or 1 Exhaustion level.
 
 **Adding a tool to the map.** It looks, measures or marks: the toolbox on the left, with a key of its own. It makes something: the tray along the bottom. It changes the whole map: that map's Settings. Only the DM may use it: only the DM sees it.
+
+### Hexagon maps
+
+Both kinds of hexagons (pointed and flat tops) follow the same rules as squares, one hexagon for one square.
+
+- A shape that moves (a trigger, an area, a path, a moving object, a platform, a group traveling together, a saved piece) moves as one piece and keeps its shape. Code uses `G.shift(from, to)` for this, never plain adding: every other row or column of hexagons sits half a cell over.
+- A step in one of eight ways (light, portals, wind) uses `G.nextTo`. Straight up or straight across, where hexagons don't line up, goes from one to the next as close to the line as it can.
+- The cells that share an edge are `G.sides`: four for a square, six for a hexagon. Rooms, roofs, snow and hail use it.
+- Roofs are drawn in the shape of the cells they cover.
 
 ## 4. The builder and the character sheet
 
@@ -604,6 +616,13 @@ A scene is everything that makes a place: ground, nature, light and weather. The
 
 **Initiative, not combat.** The button is Roll Initiative, because turns are for anything that needs them: a fight, a chase, a race against a trap. There are no chase rules in the free rules, so a chase is Initiative with the normal Dash and Hide rules, and a table with its own chase rules uploads them. Initiative is a Dexterity check, so whatever changes one changes it: Poisoned, Exhaustion, and Advantage while Invisible. A group of identical creatures makes one roll; a rule switch (on, as the 2024 rules have it) lets a table roll for each.
 
+**Ready for Initiative (settled with Lincoln, Dec 27 2026).** Before the DM presses Roll Initiative, anyone can load their creatures into the tracker: Add and Remove, then clicking creatures on the map, or Add all for everything they control. Each one loaded has an X. Once the DM has called for it, Roll all rolls for all of your own, and never for anyone else's.
+
+- Whoever loaded some brings only those. Whoever loaded none brings all of theirs, so nobody is left out by forgetting.
+- A creature that shares another's turn, or goes right after it, comes with the one it goes with, and can be taken out by itself. One with its own Initiative is loaded by itself. The list says which it is.
+- Everyone else reads only that a person has creatures ready. The DM can click that line to see which. Their cards show to everyone when Initiative begins.
+- A creature left out stays on the map, can be attacked, and gets no turn. It is under Not in Initiative, and adding it rolls for it and puts it in its place.
+
 **Marching order.** The Travel window has a front, middle and back row. Anyone not put in one walks in the middle. When Initiative starts on the road, whoever isn't on the map yet is put behind the first of the party who is, away from the nearest enemy, row by row. Tokens already on the map stay where they are.
 
 **Items found with a rolled number of charges.** The number is rolled once from the character and the item, so it is always the same and can't be rolled again.
@@ -689,7 +708,7 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | Code | What is wrong | What it should be |
 | --- | --- | --- |
 | ITEM-1 | The bags that hold things (Bag of Holding and its like) have no rules coded | Coded by the order in section 6 |
-| SPELL-2 | 125 spells carry a note for a part that needed a map. Many were written before there was one | Go through each: play what the map can do now, keep the note only for what it can't |
+| SPELL-2 | 120 spells carry a note for a part that needed a map. Many were written before there was one | Go through each: play what the map can do now, keep the note only for what it can't |
 | RULE-3 | 3 of the 17 DM questions answer themselves when the DM is away from a session | All of them, by section 9 |
 | RULE-4 | The program doesn't know what playing without a DM is. On your own, your screen counts as the DM's, so it asks you everything and never uses a suggested answer. In a session, falling, resting, travel, weather, mounts, dropping what you hold and passing time run only on the DM's screen, so with the DM gone they stop | The opening screens (picture sent Dec 24): create or join a session, then upload a character or say you are the DM. With nobody the DM, load a map with its monsters on it and everyone plays. Falling, travel and mounts work by themselves. The players pass time and rest when they choose. The weather is what was set in Build before play, and Build is the only place to change it. Build is off in an adventure somebody else made, and on in a game the players built themselves. The suggested answers are used (agreed) |
 
