@@ -190,25 +190,35 @@ A map is a stack of layers. Each layer has one job, and a new thing belongs to e
 - Slope: 1 to 2 (ordinary ground), 1 to 1 (Difficult Terrain) or 2 to 1 (climbing). Drag from where it starts to where it ends: it starts at the height that is there, goes up or down, and is as wide as the brush.
 - The brush works like every other one: square or round, and the mouse wheel sizes it.
 - With any of these in hand, the square under the pointer says its height.
-- Height colors: a see-through color by height, only while this tray is open, with a small on and off button in the tray, half the size of the others. In Play, the tools down the left side have one too.
+- Height colors: a see-through color by height, only while this tray is open, chosen in the tray's Settings. In Play, the tools down the left side have one too.
 - Always, for everyone: a soft shadow along the low side of every change in height, because from straight above there is no other way to tell.
 - With the height colors come numbers. How often a number shows can be set: every 5 feet unless changed, up to every 20 and down to every 1.25 (a quarter of a square).
 - The ground can be any height, up or down. The colors always go from the lowest to the highest ground on the map, so they look the same however tall the map is; the numbers tell the feet.
 - With the colors off, the ground itself still gets clearly lighter as it goes up, and a little darker as it goes down (raised ground shifts more than lowered ground does).
 - A slope is drawn smooth, with a faint contour line for every 5 feet up: a slope has no edge for the soft shadow to show.
 - Each floor has its own colors, from its lowest to its highest ground. A building does not count toward the ground's. A mound on a roof is that floor's ground.
-- One button goes through four looks: both, colors, contour lines with numbers, off. Off is only the soft shadow and the lighter and darker ground. In Build it starts on both, for players it starts off, and everyone sets their own. Players get the colors, lines and numbers only on ground they can see.
+- Four looks: both, colors, contour lines with numbers, off. In Build they are a choice in the tray's Settings; in Play one button goes through them. Off is only the soft shadow and the lighter and darker ground. In Build it starts on both, for players it starts off, and everyone sets their own. Players get the colors, lines and numbers only on ground they can see.
 - How steep it is comes from the heights. Up to 1 foot up for every 2 across is ordinary ground. Above that, up to 1 for 1, is Difficult Terrain. Steeper is climbing.
 - How low the ground can go: on the ground floor, inside a building or out, as far as anyone digs. On a floor above, no lower than that floor itself, because what is under it is the floor below. The one exception is earth: a building against a hillside can have a tunnel leading off its second floor into the hill. There that floor is under the ground, so it works like a basement: solid earth around it, and it can be dug down.
 - Hill: a hill or pit with one click, a ridge or ravine with a drag, on top of the height that is there. Rounded, pointed (V shape) or flat on top (flat bottom), with its height and how wide it is; the mouse wheel sizes it. It says how steep its sides are.
 - Smooth: a brush with a switch, gentler or steeper. Each square changes once for each press. It changes the heights, never the rocks and plants.
 - Path: drag from one spot to another. It goes evenly from the height of the first to the height of the last, cutting through what is higher and filling in what is lower. A covered tunnel is not in it yet: a square of ground has only one height, so a tunnel needs a floor of its own.
 - Water level: set a level, then drag a box, or press Whole map. Ground lower than the level is under water, as deep as it is lower; higher ground is dry.
-- The gear beside the trays' names: a bar of shades. Its ends drag inward to leave out the darkest or lightest, and the number under each end is the height that shade is for; the ones between follow. It goes with the map, so everyone sees it that way. How often lines and numbers show is there too.
+- In the tray's Settings: a bar of shades. Its ends drag inward to leave out the darkest or lightest, and the number under each end is the height that shade is for; the ones between follow. It goes with the map, so everyone sees it that way. How often lines and numbers show is there too.
 - **Water in a pit or ravine (Lincoln, Dec 26 2026).** The Hill tool has a Water box for these two: how deep it is at the bottom, 0 for dry, which is how it starts. The water is level, only where the digging went down, and never above the rim. Water of any depth is solid enough to see at once, and darker the deeper it is.
 - **Falling into water.** A creature that falls into water is asked first: with its Reaction it can make a DC 15 Strength (Athletics) or Dexterity (Acrobatics) check, and on a success it takes half the damage. It can keep the Reaction and take all of it.
 - **An upper floor that runs into a hill** is underground there: earth closes it in, against the open side of the building too, and it can be dug.
 - Ceilings are not painted. The ceiling is as high as the walls around that spot, on whatever floor is open: under a roof, under a floor, below the ground, and in any room of a map whose setting is indoors or underground. Anywhere else is open sky. A small label on the wall says it, one for each part with its own height, while the height colors or lines are on. A creature can't fly higher than its head allows, and one taller than the ceiling has to squeeze.
+
+**Settings of a tray (settled with Lincoln, Dec 27 2026).** The first box in every tray is Settings: a gear, half as wide as the other boxes, in its own color (the teal of the sort switch and the search). It is as tall as the tray, so with more rows it stretches and leaves no blank spot, and it stays put when the boxes scroll. What is in it is about the whole tray, never about one item.
+
+- Every tray: how many rows of boxes show. Props and Scene: how the boxes are sorted.
+- Props, Structures, Nature: how items are drawn, and where the light comes from. Structures also has the height, material and style new walls start with; each wall can still be changed in its own menu. Nature also has how many rocks and plants are scattered over the whole map.
+- Advanced props: lines from every trigger to what it sets off, or only from the one picked.
+- Ground: the color under effects and hazards painted next, and the map's setting and ground.
+- Lights: a line around how far each light reaches, and shading by square. Weather: whether it is drawn while building. It counts either way.
+- Elevation: how the heights show, the bar of shades, and how often lines and numbers show.
+- A setting for a whole tray goes here, and a new tray gets the box too. A setting for one item goes with the item. Picking any box in the tray closes the settings.
 
 **Replace with (Lincoln, Dec 26 2026).** Under what a trigger changes, an item or a creature can be set to become another one: type its name and pick it. It happens on the spot where the thing is at that moment. A creature that takes another's place takes its place in Initiative too. A player's character is never replaced.
 
