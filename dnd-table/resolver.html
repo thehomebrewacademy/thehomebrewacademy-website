@@ -3644,6 +3644,9 @@ var PASSIVE_HIDE = 'search'; // the DM's ruling on Passive Perception and hidden
 var NEAR_BY = function NEAR_BY() {
   return null;
 }; // (creature, effect): set by the app; false when an effect that works only near its caster is too far from it (Holy Aura, Pass without Trace)
+var ZONE_SHOT = function ZONE_SHOT() {
+  return '';
+}; // (attacker, target): set by the app; the spell wall between them that stops ordinary arrows and bolts (Wind Wall)
 var ZONES_AT = function ZONES_AT() {
   return [];
 }; // (creature): set by the app; the spell areas it stands in
@@ -5139,7 +5142,7 @@ function cleanEffect(e) {
   if (e.off) out.off = true; // toggle: it can be switched off and on while it lasts (Stonecunning off stone)
   if (e.note) out.note = String(e.note).slice(0, 300);
   if (e.checkDisAll) out.checkDisAll = true;
-  ['aloft', 'needSight', 'shunt'].forEach(function (k) {
+  ['aloft', 'needSight', 'shunt', 'sealed'].forEach(function (k) {
     if (e[k]) out[k] = true;
   });
   if (+e.endsAway > 0) out.endsAway = Math.min(1000, Math.round(+e.endsAway));
@@ -5455,6 +5458,14 @@ var charmStops = function charmStops(a, user, t) {
   return harmful(a) && user && t && user.id !== t.id && hasCond(user, 'Charmed') && ruleOn('charmed-condition') && (SOURCE_OF(user, 'Charmed') || {}).id === t.id ? "".concat(user.name, " is Charmed by ").concat(t.name, ": it can't attack it or aim anything harmful at it.") : '';
 };
 function targetProblem(a, user, t) {
+  if (a && t && user && t.id !== user.id) {
+    var sl = [t, user].map(function (x) {
+      return (x.effects || []).find(function (e) {
+        return e.sealed && !e.off;
+      });
+    }).find(Boolean);
+    if (sl) return "Nothing passes in or out of the ".concat(sl.name, ".");
+  }
   if (a && (a.spell || a.magic) && t && user) {
     var uz = ZONES_AT(user).map(function (z) {
         return z.sid;
@@ -6095,7 +6106,7 @@ function cleanAction(a, i) {
   if (a.needItem && _typeof(a.needItem) === 'object' && /^[A-Za-z |]{0,60}$/.test(String(a.needItem.re || ''))) out.needItem = {
     re: String(a.needItem.re)
   };
-  if (a.zone && _typeof(a.zone) === 'object') out.zone = _objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread({
+  if (a.zone && _typeof(a.zone) === 'object') out.zone = _objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread({
     enter: !!a.zone.enter,
     start: !!a.zone.start,
     end: !!a.zone.end,
@@ -6116,6 +6127,10 @@ function cleanAction(a, i) {
     air: true
   } : {}), a.zone.silent ? {
     silent: true
+  } : {}), [2, 5].includes(+a.zone.cover) ? {
+    cover: +a.zone.cover
+  } : {}), a.zone.noShots ? {
+    noShots: true
   } : {}), +a.zone.move > 0 ? {
     move: Math.min(300, Math.round(+a.zone.move))
   } : {}), +a.zone.body > 0 ? {
@@ -6972,6 +6987,10 @@ function d20Test(c, kind, ctx) {
           var ft = GAP_FT(c, t);
           if (ft != null && +ctx.normal > 0 && ft > +ctx.normal) autoFail = "underwater, ".concat(t.name, " is past the weapon's normal range (").concat(+ctx.normal, " feet)");
         }
+      }
+      if (ctx.ranged && ctx.weapon && t) {
+        var w = ZONE_SHOT(c, t);
+        if (w) autoFail = "".concat(w, " turns it aside");
       }
       if (!ctx.ranged && t && ruleOn('flanking')) {
         var n = FLANK_ALLY(c, t);
@@ -10874,7 +10893,7 @@ function cleanZone0(z) {
       return n(x, -2000, 20000);
     }) : null;
   };
-  return _objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread({
+  return _objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread(_objectSpread({
     sid: id(z.sid),
     spell: String(z.spell || '').slice(0, 60),
     shape: z.shape,
@@ -10920,6 +10939,10 @@ function cleanZone0(z) {
     air: true
   } : {}), z.silent ? {
     silent: true
+  } : {}), [2, 5].includes(+z.cover) ? {
+    cover: +z.cover
+  } : {}), z.noShots ? {
+    noShots: true
   } : {}), +z.move > 0 ? {
     move: Math.min(300, Math.round(+z.move))
   } : {}), z.who === 'foes' ? {
@@ -72330,7 +72353,7 @@ function App() {
       start: z0.start,
       end: z0.end,
       once: z0.once
-    }, Object.fromEntries(['slow', 'half', 'foes', 'against', 'air', 'drift', 'per5', 'silent', 'who', 'types', 'noMagic', 'wards', 'cap', 'bars', 'move'].filter(function (k) {
+    }, Object.fromEntries(['slow', 'half', 'foes', 'against', 'air', 'drift', 'per5', 'silent', 'who', 'types', 'noMagic', 'wards', 'cap', 'bars', 'move', 'cover', 'noShots'].filter(function (k) {
       return z0[k];
     }).map(function (k) {
       return [k, z0[k]];
@@ -81960,7 +81983,9 @@ function App() {
               if (hasSunSens(active) && inSunlight(_P12.G, mapOn(slotOf(active)), inPlay.filter(function (x) {
                 return slotOf(x) === slotOf(active);
               }), active)) t.dis.push("".concat(active.name, " is in sunlight (Sunlight Sensitivity)"));
-              if (coverOn && ruleOn('cover') && !(re && re.cover) && action.type === 'attack') mapCover = coverFrom(_P12.G, _P12.mp, _P12.list, _P12.a, _P12.b);
+              if (coverOn && ruleOn('cover') && !(re && re.cover) && action.type === 'attack') mapCover = _callSpread(Math.max, Math, [coverFrom(_P12.G, _P12.mp, _P12.list, _P12.a, _P12.b)].concat(_toConsumableArray(zonesBetween(active, target).map(function (z) {
+                return +z.cover || 0;
+              }))));
             }
           }
           var roll = re && re.roll && !stepInfo ? re.roll : (atkRef.current = 1, d20Spent(roll20(testMode(t)))); // a ruling keeps the roll everyone already saw
@@ -83628,6 +83653,34 @@ function App() {
     if (by.dead) return false;
     var g = GAP_FT(c, by);
     return g == null ? c.pos && by.pos ? false : null : g <= e.within;
+  };
+  var zonesBetween = function zonesBetween(a, b) {
+    if (!a || !b || !a.pos || !b.pos || slotOf(a) !== slotOf(b)) return [];
+    var mp = mapOn(slotOf(a)),
+      zs = mp ? (mp.zones || []).filter(function (z) {
+        return z.cover || z.noShots;
+      }) : [];
+    if (!zs.length) return [];
+    var G = mapGeo(mp),
+      u = _callSpread(G.toPx, G, _toConsumableArray(tokenMid(G, a))),
+      v = _callSpread(G.toPx, G, _toConsumableArray(tokenMid(G, b))),
+      n = Math.max(2, Math.ceil(Math.hypot(v[0] - u[0], v[1] - u[1]) / G.s * 3)),
+      way = new Set(Array.from({
+        length: n - 1
+      }, function (_, i) {
+        var q = G.cellAt(u[0] + (v[0] - u[0]) * (i + 1) / n, u[1] + (v[1] - u[1]) * (i + 1) / n);
+        return q ? cellKey(q.x, q.y) : '';
+      }));
+    return zs.filter(function (z) {
+      return zoneCells(G, z, combatants, true).some(function (q) {
+        return way.has(q.join(','));
+      });
+    });
+  };
+  ZONE_SHOT = function ZONE_SHOT(a, b) {
+    return (zonesBetween(a, b).find(function (z) {
+      return z.noShots;
+    }) || {}).spell || '';
   };
   ZONES_AT = function ZONES_AT(c) {
     var mp = c && c.pos && mapOn(slotOf(c));
@@ -89460,6 +89513,9 @@ function App() {
         return hasCond(v, k);
       });
     }).filter(function (v) {
+      if (effs(c).some(function (e) {
+        return e.noInvisibleVs && e.casterId === v.id;
+      })) return true; /* Mind Spike: its caster always knows where it is */
       var how = seenBy1(v, c);
       if (how === 'heavy') return false;
       var P = pairOn(v, c);

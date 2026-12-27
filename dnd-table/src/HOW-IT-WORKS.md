@@ -252,6 +252,8 @@ Each is a setting on the spell, so a homebrew one works the same (the settings a
 - **Running away** (Fear, Eyebite, Command, Dissonant Whispers): to the square it can reach that is farthest from the caster, around fire and harmful areas. On its own turn its player presses Run, or moves it by hand.
 - **Out of sight** (Fear's repeat save, Eyebite's end) means no line of sight: Total Cover, darkness or fog.
 - **Moving an area** (Moonbeam 60 feet, Flaming Sphere, Conjure Animals and Conjure Celestial 30): drag it.
+- **Walls:** a Blade Barrier between two creatures gives Three-Quarters Cover, and ordinary arrows and bolts can't cross a Wind Wall.
+- **Sealed** (Resilient Sphere): nothing passes in or out.
 - **Things in the area:** damage, a push, flames out, water frozen, Darkness undone.
 - **When it ends in the air:** Levitate sets the creature down gently; Fly lets it fall. Coming back to a space that is taken puts it in the nearest free one.
 
@@ -744,7 +746,7 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | Code | What is wrong | What it should be |
 | --- | --- | --- |
 | ITEM-1 | The bags that hold things (Bag of Holding and its like) have no rules coded | Coded by the order in section 6 |
-| SPELL-2 | 120 spells carry a note for a part that needed a map. Many were written before there was one | Go through each: play what the map can do now, keep the note only for what it can't |
+| SPELL-2 | Nothing on the map yet for these: a token for a spell's hand, hound, disk, double, copy or spirit; walls of stone and ice as real walls with Armor Class and Hit Points; a wall that shrinks each turn (Tsunami); an opening in a wall for a time (Passwall); ground that changes back when a spell ends | Each as the spell says. Until then its note tells the caster what to do |
 | RULE-3 | 3 of the 17 DM questions answer themselves when the DM is away from a session | All of them, by section 9 |
 | RULE-4 | The program doesn't know what playing without a DM is. On your own, your screen counts as the DM's, so it asks you everything and never uses a suggested answer. In a session, falling, resting, travel, weather, mounts, dropping what you hold and passing time run only on the DM's screen, so with the DM gone they stop | The opening screens (picture sent Dec 24): create or join a session, then upload a character or say you are the DM. With nobody the DM, load a map with its monsters on it and everyone plays. Falling, travel and mounts work by themselves. The players pass time and rest when they choose. The weather is what was set in Build before play, and Build is the only place to change it. Build is off in an adventure somebody else made, and on in a game the players built themselves. The suggested answers are used (agreed) |
 
@@ -806,7 +808,7 @@ These don't fit the rules as they are written. Each needs a rule changed or adde
 | Class and subclass features | Every one's rules text against its code: actions, dice, saves, DCs, conditions, damage, rests. What didn't match was looked at by hand |
 | Species traits and feats | Every one's rules text against its code, by hand |
 | Magic items | All 348, the same way as features |
-| Spells | All 339: dice, saves, conditions and damage types. Nothing wrong beyond SPELL-2 |
+| Spells | All 339: dice, saves, conditions and damage types. All 125 notes about the map gone through (Dec 27): what the map can do, it does |
 | Stat blocks | Every action, run through the program, and what each does on a hit or a failed save compared with its text |
 | Map items | All 469: size, material, colors, openness, states, holding, light |
 | Drawings | Every map item drawn in all three views. None fails, and all fit their real size |

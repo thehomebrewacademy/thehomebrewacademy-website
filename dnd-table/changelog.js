@@ -30,6 +30,7 @@ window.HBA_CHANGELOG = [
       'Fear, Eyebite, Command and Dissonant Whispers make creatures run, by the safest way. A Frightened creature behind a wall no longer counts as seeing what it fears.',
       'Drag Moonbeam, Flaming Sphere and other areas that can move, as far as the spell allows.',
       'Spells do more to things: Shatter breaks items, Thunderwave pushes them, Sleet Storm puts out flames, Freezing Sphere freezes water, and Sunburst undoes magical Darkness.',
+      'Arrows can\'t cross a Wind Wall, a Blade Barrier gives cover, nothing passes a Resilient Sphere, and nobody can hide from the caster of Mind Spike. Monsters cast all these the same way.',
       'Falling into water: the creature can take a Reaction to make a DC 15 Athletics or Acrobatics check for half the damage.',
       'Water is easier to see.',
       'Ceilings: a label on the wall says how high each room is. Nothing flies through the ceiling, and big creatures squeeze where it is low.',
