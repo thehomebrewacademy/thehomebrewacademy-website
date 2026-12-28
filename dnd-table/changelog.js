@@ -31,6 +31,8 @@ window.HBA_CHANGELOG = [
       'Drag Moonbeam, Flaming Sphere and other areas that can move, as far as the spell allows.',
       'Spells do more to things: Shatter breaks items, Thunderwave pushes them, Sleet Storm puts out flames, Freezing Sphere freezes water, and Sunburst undoes magical Darkness.',
       'Arrows can\'t cross a Wind Wall, a Blade Barrier gives cover, nothing passes a Resilient Sphere, and nobody can hide from the caster of Mind Spike. Monsters cast all these the same way.',
+      'Water knows what it is. Paint a river, a lake or an ocean, and the map asks if it guessed right. Rivers carry swimmers downstream and over waterfalls, and oceans have tides and salt water.',
+      'Any chest, wardrobe, crate or coffin can hold a creature small enough to fit, and a ladder no longer goes in a chest.',
       'Falling into water: the creature can take a Reaction to make a DC 15 Athletics or Acrobatics check for half the damage.',
       'Water is easier to see.',
       'Ceilings: a label on the wall says how high each room is. Nothing flies through the ceiling, and big creatures squeeze where it is low.',

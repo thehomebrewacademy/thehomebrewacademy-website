@@ -207,6 +207,12 @@ A map is a stack of layers. Each layer has one job, and a new thing belongs to e
 - Water level: set a level, then drag a box, or press Whole map. Ground lower than the level is under water, as deep as it is lower; higher ground is dry.
 - In the tray's Settings: a bar of shades. Its ends drag inward to leave out the darkest or lightest, and the number under each end is the height that shade is for; the ones between follow. It goes with the map, so everyone sees it that way. How often lines and numbers show is there too.
 - **Water in a pit or ravine (Lincoln, Dec 26 2026).** The Hill tool has a Water box for these two: how deep it is at the bottom, 0 for dry, which is how it starts. The water is level, only where the digging went down, and never above the rim. Water of any depth is solid enough to see at once, and darker the deeper it is.
+- **Bodies of water (Lincoln, Dec 27 2026).** Wet squares that touch are one body, and the map says what it takes it for, always, in Build:
+  - It comes in at one edge of the map and leaves at another: a river. It fills a whole side, or reaches the edge of a Coast map: an ocean. Anything else: a lake, or a pond under 40 squares.
+  - It asks (River?) with a check mark and an X. The check mark gives it its usual settings. The X leaves it still, plain water. A click on the water opens its settings.
+  - **Rivers.** The flow follows the bends by itself, downhill, or from the top or left on level ground, and can be turned around. The current is 25 feet a round, which is the 3 miles an hour of a typical river. Whoever ends a turn swimming in it (water at least half as deep as it is tall) goes that far downstream, up to a wall, another creature or the edge of the map.
+  - **Waterfalls** are wherever a river's surface drops 10 feet or more. The water goes twice as fast at the top, and speeds up over a distance as long as the fall is high (10 to 60 feet). Both can be set. Whoever goes over falls that far.
+  - **Oceans** are salt water, which can't be drunk; any water can be switched to salt or fresh. Tides come twice a day by the map's clock: 3 feet up at 6 and 3 feet down at 12 on regular days, 2 feet with long days or long nights. Ground that rises holds the sea back. On a level shore the edge moves 10 feet for each foot of tide. Build shows the middle tide, or the high or low one if asked.
 - **Falling into water.** A creature that falls into water is asked first: with its Reaction it can make a DC 15 Strength (Athletics) or Dexterity (Acrobatics) check, and on a success it takes half the damage. It can keep the Reaction and take all of it.
 - **An upper floor that runs into a hill** is underground there: earth closes it in, against the open side of the building too, and it can be dug.
 - Ceilings are not painted. The ceiling is as high as the walls around that spot, on whatever floor is open: under a roof, under a floor, below the ground, and in any room of a map whose setting is indoors or underground. Anywhere else is open sky. A small label on the wall says it, one for each part with its own height, while the height colors or lines are on. A creature can't fly higher than its head allows, and one taller than the ceiling has to squeeze.
@@ -439,7 +445,7 @@ A prop is anything placed on a map that isn't a creature, a wall or ground.
 | Can it be hidden, gathered from, worn, turned, mirrored? | Every prop can | The same on every prop |
 | Is it one thing or many? (proposed) | See "Things made of more than one piece" below | How many pieces, for a stack or pile |
 | Does it hurt or catch a creature? (agreed, not built) | It is sharp, hot, sticky or poisonous | The 2024 damage, save or condition for that danger |
-| Can it hold a creature? (agreed, not built) | It is made to: a cage, shackles, stocks | Its escape DC, by the 2024 rules |
+| Can it hold a creature? | It is made to (shackles, stocks), or it is a hollow thing that opens and closes and the creature's size fits inside | Its escape DC, by the 2024 rules |
 | Does it have words? (agreed, not built) | Real ones are written on | The words |
 | Does it hold water? (agreed, not built) | It is made to: a well, trough, fountain or barrel | Full or empty |
 | Does it make a sound? (agreed, not built) | It is made to: a bell, gong or horn | How far away it is heard |
@@ -476,6 +482,7 @@ The Armor Classes in the first column are the 2024 ones. The break DCs and "Brea
 
 **What a change of state does (built Dec 27 2026).** Whoever or whatever changes it, a hand or a trigger:
 
+- **What a creature fits in goes by size, not by a list or by what is in it already.** The least space, in feet: Tiny 2.5 by 1 by 1, Small 2.5 by 2.5 by 2.5, Medium 5 by 2 by 2, Large 10 by 5 by 5. So a crate or a barrel holds a Small creature, and a wardrobe, trunk, coffin or cage a Medium one; make the prop bigger and it holds more. Drawers and shelves hold nobody. A tent shelters whoever is in it and keeps nobody in. A thing whose size is known, such as a ladder, doesn't go in what it is longer than.
 - Shackles, stocks, a torture rack, an iron maiden, a cage, a coffin or a sarcophagus closed with a creature in its space holds it. It gets out with an action and a check: Manacles' DCs for shackles (Dexterity (Sleight of Hand) DC 20, Strength (Athletics) DC 25), and the Break DC of what the thing is made of for the rest. Opening, breaking or removing it lets the creature go. A cage, coffin or sarcophagus only keeps it in; the others give it the Restrained condition.
 - A bell or gong set to Ringing is heard 2d6 x 50 feet away, and is still again.
 - A fountain, trough, bathtub, bucket or quenching tub that is emptied puts out fire in its squares and next to them, and creatures Burning there.
@@ -652,7 +659,7 @@ A scene is everything that makes a place: ground, nature, light and weather. The
 
 **A stat block's Shape-Shift** is read from its words: each form with its size and Speeds, and the way back. It is in one form at a time. An action marked (Bat or Vampire Form Only) can be used only in those forms.
 
-**Running water** is a body of water that comes onto the map in one place and leaves it in another. A pond, or a sea along one side, stands still.
+**Running water** is a river (section 3, Bodies of water). A pond, a lake or the sea stands still.
 
 **Ready for Initiative (settled with Lincoln, Dec 27 2026).** Before the DM presses Roll Initiative, anyone can load their creatures into the tracker: Add and Remove, then clicking creatures on the map, or Add all for everything they control. Each one loaded has an X. Once the DM has called for it, Roll all rolls for all of your own, and never for anyone else's.
 
@@ -767,7 +774,8 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | ITEM-3 | Loot. Thrown weapons land and picking something up costs the object interaction |
 | ITEM-4 | Containers on the sheet that hold other items and count their weight |
 | ITEM-5 | Breaking an item somebody carries |
-| SCENE-1 | Waterfalls; weather's remaining options; lava, cliffs and rivers that flow |
+| SCENE-1 | Lava that flows; what a river carries besides creatures (boats, crates); weather's remaining options |
+| SIZE-1 | For later (Lincoln, Dec 27 2026): how big every item is, so a container could fill up. For now a thing goes in if it fits by its size, whatever is in there already |
 | UI-4 | Long press on a phone shows what the hover shows on a computer. Text that is always on screen and could be a hover is still there in places |
 | RULE-6 | How creatures fight with no DM: general modes, and a chosen handful with their own style, picked when the ready-made sessions are made. Whether one runs away when it is losing comes from what it is, its Intelligence among other things. Not before the fixes, floors, weather and advanced props are done and Lincoln says so |
 | CONTENT-1 | Map items in Content Packs |
