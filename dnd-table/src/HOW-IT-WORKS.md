@@ -211,6 +211,8 @@ A map is a stack of layers. Each layer has one job, and a new thing belongs to e
   - It comes in at one edge of the map and leaves at another: a river. It fills a whole side, or reaches the edge of a Coast map: an ocean. Anything else: a lake, or a pond under 40 squares.
   - It asks (River?) with a check mark and an X. The check mark gives it its usual settings. The X leaves it still, plain water. A click on the water opens its settings.
   - **Rivers.** The flow follows the bends by itself, downhill, or from the top or left on level ground, and can be turned around. The current is 25 feet a round, which is the 3 miles an hour of a typical river. Whoever ends a turn swimming in it (water at least half as deep as it is tall) goes that far downstream, up to a wall, another creature or the edge of the map.
+  - Where a narrow stretch meets a wide one (35 feet or more across), they are two bodies: a river that runs into a lake or the sea.
+  - Boats with whoever is aboard, and loose props of wood, cloth or bone, drift with a river at the start of each round.
   - **Waterfalls** are wherever a river's surface drops 10 feet or more. The water goes twice as fast at the top, and speeds up over a distance as long as the fall is high (10 to 60 feet). Both can be set. Whoever goes over falls that far.
   - **Oceans** are salt water, which can't be drunk; any water can be switched to salt or fresh. Tides come twice a day by the map's clock: 3 feet up at 6 and 3 feet down at 12 on regular days, 2 feet with long days or long nights. Ground that rises holds the sea back. On a level shore the edge moves 10 feet for each foot of tide. Build shows the middle tide, or the high or low one if asked.
 - **Falling into water.** A creature that falls into water is asked first: with its Reaction it can make a DC 15 Strength (Athletics) or Dexterity (Acrobatics) check, and on a success it takes half the damage. It can keep the Reaction and take all of it.
@@ -260,6 +262,10 @@ Each is a setting on the spell, so a homebrew one works the same (the settings a
 - **Moving an area** (Moonbeam 60 feet, Flaming Sphere, Conjure Animals and Conjure Celestial 30): drag it.
 - **Walls:** a Blade Barrier between two creatures gives Three-Quarters Cover, and ordinary arrows and bolts can't cross a Wind Wall.
 - **Sealed** (Resilient Sphere): nothing passes in or out.
+- **A wall** is placed by its middle and runs across the way the caster looks; Turn the wall turns it 45 degrees at a time.
+- **What a spell makes** (agreed list of 28, Dec 27 2026) lasts as long as its area is on the map, and what was there comes back: walls with their own Armor Class and Hit Points (Stone 15 and 180, or 90 when thin; Ice 12 and 30; Force can't be broken), other ground, higher or lower ground, water, an opening in a wall. Move Earth and the fissures of an Earthquake are for good.
+- **Helpers** (Arcane Hand, Conjure Fey, Faithful Hound, Floating Disk, Mislead, Project Image, Unseen Servant) are tokens that belong to the caster and go with the spell. A Gate, a Teleportation Circle and a tree used for Transport via Plants are Portals.
+- **Going where it is told:** Command's Approach goes straight to the caster, Compulsion as far as it can the way the caster picks. Telekinesis asks where to put the target, Levitate raises it 20 feet, and Blink asks where to come back.
 - **Things in the area:** damage, a push, flames out, water frozen, Darkness undone.
 - **When it ends in the air:** Levitate sets the creature down gently; Fly lets it fall. Coming back to a space that is taken puts it in the nearest free one.
 
@@ -753,7 +759,7 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | Code | What is wrong | What it should be |
 | --- | --- | --- |
 | ITEM-1 | The bags that hold things (Bag of Holding and its like) have no rules coded | Coded by the order in section 6 |
-| SPELL-2 | Nothing on the map yet for these: a token for a spell's hand, hound, disk, double, copy or spirit; walls of stone and ice as real walls with Armor Class and Hit Points; a wall that shrinks each turn (Tsunami); an opening in a wall for a time (Passwall); ground that changes back when a spell ends | Each as the spell says. Until then its note tells the caster what to do |
+| SPELL-2 | Prismatic Wall's seven layers go off one at a time by hand, and a Wall of Stone held for its whole time has to be built in Build to stay | It plays through the layers by itself; the wall stays |
 | RULE-3 | 3 of the 17 DM questions answer themselves when the DM is away from a session | All of them, by section 9 |
 | RULE-4 | The program doesn't know what playing without a DM is. On your own, your screen counts as the DM's, so it asks you everything and never uses a suggested answer. In a session, falling, resting, travel, weather, mounts, dropping what you hold and passing time run only on the DM's screen, so with the DM gone they stop | The opening screens (picture sent Dec 24): create or join a session, then upload a character or say you are the DM. With nobody the DM, load a map with its monsters on it and everyone plays. Falling, travel and mounts work by themselves. The players pass time and rest when they choose. The weather is what was set in Build before play, and Build is the only place to change it. Build is off in an adventure somebody else made, and on in a game the players built themselves. The suggested answers are used (agreed) |
 
@@ -774,7 +780,7 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | ITEM-3 | Loot. Thrown weapons land and picking something up costs the object interaction |
 | ITEM-4 | Containers on the sheet that hold other items and count their weight |
 | ITEM-5 | Breaking an item somebody carries |
-| SCENE-1 | Lava that flows; what a river carries besides creatures (boats, crates); weather's remaining options |
+| SCENE-1 | Lava that flows; weather's remaining options |
 | SIZE-1 | For later (Lincoln, Dec 27 2026): how big every item is, so a container could fill up. For now a thing goes in if it fits by its size, whatever is in there already |
 | WATER-1 | For the weekend of Jan 2 2027 (Lincoln, Dec 27): flasks, waterskins, vials and the like can be filled at fresh water, and what is in them counts toward the day's water |
 | WATER-2 | Same weekend: water can be fouled in different ways, and each way has its own way to make it clean |
