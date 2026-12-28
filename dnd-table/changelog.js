@@ -37,6 +37,8 @@ window.HBA_CHANGELOG = [
       'Walls made by spells are real walls with Armor Class and Hit Points, and you can turn a wall before you place it. Wall spells and spells on a square of ground now catch the creatures in them.',
       'Spells can change the map: Move Earth, Control Water, Mirage Arcane, Earthquake and Passwall do what they say, and the map goes back when the spell ends.',
       'Spell hands, hounds, disks and doubles get their own token, and Command, Compulsion, Telekinesis, Levitate and Blink move creatures for you.',
+      'Windows open, close and lock like doors (right-click one), and a barrel can be full of water.',
+      'On a phone, hold a button to read what it does.',
       'Falling into water: the creature can take a Reaction to make a DC 15 Athletics or Acrobatics check for half the damage.',
       'Water is easier to see.',
       'Ceilings: a label on the wall says how high each room is. Nothing flies through the ceiling, and big creatures squeeze where it is low.',

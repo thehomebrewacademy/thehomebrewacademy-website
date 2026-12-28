@@ -767,13 +767,12 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 
 | Code | What is missing |
 | --- | --- |
-| MAP-2 | Windows that open, close, lock, are picked and are hidden like doors, with a sill to climb and a width that decides who fits |
+| MAP-2 | Windows open, close, lock and can be picked. Still to come: hiding one like a secret door, a sill to climb, and a width that decides who fits |
 | MAP-5 | Height in the area shapes tool, and fog from a spell high in the air. The ruler has it |
 | MAP-6 | Floors: slopes between two heights, light from one floor reaching another, the label with the building and floor |
 | MAP-7 | Hiding for painted ground and hazards |
 | PROP-15 | The rowboat, cart and covered wagon props working as the vehicles of the same name |
 | PROP-16 | Loading, aiming and firing the ballista, catapult and cannon |
-| PROP-20 | Water in a barrel. Fountains, troughs, bathtubs, buckets and quenching tubs are Full or Empty, and pouring one out puts out the fire next to it |
 | PROP-22 | A picture of the open state for the desks, cabinets, coffins, cages, curtains and tents that now open, close and lock |
 | PROP-5 | Props made of parts, beyond the tree. No prop yet uses "solid on one side" |
 | ITEM-15 | Gear that helps with a check says so in words only: Crowbar, Ink and paper, tools and their Utilize actions, Ladder, Pole, Map, Magnifying Glass, Spyglass |
@@ -785,7 +784,6 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | WATER-1 | For the weekend of Jan 2 2027 (Lincoln, Dec 27): flasks, waterskins, vials and the like can be filled at fresh water, and what is in them counts toward the day's water |
 | WATER-2 | Same weekend: water can be fouled in different ways, and each way has its own way to make it clean |
 | SIZE-2 | Same weekend: smart containers, a switch that tracks how much room is left inside |
-| UI-4 | Long press on a phone shows what the hover shows on a computer. Text that is always on screen and could be a hover is still there in places |
 | RULE-6 | How creatures fight with no DM: general modes, and a chosen handful with their own style, picked when the ready-made sessions are made. Whether one runs away when it is losing comes from what it is, its Intelligence among other things. Not before the fixes, floors, weather and advanced props are done and Lincoln says so |
 | CONTENT-1 | Map items in Content Packs |
 
@@ -796,7 +794,7 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | MAP-1 | Sight, light, cover, fire and storms each look for walls in their own way | One place answers the five questions in section 3, and all of them ask it |
 | CHAR-3 | About 16 rules look for a name: Wild Shape, Hunter's Mark, Hex, Sleep, Animate Objects, some Reactions, which weapons a Barbarian or Rogue can master, Expertise, a class's tools, a Wizard's Memorize Spell, and the Epic Boons | They look for what the thing does, so a homebrew one works the same. Silence, Spider Climb, reactions to a fall and the light of spells do |
 | PROP-8 | 86 map items have no list of their parts and colors | Every item has one, or takes it from its family |
-| UI-1 | 165 places use the browser's own gray pop-up boxes: 26 to type in, 96 yes or no, 43 warnings | The program's own question boxes, with real choices |
+| UI-1 | Messages have the program's own box. Still the browser's gray boxes: 22 to type in and 78 yes or no | The program's own question boxes, with real choices |
 | UI-2 | Class tables are written twice, in the builder and in the rules file | Once |
 | LIVE-1 | Whether somebody may change a thing in a session is checked by the program, not by the database | The database checks it too |
 
