@@ -776,6 +776,9 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | ITEM-5 | Breaking an item somebody carries |
 | SCENE-1 | Lava that flows; what a river carries besides creatures (boats, crates); weather's remaining options |
 | SIZE-1 | For later (Lincoln, Dec 27 2026): how big every item is, so a container could fill up. For now a thing goes in if it fits by its size, whatever is in there already |
+| WATER-1 | For the weekend of Jan 2 2027 (Lincoln, Dec 27): flasks, waterskins, vials and the like can be filled at fresh water, and what is in them counts toward the day's water |
+| WATER-2 | Same weekend: water can be fouled in different ways, and each way has its own way to make it clean |
+| SIZE-2 | Same weekend: smart containers, a switch that tracks how much room is left inside |
 | UI-4 | Long press on a phone shows what the hover shows on a computer. Text that is always on screen and could be a hover is still there in places |
 | RULE-6 | How creatures fight with no DM: general modes, and a chosen handful with their own style, picked when the ready-made sessions are made. Whether one runs away when it is losing comes from what it is, its Intelligence among other things. Not before the fixes, floors, weather and advanced props are done and Lincoln says so |
 | CONTENT-1 | Map items in Content Packs |
