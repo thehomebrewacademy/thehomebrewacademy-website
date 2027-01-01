@@ -241,6 +241,14 @@ A map is a stack of layers. Each layer has one job, and a new thing belongs to e
 
 **Replace with (Lincoln, Dec 26 2026).** Under what a trigger changes, an item or a creature can be set to become another one: type its name and pick it. It happens on the spot where the thing is at that moment. A creature that takes another's place takes its place in Initiative too. A player's character is never replaced.
 
+**Space on the screen (Lincoln, Jan 1 2027), for everything that is added:**
+
+- Nothing keeps room for something that isn't showing. What folds up, closes or is switched off takes no space at all, and what is under or beside it fills the room.
+- Buttons and boxes lie over the map. The map never moves over or shrinks to make room for them. It can be dragged far enough to bring its edge out from under a button, and no farther than that on a phone.
+- A map opens in the corner of the screen, with no empty strip beside it. One that is narrower than a phone sits in the middle.
+- On a phone, a group of buttons folds into one. Opening it lays the list over the map, and picking something closes it again.
+- Buttons that undo each other sit side by side: up and down, more and less, back and forward.
+
 **Numbers in the settings** (every tool): the mouse wheel over a number changes it by one step. The box that moves a creature up and down is left out, because it spends movement.
 
 **Weather, rules only for now**

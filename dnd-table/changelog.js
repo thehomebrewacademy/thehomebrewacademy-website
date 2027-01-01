@@ -46,6 +46,7 @@ window.HBA_CHANGELOG = [
       'Fill waterskins, flasks and vials at any fresh water. What you carry counts toward the day\'s water.',
       'Water can be muddy, foul, poisoned or cursed, and each has its own way to make it clean. The DM sets how hard it is to notice and to resist.',
       'A container can track how much space is left inside.',
+      'On a phone the map fills the screen: no more empty strip beside it.',
       'Falling into water: the creature can take a Reaction to make a DC 15 Athletics or Acrobatics check for half the damage.',
       'Water is easier to see.',
       'Ceilings: a label on the wall says how high each room is. Nothing flies through the ceiling, and big creatures squeeze where it is low.',
