@@ -215,6 +215,8 @@ A map is a stack of layers. Each layer has one job, and a new thing belongs to e
   - Boats with whoever is aboard, and loose props of wood, cloth or bone, drift with a river at the start of each round.
   - **Waterfalls** are wherever a river's surface drops 10 feet or more. The water goes twice as fast at the top, and speeds up over a distance as long as the fall is high (10 to 60 feet). Both can be set. Whoever goes over falls that far.
   - **Oceans** are salt water, which can't be drunk; any water can be switched to salt or fresh. Tides come twice a day by the map's clock: 3 feet up at 6 and 3 feet down at 12 on regular days, 2 feet with long days or long nights. Ground that rises holds the sea back. On a level shore the edge moves 10 feet for each foot of tide. Build shows the middle tide, or the high or low one if asked.
+- **Hidden ground.** Quicksand always is. Ice, thin ice, lava (under its crust) and bad air can be, with a Find DC: players see the ground around it until one of them finds it, by Passive Perception or a Search. The DM sees it with a dashed edge. It acts the same whether it is found or not.
+- **Windows.** An open or broken one is a way through, over its sill: 5 extra feet. Its width is how wide it was drawn, and a creature too large for it squeezes, like at a door.
 - **Lava.** A terrain of its own with a depth, like water (5 feet unless set). Going into it or starting a turn in it: 10d10 Fire damage while the creature can wade, 18d10 when it goes over its head (2024 DMG, improvised damage), and it is Burning. Movement as in water that deep. Flying over it, or standing on a bridge or aboard a vehicle, does nothing. A planned route goes around it. It only looks as if it flows: it carries nothing along.
 - **Carrying water (Lincoln, Jan 1 2027).** Whatever gear says it holds, it holds: a Waterskin 4 pints, a Flask 1, a Vial 4 ounces, a Jug or an Iron Pot 1 gallon. It is filled next to a river, lake, well or anything full of water. A Medium creature needs a gallon a day. What it drank and the good water it carries fill in the day's water by themselves, and Apply takes it out of its containers. Somebody who drank nothing and carries nothing is the DM's to say.
 - **Contaminated water.** Each kind has one way to make it clean by hand. The gear beside it sets its numbers: whether anyone can tell, the DC to notice it, the DC to resist it, how long it lasts and its damage. They travel with the water into a flask.
@@ -438,6 +440,14 @@ Then answer, from the text: who or what, how many, how far, what shape, what is 
 
 **Order to write a magic item:** the item, what it always does, its charges, each spell, then everything else.
 
+### Loot
+
+A dead creature can be searched by a player's creature next to it. What its stat block lists as Gear, and what was given to it, lies on the ground there, once. Nothing goes on a sheet by itself: it is picked up like anything else. Coins are the DM's choice: a button rolls them by Challenge Rating (2024 DMG: 3d6 GP up to 4, 2d8 x 10 GP up to 10, 2d10 x 10 PP up to 16, 2d8 x 100 PP above).
+
+### Gear that helps with a check
+
+Read from the gear's own text: Advantage on some checks, or a bonus to them. The program can't know whether it applies (is this map of this place?), so it offers it as a button beside the check and never adds it by itself. It goes into the next check it fits, and then it is off again. Two bonuses don't add up: the higher one counts.
+
 ### Bags on a sheet (`bags.js`)
 
 - **How much:** what the bag's own text says: pounds, cubic feet, or a number of certain things (a Quiver, 20 Arrows). Gear takes 1 cubic foot for every 30 pounds. Nothing longer than the bag goes in (a pole, a ladder).
@@ -530,6 +540,10 @@ The Armor Classes in the first column are the 2024 ones. The break DCs and "Brea
 **Crafting needs the tools at hand:** in the crafter's pack, or on the map it is on (a workbench or tools of that trade; an anvil or forge for a smith).
 
 **A thrown weapon** lands in the target's space, hit or miss, unless its text says it comes back. It can't be thrown again until it is picked up. In a fight, picking one thing up is the free object interaction.
+
+### Siege weapons
+
+A ballista, a catapult (the mangonel of the 2024 DMG) and a cannon are loaded, aimed and fired by whoever stands next to them, each with an action: two each to load and aim a catapult. They have the book's Armor Class, Hit Points, attack and range. Long range gives Disadvantage. A catapult goes over walls and can't hit anything closer than 60 feet; the others need a clear line. After a shot it has to be loaded and aimed again.
 
 ### Things with parts
 
@@ -796,16 +810,10 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 
 | Code | What is missing |
 | --- | --- |
-| MAP-2 | Windows open, close, lock and can be picked. Still to come: a sill to climb, and a width that decides who fits. A window is never hidden: something in front of it does that (Lincoln, Jan 1 2027) |
-| MAP-5 | Height in the area shapes tool, and fog from a spell high in the air. The ruler has it |
 | MAP-6 | Floors: slopes between two heights, light from one floor reaching another, the label with the building and floor |
-| MAP-7 | Hiding for painted ground and hazards |
 | PROP-15 | The rowboat, cart and covered wagon props working as the vehicles of the same name |
-| PROP-16 | Loading, aiming and firing the ballista, catapult and cannon |
 | PROP-22 | A picture of the open state for the desks, cabinets, coffins, cages, curtains and tents that now open, close and lock |
 | PROP-5 | Props made of parts, beyond the tree. No prop yet uses "solid on one side" |
-| ITEM-15 | Gear that helps with a check says so in words only: Crowbar, Ink and paper, tools and their Utilize actions, Ladder, Pole, Map, Magnifying Glass, Spyglass |
-| ITEM-3 | Loot. Thrown weapons land and picking something up costs the object interaction |
 | SCENE-1 | Weather's remaining options |
 | SIZE-1 | For later (Lincoln, Dec 27 2026): how big every item is, so a container could fill up. For now a thing goes in if it fits by its size, whatever is in there already |
 | RULE-6 | How creatures fight with no DM: general modes, and a chosen handful with their own style, picked when the ready-made sessions are made. Whether one runs away when it is losing comes from what it is, its Intelligence among other things. Not before the fixes, floors, weather and advanced props are done and Lincoln says so |

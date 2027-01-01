@@ -52,6 +52,9 @@ all.forEach(m => { if (/\b(note (it|them) in|write (it|them) (down|in))\b/i.test
 // 5. a part of the page never asks for its state after it has already returned: that blanks the whole screen
 ['resolver', 'builder'].forEach(f => { let name = '', out = 0; code[f].split('\n').forEach((l, i) => { const m = /^function ([A-Z]\w*)\(/.exec(l); if (m) { name = m[1]; out = 0; } else if (/^}/.test(l)) name = ''; if (!name) return; if (/^  if \(.*\) return\b/.test(l) || (/^  if \(.*\) return \($/.test(l))) out = out || i + 1; else if (out && /^  (const|let|var)?.*\buse(State|Ref|Effect|Memo|Callback|LayoutEffect)\(/.test(l)) fail(`${f}, line ${i + 1}: ${name} asks for its state after it may have returned at line ${out}`); }); });
 
+// The shared boxes of ui.js: a page that gives something of its own the same name hides them (it happened Jan 1 2027, and no question came up on the map)
+['resolver.html', 'builder.html'].forEach(f => { code[f].split('\n').forEach((l, i) => { const m = /(?:const|let|var|function|,)\s+(tellBox|askBox|typeBox)\s*(?:=|\()/.exec(l); if (m) fail(`${f}, line ${i + 1}: ${m[1]} is the name of a shared box`); }); });
+
 console.log(`${HBA_CORE_RULES.length} rules, ${all.length} features and item abilities, ${HBA_SPELLS.length} spells, ${HBA_ITEMS.length} items checked.`);
 if (open.length) console.log(`Known and in the fix list (${open.length}):\n  ` + open.join('\n  '));
 console.log(bad.length ? `WRONG (${bad.length}):\n  ` + bad.join('\n  ') : 'Nothing wrong.');
