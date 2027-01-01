@@ -810,6 +810,7 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 
 | Code | What is missing |
 | --- | --- |
+| MAP-5 | Fog from a spell high in the air |
 | MAP-6 | Floors: slopes between two heights, light from one floor reaching another, the label with the building and floor |
 | PROP-15 | The rowboat, cart and covered wagon props working as the vehicles of the same name |
 | PROP-22 | A picture of the open state for the desks, cabinets, coffins, cages, curtains and tents that now open, close and lock |
