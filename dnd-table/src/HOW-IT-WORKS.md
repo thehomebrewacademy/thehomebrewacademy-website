@@ -215,6 +215,7 @@ A map is a stack of layers. Each layer has one job, and a new thing belongs to e
   - Boats with whoever is aboard, and loose props of wood, cloth or bone, drift with a river at the start of each round.
   - **Waterfalls** are wherever a river's surface drops 10 feet or more. The water goes twice as fast at the top, and speeds up over a distance as long as the fall is high (10 to 60 feet). Both can be set. Whoever goes over falls that far.
   - **Oceans** are salt water, which can't be drunk; any water can be switched to salt or fresh. Tides come twice a day by the map's clock: 3 feet up at 6 and 3 feet down at 12 on regular days, 2 feet with long days or long nights. Ground that rises holds the sea back. On a level shore the edge moves 10 feet for each foot of tide. Build shows the middle tide, or the high or low one if asked.
+- **Lava.** A terrain of its own with a depth, like water (5 feet unless set). Going into it or starting a turn in it: 10d10 Fire damage while the creature can wade, 18d10 when it goes over its head (2024 DMG, improvised damage), and it is Burning. Movement as in water that deep. Flying over it, or standing on a bridge or aboard a vehicle, does nothing. A planned route goes around it. It only looks as if it flows: it carries nothing along.
 - **Carrying water (Lincoln, Jan 1 2027).** Whatever gear says it holds, it holds: a Waterskin 4 pints, a Flask 1, a Vial 4 ounces, a Jug or an Iron Pot 1 gallon. It is filled next to a river, lake, well or anything full of water. A Medium creature needs a gallon a day. What it drank and the good water it carries fill in the day's water by themselves, and Apply takes it out of its containers. Somebody who drank nothing and carries nothing is the DM's to say.
 - **Contaminated water.** Each kind has one way to make it clean by hand. The gear beside it sets its numbers: whether anyone can tell, the DC to notice it, the DC to resist it, how long it lasts and its damage. They travel with the water into a flask.
   - Muddy: seen. DC 10 Constitution or Poisoned for 1 hour. Filter it through cloth, 10 minutes.
@@ -436,6 +437,17 @@ Then answer, from the text: who or what, how many, how far, what shape, what is 
 **Starting equipment.** A new character takes A, B or C from its class and from its background: the things, or the gold. Only the first class gives it. A pack becomes the things in it. A character that starts at a higher level may also get gold and magic items, which the DM decides.
 
 **Order to write a magic item:** the item, what it always does, its charges, each spell, then everything else.
+
+### Bags on a sheet (`bags.js`)
+
+- **How much:** what the bag's own text says: pounds, cubic feet, or a number of certain things (a Quiver, 20 Arrows). Gear takes 1 cubic foot for every 30 pounds. Nothing longer than the bag goes in (a pole, a ladder).
+- **Weight:** a bag weighs what is in it too, unless its text says it always weighs the same.
+- **What is inside isn't at hand:** it can't be used, held or thrown until it is taken out. It goes wherever the bag goes.
+- **What it costs in a fight:** one thing in or out is the free object interaction. More takes the Utilize action. A Bag of Holding asks for the Utilize action to take something out, a Handy Haversack for that or a Bonus Action.
+- **Too full:** an ordinary bag says there is no room. It can be done anyway and is flagged. An extradimensional one would tear: it says so first, and then it is destroyed with everything in it.
+- **One extradimensional space inside another:** both are destroyed and a gate opens. It says so first, and names who is within 10 feet.
+- **Destroying something a creature carries:** the DM does it on the item's card. What was in it falls out, or is lost if the space was extradimensional.
+- **A Bag of Devouring** opens like a Bag of Holding. Only the DM has the button that makes it swallow.
 
 ## 7. Props
 
@@ -776,7 +788,6 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 
 | Code | What is wrong | What it should be |
 | --- | --- | --- |
-| ITEM-1 | The bags that hold things (Bag of Holding and its like) have no rules coded | Coded by the order in section 6 |
 | SPELL-2 | Prismatic Wall's seven layers go off one at a time by hand, and a Wall of Stone held for its whole time has to be built in Build to stay | It plays through the layers by itself; the wall stays |
 | RULE-3 | 3 of the 17 DM questions answer themselves when the DM is away from a session | All of them, by section 9 |
 | RULE-4 | The program doesn't know what playing without a DM is. On your own, your screen counts as the DM's, so it asks you everything and never uses a suggested answer. In a session, falling, resting, travel, weather, mounts, dropping what you hold and passing time run only on the DM's screen, so with the DM gone they stop | The opening screens (picture sent Dec 24): create or join a session, then upload a character or say you are the DM. With nobody the DM, load a map with its monsters on it and everyone plays. Falling, travel and mounts work by themselves. The players pass time and rest when they choose. The weather is what was set in Build before play, and Build is the only place to change it. Build is off in an adventure somebody else made, and on in a game the players built themselves. The suggested answers are used (agreed) |
@@ -785,7 +796,7 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 
 | Code | What is missing |
 | --- | --- |
-| MAP-2 | Windows open, close, lock and can be picked. Still to come: hiding one like a secret door, a sill to climb, and a width that decides who fits |
+| MAP-2 | Windows open, close, lock and can be picked. Still to come: a sill to climb, and a width that decides who fits. A window is never hidden: something in front of it does that (Lincoln, Jan 1 2027) |
 | MAP-5 | Height in the area shapes tool, and fog from a spell high in the air. The ruler has it |
 | MAP-6 | Floors: slopes between two heights, light from one floor reaching another, the label with the building and floor |
 | MAP-7 | Hiding for painted ground and hazards |
@@ -795,9 +806,7 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | PROP-5 | Props made of parts, beyond the tree. No prop yet uses "solid on one side" |
 | ITEM-15 | Gear that helps with a check says so in words only: Crowbar, Ink and paper, tools and their Utilize actions, Ladder, Pole, Map, Magnifying Glass, Spyglass |
 | ITEM-3 | Loot. Thrown weapons land and picking something up costs the object interaction |
-| ITEM-4 | Containers on the sheet that hold other items and count their weight |
-| ITEM-5 | Breaking an item somebody carries |
-| SCENE-1 | Lava that flows; weather's remaining options |
+| SCENE-1 | Weather's remaining options |
 | SIZE-1 | For later (Lincoln, Dec 27 2026): how big every item is, so a container could fill up. For now a thing goes in if it fits by its size, whatever is in there already |
 | RULE-6 | How creatures fight with no DM: general modes, and a chosen handful with their own style, picked when the ready-made sessions are made. Whether one runs away when it is losing comes from what it is, its Intelligence among other things. Not before the fixes, floors, weather and advanced props are done and Lincoln says so |
 | CONTENT-1 | Map items in Content Packs |
