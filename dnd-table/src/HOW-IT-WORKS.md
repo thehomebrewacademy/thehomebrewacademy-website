@@ -818,7 +818,7 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | MAP-1 | Sight, light, cover, fire and storms each look for walls in their own way | One place answers the five questions in section 3, and all of them ask it |
 | CHAR-3 | About 16 rules look for a name: Wild Shape, Hunter's Mark, Hex, Sleep, Animate Objects, some Reactions, which weapons a Barbarian or Rogue can master, Expertise, a class's tools, a Wizard's Memorize Spell, and the Epic Boons | They look for what the thing does, so a homebrew one works the same. Silence, Spider Climb, reactions to a fall and the light of spells do |
 | PROP-8 | 86 map items have no list of their parts and colors | Every item has one, or takes it from its family |
-| UI-1 | Messages have the program's own box. Still the browser's gray boxes: 22 to type in and 78 yes or no | The program's own question boxes, with real choices |
+| UI-1 | Messages and questions have the program's own box (`tellBox`, `askBox`, `typeBox` in ui.js). Still the browser's: 8 questions asked in the middle of working something out (climbing and flying, a second action, Legendary Resistance, changing the order, hiding in plain sight, Peerless Aim, sharing out healing) and unlocking a book | The same box |
 | UI-2 | Class tables are written twice, in the builder and in the rules file | Once |
 | LIVE-1 | Whether somebody may change a thing in a session is checked by the program, not by the database | The database checks it too |
 

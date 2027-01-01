@@ -50,6 +50,7 @@ window.HBA_CHANGELOG = [
       'Legal now says who to contact about copyright.',
       'Lava is a terrain of its own (Build, Ground, Effects), as deep as you set it. Wading burns, and going under burns much worse.',
       'Bags on your sheet hold things: open a Backpack, a Pouch or a Bag of Holding in your inventory and put things in. Its weight counts what is in it, and a Bag of Holding always weighs the same.',
+      'Questions come up in the program\'s own box, not the browser\'s gray one.',
       'Falling into water: the creature can take a Reaction to make a DC 15 Athletics or Acrobatics check for half the damage.',
       'Water is easier to see.',
       'Ceilings: a label on the wall says how high each room is. Nothing flies through the ceiling, and big creatures squeeze where it is low.',
