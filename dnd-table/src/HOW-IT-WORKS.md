@@ -258,6 +258,8 @@ Each is a setting on the spell, so a homebrew one works the same (the settings a
 - **No magic** (Antimagic Field): no spell or magic from inside, or on anyone inside. A **Globe of Invulnerability** stops spells of its level or lower from outside.
 - **Only enemies, or only some kinds** (Guardian of Faith, Forbiddance), and **used up** after so much damage (Guardian of Faith, 60).
 - **Running away** (Fear, Eyebite, Command, Dissonant Whispers): to the square it can reach that is farthest from the caster, around fire and harmful areas. On its own turn its player presses Run, or moves it by hand.
+- **Eyes** (Lincoln, Dec 31 2026): a creature sees from its full height, so how tall it is is all a player has to know. It sees over what is lower. What is exactly as tall hides it.
+- **The ball of light** shines from a height over the ground, 6 feet to begin with. It stops at what is at least that tall and shines over the rest. Behind something lower, the darker part is ground that can't be seen from there. Set to height keeps the height of a character you control, Prone or crouching too, wherever the light goes, until the height is changed by hand.
 - **Out of sight** (Fear's repeat save, Eyebite's end) means no line of sight: Total Cover, darkness or fog.
 - **Moving an area** (Moonbeam 60 feet, Flaming Sphere, Conjure Animals and Conjure Celestial 30): drag it.
 - **Walls:** a Blade Barrier between two creatures gives Three-Quarters Cover, and ordinary arrows and bolts can't cross a Wind Wall.
