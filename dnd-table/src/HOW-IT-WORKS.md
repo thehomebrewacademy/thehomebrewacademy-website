@@ -215,6 +215,14 @@ A map is a stack of layers. Each layer has one job, and a new thing belongs to e
   - Boats with whoever is aboard, and loose props of wood, cloth or bone, drift with a river at the start of each round.
   - **Waterfalls** are wherever a river's surface drops 10 feet or more. The water goes twice as fast at the top, and speeds up over a distance as long as the fall is high (10 to 60 feet). Both can be set. Whoever goes over falls that far.
   - **Oceans** are salt water, which can't be drunk; any water can be switched to salt or fresh. Tides come twice a day by the map's clock: 3 feet up at 6 and 3 feet down at 12 on regular days, 2 feet with long days or long nights. Ground that rises holds the sea back. On a level shore the edge moves 10 feet for each foot of tide. Build shows the middle tide, or the high or low one if asked.
+- **Carrying water (Lincoln, Jan 1 2027).** Whatever gear says it holds, it holds: a Waterskin 4 pints, a Flask 1, a Vial 4 ounces, a Jug or an Iron Pot 1 gallon. It is filled next to a river, lake, well or anything full of water. A Medium creature needs a gallon a day. What it drank and the good water it carries fill in the day's water by themselves, and Apply takes it out of its containers. Somebody who drank nothing and carries nothing is the DM's to say.
+- **Contaminated water.** Each kind has one way to make it clean by hand. The gear beside it sets its numbers: whether anyone can tell, the DC to notice it, the DC to resist it, how long it lasts and its damage. They travel with the water into a flask.
+  - Muddy: seen. DC 10 Constitution or Poisoned for 1 hour. Filter it through cloth, 10 minutes.
+  - Foul: seen. DC 12 Constitution or Poisoned for 24 hours. Boil it for 10 minutes (Iron Pot and a fire), or Purify Food and Drink.
+  - Poisoned: noticed with a DC 15 Wisdom (Survival) check. DC 15 Constitution, 3d6 Poison damage and Poisoned for 1 hour, half the damage on a success. Purify Food and Drink.
+  - Cursed: noticed with DC 18. DC 15 Wisdom or Disadvantage on ability checks until the curse is lifted. Remove Curse.
+  - Salt: can't be drunk. Boil it and catch the steam, 1 hour.
+- **The room in a container** is counted when the DM turns on Track the space left for it. 30 pounds of gear is 1 cubic foot, as the book has it for a Backpack, a Sack and a Pouch. A Chest holds 12, a Barrel 4, a Basket 2, a Sack 1, and anything else its own space. A creature inside takes the least space it fits in.
 - **Falling into water.** A creature that falls into water is asked first: with its Reaction it can make a DC 15 Strength (Athletics) or Dexterity (Acrobatics) check, and on a success it takes half the damage. It can keep the Reaction and take all of it.
 - **An upper floor that runs into a hill** is underground there: earth closes it in, against the open side of the building too, and it can be dug.
 - Ceilings are not painted. The ceiling is as high as the walls around that spot, on whatever floor is open: under a roof, under a floor, below the ground, and in any room of a map whose setting is indoors or underground. Anywhere else is open sky. A small label on the wall says it, one for each part with its own height, while the height colors or lines are on. A creature can't fly higher than its head allows, and one taller than the ceiling has to squeeze.
@@ -259,7 +267,7 @@ Each is a setting on the spell, so a homebrew one works the same (the settings a
 - **Only enemies, or only some kinds** (Guardian of Faith, Forbiddance), and **used up** after so much damage (Guardian of Faith, 60).
 - **Running away** (Fear, Eyebite, Command, Dissonant Whispers): to the square it can reach that is farthest from the caster, around fire and harmful areas. On its own turn its player presses Run, or moves it by hand.
 - **Eyes** (Lincoln, Dec 31 2026): a creature sees from its full height, so how tall it is is all a player has to know. It sees over what is lower. What is exactly as tall hides it.
-- **The ball of light** shines from a height over the ground, 6 feet to begin with. It stops at what is at least that tall and shines over the rest. Behind something lower, the darker part is ground that can't be seen from there. Set to height keeps the height of a character you control, Prone or crouching too, wherever the light goes, until the height is changed by hand.
+- **The ball of light** shines from a height over the ground, 6 feet to begin with. It stops at what is at least that tall and shines over the rest. What is dark can't be seen from there at all. The shadows lie on the ground, under the props. Behind something lower the map is striped: the floor there is hidden, and whoever is tall enough shows over it. Set to height keeps the height of a character you control, Prone or crouching too, wherever the light goes, until the height is changed by hand.
 - **Out of sight** (Fear's repeat save, Eyebite's end) means no line of sight: Total Cover, darkness or fog.
 - **Moving an area** (Moonbeam 60 feet, Flaming Sphere, Conjure Animals and Conjure Celestial 30): drag it.
 - **Walls:** a Blade Barrier between two creatures gives Three-Quarters Cover, and ordinary arrows and bolts can't cross a Wind Wall.
@@ -783,9 +791,6 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | ITEM-5 | Breaking an item somebody carries |
 | SCENE-1 | Lava that flows; weather's remaining options |
 | SIZE-1 | For later (Lincoln, Dec 27 2026): how big every item is, so a container could fill up. For now a thing goes in if it fits by its size, whatever is in there already |
-| WATER-1 | For the weekend of Jan 2 2027 (Lincoln, Dec 27): flasks, waterskins, vials and the like can be filled at fresh water, and what is in them counts toward the day's water |
-| WATER-2 | Same weekend: water can be fouled in different ways, and each way has its own way to make it clean |
-| SIZE-2 | Same weekend: smart containers, a switch that tracks how much room is left inside |
 | RULE-6 | How creatures fight with no DM: general modes, and a chosen handful with their own style, picked when the ready-made sessions are made. Whether one runs away when it is losing comes from what it is, its Intelligence among other things. Not before the fixes, floors, weather and advanced props are done and Lincoln says so |
 | CONTENT-1 | Map items in Content Packs |
 
