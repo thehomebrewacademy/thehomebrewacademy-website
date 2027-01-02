@@ -444,6 +444,14 @@ Then answer, from the text: who or what, how many, how far, what shape, what is 
 
 A dead creature can be searched by a player's creature next to it. What its stat block lists as Gear, and what was given to it, lies on the ground there, once. Nothing goes on a sheet by itself: it is picked up like anything else. Coins are the DM's choice: a button rolls them by Challenge Rating (2024 DMG: 3d6 GP up to 4, 2d8 x 10 GP up to 10, 2d10 x 10 PP up to 16, 2d8 x 100 PP above).
 
+### A cloud and its height
+
+A spell's Heavily Obscured area blocks sight at the heights it fills. Whoever is under it or over it can see past it.
+
+### Items that are vehicles
+
+A rowboat, a cart and a covered wagon can be used as the vehicle of that name (right-click it). It keeps its look. The Rowboat has the book's numbers; the other two keep the item's Armor Class and Hit Points, and the DM says how many they hold, as the book doesn't. With nobody aboard it can be an item again.
+
 ### How an open thing looks
 
 Everything that opens shows how it opens: a drawer pulled out, doors swung wide, a lid up on its hinge or pushed aside, curtains drawn, a tent's flaps folded back. A locked one shows a padlock. A new item that opens gets a line in `OPEN_HOW`.
@@ -821,9 +829,7 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 
 | Code | What is missing |
 | --- | --- |
-| MAP-5 | Fog from a spell high in the air |
 | MAP-6 | Floors: slopes between two heights, light from one floor reaching another, the label with the building and floor |
-| PROP-15 | The rowboat, cart and covered wagon props working as the vehicles of the same name |
 | PROP-5 | Props made of parts, beyond the tree. No prop yet uses "solid on one side" |
 | SCENE-1 | Weather's remaining options |
 | SIZE-1 | For later (Lincoln, Dec 27 2026): how big every item is, so a container could fill up. For now a thing goes in if it fits by its size, whatever is in there already |
