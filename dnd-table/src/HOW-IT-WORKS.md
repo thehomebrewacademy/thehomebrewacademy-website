@@ -444,6 +444,14 @@ Then answer, from the text: who or what, how many, how far, what shape, what is 
 
 A dead creature can be searched by a player's creature next to it. What its stat block lists as Gear, and what was given to it, lies on the ground there, once. Nothing goes on a sheet by itself: it is picked up like anything else. Coins are the DM's choice: a button rolls them by Challenge Rating (2024 DMG: 3d6 GP up to 4, 2d8 x 10 GP up to 10, 2d10 x 10 PP up to 16, 2d8 x 100 PP above).
 
+### A gear beside an option
+
+**An option that has settings of its own shows a gear right beside it (settled with Lincoln, Jan 1 2027).** The settings open under it, and open by themselves when the option is switched on. Nothing shows while the option is off. An option with one small setting doesn't need one. Use `Gear` for every new one: contaminated water, a river's current, Tides, Hidden, Locked, Trapped, Flickers, each kind of weather, and when a trigger is ready again.
+
+- **Locked:** the DC to pick it, and a key by name. Whoever carries something by that name unlocks it with no check.
+- **Trapped** (a door, or an item that opens): it goes off on the creature next to it when it opens or breaks, once or every time. Passive Perception or a Search finds it; Thieves' Tools disarm it.
+- **Flickers** is looks only. **Ready again after** counts rounds; outside Initiative a trigger is ready at once.
+
 ### Gear that helps with a check
 
 Read from the gear's own text: Advantage on some checks, or a bonus to them. The program can't know whether it applies (is this map of this place?), so it offers it as a button and never adds it by itself. The button is right after the skill it helps (Lincoln, Jan 1 2027), or at the ability when it helps every check of that ability, and only when the gear is carried. What helps with any check at all (a Magnifying Glass, a Costume) is below the skills. In a check the DM asks for, only what fits it shows. It goes into the next check it fits, and then it is off again. Two bonuses don't add up: the higher one counts.

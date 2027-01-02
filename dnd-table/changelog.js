@@ -58,6 +58,7 @@ window.HBA_CHANGELOG = [
       'Ice, thin ice, lava and bad air can be hidden until somebody finds them.',
       'Climbing through an open window costs 5 extra feet, for the sill.',
       'Report a problem: a short form that goes straight to us.',
+      'An option with settings of its own has a gear beside it: Locked, Trapped, Hidden, Tides, Flickers, each kind of weather and more. Doors and chests can be trapped and can have a key, lights can flicker, and a trigger can take some rounds to be ready again.',
       'Prismatic Wall plays out its own layers: going through it asks for a save against each one that is left. A Wall of Stone held for its whole time stays.',
       'Falling into water: the creature can take a Reaction to make a DC 15 Athletics or Acrobatics check for half the damage.',
       'Water is easier to see.',
