@@ -409,7 +409,7 @@ Rules for classes:
   "startingEquipment": what the class starts with, always filled in: [ { "label": "A", "items": [["Longsword", 1], ["Handaxe", 4], ["Explorer's Pack", 1]], "gp": 15 }, { "label": "B", "items": [], "gp": 75 } ]. Each item is its name and how many. "?instrument", "?tool", "?gaming" or "?holy" in place of a name lets the player pick a Musical Instrument, Artisan's Tools or a Musical Instrument, a Gaming Set or a Holy Symbol. Arrows are "Arrows (20)", 1. Only the first class of a character gives it.
   "maxSpellLevels": 20 numbers, the highest spell level at each class level (needed with spellPoints, or to cap a table).
   "multiclassCasting": "full", "half", "third" or "none": how the class's levels count toward shared multiclass spell slots. "none" keeps its own slots and adds them on top. A class with its own table defaults to "none".
-  "preparedChange": "all" (it can change its whole list of prepared spells after a Long Rest) or a number (how many it can replace).
+  "preparedChange": "all" (it can change its whole list of prepared spells after a Long Rest) or a number (how many it can replace). "shortRestChange": 5 (from this class level on, it can replace one prepared spell when it finishes a Short Rest, as a Wizard can).
   "spellLists": ["Wizard"]: other classes' spell lists that are also this class's list.
   "multiclass": { "armor": ["Light"], "weapons": ["Martial"], "skills": 1, "skillAny": true, "tool": "one Musical Instrument" }: what a character gets when this class is not their first.
 - A subclass that brings spellcasting to a class that has none (an Eldritch Knight) goes in "subclassCasting": { "Eldritch Knight": { "casterType": "third", "spellAbility": "Intelligence", "spellLists": ["Wizard"], "cantripsKnown": [...20], "preparedSpells": [...20] } }, inside the class, or at the top level of the file as "subclassCasting": { "Fighter": { "Eldritch Knight": { ... } } } for a built-in class. It takes every field a class's spellcasting takes.
@@ -1587,6 +1587,7 @@ const CLASSES = {
 
 // How many prepared spells a class may change after a Long Rest ("all" = its whole list). Pack classes give "preparedChange".
 [["Cleric", "all"], ["Druid", "all"], ["Wizard", "all"], ["Paladin", 1], ["Ranger", 1]].forEach(([k, v]) => { if (CLASSES[k]) CLASSES[k].preparedChange = v; });
+CLASSES.Wizard.shortRestChange = 5; // from this level on, a Short Rest lets it replace one prepared spell. Pack classes give "shortRestChange" 
 const FULL_CASTER_SLOTS = {1:[2],2:[3],3:[4,2],4:[4,3],5:[4,3,2],6:[4,3,3],7:[4,3,3,1],8:[4,3,3,2],9:[4,3,3,3,1],10:[4,3,3,3,2],11:[4,3,3,3,2,1],12:[4,3,3,3,2,1],13:[4,3,3,3,2,1,1],14:[4,3,3,3,2,1,1],15:[4,3,3,3,2,1,1,1],16:[4,3,3,3,2,1,1,1],17:[4,3,3,3,2,1,1,1,1],18:[4,3,3,3,3,1,1,1,1],19:[4,3,3,3,3,2,1,1,1],20:[4,3,3,3,3,2,2,1,1]};
 const HALF_CASTER_SLOTS = {1:[2],2:[2],3:[3],4:[3],5:[4,2],6:[4,2],7:[4,3],8:[4,3],9:[4,3,2],10:[4,3,2],11:[4,3,3],12:[4,3,3],13:[4,3,3,1],14:[4,3,3,1],15:[4,3,3,2],16:[4,3,3,2],17:[4,3,3,3,1],18:[4,3,3,3,1],19:[4,3,3,3,2],20:[4,3,3,3,2]};
 const PACT_SLOTS = {1:{slots:1,level:1},2:{slots:2,level:1},3:{slots:2,level:2},4:{slots:2,level:2},5:{slots:2,level:3},6:{slots:2,level:3},7:{slots:2,level:4},8:{slots:2,level:4},9:{slots:2,level:5},10:{slots:2,level:5},11:{slots:3,level:5},12:{slots:3,level:5},13:{slots:3,level:5},14:{slots:3,level:5},15:{slots:3,level:5},16:{slots:3,level:5},17:{slots:4,level:5},18:{slots:4,level:5},19:{slots:4,level:5},20:{slots:4,level:5}};
@@ -2396,6 +2397,7 @@ function castingFields(c, name, errors, warnings) {
   { const g = startGearFrom(c.startingEquipment); if (g.length) out.startingEquipment = g; else if (c.startingEquipment != null) warnings.push(`${name}: startingEquipment must be a list of { "label", "items": [["Longsword", 1]], "gp" }. It was left out.`); }
   if (["full", "half", "third", "none"].includes(c.multiclassCasting)) out.multiclassCasting = c.multiclassCasting;
   if (c.preparedChange === "all" || parseInt(c.preparedChange, 10) > 0) out.preparedChange = c.preparedChange === "all" ? "all" : parseInt(c.preparedChange, 10);
+  if (parseInt(c.shortRestChange, 10) > 0) out.shortRestChange = Math.min(20, parseInt(c.shortRestChange, 10));
   const sch = pArr(c.spellSchools).map((x) => pStr(x, 20).trim()).filter((x) => SCHOOLS.includes(x)); if (sch.length) out.spellSchools = sch;
   const lists = pArr(c.spellLists).map((x) => pStr(x, 40).trim()).filter(Boolean); if (lists.length) out.spellLists = lists;
   const ch = pArr(c.spellAbilityChoice).filter((a) => ABILITIES.includes(a)); if (ch.length > 1 && ch.includes(c.spellAbility)) out.spellAbilityChoice = ch;
@@ -2502,6 +2504,8 @@ function checkPack(raw) {
     const sp = pObj(c.spellPoints), costs = pArr(sp.costs).slice(0, 9).map((n) => Math.max(0, Math.min(999, parseInt(n, 10) || 0)));
     if (casterType && pStr(sp.pool, 40).trim() && costs.some(Boolean)) { while (costs.length < 9) costs.push(0); entry.spellPoints = { pool: pStr(sp.pool, 40).trim(), costs }; } // casts with points from a pool instead of spell slots
     const table20 = (v) => (Array.isArray(v) && v.length === 20 && v.every((n) => Number.isFinite(+n)) ? v.map((n) => Math.max(0, Math.round(+n))) : null);
+    if (c.preparedChange === "all" || parseInt(c.preparedChange, 10) > 0) entry.preparedChange = c.preparedChange === "all" ? "all" : parseInt(c.preparedChange, 10);
+    if (parseInt(c.shortRestChange, 10) > 0) entry.shortRestChange = Math.min(20, parseInt(c.shortRestChange, 10));
     if (table20(c.preparedSpells)) entry.preparedSpells = table20(c.preparedSpells);
     if (table20(c.cantripsKnown)) entry.cantripsKnown = table20(c.cantripsKnown);
     Object.assign(entry, castingFields(c, name, errors, warnings));
@@ -4308,7 +4312,7 @@ function CharacterSheet() {
       if (kind === "long" && derived.masteryCount > 0) out.push({ key: "mastery", tab: "features", text: `Weapon Mastery: one of your ${derived.masteryCount} weapon choices` });
       if (kind === "long" && cls && cls.preparedChange === "all") out.push({ key: "spells", tab: "spells", text: "Prepared spells: you can change your list" });
       if (kind === "long" && cls && +cls.preparedChange > 0) out.push({ key: "spells", tab: "spells", text: `Prepared spells: you can replace ${+cls.preparedChange === 1 ? "one spell" : cls.preparedChange + " spells"}` });
-      if (kind === "short" && className === "Wizard" && level >= 5) out.push({ key: "spells", tab: "spells", text: "Memorize Spell: you can replace one prepared spell with another from your spellbook" });
+      if (kind === "short" && cls && +cls.shortRestChange > 0 && level >= +cls.shortRestChange) out.push({ key: "spells", tab: "spells", text: className === "Wizard" ? "Memorize Spell: you can replace one prepared spell with another from your spellbook" : "Prepared spells: you can replace one spell" });
       derived.spellPicks.forEach(q => { if (q.changeOn && fits(q.changeOn)) out.push({ key: "spells:" + q.key, tab: "spells", text: `${q.source}: ${String(featureChoices["spells:" + q.key] || q.start || "not chosen yet").split("|").join(", ")}, which you can replace` }); }); // the High Elf's cantrip
       return out;
     };
@@ -6523,7 +6527,7 @@ function SpellsTab({ spellExtra = [], setSpellExtra = () => {}, casterRows = [],
       <Section title="Your Spells" colors={colors} fontDisplay={fontDisplay}>
         {glow && <div data-testid="spell-glow" data-glow={glow} style={{ border: `2px solid ${glow === "open" ? REST_PURPLE : colors.brassLight}`, color: glow === "open" ? REST_PURPLE : colors.brassLight, borderRadius: 6, padding: "6px 10px", marginBottom: 10, fontSize: 15 }}>{glow === "open" ? "Your rest lets you change spells here." : "Spells changed after your rest."}</div>}
         {rows.length === 0 && grantedSpells.length === 0 && <div style={{ fontSize: 15, opacity: 0.7 }}>No spells yet. Add them from the list below.</div>}
-        {((cls && cls.preparedChange === "all") || className === "Paladin") && spellRows.some(e => !e.extra) && <button data-testid="clear-prepared" title="These classes can change their whole list of prepared spells after a Long Rest. Cantrips and additional spells stay." onClick={async () => { const n = spellRows.filter(e => !e.extra).length; if (!(await askBox(`Remove all ${n} prepared ${n === 1 ? "spell" : "spells"} so you can choose again? Cantrips and additional spells stay.`))) return; const drop = new Set(spellRows.filter(e => !e.extra).map(e => e.index)); const next = spells.filter((_, i) => !drop.has(i)); setSpells(next.length ? next : [""]); }}
+        {cls && cls.preparedChange === "all" && spellRows.some(e => !e.extra) && <button data-testid="clear-prepared" title="These classes can change their whole list of prepared spells after a Long Rest. Cantrips and additional spells stay." onClick={async () => { const n = spellRows.filter(e => !e.extra).length; if (!(await askBox(`Remove all ${n} prepared ${n === 1 ? "spell" : "spells"} so you can choose again? Cantrips and additional spells stay.`))) return; const drop = new Set(spellRows.filter(e => !e.extra).map(e => e.index)); const next = spells.filter((_, i) => !drop.has(i)); setSpells(next.length ? next : [""]); }}
           style={{ background: "transparent", border: `1px solid ${colors.brass}`, color: colors.brassLight, borderRadius: 6, padding: "4px 12px", fontSize: 15, cursor: "pointer", marginBottom: 8 }}>Remove all prepared spells (keeps cantrips)</button>}
         {cantripRows.some(e => !e.extra) && <div style={{ fontFamily: fontDisplay, fontSize: 13, color: colors.brassLight, margin: "4px 0 6px" }}>CANTRIPS</div>}
         {cantripRows.filter(e => !e.extra).map(e => <SpellRow key={e.index} entry={e} onRemove={() => remove(e.index)} colors={colors} fontDisplay={fontDisplay} summary={spellSummary(e.sp)} />)}

@@ -181,7 +181,9 @@ A map is a stack of layers. Each layer has one job, and a new thing belongs to e
 - Whoever is in sight on another floor shows faded on the map, with an arrow and its floor, and can be picked as a target.
 - Weather reaches a square of any floor with no roof and no floor above it.
 - Where something stands is its slot (`slotOf`): `a` or `b` for a map's first floor, `a2`, `a-1` and so on for the others. Everything that asks which map something is on asks that.
-- Not yet: a slope between two heights, the light of one floor reaching another, and a label with the building and its floor.
+- **Light goes from floor to floor** the way sight does: down a stairwell, through an open hatch, past a balcony's edge (`crossLight`).
+- **A building can have a name** (Structures, Building name). It shows on every floor the building has, with the floor under it.
+- A slope on a floor is made with that floor's own ground heights, like any other.
 
 **Elevation (settled with Lincoln, Dec 26 2026).** The ground has a height at every square. A tray of its own in Build, Scene.
 
@@ -577,6 +579,8 @@ When parts of a thing behave differently, it is made of parts, and each part ans
 
 Give a thing parts when at least one answer differs between them: a table (a top on legs), a market stall (counter, posts, cloth roof), a tower crane, a ship. Each part says where it is, how high it starts and ends, what it is made of, and how open it is. Whatever only looks different is not a part.
 
+Chairs, armchairs, couches, thrones and pews are a seat and a back; beds a mattress and a headboard; desks two sides, a back panel and a top over the knee hole; a market stall a counter and an awning (`OBJ_PIECES`). So whoever sits on a throne has cover from behind and none from the front.
+
 ### Things made of more than one piece
 
 Ask which of these four it is. The first that fits is the answer.
@@ -829,8 +833,6 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 
 | Code | What is missing |
 | --- | --- |
-| MAP-6 | Floors: slopes between two heights, light from one floor reaching another, the label with the building and floor |
-| PROP-5 | Props made of parts, beyond the tree. No prop yet uses "solid on one side" |
 | SCENE-1 | Weather's remaining options |
 | SIZE-1 | For later (Lincoln, Dec 27 2026): how big every item is, so a container could fill up. For now a thing goes in if it fits by its size, whatever is in there already |
 | RULE-6 | How creatures fight with no DM: general modes, and a chosen handful with their own style, picked when the ready-made sessions are made. Whether one runs away when it is losing comes from what it is, its Intelligence among other things. Not before the fixes, floors, weather and advanced props are done and Lincoln says so |
