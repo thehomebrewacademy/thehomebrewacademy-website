@@ -63,6 +63,7 @@ window.HBA_CHANGELOG = [
       'Chairs, thrones, beds, desks and stalls give cover by their parts: sit on a throne and its back covers you from behind, not from the front.',
       'Light shines from one floor to another: down a stairwell, through an open hatch, past a balcony.',
       'Buildings can have names (Structures, Building name). The name shows on every floor, with which floor it is.',
+      'Content Packs can bring their own map items, with a look, a lock, a key, a trap and words to read.',
       'Every item has colors to choose for its own parts: the flowers and the leaves, the pot and the plant, the curtain and its rail.',
       'Things that open look open: drawers pulled out, doors swung wide, lids up, curtains drawn, tent flaps back.',
       'An option with settings of its own has a gear beside it: Locked, Trapped, Hidden, Tides, Flickers, each kind of weather and more. Doors and chests can be trapped and can have a key, lights can flicker, and a trigger can take some rounds to be ready again.',
