@@ -20,10 +20,10 @@
     return 'Unlock the ' + BOOKS[book] + ' rules?\n\nOnly unlock this if you personally own a copy of the ' + BOOKS[book] + ' (print or digital).\n\n' +
       'The Proving Grounds exists to help you use what you own. We do not support using content you do not own, and we will not be part of piracy of any kind.\n\n' +
       'What you get: the book\'s rules show in Rules with short summaries in our own words. The rules play exactly the same. To see the book\'s own wording, upload the rules from your copy as a Content Pack.\n\n' +
-      'By choosing OK you confirm that you own the ' + BOOKS[book] + '.';
+      'By choosing Yes you confirm that you own the ' + BOOKS[book] + '.';
   }
   // Ask, and unlock on a yes. Returns true when the book is unlocked.
-  function askUnlock(book) { if (!BOOKS[book]) return false; if (owns(book)) return true; if (!window.confirm(confirmText(book))) return false; setOwned(book, true); return true; }
+  function askUnlock(book) { if (!BOOKS[book]) return Promise.resolve(false); if (owns(book)) return Promise.resolve(true); return window.askBox(confirmText(book)).then(function (ok) { if (ok) setOwned(book, true); return ok; }); } // answers with a promise
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
   function linkify(t) { return esc(t).replace(/https:\/\/[^\s,)]+[^\s,.)]/g, function (u) { return '<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>'; }); }
   // A plain dialog with every notice: works in any page (no framework needed)
@@ -43,9 +43,27 @@
     o.addEventListener('click', function (e) { if (e.target === o || (e.target.getAttribute && e.target.getAttribute('data-testid') === 'legal-close')) o.remove(); });
     document.body.appendChild(o);
   }
-  // Report a problem: opens the person's own mail with what is needed to look into it. The link shows once there is an address
-  var REPORT_TO = '';
-  function report() { if (!REPORT_TO) return; var where = (document.querySelector('.tab.on, .tab-btn.on, [aria-selected="true"]') || {}).textContent || document.title, body = 'What happened:\n\n\nWhat you were doing:\n\n\nWhat you expected:\n\n\n(Leave the lines below. They help find the problem.)\nVersion ' + (window.HBA_VERSION || '?') + '\nPage: ' + String(where).trim() + '\nScreen: ' + window.innerWidth + ' x ' + window.innerHeight + '\nBrowser: ' + navigator.userAgent; window.location.href = 'mailto:' + REPORT_TO + '?subject=' + encodeURIComponent('Proving Grounds: a problem') + '&body=' + encodeURIComponent(body); }
+  // Report a problem: a small form. It is mailed to us by FormSubmit (formsubmit.co), which needs no account; the address is never shown on the page.
+  // REPORT_TO: the address, or the code FormSubmit gives for it once it is confirmed (put the code here then, so the address isn't in the page's code either)
+  var REPORT_TO = 'collin@thehomebrewacademy.com', PLACES = ['Character Builder', 'Combat Resolver: the sheet', 'Combat Resolver: combat and rolls', 'The map: playing', 'The map: building', 'Spells', 'Monsters', 'Items and gear', 'Content Packs', 'Playing together online', 'On a phone', 'A rule is wrong', 'Something else'];
+  function report() {
+    var old = document.getElementById('hba-report'); if (old) old.remove();
+    var page = (document.querySelector('.tab.on, .tab-btn.on, [aria-selected="true"]') || {}).textContent || document.title, o = document.createElement('div'), F = 'display:block;width:100%;box-sizing:border-box;margin:4px 0 12px;background:#0f1923;color:#f0f0f0;border:1px solid #5b7086;border-radius:6px;padding:8px 10px;font:15px Inter,sans-serif';
+    o.id = 'hba-report'; o.setAttribute('data-testid', 'report-box'); o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
+    o.innerHTML = '<form style="width:100%;max-width:480px;max-height:88vh;overflow:auto;box-sizing:border-box;background:#16202b;color:#e8e0d0;border:1px solid #c9a25a;border-radius:10px;padding:18px 20px;font:15px/1.5 Inter,sans-serif"><h2 style="margin:0 0 12px;color:#c9a25a;font:600 19px Georgia,serif">Report a problem</h2>' +
+      '<label>Where is it?<select name="where" data-testid="report-where" style="' + F + '">' + PLACES.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '</select></label>' +
+      '<label>What happened?<textarea name="what" data-testid="report-what" required rows="4" maxlength="4000" style="' + F + '"></textarea></label>' +
+      '<label>What did you expect?<textarea name="wanted" data-testid="report-wanted" rows="2" maxlength="2000" style="' + F + '"></textarea></label>' +
+      '<label>Your email, if you want an answer<input name="email" type="email" data-testid="report-email" maxlength="200" style="' + F + '"></label><input name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="display:none">' +
+      '<div data-testid="report-say" role="status" style="min-height:1.5em;font-size:13.5px;opacity:.9">Sent with it: the version, your browser and your screen size.</div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button type="button" data-testid="report-cancel" style="background:transparent;color:#ede4d3;border:1px solid #5b7086;border-radius:6px;padding:7px 16px;font:600 14px Inter,sans-serif;cursor:pointer">Cancel</button><button type="submit" data-testid="report-send" style="background:#c9a25a;color:#16202b;border:0;border-radius:6px;padding:7px 18px;font:600 14px Inter,sans-serif;cursor:pointer">Send</button></div></form>';
+    var f = o.firstChild, say = f.querySelector('[role=status]'), send = f.querySelector('[type=submit]'), cancel = f.querySelector('[data-testid=report-cancel]');
+    cancel.onclick = function () { o.remove(); }; o.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Escape') o.remove(); });
+    f.onsubmit = function (e) { e.preventDefault(); if (f.elements._honey.value || !f.elements.what.value.trim()) return; send.disabled = true; say.textContent = 'Sending...';
+      var v = {_subject: 'Proving Grounds: ' + f.elements.where.value, _template: 'table', 'Where': f.elements.where.value, 'What happened': f.elements.what.value.trim(), 'What they expected': f.elements.wanted.value.trim() || '(not said)', 'Version': String(window.HBA_VERSION || '?'), 'Page': String(page).trim().slice(0, 80), 'Screen': window.innerWidth + ' x ' + window.innerHeight, 'Browser': navigator.userAgent}; if (f.elements.email.value.trim()) v.email = f.elements.email.value.trim();
+      fetch('https://formsubmit.co/ajax/' + REPORT_TO, {method: 'POST', headers: {'Content-Type': 'application/json', Accept: 'application/json'}, body: JSON.stringify(v)}).then(function (r) { return r.json(); }).then(function (r) { if (String(r.success) !== 'true') throw new Error(r.message || ''); say.textContent = 'Sent. Thank you!'; send.style.display = 'none'; cancel.textContent = 'Close'; })
+        .catch(function () { send.disabled = false; say.textContent = 'It did not go through. Check your connection and send it again. What you wrote is still here.'; }); };
+    document.body.appendChild(o); f.elements.where.focus();
+  }
   document.addEventListener('DOMContentLoaded', function () { var l = document.getElementById('report-link'); if (l && REPORT_TO) l.hidden = false; });
   window.HBA_LEGAL = {AGENT: AGENT, report: report, REPORT_TO: REPORT_TO, BOOKS: BOOKS, ATTRIBUTION: ATTRIBUTION, DISCLAIMER: DISCLAIMER, CONTENT_POLICY: CONTENT_POLICY, owned: owned, owns: owns, setOwned: setOwned, confirmText: confirmText, askUnlock: askUnlock, show: show};
 })();

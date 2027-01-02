@@ -446,7 +446,7 @@ A dead creature can be searched by a player's creature next to it. What its stat
 
 ### Gear that helps with a check
 
-Read from the gear's own text: Advantage on some checks, or a bonus to them. The program can't know whether it applies (is this map of this place?), so it offers it as a button beside the check and never adds it by itself. It goes into the next check it fits, and then it is off again. Two bonuses don't add up: the higher one counts.
+Read from the gear's own text: Advantage on some checks, or a bonus to them. The program can't know whether it applies (is this map of this place?), so it offers it as a button and never adds it by itself. The button is right after the skill it helps (Lincoln, Jan 1 2027), or at the ability when it helps every check of that ability, and only when the gear is carried. What helps with any check at all (a Magnifying Glass, a Costume) is below the skills. In a check the DM asks for, only what fits it shows. It goes into the next check it fits, and then it is off again. Two bonuses don't add up: the higher one counts.
 
 ### Bags on a sheet (`bags.js`)
 
@@ -802,7 +802,6 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 
 | Code | What is wrong | What it should be |
 | --- | --- | --- |
-| SPELL-2 | Prismatic Wall's seven layers go off one at a time by hand, and a Wall of Stone held for its whole time has to be built in Build to stay | It plays through the layers by itself; the wall stays |
 | RULE-3 | 3 of the 17 DM questions answer themselves when the DM is away from a session | All of them, by section 9 |
 | RULE-4 | The program doesn't know what playing without a DM is. On your own, your screen counts as the DM's, so it asks you everything and never uses a suggested answer. In a session, falling, resting, travel, weather, mounts, dropping what you hold and passing time run only on the DM's screen, so with the DM gone they stop | The opening screens (picture sent Dec 24): create or join a session, then upload a character or say you are the DM. With nobody the DM, load a map with its monsters on it and everyone plays. Falling, travel and mounts work by themselves. The players pass time and rest when they choose. The weather is what was set in Build before play, and Build is the only place to change it. Build is off in an adventure somebody else made, and on in a game the players built themselves. The suggested answers are used (agreed) |
 
@@ -827,7 +826,6 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | MAP-1 | Sight, light, cover, fire and storms each look for walls in their own way | One place answers the five questions in section 3, and all of them ask it |
 | CHAR-3 | About 16 rules look for a name: Wild Shape, Hunter's Mark, Hex, Sleep, Animate Objects, some Reactions, which weapons a Barbarian or Rogue can master, Expertise, a class's tools, a Wizard's Memorize Spell, and the Epic Boons | They look for what the thing does, so a homebrew one works the same. Silence, Spider Climb, reactions to a fall and the light of spells do |
 | PROP-8 | 86 map items have no list of their parts and colors | Every item has one, or takes it from its family |
-| UI-1 | Messages and questions have the program's own box (`tellBox`, `askBox`, `typeBox` in ui.js). Still the browser's: 8 questions asked in the middle of working something out (climbing and flying, a second action, Legendary Resistance, changing the order, hiding in plain sight, Peerless Aim, sharing out healing) and unlocking a book | The same box |
 | UI-2 | Class tables are written twice, in the builder and in the rules file | Once |
 | LIVE-1 | Whether somebody may change a thing in a session is checked by the program, not by the database | The database checks it too |
 
