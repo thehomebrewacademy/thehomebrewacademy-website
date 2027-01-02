@@ -60,6 +60,7 @@ window.HBA_CHANGELOG = [
       'Report a problem: a short form that goes straight to us.',
       'A rowboat, cart or covered wagon on the map can be used as a vehicle: right-click it, then move creatures aboard.',
       'A cloud that a spell puts up in the air blocks sight up there only: you can look under it or over it.',
+      'Every item has colors to choose for its own parts: the flowers and the leaves, the pot and the plant, the curtain and its rail.',
       'Things that open look open: drawers pulled out, doors swung wide, lids up, curtains drawn, tent flaps back.',
       'An option with settings of its own has a gear beside it: Locked, Trapped, Hidden, Tides, Flickers, each kind of weather and more. Doors and chests can be trapped and can have a key, lights can flicker, and a trigger can take some rounds to be ready again.',
       'Prismatic Wall plays out its own layers: going through it asks for a save against each one that is left. A Wall of Stone held for its whole time stays.',

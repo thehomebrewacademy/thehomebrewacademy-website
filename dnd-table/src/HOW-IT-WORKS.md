@@ -458,7 +458,7 @@ Everything that opens shows how it opens: a drawer pulled out, doors swung wide,
 
 ### A gear beside an option
 
-**An option that has settings of its own shows a gear right beside it (settled with Lincoln, Jan 1 2027).** The settings open under it, and open by themselves when the option is switched on. Nothing shows while the option is off. An option with one small setting doesn't need one. Use `Gear` for every new one: contaminated water, a river's current, Tides, Hidden, Locked, Trapped, Flickers, each kind of weather, and when a trigger is ready again.
+**An option that has settings of its own shows a gear right beside it (settled with Lincoln, Jan 1 2027).** The settings open under it, and open by themselves when the option is switched on. The gear folds them up again, and so does the line down their side. Nothing shows while the option is off. An option with one small setting doesn't need one. Use `Gear` for every new one: contaminated water, a river's current, Tides, Hidden, Locked, Trapped, Flickers, each kind of weather, and when a trigger is ready again.
 
 - **Locked:** the DC to pick it, and a key by name. Whoever carries something by that name unlocks it with no check.
 - **Trapped** (a door, or an item that opens): it goes off on the creature next to it when it opens or breaks, once or every time. Passive Perception or a Search finds it; Thieves' Tools disarm it.
@@ -842,7 +842,6 @@ Every one found so far is fixed (Dec 24). What was left over from them is in the
 | --- | --- | --- |
 | MAP-1 | Sight, light, cover, fire and storms each look for walls in their own way | One place answers the five questions in section 3, and all of them ask it |
 | CHAR-3 | About 16 rules look for a name: Wild Shape, Hunter's Mark, Hex, Sleep, Animate Objects, some Reactions, which weapons a Barbarian or Rogue can master, Expertise, a class's tools, a Wizard's Memorize Spell, and the Epic Boons | They look for what the thing does, so a homebrew one works the same. Silence, Spider Climb, reactions to a fall and the light of spells do |
-| PROP-8 | 86 map items have no list of their parts and colors | Every item has one, or takes it from its family |
 | UI-2 | Class tables are written twice, in the builder and in the rules file | Once |
 | LIVE-1 | Whether somebody may change a thing in a session is checked by the program, not by the database | The database checks it too |
 
